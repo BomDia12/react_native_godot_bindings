@@ -105,6 +105,9 @@ class ReactNativeHost : public Object {
 	bool _defer(std::function<void()> p_task);
 	void _update_suspension();
 	void _settings_changed();
+	void _register_monitors();
+	double _monitor(int p_monitor) const;
+	Signal _completion(std::function<void(std::function<void(const Variant &)>)> p_start);
 
 protected:
 	static void _bind_methods();
@@ -123,6 +126,11 @@ public:
 	void reload();
 	void open_debugger();
 	void set_application_paused(bool p_paused);
+	void collect_garbage();
+	Signal write_heap_snapshot(const String &p_path);
+	void start_js_profiler(double p_frequency_hz);
+	Signal stop_js_profiler(const String &p_path);
+	void notify_memory_pressure();
 
 	void register_root(ReactNativeRootView *p_root);
 	void unregister_root(ReactNativeRootView *p_root);

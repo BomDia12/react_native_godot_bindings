@@ -15,6 +15,7 @@ import './upstream_components.entry';
 import './animation_frames.entry';
 import './multi_touch.entry';
 import './world_input.entry';
+import './instrumentation.entry';
 
 const styles = StyleSheet.create({
   container: {

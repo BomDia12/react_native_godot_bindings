@@ -11,6 +11,7 @@
 
 class RNGameServicesHandle;
 class RNMainThreadQueue;
+struct RNRuntimeTelemetry;
 
 // Measures BBCode for layout. RichTextLabel only shapes text inside the scene
 // tree, so a hidden label on the main thread measures, as Godot would lay out
@@ -26,8 +27,9 @@ class RNRichTextMeasurer {
 	std::mutex mutex;
 	std::list<Entry> recent;
 	std::vector<std::string> installed_effects;
+	std::shared_ptr<RNRuntimeTelemetry> telemetry;
 
 public:
-	RNRichTextMeasurer(std::shared_ptr<RNMainThreadQueue> p_main_thread, std::shared_ptr<RNGameServicesHandle> p_services);
+	RNRichTextMeasurer(std::shared_ptr<RNMainThreadQueue> p_main_thread, std::shared_ptr<RNGameServicesHandle> p_services, std::shared_ptr<RNRuntimeTelemetry> p_telemetry);
 	Size2 measure(const String &p_bbcode, const std::vector<std::string> &p_effects, const std::string &p_theme_type, const std::shared_ptr<const RNThemeMetrics> &p_metrics, float p_max_width);
 };

@@ -12,6 +12,7 @@
 #include <tuple>
 
 class RNMainThreadQueue;
+struct RNRuntimeTelemetry;
 
 // Converts React attributed strings into RNParagraphLayout input on any thread.
 // Fonts that are not cached yet are loaded once on the main thread.
@@ -23,12 +24,15 @@ class RNTextShaper {
 	std::shared_ptr<RNMainThreadQueue> main_thread;
 	mutable std::mutex mutex;
 	mutable std::map<FontKey, Ref<Font>> fonts;
+	std::shared_ptr<RNRuntimeTelemetry> telemetry;
 
 	Ref<Font> _font(const facebook::react::TextAttributes &p_attributes, const RNThemeMetrics &p_metrics) const;
 	void _shape(const facebook::react::AttributedString &p_string, const facebook::react::ParagraphAttributes &p_paragraph, float p_width, float p_scale, facebook::react::SurfaceId p_surface, RNParagraphLayout &r_layout) const;
 
 public:
 	static constexpr const char *CONTEXT_KEY = "GodotTextShaper";
+	// Set before any other thread uses the shaper.
+	void set_telemetry(std::shared_ptr<RNRuntimeTelemetry> p_telemetry) { telemetry = std::move(p_telemetry); }
 
 	RNTextShaper(std::shared_ptr<const RNThemeMetricsStore> p_theme, std::shared_ptr<RNMainThreadQueue> p_main_thread);
 
@@ -40,5 +44,8 @@ public:
 	// The surface of a paragraph's text. Placeholders and empty strings have
 	// none, so measurements take the surface from their layout context.
 	static facebook::react::SurfaceId surface_of(const facebook::react::AttributedString &p_string);
+	size_t font_count() const;
+	// Drops the cached fonts, for memory pressure. Text keeps the fonts it uses.
+	void trim() const;
 	Ref<Font> resolve_font(const facebook::react::TextAttributes &p_attributes, facebook::react::SurfaceId p_surface, int &r_size, Color &r_color) const;
 };

@@ -25,6 +25,11 @@ void GodotTimerRegistry::deleteTimer(uint32_t timerId) {
 	timers_.erase(timerId);
 }
 
+size_t GodotTimerRegistry::timerCount() {
+	std::lock_guard lock(mutex_);
+	return timers_.size();
+}
+
 void GodotTimerRegistry::setTimerManager(std::weak_ptr<TimerManager> timerManager) {
 	timerManager_ = std::move(timerManager);
 }

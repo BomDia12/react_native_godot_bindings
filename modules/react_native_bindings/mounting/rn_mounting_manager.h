@@ -10,6 +10,7 @@
 #include <vector>
 
 class RNMainThreadQueue;
+struct RNRuntimeTelemetry;
 
 struct RNMountedSurface {
 	RNComponentViewRegistry *views = nullptr;
@@ -29,6 +30,7 @@ class RNMountingManager : public facebook::react::IMountingManager {
 	bool flush_scheduled = false;
 	facebook::react::SchedulerTaskExecutor scheduler_executor;
 	std::function<void(std::function<void()>)> js_thread_runner;
+	std::shared_ptr<RNRuntimeTelemetry> telemetry;
 
 	std::map<facebook::react::SurfaceId, RNMountedSurface> surfaces;
 
@@ -53,6 +55,7 @@ public:
 	const std::shared_ptr<const RNComponentViewFactories> &get_factories() const { return factories; }
 	// Mount reports lock the shadow tree, so they run on the JS thread.
 	void set_js_thread_runner(std::function<void(std::function<void()>)> p_runner) { js_thread_runner = std::move(p_runner); }
+	void set_telemetry(std::shared_ptr<RNRuntimeTelemetry> p_telemetry) { telemetry = std::move(p_telemetry); }
 
 	void executeMount(facebook::react::SurfaceId p_surface, facebook::react::MountingTransaction &&p_transaction) override;
 	void dispatchCommand(const facebook::react::ShadowView &p_view, const std::string &p_command, const folly::dynamic &p_args) override;

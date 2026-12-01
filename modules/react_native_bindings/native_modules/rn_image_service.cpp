@@ -411,6 +411,10 @@ void RNImageService::cancel(uint64_t p_subscription) {
 		}
 	}
 }
+void RNImageService::trim() {
+	cache.clear();
+	cached_bytes = 0;
+}
 void RNImageService::clear_cache() {
 	cache.clear();
 	live.clear();

@@ -151,6 +151,11 @@ facebook::jsi::Value to_js(facebook::jsi::Runtime &p_runtime, const Variant &p_v
 
 } // namespace
 
+size_t RNSceneBindings::emitter_count() {
+	std::lock_guard lock(emit_mutex);
+	return emitters.size();
+}
+
 void RNSceneBindings::add_emitter(std::function<bool(const Variant &)> p_emit) {
 	std::lock_guard lock(emit_mutex);
 	emitters.push_back(std::move(p_emit));

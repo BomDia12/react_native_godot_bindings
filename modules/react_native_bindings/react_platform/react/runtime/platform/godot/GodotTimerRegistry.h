@@ -54,6 +54,7 @@ public:
 	void setTimerManager(std::weak_ptr<TimerManager> timerManager) override;
 	void quit() override;
 	void setPaused(bool paused);
+	size_t timerCount();
 };
 
 } // namespace facebook::react

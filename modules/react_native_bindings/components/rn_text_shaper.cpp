@@ -1,6 +1,7 @@
 #include "rn_text_shaper.h"
 
 #include "../host/rn_main_thread_queue.h"
+#include "../host/rn_runtime_telemetry.h"
 #include "rn_font.h"
 
 #include <react/renderer/graphics/Color.h>
@@ -189,6 +190,16 @@ Ref<Font> RNTextShaper::_font(const TextAttributes &p_attributes, const RNThemeM
 	return font;
 }
 
+size_t RNTextShaper::font_count() const {
+	std::lock_guard lock(mutex);
+	return fonts.size();
+}
+
+void RNTextShaper::trim() const {
+	std::lock_guard lock(mutex);
+	fonts.clear();
+}
+
 SurfaceId RNTextShaper::surface_of(const AttributedString &p_string) {
 	const auto &fragments = p_string.getFragments();
 	return fragments.empty() ? -1 : fragments.front().parentShadowView.surfaceId;
@@ -204,6 +215,9 @@ Ref<Font> RNTextShaper::resolve_font(const TextAttributes &p_attributes, Surface
 }
 
 void RNTextShaper::_shape(const AttributedString &p_string, const ParagraphAttributes &p_paragraph, float p_width, float p_scale, SurfaceId p_surface, RNParagraphLayout &r_layout) const {
+	if (telemetry) {
+		telemetry->text_shapes.fetch_add(1, std::memory_order_relaxed);
+	}
 	const std::shared_ptr<const RNThemeMetrics> metrics = theme->get(p_surface);
 	Vector<RNParagraphLayout::Fragment> fragments;
 	std::optional<TextAlignment> alignment;

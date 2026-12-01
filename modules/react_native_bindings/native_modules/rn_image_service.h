@@ -100,7 +100,10 @@ public:
 	void cancel(uint64_t p_subscription);
 	std::shared_ptr<const RNImageResource> cached(const RNImageSource &p_source);
 	uint64_t used_bytes() const { return budget->used; }
+	size_t pending_count() const { return pending.size(); }
 	void clear_cache();
+	// Drops cached images that nothing displays, for memory pressure.
+	void trim();
 };
 // Normalizes an upstream image source, its URI and headers, for the service.
 bool rn_normalize_image_source(const facebook::react::ImageSource &p_source, RNImageSource &r_source, RNError &r_error);

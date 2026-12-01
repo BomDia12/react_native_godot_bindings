@@ -58,6 +58,8 @@ public:
 	void close_scope(const RNBindingScope &p_scope);
 	void process_frame();
 	void shutdown();
+	size_t binding_count() const { return bindings.size(); }
+	size_t emitter_count();
 };
 
 namespace facebook::react {

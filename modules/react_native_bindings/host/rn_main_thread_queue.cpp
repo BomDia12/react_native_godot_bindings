@@ -1,6 +1,9 @@
 #include "rn_main_thread_queue.h"
 
+#include "rn_runtime_telemetry.h"
+
 #include "core/error/error_macros.h"
+#include "core/profiling/profiling.h"
 #include "core/variant/variant.h"
 
 #include <algorithm>
@@ -13,6 +16,10 @@ namespace {
 // one, which is the only time it waits, and never for longer than the budget.
 constexpr std::chrono::microseconds NEXT_SYNC_CALL_WAIT(200);
 constexpr std::chrono::milliseconds SYNC_CALLS_BUDGET(4);
+
+uint64_t microseconds_since(std::chrono::steady_clock::time_point p_start) {
+	return uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - p_start).count());
+}
 
 // Tasks read JavaScript values with accessors that throw, and nothing above the
 // queue catches them.
@@ -47,6 +54,7 @@ bool RNMainThreadQueue::run_sync(std::function<void()> p_work) {
 	}
 	auto completion = std::make_shared<std::promise<bool>>();
 	std::future<bool> completed = completion->get_future();
+	const auto queued = std::chrono::steady_clock::now();
 	{
 		std::lock_guard lock(mutex);
 		if (closed) {
@@ -55,11 +63,17 @@ bool RNMainThreadQueue::run_sync(std::function<void()> p_work) {
 		tasks.push_back({ std::move(p_work), completion });
 		task_added.notify_one();
 	}
-	return completed.get();
+	const bool ran = completed.get();
+	if (telemetry) {
+		telemetry->sync_call_wait.record(microseconds_since(queued));
+	}
+	return ran;
 }
 
 void RNMainThreadQueue::drain() {
-	const auto deadline = std::chrono::steady_clock::now() + SYNC_CALLS_BUDGET;
+	GodotProfileZone("RNMainThreadQueue::drain");
+	const auto started = std::chrono::steady_clock::now();
+	const auto deadline = started + SYNC_CALLS_BUDGET;
 	while (true) {
 		std::deque<Task> pending;
 		{
@@ -75,13 +89,16 @@ void RNMainThreadQueue::drain() {
 			}
 		}
 		if (!answered_sync_call) {
-			return;
+			break;
 		}
 		const auto wait_until = std::min(std::chrono::steady_clock::now() + NEXT_SYNC_CALL_WAIT, deadline);
 		std::unique_lock lock(mutex);
 		if (!task_added.wait_until(lock, wait_until, [this] { return closed || !tasks.empty(); }) || closed) {
-			return;
+			break;
 		}
+	}
+	if (telemetry) {
+		telemetry->main_thread_drain.record(microseconds_since(started));
 	}
 }
 
@@ -95,6 +112,11 @@ void RNMainThreadQueue::close() {
 	}
 	tasks.clear();
 	task_added.notify_all();
+}
+
+size_t RNMainThreadQueue::size() const {
+	std::lock_guard lock(mutex);
+	return tasks.size();
 }
 
 bool RNMainThreadQueue::is_closed() const {

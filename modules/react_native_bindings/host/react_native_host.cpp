@@ -13,6 +13,7 @@
 #include "core/io/resource_loader.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
+#include "main/performance.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
 #include "scene/main/window.h"
@@ -30,6 +31,8 @@ void RNHostLifecycle::_notification(int p_what) {
 	}
 	if (p_what == NOTIFICATION_APPLICATION_PAUSED || p_what == NOTIFICATION_APPLICATION_RESUMED) {
 		host->set_application_paused(p_what == NOTIFICATION_APPLICATION_PAUSED);
+	} else if (p_what == NOTIFICATION_OS_MEMORY_WARNING) {
+		host->notify_memory_pressure();
 	} else if (p_what == NOTIFICATION_WM_GO_BACK_REQUEST && host->handles_back_press()) {
 		host->back_pressed(true);
 	}
@@ -68,6 +71,11 @@ void ReactNativeHost::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_service_stats"), &ReactNativeHost::get_service_stats);
 	ClassDB::bind_method(D_METHOD("reload"), &ReactNativeHost::reload);
 	ClassDB::bind_method(D_METHOD("open_debugger"), &ReactNativeHost::open_debugger);
+	ClassDB::bind_method(D_METHOD("collect_garbage"), &ReactNativeHost::collect_garbage);
+	ClassDB::bind_method(D_METHOD("write_heap_snapshot", "path"), &ReactNativeHost::write_heap_snapshot);
+	ClassDB::bind_method(D_METHOD("start_js_profiler", "frequency_hz"), &ReactNativeHost::start_js_profiler, DEFVAL(1000.0));
+	ClassDB::bind_method(D_METHOD("stop_js_profiler", "path"), &ReactNativeHost::stop_js_profiler);
+	ClassDB::bind_method(D_METHOD("notify_memory_pressure"), &ReactNativeHost::notify_memory_pressure);
 	ClassDB::bind_method(D_METHOD("post_message", "name", "payload"), &ReactNativeHost::post_message, DEFVAL(Variant()));
 	ClassDB::bind_method(D_METHOD("register_module", "name", "target", "binding"), &ReactNativeHost::register_module);
 	ClassDB::bind_method(D_METHOD("unregister_module", "name"), &ReactNativeHost::unregister_module);
@@ -116,6 +124,7 @@ bool ReactNativeHost::_start() {
 		tree->connect("process_frame", callable_mp(this, &ReactNativeHost::_process_frame));
 		frame_connected = true;
 	}
+	_register_monitors();
 	if (!ObjectDB::get_instance(lifecycle_node)) {
 		RNHostLifecycle *lifecycle = memnew(RNHostLifecycle);
 		lifecycle_node = lifecycle->get_instance_id();
@@ -564,8 +573,98 @@ void ReactNativeHost::_finish_evaluation(uint64_t p_id, const Variant &p_result)
 	evaluation->emit_signal("completed", p_result);
 }
 
+namespace {
+
+struct MonitorInfo {
+	const char *id;
+	RNMonitor monitor;
+	Performance::MonitorType type;
+};
+
+// Ids of two parts group under "react_native" in the editor's Monitors tab.
+const MonitorInfo MONITORS[] = {
+	{ "react_native/commit_ms", RNMonitor::COMMIT_MS, Performance::MONITOR_TYPE_TIME },
+	{ "react_native/layout_ms", RNMonitor::LAYOUT_MS, Performance::MONITOR_TYPE_TIME },
+	{ "react_native/mount_ms", RNMonitor::MOUNT_MS, Performance::MONITOR_TYPE_TIME },
+	{ "react_native/main_thread_ms", RNMonitor::MAIN_THREAD_MS, Performance::MONITOR_TYPE_TIME },
+	{ "react_native/transactions", RNMonitor::TRANSACTIONS, Performance::MONITOR_TYPE_QUANTITY },
+	{ "react_native/sync_call_wait_ms", RNMonitor::SYNC_CALL_WAIT_MS, Performance::MONITOR_TYPE_TIME },
+	{ "react_native/js_heap_allocated", RNMonitor::JS_HEAP_ALLOCATED, Performance::MONITOR_TYPE_MEMORY },
+	{ "react_native/js_heap_size", RNMonitor::JS_HEAP_SIZE, Performance::MONITOR_TYPE_MEMORY },
+	{ "react_native/gc_collections", RNMonitor::GC_COLLECTIONS, Performance::MONITOR_TYPE_QUANTITY },
+	{ "react_native/images_decoding", RNMonitor::IMAGES_DECODING, Performance::MONITOR_TYPE_QUANTITY },
+	{ "react_native/fonts", RNMonitor::FONTS, Performance::MONITOR_TYPE_QUANTITY },
+};
+
+} // namespace
+
+// Monitors outlive reloads and read whichever runtime is current.
+void ReactNativeHost::_register_monitors() {
+	Performance *performance = Performance::get_singleton();
+	if (!performance) {
+		return;
+	}
+	for (const MonitorInfo &info : MONITORS) {
+		if (!performance->has_custom_monitor(info.id)) {
+			performance->add_custom_monitor(info.id, callable_mp(this, &ReactNativeHost::_monitor), { int(info.monitor) }, info.type);
+		}
+	}
+}
+
+double ReactNativeHost::_monitor(int p_monitor) const {
+	return instance ? instance->monitor(RNMonitor(p_monitor)) : 0;
+}
+
+// A signal that completes once with the value p_start's callback receives.
+Signal ReactNativeHost::_completion(std::function<void(std::function<void(const Variant &)>)> p_start) {
+	Ref<RNEvaluation> evaluation;
+	evaluation.instantiate();
+	const uint64_t id = next_evaluation++;
+	evaluations[id] = evaluation;
+	const Signal completed(evaluation.ptr(), "completed");
+	if (!instance) {
+		callable_mp(this, &ReactNativeHost::_finish_evaluation).call_deferred(id, "React Native is not running.");
+		return completed;
+	}
+	p_start([this, id](const Variant &p_result) { _finish_evaluation(id, p_result); });
+	return completed;
+}
+
+void ReactNativeHost::collect_garbage() {
+	if (instance) {
+		instance->collect_garbage();
+	}
+}
+
+Signal ReactNativeHost::write_heap_snapshot(const String &p_path) {
+	return _completion([this, p_path](std::function<void(const Variant &)> p_done) { instance->write_heap_snapshot(p_path, [p_done](const String &p_error) { p_done(p_error); }); });
+}
+
+void ReactNativeHost::start_js_profiler(double p_frequency_hz) {
+	if (instance) {
+		instance->start_js_profiler(p_frequency_hz);
+	}
+}
+
+Signal ReactNativeHost::stop_js_profiler(const String &p_path) {
+	return _completion([this, p_path](std::function<void(const Variant &)> p_done) { instance->stop_js_profiler(p_path, [p_done](const String &p_error) { p_done(p_error); }); });
+}
+
+void ReactNativeHost::notify_memory_pressure() {
+	if (instance) {
+		instance->notify_memory_pressure();
+	}
+}
+
 void ReactNativeHost::shutdown() {
 	_retire();
+	if (Performance *performance = Performance::get_singleton()) {
+		for (const MonitorInfo &info : MONITORS) {
+			if (performance->has_custom_monitor(info.id)) {
+				performance->remove_custom_monitor(info.id);
+			}
+		}
+	}
 	_sync_back_press();
 	for (const String &path : scene_loads) {
 		ResourceLoader::load_threaded_get(path);

@@ -4,8 +4,11 @@
 #include <deque>
 #include <functional>
 #include <future>
+#include <memory>
 #include <mutex>
 #include <thread>
+
+struct RNRuntimeTelemetry;
 
 class RNMainThreadQueue {
 	struct Task {
@@ -18,6 +21,7 @@ class RNMainThreadQueue {
 	std::deque<Task> tasks;
 	std::thread::id main_thread;
 	bool closed = false;
+	std::shared_ptr<RNRuntimeTelemetry> telemetry;
 
 public:
 	RNMainThreadQueue();
@@ -28,4 +32,7 @@ public:
 	void drain();
 	void close();
 	bool is_closed() const;
+	size_t size() const;
+	// Set before any other thread uses the queue.
+	void set_telemetry(std::shared_ptr<RNRuntimeTelemetry> p_telemetry) { telemetry = std::move(p_telemetry); }
 };

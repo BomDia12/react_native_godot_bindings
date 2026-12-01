@@ -1,6 +1,9 @@
 #include "rn_mounting_manager.h"
 
 #include "../host/rn_main_thread_queue.h"
+#include "../host/rn_runtime_telemetry.h"
+
+#include "core/profiling/profiling.h"
 
 #include <react/renderer/runtimescheduler/RuntimeScheduler.h>
 #include <react/renderer/scheduler/Scheduler.h>
@@ -70,6 +73,7 @@ void RNMountingManager::executeMount(SurfaceId p_surface, MountingTransaction &&
 }
 
 void RNMountingManager::_flush() {
+	GodotProfileZone("RNMountingManager::_flush");
 	std::map<SurfaceId, std::vector<MountingTransaction>> transactions;
 	SchedulerTaskExecutor executor;
 	{
@@ -84,7 +88,12 @@ void RNMountingManager::_flush() {
 			continue;
 		}
 		for (const MountingTransaction &transaction : queue) {
+			transaction.getTelemetry().willMount();
 			mounted->second.views->apply(transaction.getMutations());
+			transaction.getTelemetry().didMount();
+			if (telemetry) {
+				telemetry->record(transaction.getTelemetry());
+			}
 		}
 		if (mounted->second.after_mount) {
 			mounted->second.after_mount();

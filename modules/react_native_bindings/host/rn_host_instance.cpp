@@ -35,15 +35,19 @@
 #include "rn_inspector_socket.h"
 #include "rn_log_box_surface.h"
 #include "rn_main_thread_queue.h"
+#include "rn_runtime_telemetry.h"
 
 #include "core/config/project_settings.h"
 #include "core/debugger/engine_debugger.h"
 #include "core/io/file_access.h"
 #include "core/os/os.h"
+#include "core/profiling/profiling.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
 
+#include <hermes/hermes.h>
 #include <jsi/hermes-interfaces.h>
+#include <jsi/instrumentation.h>
 #include <logger/react_native_log.h>
 #include <react/http/platform/godot/GodotNetworkClients.h>
 #include <react/renderer/animated/NativeAnimatedNodesManagerProvider.h>
@@ -66,6 +70,7 @@
 #include <react/utils/RunLoopObserverManager.h>
 
 #include <cmath>
+#include <fstream>
 #include <limits>
 
 using namespace facebook;
@@ -253,10 +258,15 @@ String processed_error(const JsErrorHandler::ProcessedError &p_error) {
 
 } // namespace
 
+std::atomic<int64_t> RNHostInstance::live_instances = 0;
+
 RNHostInstance::RNHostInstance(const Setup &p_setup) :
 		on_error(p_setup.on_error) {
+	++live_instances;
 	SceneTree *tree = SceneTree::get_singleton();
+	telemetry = std::make_shared<RNRuntimeTelemetry>();
 	main_thread = std::make_shared<RNMainThreadQueue>();
+	main_thread->set_telemetry(telemetry);
 	application = std::make_shared<RNGodotApplication>();
 	// JavaScript reads dimensions, appearance and locale while the bundle loads.
 	application->poll();
@@ -276,10 +286,12 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	images->set_transport(rn_http_image_transport(http));
 	websockets = std::make_shared<RNWebSocketHub>(blobs, p_setup.settings);
 	shaper = std::make_shared<RNTextShaper>(p_setup.theme, main_thread);
+	shaper->set_telemetry(telemetry);
 	scenes = std::make_shared<RNSceneBindings>(p_setup.find_root, p_setup.find_module);
 	host_events = std::make_shared<RNGodotHostEvents>();
 	auto image_loader = std::make_shared<RNImageLoader>(images, main_thread);
 	mounting = std::make_shared<RNMountingManager>(main_thread, component_view_factories(shaper, images, main_thread), component_registry_factory(), image_loader);
+	mounting->set_telemetry(telemetry);
 	run_loop_observers = std::make_shared<RunLoopObserverManager>();
 	log_box = std::make_shared<RNLogBoxSurface>(main_thread);
 	startup_segments = p_setup.settings.segments;
@@ -307,7 +319,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	context->insert(RNTextShaper::CONTEXT_KEY, std::shared_ptr<const RNTextShaper>(shaper));
 	context->insert(GodotSwitchComponentDescriptor::THEME_KEY, std::shared_ptr<const RNThemeMetricsStore>(p_setup.theme));
 	game_services = std::make_shared<RNGameServicesHandle>();
-	context->insert(RICH_TEXT_MEASURER_KEY, std::make_shared<RNRichTextMeasurer>(main_thread, game_services));
+	context->insert(RICH_TEXT_MEASURER_KEY, std::make_shared<RNRichTextMeasurer>(main_thread, game_services, telemetry));
 
 	RNTurboModuleContext modules;
 	modules.host = { main_thread, [find_root = p_setup.find_root](int p_root_tag) -> Object * { return find_root(p_root_tag); }, p_setup.reload, [this] { open_debugger(); }, [weak = std::weak_ptr<RNMountingManager>(mounting)](int p_tag) {
@@ -394,7 +406,9 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	websockets->set_event_emitter(emit);
 }
 
-RNHostInstance::~RNHostInstance() = default;
+RNHostInstance::~RNHostInstance() {
+	--live_instances;
+}
 
 // A Metro bundle loads under its URL, which ResourceLoader resolves to the
 // downloaded copy. Surfaces started meanwhile wait for _bundle_loaded.
@@ -661,7 +675,151 @@ Dictionary RNHostInstance::stats() const {
 	stats["blob_count"] = int64_t(blobs->count());
 	stats["blob_bytes"] = int64_t(blobs->used_bytes());
 	stats["animation_frames"] = int64_t(frames->get_posted_frames());
+	stats["runtimes"] = live_instances.load();
+	stats["scene_bindings"] = int64_t(scenes->binding_count());
+	stats["scene_emitters"] = int64_t(scenes->emitter_count());
+	stats["main_queue_tasks"] = int64_t(main_thread->size());
+	stats["images_pending"] = int64_t(images->pending_count());
+	stats["fonts"] = int64_t(shaper->font_count());
+	stats["telemetry"] = telemetry->take_stats();
+	{
+		std::lock_guard lock(reading_mutex);
+		stats["js_heap"] = js_heap.duplicate();
+		stats["timers"] = timer_count;
+	}
+	_request_reading();
 	return stats;
+}
+
+// One reading at a time runs on the JS thread, which owns the heap and the
+// timer registry.
+void RNHostInstance::_request_reading() const {
+	{
+		std::lock_guard lock(reading_mutex);
+		if (reading_pending || retired) {
+			return;
+		}
+		reading_pending = true;
+	}
+	runtime.react_host->runOnRuntimeScheduler([this](jsi::Runtime &p_runtime) {
+		Dictionary heap;
+		for (const auto &[key, value] : p_runtime.instrumentation().getHeapInfo(false)) {
+			heap[String::utf8(key.c_str())] = value;
+		}
+		const int64_t timers = runtime.timers ? int64_t(runtime.timers->timerCount()) : 0;
+		std::lock_guard lock(reading_mutex);
+		js_heap = heap;
+		timer_count = timers;
+		reading_pending = false;
+	});
+}
+
+double RNHostInstance::monitor(RNMonitor p_monitor) const {
+	const auto heap_value = [this](const char *p_key) {
+		_request_reading();
+		std::lock_guard lock(reading_mutex);
+		return double(js_heap.get(p_key, 0));
+	};
+	switch (p_monitor) {
+		case RNMonitor::COMMIT_MS:
+			return frame_reading.commit_ms;
+		case RNMonitor::LAYOUT_MS:
+			return frame_reading.layout_ms;
+		case RNMonitor::MOUNT_MS:
+			return frame_reading.mount_ms;
+		case RNMonitor::MAIN_THREAD_MS:
+			return frame_reading.main_thread_ms;
+		case RNMonitor::TRANSACTIONS:
+			return double(frame_reading.transactions);
+		case RNMonitor::SYNC_CALL_WAIT_MS:
+			return frame_reading.sync_call_wait_ms;
+		case RNMonitor::JS_HEAP_ALLOCATED:
+			return heap_value("hermes_allocatedBytes");
+		case RNMonitor::JS_HEAP_SIZE:
+			return heap_value("hermes_heapSize");
+		case RNMonitor::GC_COLLECTIONS:
+			return heap_value("hermes_numCollections");
+		case RNMonitor::IMAGES_DECODING:
+			return 0;
+		case RNMonitor::FONTS:
+			return double(shaper->font_count());
+	}
+	return 0;
+}
+
+void RNHostInstance::collect_garbage() {
+	runtime.react_host->runOnRuntimeScheduler([](jsi::Runtime &p_runtime) { p_runtime.instrumentation().collectGarbage("ReactNativeHost"); });
+}
+
+void RNHostInstance::write_heap_snapshot(const String &p_path, std::function<void(const String &)> p_done) {
+	const std::string path = ProjectSettings::get_singleton()->globalize_path(p_path).utf8().get_data();
+	runtime.react_host->runOnRuntimeScheduler([this, path, done = std::move(p_done)](jsi::Runtime &p_runtime) {
+		String error;
+		try {
+			p_runtime.instrumentation().createSnapshotToFile(path);
+		} catch (const std::exception &p_error) {
+			error = String::utf8(p_error.what());
+		}
+		main_thread->post([done, error] { done(error); });
+	});
+}
+
+void RNHostInstance::start_js_profiler(double p_frequency_hz) {
+	jsi::castInterface<facebook::hermes::IHermesRootAPI>(facebook::hermes::makeHermesRootAPI())->enableSamplingProfiler(p_frequency_hz);
+}
+
+// The samples are this runtime's, which a reload's next runtime doesn't mix in.
+void RNHostInstance::stop_js_profiler(const String &p_path, std::function<void(const String &)> p_done) {
+	const std::string path = ProjectSettings::get_singleton()->globalize_path(p_path).utf8().get_data();
+	runtime.react_host->runOnRuntimeScheduler([this, path, done = std::move(p_done)](jsi::Runtime &) {
+		String error;
+		std::ofstream file(path);
+		if (!file) {
+			error = vformat("The JavaScript profile could not be written to '%s'.", String::utf8(path.c_str()));
+		} else if (facebook::hermes::IHermes *vm = runtime.hermes.load()) {
+			vm->sampledTraceToStreamInDevToolsFormat(file);
+		}
+		jsi::castInterface<facebook::hermes::IHermesRootAPI>(facebook::hermes::makeHermesRootAPI())->disableSamplingProfiler();
+		main_thread->post([done, error] { done(error); });
+	});
+}
+
+// What upstream does for a critical trim and iOS for a memory warning: tell
+// JavaScript, drop caches nothing displays, and collect garbage.
+void RNHostInstance::notify_memory_pressure() {
+	runtime.react_host->emitDeviceEvent(folly::dynamic::array("memoryWarning"));
+	images->trim();
+	shaper->trim();
+	runtime.react_host->runOnRuntimeScheduler([](jsi::Runtime &p_runtime) { p_runtime.instrumentation().collectGarbage("memoryWarning"); });
+}
+
+RNHostInstance::Totals RNHostInstance::_totals() const {
+	Totals totals;
+	totals.commit_count = telemetry->commit.count.load(std::memory_order_relaxed);
+	totals.commit_usec = telemetry->commit.total_usec.load(std::memory_order_relaxed);
+	totals.layout_usec = telemetry->layout.total_usec.load(std::memory_order_relaxed);
+	totals.mount_usec = telemetry->mount.total_usec.load(std::memory_order_relaxed);
+	totals.sync_call_count = telemetry->sync_call_wait.count.load(std::memory_order_relaxed);
+	totals.sync_call_usec = telemetry->sync_call_wait.total_usec.load(std::memory_order_relaxed);
+	return totals;
+}
+
+void RNHostInstance::_update_frame_reading(uint64_t p_main_thread_usec) {
+	const Totals totals = _totals();
+	const uint64_t transactions = totals.commit_count - frame_totals.commit_count;
+	frame_reading.transactions = int64_t(transactions);
+	frame_reading.commit_ms = transactions ? (totals.commit_usec - frame_totals.commit_usec) / 1000.0 / transactions : 0;
+	frame_reading.layout_ms = transactions ? (totals.layout_usec - frame_totals.layout_usec) / 1000.0 / transactions : 0;
+	frame_reading.mount_ms = (totals.mount_usec - frame_totals.mount_usec) / 1000.0;
+	frame_reading.main_thread_ms = p_main_thread_usec / 1000.0;
+	frame_totals = totals;
+	const uint64_t now = OS::get_singleton()->get_ticks_usec();
+	if (now - second_started_usec >= 1000000) {
+		const uint64_t calls = totals.sync_call_count - second_totals.sync_call_count;
+		frame_reading.sync_call_wait_ms = calls ? (totals.sync_call_usec - second_totals.sync_call_usec) / 1000.0 / calls : 0;
+		second_totals = totals;
+		second_started_usec = now;
+	}
 }
 
 void RNHostInstance::open_debugger() {
@@ -680,6 +838,8 @@ void RNHostInstance::_run_animation_frame() {
 }
 
 void RNHostInstance::process_frame() {
+	GodotProfileZone("RNHostInstance::process_frame");
+	const uint64_t started = OS::get_singleton()->get_ticks_usec();
 	if (!suspended) {
 		mounting->tick_layout_animations();
 	}
@@ -694,6 +854,7 @@ void RNHostInstance::process_frame() {
 	blobs->drain_releases();
 	scenes->process_frame();
 	run_loop_observers->onRender();
+	_update_frame_reading(OS::get_singleton()->get_ticks_usec() - started);
 }
 
 void RNHostInstance::retire(std::vector<SurfaceId> p_surfaces) {
