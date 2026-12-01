@@ -22,4 +22,18 @@ else
 	exit 1
 fi
 
-exec "$GODOT_BINARY" --headless --test --test-case='[ReactNativeBindings]*'
+LOG=$(mktemp)
+trap 'rm -f "$LOG"' EXIT
+set +e
+"$GODOT_BINARY" --headless --test --test-case='[ReactNativeBindings]*' "$@" 2>&1 | tee "$LOG"
+TEST_EXIT=${PIPESTATUS[0]}
+set -e
+
+# Godot reports what tests leave behind only after they pass, at exit.
+LEAKS=$(grep -E 'ObjectDB instances? (were|was) leaked at exit|RID allocations of type .* were leaked at exit|resources still in use at exit' "$LOG" || true)
+if [[ -n $LEAKS ]]; then
+	echo "The module unit tests leaked at exit:" >&2
+	echo "$LEAKS" >&2
+	exit 1
+fi
+exit "$TEST_EXIT"

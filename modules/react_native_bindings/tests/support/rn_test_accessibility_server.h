@@ -78,8 +78,13 @@ public:
 	// The base constructor replaces the singleton, so the previous server is captured first.
 	explicit RNTestAccessibilityServer(AccessibilityServer *p_previous = get_singleton()) :
 			previous(p_previous) {}
-	~RNTestAccessibilityServer() override {
-		singleton = previous;
+
+	// The base destructor clears the singleton, so the previous server comes back
+	// only once this one is gone, for the test runner to free.
+	static void uninstall(RNTestAccessibilityServer *p_server) {
+		AccessibilityServer *restored = p_server->previous;
+		memdelete(p_server);
+		singleton = restored;
 	}
 
 	const Element *element(const RID &p_id) const { return elements.getptr(p_id); }

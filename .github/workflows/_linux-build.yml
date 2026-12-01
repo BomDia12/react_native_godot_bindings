@@ -96,9 +96,7 @@ jobs:
           key: ${{ steps.build.outcome == 'success' && steps.scons-cache.outputs.cache-primary-key || format('{0}-failed-{1}-{2}', steps.scons-cache.outputs.cache-primary-key, github.run_id, github.run_attempt) }}
 
       - name: Run module unit tests
-        run: |
-          GODOT_BINARY=$(find godot/bin -maxdepth 1 -type f -name 'godot.linuxbsd.editor.*.react_native' -perm -u+x -print -quit)
-          "$GODOT_BINARY" --headless --test --test-case='*[ReactNativeBindings]*'
+        run: scripts/run_cpp_tests.sh
 
       - name: Run headless smoke tests
         run: scripts/run_baseline.sh
