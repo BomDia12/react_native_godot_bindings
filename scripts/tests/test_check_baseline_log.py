@@ -27,8 +27,14 @@ class CheckBaselineLogTests(unittest.TestCase):
         vendored = "/src/modules/react_native_bindings/thirdparty/react-native/HermesInstance.cpp:58:40: runtime error: implicit conversion"
         failures = validate_log(f"RN_SMOKE_OK: case\n{module}\n", self.allowlist, 0, "case")
         self.assertTrue(any("undefined behavior in module code" in failure for failure in failures))
-        frame = "    #0 0x55840c20145f in facebook::react::HermesInstance::create() HermesInstance.cpp:58:40"
-        self.assertEqual(validate_log(f"RN_SMOKE_OK: case\n{engine}\n{vendored}\n{frame}\n", self.allowlist, 0, "case"), [])
+        report = "\n".join([
+            vendored,
+            "0x7ba2faffc8b0: note: object has invalid vptr",
+            "    #0 0x55840c20145f in facebook::react::HermesInstance::create() HermesInstance.cpp:58:40",
+            "",
+            "SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior /src/modules/react_native_bindings/thirdparty/react-native/HermesInstance.cpp:58:40",
+        ])
+        self.assertEqual(validate_log(f"RN_SMOKE_OK: case\n{engine}\n{report}\n", self.allowlist, 0, "case"), [])
 
     def test_rejects_data_races_that_involve_module_code_only(self):
         def race(frame: str) -> str:

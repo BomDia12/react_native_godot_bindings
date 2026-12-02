@@ -207,10 +207,14 @@ void RNWebSocketClient::close(const std::string &reason) {
 			state_);
 }
 
+// Godot's WebSocketPeer writes queued messages only when polled, so polling
+// right away delivers a message sent just before its runtime retires, such as
+// the reply to a DevTools reload.
 void RNWebSocketClient::send(const std::string &message) {
 	state_->post([message](State &state) {
 		if (state.peer.is_valid() && state.peer->get_ready_state() == WebSocketPeer::STATE_OPEN) {
 			state.peer->send_text(godot_string(message));
+			state.peer->poll();
 		}
 	},
 			state_);

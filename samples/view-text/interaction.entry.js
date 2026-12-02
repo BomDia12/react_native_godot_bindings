@@ -12,8 +12,6 @@ const priorityConstants = {
   continuous: global.nativeFabricUIManager.unstable_ContinuousEventPriority,
   idle: global.nativeFabricUIManager.unstable_IdleEventPriority,
 };
-const outsidePriority =
-  global.nativeFabricUIManager.unstable_getCurrentEventPriority();
 
 const record = name => {
   log.push(name);
@@ -39,7 +37,11 @@ function App() {
     log,
     layouts,
     priorityConstants,
-    outsidePriority,
+    // Read when the smoke asks, outside any dispatch. Upstream sets the
+    // current priority only once events have been dispatched.
+    get outsidePriority() {
+      return global.nativeFabricUIManager.unstable_getCurrentEventPriority();
+    },
   };
 
   return (

@@ -24,7 +24,7 @@ DIAGNOSTIC_TOKENS = (
 # in Godot or in vendored upstream code don't, as in Godot's own CI.
 MODULE_CODE = re.compile(r"modules/react_native_bindings/(?!thirdparty/|engines/)\S+:\d+")
 UNDEFINED_BEHAVIOR = re.compile(r"\S+:\d+:\d+: runtime error:")
-STACK_FRAME = re.compile(r"\s*#\d+ ")
+UNDEFINED_BEHAVIOR_END = "SUMMARY: UndefinedBehaviorSanitizer:"
 THREAD_REPORT_START = "WARNING: ThreadSanitizer:"
 THREAD_REPORT_END = "SUMMARY: ThreadSanitizer:"
 
@@ -40,7 +40,7 @@ def sanitizer_reports(lines: list[str]) -> list[tuple[int, int, str | None]]:
         line = lines[index]
         if UNDEFINED_BEHAVIOR.search(line):
             end = index
-            while end + 1 < len(lines) and (STACK_FRAME.match(lines[end + 1]) or "SUMMARY: UndefinedBehaviorSanitizer" in lines[end + 1]):
+            while end + 1 < len(lines) and UNDEFINED_BEHAVIOR_END not in lines[end] and not UNDEFINED_BEHAVIOR.search(lines[end + 1]):
                 end += 1
             reports.append((index + 1, end + 1, "undefined behavior in module code" if MODULE_CODE.search(line) else None))
         elif THREAD_REPORT_START in line:
