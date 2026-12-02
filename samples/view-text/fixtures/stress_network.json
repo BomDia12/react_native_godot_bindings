@@ -1,0 +1,8 @@
+{
+  "routes": {
+    "/ping": {
+      "json": {"ok": true}
+    }
+  },
+  "websocket_messages": [{"ok": true}]
+}

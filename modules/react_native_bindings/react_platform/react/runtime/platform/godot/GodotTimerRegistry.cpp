@@ -89,9 +89,11 @@ void GodotTimerRegistry::fire(uint32_t timerId, uint64_t tick) {
 		call = !timer->second.queued;
 		if (!recurring) {
 			timers_.erase(timer);
-		} else {
+		} else if (call) {
 			timer->second.queued = true;
 			schedule(timerId, timer->second, timer->second.delayMs);
+		} else {
+			timer->second.overdue = true;
 		}
 	}
 	if (!call) {
@@ -116,6 +118,10 @@ void GodotTimerRegistry::unqueue(uint32_t timerId) {
 	std::lock_guard lock(mutex_);
 	if (auto timer = timers_.find(timerId); timer != timers_.end()) {
 		timer->second.queued = false;
+		if (timer->second.overdue) {
+			timer->second.overdue = false;
+			schedule(timerId, timer->second, 0);
+		}
 	}
 }
 

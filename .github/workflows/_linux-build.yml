@@ -101,6 +101,10 @@ jobs:
       - name: Run headless smoke tests
         run: scripts/run_baseline.sh
 
+      # Quitting right after a reload leaked a font in about one run in ten.
+      - name: Repeat the reload-quit smoke
+        run: python3 -u scripts/run_smoke_tests.py game-reload-quit --repeat 30
+
       - name: Check generated component contracts
         run: git diff --exit-code -- samples/*/godot samples/*/components
 

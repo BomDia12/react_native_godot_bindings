@@ -18,6 +18,7 @@
 #include <react/runtime/ReactHost.h>
 #include <react/runtime/platform/godot/GodotTimerRegistry.h>
 #include <react/utils/RunLoopObserverManager.h>
+#include <time.h>
 
 #include <atomic>
 #include <chrono>
@@ -211,6 +212,48 @@ void busy_loop(jsi::Runtime &p_runtime, int p_milliseconds) {
 		p_runtime.evaluateJavaScript(std::make_shared<jsi::StringBuffer>("const end = Date.now() + " + std::to_string(p_milliseconds) + "; while (Date.now() < end) {}"), "busy.js");
 	} catch (const jsi::JSIException &) {
 	}
+}
+
+double process_cpu_ms() {
+	timespec now;
+	clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &now);
+	return now.tv_sec * 1000.0 + now.tv_nsec / 1e6;
+}
+
+TEST_CASE("[ReactNativeBindings][ReactHost] an interval waiting for a blocked JS thread doesn't keep the timer thread busy") {
+	RNHostRuntime runtime;
+	start_runtime(runtime, "user://rn_timer_wait_test.js", "globalThis.__ticks = 0; setInterval(() => { globalThis.__ticks++; }, 0);");
+	double ticks = 0;
+	for (int attempt = 0; attempt < 100 && ticks < 1; ++attempt) {
+		auto value = read_answer(*runtime.react_host, "__ticks");
+		REQUIRE(value.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+		ticks = value.get();
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	}
+	REQUIRE(ticks >= 1);
+
+	auto blocked = std::make_shared<std::promise<void>>();
+	auto release = std::make_shared<std::promise<void>>();
+	runtime.react_host->runOnRuntimeScheduler([blocked, release](jsi::Runtime &) {
+		blocked->set_value();
+		release->get_future().wait();
+	});
+	blocked->get_future().wait();
+	std::this_thread::sleep_for(std::chrono::milliseconds(50));
+	const double started = process_cpu_ms();
+	std::this_thread::sleep_for(std::chrono::milliseconds(500));
+	const double busy = process_cpu_ms() - started;
+	release->set_value();
+	CHECK(busy < 250);
+
+	const double before = read_answer(*runtime.react_host, "__ticks").get();
+	double after = before;
+	for (int attempt = 0; attempt < 100 && after <= before; ++attempt) {
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		after = read_answer(*runtime.react_host, "__ticks").get();
+	}
+	CHECK(after > before);
+	runtime.timers->quit();
 }
 
 TEST_CASE("[ReactNativeBindings][ReactHost] interval ticks do not pile up while JavaScript is busy") {
