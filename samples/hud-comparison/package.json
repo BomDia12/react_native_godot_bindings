@@ -1,0 +1,19 @@
+{
+  "name": "react-native-godot-hud-comparison",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build:godot": "react-native build-godot"
+  },
+  "dependencies": {
+    "react": "19.2.3",
+    "react-native": "0.87.1",
+    "react-native-godot": "file:../../packages/react-native-godot"
+  },
+  "devDependencies": {
+    "@react-native-community/cli": "20.2.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
