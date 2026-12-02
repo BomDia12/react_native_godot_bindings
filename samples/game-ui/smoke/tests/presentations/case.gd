@@ -55,7 +55,7 @@ func run() -> void:
 	var custom := ReactNativeRootView.new()
 	custom.application_key = "CustomInventory"
 	custom.size = Vector2(800, 600)
-	assert(custom.attach_scene_binding(inventory, inventory.binding()).is_empty())
+	assert(custom.attach_scene_binding(inventory, Bindings.inventory()).is_empty())
 	ui.add_child(custom)
 	if not await wait_until(func(): return custom.get_root_tag() != 0 and await js("__gameAction !== undefined") and target("inventory-editor", custom) != null, "the custom presenter root"):
 		return

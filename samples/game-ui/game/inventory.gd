@@ -1,6 +1,5 @@
 extends Node
 
-const Schema = preload("res://game/schemas.gd")
 signal changed(state: Dictionary)
 
 var items: Array = []
@@ -57,15 +56,3 @@ func import_items(definitions: Array) -> Dictionary:
 		if definition is Dictionary and definition.get("id") is String and definition.get("quantity") is int:
 			set_quantity(definition.id, definition.quantity)
 	return snapshot()
-
-func binding() -> RNSceneBinding:
-	var item := Schema.record({"id": Schema.value("string"), "title": Schema.value("string"),
-		"quantity": Schema.value("integer"), "equipped": Schema.value("boolean")})
-	var state := Schema.record({"items": Schema.array(item), "revision": Schema.value("integer"), "title": Schema.value("string")})
-	return Schema.binding("Inventory", state, {
-		"use": Schema.command("use_item", [Schema.argument("id", Schema.value("string"))], state),
-		"equip": Schema.command("equip", [Schema.argument("id", Schema.value("string"))], state),
-		"rename": Schema.command("rename", [Schema.argument("title", Schema.value("string"))], state),
-		"setQuantity": Schema.command("set_quantity", [Schema.argument("id", Schema.value("string")), Schema.argument("quantity", Schema.value("integer"))], state),
-		"networkUpdate": Schema.command("network_update", [Schema.argument("update", Schema.record({"item": Schema.value("string"), "quantity": Schema.value("integer")}))], state, "queued"),
-		"importItems": Schema.command("import_items", [Schema.argument("definitions", Schema.array(Schema.record({"id": Schema.value("string"), "title": Schema.value("string"), "quantity": Schema.value("integer")})))], state, "queued")})
