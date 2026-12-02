@@ -26,6 +26,7 @@ void RNViewComponentView::_load_drag_preview(const String &p_path) {
 	RNResourceRequests::cancel(drag_preview_request);
 	drag_preview_request = 0;
 	drag_preview.unref();
+	_apply_drag();
 	if (p_path.is_empty()) {
 		return;
 	}
@@ -83,6 +84,9 @@ void RNViewComponentView::_load_skin(const String &p_path) {
 	RNResourceRequests::cancel(skin_request);
 	skin_request = 0;
 	skin.unref();
+	if (painted_layout) {
+		_apply_style();
+	}
 	if (p_path.is_empty()) {
 		return;
 	}
@@ -104,6 +108,9 @@ void RNViewComponentView::_load_material(const String &p_path) {
 	RNResourceRequests::cancel(material_request);
 	material_request = 0;
 	material.unref();
+	if (painted_layout) {
+		_apply_style();
+	}
 	if (p_path.is_empty()) {
 		return;
 	}

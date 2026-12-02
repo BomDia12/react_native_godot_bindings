@@ -49,6 +49,7 @@ public:
 
 	void register_root(facebook::react::Tag p_tag, RNComponentView *p_root);
 	void unregister_root(facebook::react::Tag p_tag);
+	bool is_root(facebook::react::Tag p_tag) const { return roots.contains(p_tag); }
 	RNComponentView *find(facebook::react::Tag p_tag) const;
 	RNComponentView *find_for_control(Control *p_control) const;
 	RNComponentView *find_by_native_id(const std::string &p_native_id) const;

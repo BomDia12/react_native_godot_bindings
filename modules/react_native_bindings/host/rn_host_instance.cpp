@@ -273,6 +273,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	++live_instances;
 	SceneTree *tree = SceneTree::get_singleton();
 	telemetry = std::make_shared<RNRuntimeTelemetry>();
+	pointer_events_at_start = RNInputRouter::get_pointer_events_sent();
 	main_thread = std::make_shared<RNMainThreadQueue>();
 	main_thread->set_telemetry(telemetry);
 	application = std::make_shared<RNGodotApplication>();
@@ -696,7 +697,7 @@ Dictionary RNHostInstance::stats() const {
 	stats["main_queue_tasks"] = int64_t(main_thread->size());
 	stats["images_pending"] = int64_t(images->pending_count());
 	stats["fonts"] = int64_t(shaper->font_count());
-	telemetry->pointer_events = RNInputRouter::get_pointer_events_sent();
+	telemetry->pointer_events = RNInputRouter::get_pointer_events_sent() - pointer_events_at_start;
 	stats["telemetry"] = telemetry->take_stats();
 	{
 		std::lock_guard lock(reading_mutex);
@@ -789,10 +790,13 @@ void RNHostInstance::stop_js_profiler(const String &p_path, std::function<void(c
 	const std::string path = ProjectSettings::get_singleton()->globalize_path(p_path).utf8().get_data();
 	runtime.react_host->runOnRuntimeScheduler([this, path, done = std::move(p_done)](jsi::Runtime &) {
 		String error;
-		std::ofstream file(path);
-		if (!file) {
+		facebook::hermes::IHermes *vm = runtime.hermes.load();
+		std::ofstream file;
+		if (!vm) {
+			error = "The JavaScript runtime has not started, so it has no profile.";
+		} else if (file.open(path); !file) {
 			error = vformat("The JavaScript profile could not be written to '%s'.", String::utf8(path.c_str()));
-		} else if (facebook::hermes::IHermes *vm = runtime.hermes.load()) {
+		} else {
 			vm->sampledTraceToStreamInDevToolsFormat(file);
 		}
 		jsi::castInterface<facebook::hermes::IHermesRootAPI>(facebook::hermes::makeHermesRootAPI())->disableSamplingProfiler();

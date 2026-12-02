@@ -15,7 +15,8 @@ const BYTECODE_MAGIC = Buffer.from([0xc6, 0x1f, 0xbc, 0x03, 0xc1, 0x03, 0x19, 0x
 // The hermes-compiler that react-native depends on, which matches the Hermes the
 // module links, or HERMESC when it is set.
 function findHermesc(projectRoot) {
-  const manifest = require.resolve('hermes-compiler/package.json', {paths: [projectRoot, __dirname]});
+  const reactNative = path.dirname(require.resolve('react-native/package.json', {paths: [projectRoot, __dirname]}));
+  const manifest = require.resolve('hermes-compiler/package.json', {paths: [reactNative]});
   const {version} = JSON.parse(fs.readFileSync(manifest, 'utf8'));
   if (process.env.HERMESC) {
     return {executable: process.env.HERMESC, version: `${version}:${process.env.HERMESC}`};

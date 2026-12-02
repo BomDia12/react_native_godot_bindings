@@ -6,6 +6,8 @@
 
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
+#include "scene/resources/image_texture.h"
+#include "scene/resources/style_box_flat.h"
 
 #include <react/renderer/components/scrollview/ScrollViewProps.h>
 #include <react/renderer/graphics/Color.h>
@@ -493,6 +495,33 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] opacity-only updates
 	view.update_props(previous, relabeled);
 	CHECK(control->get_accessibility_name() == "Mana");
 	CHECK(control->get_modulate().a == doctest::Approx(0.5));
+}
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] removing a StyleBox or drag preview prop takes the resource off the view") {
+	Ref<StyleBoxFlat> skin;
+	skin.instantiate();
+	skin->set_path("res://rn_test_removed_skin.tres", true);
+	Ref<ImageTexture> preview = ImageTexture::create_from_image(Image::create_empty(4, 4, false, Image::FORMAT_RGBA8));
+	preview->set_path("res://rn_test_removed_preview.tres", true);
+	RNViewComponentView view(2);
+	SceneTree::get_singleton()->get_root()->add_child(view.get_control());
+	RNViewControl *control = Object::cast_to<RNViewControl>(view.get_control());
+	REQUIRE(control);
+	auto styled = std::make_shared<ViewProps>();
+	styled->godotStyleBox = "res://rn_test_removed_skin.tres";
+	styled->godotDragPreview = folly::dynamic::object("uri", "res://rn_test_removed_preview.tres");
+	view.update_props(nullptr, styled);
+	LayoutMetrics layout;
+	layout.frame.size = { 40, 20 };
+	view.update_layout(layout);
+	CHECK(control->get_skin() == skin);
+	CHECK(control->get_drag_preview() == preview);
+	auto plain = std::make_shared<ViewProps>(*styled);
+	plain->godotStyleBox = "";
+	plain->godotDragPreview = nullptr;
+	view.update_props(styled, plain);
+	CHECK(control->get_skin().is_null());
+	CHECK(control->get_drag_preview().is_null());
 }
 
 } // namespace TestRNComponentViews

@@ -93,6 +93,8 @@ private:
 	std::shared_ptr<RNGodotApplication> application;
 	std::shared_ptr<RNBlobService> blobs;
 	std::shared_ptr<RNHTTPService> http;
+	// Roots count the pointer events they send across runtimes.
+	uint64_t pointer_events_at_start = 0;
 	std::shared_ptr<RNImageService> images;
 	std::shared_ptr<facebook::react::RNWebSocketHub> websockets;
 	std::shared_ptr<RNSceneBindings> scenes;

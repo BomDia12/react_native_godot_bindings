@@ -73,6 +73,10 @@ class ReactNativeHost : public Object {
 	ObjectID lifecycle_node;
 	bool frame_connected = false;
 	bool processing_frame = false;
+	// Whether the scene tree has processed this frame's nodes. Game code that
+	// forces a draw from its own processing must not have React's views
+	// mounted under it, so the drain before a draw waits for this.
+	bool scene_processed = false;
 	std::deque<std::function<void()>> deferred;
 	HashMap<uint64_t, Ref<RNEvaluation>> evaluations;
 	HashSet<uint64_t> segment_loads;
@@ -100,6 +104,7 @@ class ReactNativeHost : public Object {
 	void _stop_surface(ReactNativeRootView *p_root, bool p_stop_react = true);
 	void _process_frame();
 	void _drain_before_draw();
+	void _hold_draw_drain() { scene_processed = false; }
 	void _theme_changed();
 	void _bundle_changed(const String &p_path, const PackedByteArray &p_content, bool p_exists);
 	void _record_error(uint64_t p_generation, const String &p_error);
@@ -118,6 +123,7 @@ protected:
 	static void _bind_methods();
 
 public:
+	void finish_scene_process() { scene_processed = true; }
 	ReactNativeHost();
 	~ReactNativeHost() override;
 	static ReactNativeHost *get_singleton() { return singleton; }

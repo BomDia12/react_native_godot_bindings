@@ -35,27 +35,35 @@ timed out and was redone, as the protocol allows.
 | peak RSS | 301 MB | 381 MB | worse |
 | startup | 1160 ms | 1305 ms | non-inferior |
 
-React Native's HUD keeps up with the GDScript HUD on the main thread, where it does less work,
-and in every frame-time measure but the slowest 1% of frames. It costs a second thread of CPU
-time, about 80 MB of memory, and two frames of input latency, since a press travels to the
-JavaScript thread and its update returns in a later frame. Commits, layouts and mounts take
-about 0.05 ms at their 95th percentile, and React Native builds into a game that doesn't use
-it cost 3 MB of memory and no measurable frame time. The React Native HUD issues 110 draw calls
-to the GDScript HUD's 182.
+React Native's HUD does less work on the main thread than the GDScript HUD and has shorter
+median frames. Its p95 frame time is about 21% longer (log ratio 0.19, interval 0.17 to 0.21),
+which the pre-registered margin, a floor of 0.25 ms or about 29% here, accepts: the primary
+verdict is non-inferiority within that margin, not parity. Its slowest 1% of frames are worse.
+It costs a second thread of CPU time, about 80 MB of memory and, in the campaign's build, two
+frames of input latency: a press reached JavaScript, and its synchronous calls into Godot,
+including the scene hooks' reads, were answered once per frame. Commits, layouts and mounts
+take about 0.05 ms at their 95th percentile, and React Native builds into a game that doesn't
+use it cost 3 MB of memory and no measurable frame time. The React Native HUD issues 110 draw
+calls to the GDScript HUD's 182.
 
 ## Budgets
 
-| Quantity | Budget |
-|---|---|
-| p95 frame time of C over A, as a log ratio (unlimited lane) | 1.437 |
-| share of long frames of C over A (presented lane) | 0.00069 |
-| median input latency of C | 34.18 ms |
-| peak RSS of C | 124.0 MB over A |
-| startup of C | 255 ms over A |
-| p95 commit, layout and mount durations | 0.0567, 0.0493 and 0.0663 ms |
-| draw calls of C over B | −72 |
+| Quantity | Budget | Current |
+|---|---|---|
+| p95 frame time of C over A, as a log ratio (unlimited lane) | 1.437 | 1.075 |
+| share of long frames of C over A (presented lane) | 0.00069 | −0.00042 |
+| median input latency of C | 34.18 ms | 17.43 ms |
+| peak RSS of C | 124.0 MB over A | 83.0 MB over A |
+| startup of C | 255 ms over A | −10 ms |
+| p95 commit, layout and mount durations | 0.0567, 0.0493 and 0.0663 ms | 0.0487, 0.0425 and 0.0490 ms |
+| draw calls of C over B | −72 | −72 |
 
-[`budgets.json`](budgets.json) holds the exact values that `run.py check-budgets` reads.
+[`budgets.json`](budgets.json) holds the exact values that `run.py check-budgets` reads. The
+budgets come from the campaign, which ran before the work they judge: answering synchronous
+calls before each frame draws, snapshots in change events, fonts and image decodes off the main
+thread, bytecode and the rest. They are ceilings that build set. The current column is the
+median of the check on the latest build, which answers a press within a frame and starts as
+fast as the game without a HUD.
 
 Budgets are regression baselines on the reference machine, not targets. A check runs four
 slots of both lanes and compares the median of each budgeted quantity over them with its
@@ -111,7 +119,8 @@ and `Performance.get_custom_monitor` reads:
 | `react_native/fonts` | cached font variations |
 
 `ReactNativeHost.get_service_stats()` reports the same counts and totals, with each kind's
-longest duration since the previous call. `start_js_profiler()` and `stop_js_profiler(path)`
+longest duration since the previous call, the pointer events this runtime's roots sent, and
+`theme_captures`, how many times roots have measured their theme for layout. `start_js_profiler()` and `stop_js_profiler(path)`
 record a `.cpuprofile` of the JavaScript thread, and `write_heap_snapshot(path)` a Chrome heap
 snapshot; both work in exported games. Godot builds with `profiler=tracy` or
 `profiler=perfetto` show React Native's main-thread work as zones next to the engine's.

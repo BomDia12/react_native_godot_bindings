@@ -146,7 +146,7 @@ def main(argv: list[str]) -> int:
         arm, template_name = EXPORTS[name]
         template = TEMPLATES / template_name
         if not template.is_file():
-            raise SystemExit(f"Missing template {template}; build it as the HUD comparison plan describes.")
+            raise SystemExit(f"Missing template {template}; build it as documentation/performance/README.md describes.")
         staged = OUTPUT / "stage" / name
         stage(arm, staged)
         binary = OUTPUT / "exports" / name / "game.x86_64"

@@ -136,6 +136,9 @@ RNInputRouter::Target RNInputRouter::target_for(const RNComponentViewRegistry *p
 		target.listens_hover = target.listens_hover || view->listens_to(Offset::PointerOver) || view->listens_to(Offset::PointerOverCapture) || view->listens_to(Offset::PointerOut) ||
 				view->listens_to(Offset::PointerOutCapture) || view->listens_to(Offset::PointerEnter) || view->listens_to(Offset::PointerEnterCapture) ||
 				view->listens_to(Offset::PointerLeave) || view->listens_to(Offset::PointerLeaveCapture);
+		if (p_views->is_root(view->get_tag())) {
+			break;
+		}
 	}
 	return target;
 }

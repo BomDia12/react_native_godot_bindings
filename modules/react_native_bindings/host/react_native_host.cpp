@@ -35,6 +35,8 @@ void RNHostLifecycle::_notification(int p_what) {
 		host->set_application_paused(p_what == NOTIFICATION_APPLICATION_PAUSED);
 	} else if (p_what == NOTIFICATION_OS_MEMORY_WARNING) {
 		host->notify_memory_pressure();
+	} else if (p_what == NOTIFICATION_PROCESS) {
+		host->finish_scene_process();
 	} else if (p_what == NOTIFICATION_WM_GO_BACK_REQUEST && host->handles_back_press()) {
 		host->back_pressed(true);
 	}
@@ -128,6 +130,7 @@ bool ReactNativeHost::_start() {
 	}
 	if (!frame_connected) {
 		tree->connect("process_frame", callable_mp(this, &ReactNativeHost::_process_frame));
+		tree->connect("physics_frame", callable_mp(this, &ReactNativeHost::_hold_draw_drain));
 		// Emitted on the main thread before rendering, unlike frame_post_draw,
 		// which a threaded renderer emits from its own thread.
 		RenderingServer::get_singleton()->connect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_drain_before_draw));
@@ -136,6 +139,10 @@ bool ReactNativeHost::_start() {
 	_register_monitors();
 	if (!ObjectDB::get_instance(lifecycle_node)) {
 		RNHostLifecycle *lifecycle = memnew(RNHostLifecycle);
+		// Processed after every other node, also while the game is paused.
+		lifecycle->set_process_mode(Node::PROCESS_MODE_ALWAYS);
+		lifecycle->set_process_priority(INT32_MAX);
+		lifecycle->set_process(true);
 		lifecycle_node = lifecycle->get_instance_id();
 		tree->get_root()->call_deferred("add_child", lifecycle, false, Node::INTERNAL_MODE_BACK);
 	}
@@ -527,12 +534,13 @@ void ReactNativeHost::set_application_paused(bool p_paused) {
 }
 
 void ReactNativeHost::_drain_before_draw() {
-	if (instance) {
+	if (instance && scene_processed) {
 		instance->drain_before_draw();
 	}
 }
 
 void ReactNativeHost::_process_frame() {
+	scene_processed = false;
 	std::deque<std::function<void()>> pending;
 	pending.swap(deferred);
 	for (const std::function<void()> &task : pending) {
@@ -713,6 +721,7 @@ void ReactNativeHost::shutdown() {
 	if (frame_connected) {
 		if (SceneTree *tree = SceneTree::get_singleton()) {
 			tree->disconnect("process_frame", callable_mp(this, &ReactNativeHost::_process_frame));
+			tree->disconnect("physics_frame", callable_mp(this, &ReactNativeHost::_hold_draw_drain));
 		}
 		RenderingServer::get_singleton()->disconnect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_drain_before_draw));
 		frame_connected = false;
