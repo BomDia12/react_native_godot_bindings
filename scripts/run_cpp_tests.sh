@@ -36,4 +36,7 @@ if [[ -n $LEAKS ]]; then
 	echo "$LEAKS" >&2
 	exit 1
 fi
+# Sanitizer reports in Godot and vendored code don't fail the run, as in
+# Godot's CI; reports that involve the module's own code do.
+python3 "$SCRIPT_DIR/check_sanitizer_log.py" "$LOG"
 exit "$TEST_EXIT"

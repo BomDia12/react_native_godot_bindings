@@ -41,6 +41,25 @@ class RunCppTestsTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(message, result.stderr)
 
+    def test_fails_on_undefined_behavior_in_module_code_only(self):
+        module = "/src/modules/react_native_bindings/host/rn_host_instance.cpp:901:8: runtime error: member call on address 0x1"
+        result = self.run_with_output("[doctest] Status: SUCCESS!\n" + module)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(module, result.stderr)
+        for elsewhere in (
+            "modules/gdscript/gdscript.cpp:1985:18: runtime error: implicit conversion",
+            "/src/modules/react_native_bindings/thirdparty/folly/folly/Conv.h:10:2: runtime error: implicit conversion",
+        ):
+            with self.subTest(report=elsewhere):
+                self.assertEqual(self.run_with_output("[doctest] Status: SUCCESS!\n" + elsewhere).returncode, 0)
+
+    def test_fails_on_data_races_through_module_code_only(self):
+        race = "WARNING: ThreadSanitizer: data race (pid=1)\n    #0 {frame}\nSUMMARY: ThreadSanitizer: data race"
+        module = race.format(frame="RNMainThreadQueue::drain() /src/modules/react_native_bindings/host/rn_main_thread_queue.cpp:40:3")
+        engine = race.format(frame="google::RawLog__SetLastTime() /src/modules/react_native_bindings/thirdparty/glog/src/raw_logging.cc:78:3")
+        self.assertEqual(self.run_with_output("[doctest] Status: SUCCESS!\n" + module).returncode, 1)
+        self.assertEqual(self.run_with_output("[doctest] Status: SUCCESS!\n" + engine).returncode, 0)
+
     def test_keeps_the_test_exit_code(self):
         result = self.run_with_output("[doctest] Status: FAILURE!", exit_code=3)
         self.assertEqual(result.returncode, 3)

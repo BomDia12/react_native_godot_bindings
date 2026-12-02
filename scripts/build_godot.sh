@@ -16,6 +16,24 @@ RELEASE=false
 MODULE_ENABLED=true
 BINARY_SUFFIX=.dev
 BUILD_ARGS=(platform=linuxbsd target=editor dev_build=yes tests=yes)
+SANITIZER=
+# A development editor under AddressSanitizer with UndefinedBehaviorSanitizer,
+# or under ThreadSanitizer, built with clang as Godot recommends.
+if [[ ${1:-} == --sanitizer ]]; then
+	SANITIZER=${2:?Usage: scripts/build_godot.sh --sanitizer <asan|tsan> [scons args]}
+	shift 2
+	# The pinned clang where it is installed, as in CI, or the host's.
+	CLANG_SUFFIX=$(command -v "clang-$CLANG_VERSION" >/dev/null && echo "-$CLANG_VERSION" || true)
+	BUILD_ARGS+=(use_llvm=yes linker=lld "CC=clang$CLANG_SUFFIX" "CXX=clang++$CLANG_SUFFIX")
+	case "$SANITIZER" in
+		asan) BUILD_ARGS+=(use_asan=yes use_ubsan=yes) ;;
+		tsan) BUILD_ARGS+=(use_tsan=yes) ;;
+		*)
+			echo "Unknown sanitizer: $SANITIZER. Use asan or tsan." >&2
+			exit 1
+			;;
+	esac
+fi
 if [[ ${1:-} == --release ]]; then
 	RELEASE=true
 	BINARY_SUFFIX=
@@ -42,6 +60,9 @@ if [[ $PLATFORM == android ]]; then
 fi
 if [[ $TARGET != template_release ]]; then
 	HERMES_VARIANT+=-debugger
+fi
+if [[ -n $SANITIZER ]]; then
+	HERMES_VARIANT+=-$SANITIZER
 fi
 HERMES_BUILD_DIR="$MODULE_DIR/engines/build/$HERMES_VARIANT"
 
@@ -70,7 +91,11 @@ for archive in "$HERMES_BUILD_DIR/lib/libhermesvm_a.a" "$HERMES_BUILD_DIR/jsi/li
 done
 
 command -v scons >/dev/null
-command -v "${CXX:-g++}" >/dev/null
+if [[ -n $SANITIZER ]]; then
+	command -v "clang++$CLANG_SUFFIX" >/dev/null
+else
+	command -v "${CXX:-g++}" >/dev/null
+fi
 
 # RN_AUTOLINKING names the autolinking.json of a project whose linked native
 # modules the editor includes.

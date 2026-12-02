@@ -21,6 +21,11 @@ jobs:
     name: Build Linux prerelease
     uses: ./.github/workflows/_linux-release-build.yml
 
+  # Sanitizer reports show on main without holding the prerelease back.
+  sanitizers:
+    name: Linux sanitizers
+    uses: ./.github/workflows/_linux-sanitizer-build.yml
+
   publish:
     name: Replace Linux rolling prerelease
     needs: [test, release]

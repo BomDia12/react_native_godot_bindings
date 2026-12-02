@@ -51,7 +51,31 @@ build_icu() {
 	)
 }
 
+# A -asan or -tsan suffix builds Hermes under that sanitizer, with clang,
+# because GCC's and clang's sanitizer runtimes don't mix.
+SANITIZER=
+BASE_VARIANT=$VARIANT
 case "$VARIANT" in
+	*-asan) SANITIZER=asan BASE_VARIANT=${VARIANT%-asan} ;;
+	*-tsan) SANITIZER=tsan BASE_VARIANT=${VARIANT%-tsan} ;;
+esac
+SANITIZER_ARGS=()
+if [[ $SANITIZER == asan ]]; then
+	SANITIZER_ARGS=(-DHERMES_ENABLE_ADDRESS_SANITIZER=ON -DHERMES_ENABLE_UNDEFINED_BEHAVIOR_SANITIZER=ON)
+elif [[ $SANITIZER == tsan ]]; then
+	SANITIZER_ARGS=(-DHERMES_ENABLE_THREAD_SANITIZER=ON)
+fi
+if [[ -n $SANITIZER ]]; then
+	if [[ $BASE_VARIANT != linux-x86_64-debugger ]]; then
+		echo "Sanitizer variants build on linux-x86_64-debugger." >&2
+		exit 1
+	fi
+	# The pinned clang where it is installed, as in CI, or the host's.
+	CLANG_SUFFIX=$(command -v "clang-$CLANG_VERSION" >/dev/null && echo "-$CLANG_VERSION" || true)
+	export CC=clang$CLANG_SUFFIX CXX=clang++$CLANG_SUFFIX
+fi
+
+case "$BASE_VARIANT" in
 	linux-x86_64-debugger | linux-x86_64)
 		build_icu
 		PLATFORM_ARGS=(-DHERMES_USE_STATIC_ICU=ON -DICU_ROOT="$ICU_PREFIX")
@@ -71,13 +95,13 @@ case "$VARIANT" in
 		)
 		;;
 	*)
-		echo "Unknown Hermes variant: $VARIANT. Use linux-x86_64-debugger, linux-x86_64 or android-arm64." >&2
+		echo "Unknown Hermes variant: $VARIANT. Use linux-x86_64-debugger, linux-x86_64 or android-arm64, or linux-x86_64-debugger-asan or -tsan." >&2
 		exit 1
 		;;
 esac
 
 DEBUGGER=OFF
-if [[ $VARIANT == *-debugger ]]; then
+if [[ $BASE_VARIANT == *-debugger ]]; then
 	DEBUGGER=ON
 fi
 
@@ -93,7 +117,8 @@ cmake \
 	-DHERMES_ENABLE_DEBUGGER="$DEBUGGER" \
 	-DJSI_DIR="$JSI_DIR" \
 	-DHERMES_ENABLE_TEST_SUITE=OFF \
-	"${PLATFORM_ARGS[@]}"
+	"${PLATFORM_ARGS[@]}" \
+	"${SANITIZER_ARGS[@]}"
 
 cmake --build "$HERMES_BUILD_DIR" --target hermesvm_a jsi
 

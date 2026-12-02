@@ -1,0 +1,122 @@
+name: Linux sanitizer build
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  sanitizer:
+    name: Sanitizer ${{ matrix.sanitizer }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # ThreadSanitizer runs the smokes that cross the JS and main threads
+          # the most: font building, worker decodes, snapshots and teardown.
+          - sanitizer: asan
+            timeout-scale: 3
+            smokes: ""
+          - sanitizer: tsan
+            timeout-scale: 10
+            smokes: js-thread multi-root game-direct-sync godot-assets image-decoding game-hud game-layout-animation stress-lists stress-updates stress-lifecycle
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      # Hermes builds with clang while the build is prepared.
+      - name: Install clang
+        run: |
+          source baseline.env
+          sudo apt-get update
+          sudo apt-get install --yes "clang-$CLANG_VERSION" "lld-$CLANG_VERSION"
+
+      - uses: ./.github/actions/prepare-linux-build
+        with:
+          hermes-variant: linux-x86_64-debugger-${{ matrix.sanitizer }}
+          extra-packages: xvfb xauth libgl1-mesa-dri
+
+      - name: Restore SCons cache
+        id: scons-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .scons-cache
+          key: scons-${{ matrix.sanitizer }}-${{ runner.os }}-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_godot.sh', 'modules/react_native_bindings/**', '!modules/react_native_bindings/engines/**', '!modules/react_native_bindings/thirdparty/**', '.github/workflows/_linux-sanitizer-build.yml') }}
+          restore-keys: |
+            scons-${{ matrix.sanitizer }}-${{ runner.os }}-
+
+      - name: Install JavaScript packages
+        run: |
+          npm --prefix packages/react-native-godot ci
+          npm --prefix samples/view-text ci
+          npm --prefix samples/game-ui ci
+          (cd samples/view-text && npx react-native autolink-godot)
+          (cd samples/game-ui && npx react-native autolink-godot --check)
+
+      - name: Build Godot and module
+        id: build
+        env:
+          RN_AUTOLINKING: samples/view-text/node_modules/.cache/react-native-godot/autolinking/autolinking.json
+        run: |
+          set -o pipefail
+          scripts/build_godot.sh --sanitizer ${{ matrix.sanitizer }} -j"$(nproc)" \
+            cache_path=${{ github.workspace }}/.scons-cache \
+            cache_limit=6 \
+            module_mono_enabled=no \
+            module_openxr_enabled=no \
+            module_webxr_enabled=no \
+            module_jolt_physics_enabled=no \
+            module_raycast_enabled=no \
+            module_lightmapper_rd_enabled=no \
+            module_basis_universal_enabled=no \
+            module_webrtc_enabled=no \
+            module_mobile_vr_enabled=no \
+            2>&1 | tee godot-build.log
+
+      - name: Save SCons cache
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .scons-cache
+          key: ${{ steps.build.outcome == 'success' && steps.scons-cache.outputs.cache-primary-key || format('{0}-failed-{1}-{2}', steps.scons-cache.outputs.cache-primary-key, github.run_id, github.run_attempt) }}
+
+      # Godot's own suppressions cover the engine; the module's cover third-party
+      # code only. UndefinedBehaviorSanitizer and ThreadSanitizer report without
+      # stopping or failing the run, as in Godot's CI, and the test scripts fail
+      # on reports that involve module code.
+      - name: Configure the sanitizers
+        run: |
+          for sanitizer in asan lsan tsan ubsan; do
+            cat "godot/misc/error_suppressions/$sanitizer.txt" "scripts/sanitizers/$sanitizer.supp" > "$RUNNER_TEMP/$sanitizer.supp"
+          done
+          {
+            echo "ASAN_OPTIONS=detect_leaks=1:halt_on_error=1:detect_stack_use_after_return=1:suppressions=$RUNNER_TEMP/asan.supp"
+            echo "UBSAN_OPTIONS=print_stacktrace=1:suppressions=$RUNNER_TEMP/ubsan.supp"
+            echo "TSAN_OPTIONS=exitcode=0:second_deadlock_stack=1:suppressions=$RUNNER_TEMP/tsan.supp"
+            echo "LSAN_OPTIONS=suppressions=$RUNNER_TEMP/lsan.supp"
+            echo "RN_SMOKE_TIMEOUT_SCALE=${{ matrix.timeout-scale }}"
+          } >> "$GITHUB_ENV"
+
+      - name: Run module unit tests
+        run: scripts/run_cpp_tests.sh
+
+      - name: Run headless smoke tests
+        run: python3 -u scripts/run_smoke_tests.py ${{ matrix.smokes }}
+
+      - name: Repeat the reload-quit smoke
+        if: matrix.sanitizer == 'asan'
+        run: python3 -u scripts/run_smoke_tests.py game-reload-quit --repeat 30
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: linux-sanitizer-${{ matrix.sanitizer }}-failure
+          if-no-files-found: ignore
+          path: |
+            godot-build.log
+            artifacts/smoke-logs/**

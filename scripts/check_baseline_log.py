@@ -20,6 +20,45 @@ DIAGNOSTIC_TOKENS = (
 )
 
 
+# Sanitizer reports that involve the module's own code fail a run. Reports only
+# in Godot or in vendored upstream code don't, as in Godot's own CI.
+MODULE_CODE = re.compile(r"modules/react_native_bindings/(?!thirdparty/|engines/)\S+:\d+")
+UNDEFINED_BEHAVIOR = re.compile(r"\S+:\d+:\d+: runtime error:")
+STACK_FRAME = re.compile(r"\s*#\d+ ")
+THREAD_REPORT_START = "WARNING: ThreadSanitizer:"
+THREAD_REPORT_END = "SUMMARY: ThreadSanitizer:"
+
+
+def sanitizer_reports(lines: list[str]) -> list[tuple[int, int, str | None]]:
+    """The first and last line numbers of each UndefinedBehaviorSanitizer and
+    ThreadSanitizer report, with what it found in module code, if anything. An
+    undefined behavior report is the module's when it happened there; a data
+    race is when any of its stacks passes through module code."""
+    reports = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if UNDEFINED_BEHAVIOR.search(line):
+            end = index
+            while end + 1 < len(lines) and (STACK_FRAME.match(lines[end + 1]) or "SUMMARY: UndefinedBehaviorSanitizer" in lines[end + 1]):
+                end += 1
+            reports.append((index + 1, end + 1, "undefined behavior in module code" if MODULE_CODE.search(line) else None))
+        elif THREAD_REPORT_START in line:
+            end = index
+            while end + 1 < len(lines) and THREAD_REPORT_END not in lines[end]:
+                end += 1
+            module = any(MODULE_CODE.search(report_line) for report_line in lines[index : end + 1])
+            reports.append((index + 1, end + 1, "data race involving module code" if module else None))
+        else:
+            end = index
+        index = end + 1
+    return reports
+
+
+def sanitizer_failures(lines: list[str]) -> list[tuple[int, str]]:
+    return [(first, finding) for first, _, finding in sanitizer_reports(lines) if finding]
+
+
 def load_patterns(path: Path) -> list[re.Pattern[str]]:
     patterns = []
     for line_number, raw_line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -80,13 +119,19 @@ def validate_log(log: str, allowlist_path: Path, exit_code: int, test_id: str) -
         details = marker.removeprefix("RN_SMOKE_FAILED:").strip() or "missing failure details"
         failures.append(f"runtime failure: {details}")
 
+    reports = sanitizer_reports(lines)
+    report_lines = {line_number for first, last, _ in reports for line_number in range(first, last + 1)}
     rejected_lines = []
     for line_number, line in enumerate(lines, 1):
-        if not any(token in line for token in DIAGNOSTIC_TOKENS):
+        if line_number in report_lines or not any(token in line for token in DIAGNOSTIC_TOKENS):
             continue
         if any(pattern.fullmatch(line) for pattern in patterns):
             continue
         failures.append(f"line {line_number}: unallowlisted diagnostic")
+        rejected_lines.append(line_number)
+
+    for line_number, finding in sanitizer_failures(lines):
+        failures.append(f"line {line_number}: {finding}")
         rejected_lines.append(line_number)
 
     if rejected_lines:
