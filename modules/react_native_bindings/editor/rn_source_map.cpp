@@ -1,5 +1,6 @@
 #include "rn_source_map.h"
 
+#include "core/io/file_access.h"
 #include "core/io/json.h"
 
 namespace {
@@ -99,6 +100,17 @@ bool RNSourceMap::_parse(const Dictionary &p_map) {
 		lines.back().push_back(segment);
 	}
 	return true;
+}
+
+bool rn_is_hermes_bytecode(const String &p_file) {
+	static const uint8_t MAGIC[] = { 0xc6, 0x1f, 0xbc, 0x03, 0xc1, 0x03, 0x19, 0x1f };
+	Ref<FileAccess> file = FileAccess::open(p_file, FileAccess::READ);
+	if (file.is_null() || file->get_length() < sizeof(MAGIC)) {
+		return false;
+	}
+	uint8_t start[sizeof(MAGIC)];
+	file->get_buffer(start, sizeof(MAGIC));
+	return memcmp(start, MAGIC, sizeof(MAGIC)) == 0;
 }
 
 bool RNSourceMap::lookup(int p_line, int p_column, RNSourcePosition &r_position) const {

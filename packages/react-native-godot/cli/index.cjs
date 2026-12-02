@@ -23,6 +23,7 @@ const commands = [
       {name: '--out <file>', description: 'Bundle file; defaults to react_native/bundle/path'},
       {name: '--dev [boolean]', description: 'Build a development bundle', parse: parseBoolean, default: false},
       {name: '--minify [boolean]', description: 'Minify the bundle', parse: parseBoolean, default: false},
+      {name: '--bytecode [boolean]', description: 'Compile a release bundle to Hermes bytecode; on by default', parse: parseBoolean},
       {name: '--segment <entry>', description: 'Build the entry as a segment of the bundle in --out, beside it as <entry>.segment.js'},
       {name: '--godot <editor>', description: 'Godot editor that regenerates component contracts; defaults to GODOT_EDITOR, then the prebuilt editor'},
     ],
@@ -34,7 +35,7 @@ const commands = [
       if (fs.existsSync(path.join(project.jsRoot, 'contracts'))) {
         generateContracts(project, await resolveEditor({godot: args.godot, project}));
       }
-      const options = {dev: args.dev, minify: args.minify};
+      const options = {dev: args.dev, minify: args.minify, bytecode: args.bytecode};
       const bundle = path.resolve(config.root, args.out ?? project.bundlePath);
       let output;
       if (args.segment) {
@@ -45,6 +46,19 @@ const commands = [
         output = await buildProject(project, options);
       }
       console.info('Built ' + output);
+    },
+  },
+  {
+    name: 'symbolicate-godot [log]',
+    description: "Rewrites the JavaScript stack frames in an exported game's log as source positions",
+    options: [
+      {name: '--dir <folder>', description: 'Build output of the release that logged it; defaults to the folder of react_native/bundle/path'},
+    ],
+    func: async ([log], config, args) => {
+      const {symbolicateLog} = require('./symbolicate.cjs');
+      const directory = args.dir ? path.resolve(args.dir) : path.dirname(requireProject(config).bundlePath);
+      const text = fs.readFileSync(log ?? 0, 'utf8');
+      process.stdout.write(symbolicateLog(text, directory));
     },
   },
   {

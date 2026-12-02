@@ -37,7 +37,7 @@ void ReactNativeFileSingleton::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("has_file"), &ReactNativeFileSingleton::has_file);
 	ClassDB::bind_method(D_METHOD("force_refresh"), &ReactNativeFileSingleton::force_refresh);
 
-	ADD_SIGNAL(MethodInfo("react_native_file_changed", PropertyInfo(Variant::STRING, "path"), PropertyInfo(Variant::STRING, "content"), PropertyInfo(Variant::BOOL, "exists")));
+	ADD_SIGNAL(MethodInfo("react_native_file_changed", PropertyInfo(Variant::STRING, "path"), PropertyInfo(Variant::PACKED_BYTE_ARRAY, "content"), PropertyInfo(Variant::BOOL, "exists")));
 }
 
 void ReactNativeFileSingleton::set_monitored_file(const String &p_path) {
@@ -55,7 +55,7 @@ String ReactNativeFileSingleton::get_monitored_file() const {
 	return configured_path;
 }
 
-String ReactNativeFileSingleton::get_file_content() const {
+PackedByteArray ReactNativeFileSingleton::get_file_content() const {
 	return cached_content;
 }
 
@@ -75,7 +75,7 @@ Error ReactNativeFileSingleton::_reload_content(bool p_force_emit) {
 	}
 
 	Error err = OK;
-	const String new_content = FileAccess::get_file_as_string(configured_path, &err);
+	const PackedByteArray new_content = FileAccess::get_file_as_bytes(configured_path, &err);
 	if (err != OK) {
 		_forget_file(p_force_emit);
 		return err;
@@ -100,7 +100,7 @@ Error ReactNativeFileSingleton::_reload_content(bool p_force_emit) {
 void ReactNativeFileSingleton::_forget_file(bool p_force_emit) {
 	const bool should_emit = p_force_emit || file_exists;
 	file_exists = false;
-	cached_content = String();
+	cached_content = PackedByteArray();
 	last_modified_time = 0;
 	if (should_emit) {
 		_emit_change();

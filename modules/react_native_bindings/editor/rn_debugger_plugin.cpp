@@ -59,7 +59,10 @@ void RNDebuggerTab::add_error(const String &p_message, const Array &p_frames) {
 		_show_frame(item, frame[0], file, frame[2], frame[3]);
 		RNSourcePosition position;
 		const std::shared_ptr<RNSourceMap> map = file.begins_with("http") ? nullptr : _source_map(file);
-		if (map && map->lookup(frame[2], frame[3], position)) {
+		// hermesc maps a bytecode offset as a column of line 1, and frames count
+		// offsets from 0 where the map's lookup counts columns from 1.
+		const int column = rn_is_hermes_bytecode(file) ? int(frame[3]) + 1 : int(frame[3]);
+		if (map && map->lookup(frame[2], column, position)) {
 			const String source = position.source.is_absolute_path() ? position.source : rn_project_root_path().path_join(position.source);
 			_show_frame(item, position.name.is_empty() ? String(frame[0]) : position.name, source.simplify_path(), position.line, position.column);
 		}

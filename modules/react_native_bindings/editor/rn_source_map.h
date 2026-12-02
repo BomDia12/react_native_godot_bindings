@@ -14,6 +14,10 @@ struct RNSourcePosition {
 	String name;
 };
 
+// Whether p_file is Hermes bytecode, whose stack frames give a bytecode offset
+// on line 1 instead of a column.
+bool rn_is_hermes_bytecode(const String &p_file);
+
 // A source map (version 3), with indexed maps' sections, that turns bundle
 // positions back into source positions.
 class RNSourceMap {

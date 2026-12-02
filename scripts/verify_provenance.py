@@ -131,6 +131,9 @@ def main() -> int:
         if platform.get("dependencies", {}).get(name) != expected:
             failures.append(f"react-native-godot {name}: expected {expected}, got {platform.get('dependencies', {}).get(name)}")
     check_lock(platform_path.with_name("package-lock.json"), "metro", baseline["METRO_VERSION"])
+    # Release bundles compile with react-native's hermes-compiler, whose bytecode
+    # the linked Hermes runs only when they are the same release.
+    check_lock(platform_path.with_name("package-lock.json"), "hermes-compiler", baseline["HERMES_VERSION"])
 
     for package_path in sorted((REPO_ROOT / "samples").glob("*/package.json")):
         package = json.loads(package_path.read_text(encoding="utf-8"))

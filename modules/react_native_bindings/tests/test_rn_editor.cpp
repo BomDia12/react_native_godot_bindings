@@ -5,6 +5,10 @@
 #include "../editor/rn_typescript_watcher.h"
 #include "support/rn_upstream_test_macros.h"
 
+#include "core/io/dir_access.h"
+#include "core/io/file_access.h"
+#include "core/os/os.h"
+
 namespace TestRNEditor {
 
 TEST_CASE("[ReactNativeBindings][Editor] source maps resolve bundle positions to sources and names") {
@@ -26,6 +30,35 @@ TEST_CASE("[ReactNativeBindings][Editor] source maps resolve bundle positions to
 	CHECK(position.column == 3);
 	CHECK(position.name == "add");
 	CHECK_FALSE(map.lookup(9, 1, position));
+}
+
+// hermesc -emit-binary -O -output-source-map wrote this map for a script whose
+// functions start on lines 1, 5 and 9 and return or throw on lines 2, 6 and 10.
+// Bytecode frames give their offset as a 0-based column of line 1.
+TEST_CASE("[ReactNativeBindings][Editor] bytecode offsets resolve through hermesc's source map") {
+	RNSourceMap map;
+	REQUIRE(map.parse(R"({"version":3,"sources":["three.js"],"mappings":"AAAA,AAAA,KAAA,KAAA,SAAA,KAAA,MAAA,KAAA,MAAA,KAAA,MAYA,QAAK,KAAG,EAZR,GAAA,GACS,IAAP,EAGF,EACS,OADT,GACc,QAAL,IAAP,EAGF,EACY,MAAiB,OAD7B,GACmC,SAAjB,IAAD,OAAA,IAAA,IAAf;","x_hermes_function_offsets":{"0":[0,67,79,105]}})"));
+	RNSourcePosition position;
+	for (const Vector2i &offset_line : { Vector2i(73, 2), Vector2i(81, 6), Vector2i(113, 10) }) {
+		REQUIRE(map.lookup(1, offset_line.x + 1, position));
+		CHECK(position.source == "three.js");
+		CHECK(position.line == offset_line.y);
+	}
+}
+
+TEST_CASE("[ReactNativeBindings][Editor] bytecode files are told apart from JavaScript by their magic number") {
+	const String bytecode = OS::get_singleton()->get_cache_path().path_join("rn_test_bundle.hbc");
+	const String javascript = OS::get_singleton()->get_cache_path().path_join("rn_test_bundle.js");
+	Ref<FileAccess> file = FileAccess::open(bytecode, FileAccess::WRITE);
+	const uint8_t magic[] = { 0xc6, 0x1f, 0xbc, 0x03, 0xc1, 0x03, 0x19, 0x1f, 0x60, 0x00 };
+	file->store_buffer(magic, sizeof(magic));
+	file.unref();
+	FileAccess::open(javascript, FileAccess::WRITE)->store_string("__d(function(){});");
+	CHECK(rn_is_hermes_bytecode(bytecode));
+	CHECK_FALSE(rn_is_hermes_bytecode(javascript));
+	CHECK_FALSE(rn_is_hermes_bytecode(bytecode + ".missing"));
+	DirAccess::remove_absolute(bytecode);
+	DirAccess::remove_absolute(javascript);
 }
 
 TEST_CASE("[ReactNativeBindings][Editor] indexed source maps look positions up in their sections") {

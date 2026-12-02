@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const {stageAssets} = require('../assets.cjs');
+const {compileBytecode} = require('./hermes.cjs');
 const {isForeignPlatformModule} = require('../resolver.cjs');
 
 const ENTRY_EXTENSIONS = ['.js', '.jsx', '.ts', '.tsx'];
@@ -87,10 +88,20 @@ function segmentConfig(config, projectRoot, base) {
   });
 }
 
+// Release builds compile to Hermes bytecode, as upstream's release builds do,
+// unless asked not to. Development bundles stay JavaScript for Metro and Fast Refresh.
+function compilesToBytecode({dev, bytecode}) {
+  return !dev && (bytecode ?? true);
+}
+
 // Builds the bundle with its source map, the list of files it was built from,
 // and its assets staged beside it. Other files in the output directory, such
 // as other bundles, are kept. With a base bundle, it builds a segment of it.
-async function buildBundle({projectRoot, entry, out, dev = false, minify = false, base}) {
+async function buildBundle({projectRoot, entry, out, dev = false, minify = false, base, bytecode}) {
+  if (dev && bytecode) {
+    console.warn('Development bundles stay JavaScript for Metro and Fast Refresh, so --bytecode is ignored.');
+  }
+  const compile = compilesToBytecode({dev, bytecode});
   const output = path.resolve(projectRoot, out);
   const outputDirectory = path.dirname(output);
   if (isWithin(outputDirectory, projectRoot)) {
@@ -129,6 +140,9 @@ async function buildBundle({projectRoot, entry, out, dev = false, minify = false
     if (foreign.length > 0) {
       throw new Error('Godot bundle selected foreign platform modules:\n' + foreign.join('\n'));
     }
+    if (compile) {
+      compileBytecode({projectRoot, bundle: temporaryBundle, sourceMap});
+    }
     const stagedOutput = path.join(temporaryRoot, 'output');
     fs.mkdirSync(stagedOutput, {recursive: true});
     if (fs.existsSync(outputDirectory)) {
@@ -137,8 +151,10 @@ async function buildBundle({projectRoot, entry, out, dev = false, minify = false
     const bundleName = path.basename(output);
     const projectDependencies = dependencies.map(file => path.relative(projectRoot, file).replaceAll(path.sep, '/'));
     fs.renameSync(temporaryBundle, path.join(stagedOutput, bundleName));
-    // A trailing comment keeps the source map's lines. The runtime checks that
-    // a segment's base is the bundle it runs with.
+    // A trailing comment keeps the source map's lines. Hermes reads bytes past
+    // a bytecode file's recorded length as an epilogue, so bytecode keeps the
+    // mark too. The runtime checks that a segment's base is the bundle it runs
+    // with.
     const mark = base ? `godotBase=${fingerprint(JSON.parse(fs.readFileSync(path.resolve(projectRoot, base) + '.dependencies.json', 'utf8')))}` : `godotBundle=${fingerprint(projectDependencies)}`;
     fs.appendFileSync(path.join(stagedOutput, bundleName), `\n//# ${mark}\n`);
     fs.renameSync(sourceMap, path.join(stagedOutput, bundleName + '.map'));
@@ -160,12 +176,12 @@ function segmentPath(bundlePath, entry) {
 }
 
 // Builds the project's bundle, then the segments it loads at startup.
-async function buildProject(project, {entry = project.entry, out = project.bundlePath, dev = false, minify = false} = {}) {
-  const output = await buildBundle({projectRoot: project.jsRoot, entry, out, dev, minify});
+async function buildProject(project, {entry = project.entry, out = project.bundlePath, dev = false, minify = false, bytecode} = {}) {
+  const output = await buildBundle({projectRoot: project.jsRoot, entry, out, dev, minify, bytecode});
   for (const segment of project.segments) {
-    await buildBundle({projectRoot: project.jsRoot, entry: segment, out: segmentPath(output, segment), dev, minify, base: output});
+    await buildBundle({projectRoot: project.jsRoot, entry: segment, out: segmentPath(output, segment), dev, minify, base: output, bytecode});
   }
   return output;
 }
 
-module.exports = {buildBundle, buildProject, findEntry, segmentConfig, segmentPath};
+module.exports = {buildBundle, buildProject, compilesToBytecode, findEntry, segmentConfig, segmentPath};

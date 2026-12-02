@@ -389,3 +389,63 @@ test('a segment module that takes a base module ID fails the build', () => {
   const ids = segmentConfig(config, packageRoot, base).serializer.createModuleIdFactory();
   assert.throws(() => ids(path.join(packageRoot, pair[1])), /have the same module ID/);
 });
+
+// A three-function script: functions start on lines 1, 5 and 9, and return or
+// throw on lines 2, 6 and 10.
+const THREE_FUNCTIONS = 'function first(a) {\n  return a + 1;\n}\n\nfunction second(b) {\n  return first(b) * 2;\n}\n\nfunction third(c) {\n  throw new Error("third " + second(c));\n}\n\nthird(1);\n';
+
+// A staged bundle as Metro leaves it, with a map from the start of each line to
+// the start of the same line of three.js, so positions resolve to column 1.
+function stagedBundle() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-hermes-'));
+  const bundle = path.join(root, 'dist', 'game.bundle.js');
+  fs.mkdirSync(path.dirname(bundle));
+  fs.writeFileSync(bundle, THREE_FUNCTIONS);
+  const lines = THREE_FUNCTIONS.split('\n').length;
+  fs.writeFileSync(bundle + '.map', JSON.stringify({version: 3, sources: ['three.js'], names: [], mappings: ['AAAA', ...Array(lines - 1).fill('AACA')].join(';')}));
+  return {root, bundle};
+}
+
+test('release bundles compile to bytecode unless asked not to, and development bundles never do', () => {
+  const {compilesToBytecode} = require('../cli/build.cjs');
+  assert.equal(compilesToBytecode({dev: false}), true);
+  assert.equal(compilesToBytecode({dev: false, bytecode: false}), false);
+  assert.equal(compilesToBytecode({dev: true}), false);
+  assert.equal(compilesToBytecode({dev: true, bytecode: true}), false);
+});
+
+test('a release bundle becomes bytecode with a map composed from Metro and hermesc', () => {
+  const {BYTECODE_MAGIC, compileBytecode, isBytecode} = require('../cli/hermes.cjs');
+  const {symbolicateLog} = require('../cli/symbolicate.cjs');
+  const {root, bundle} = stagedBundle();
+  compileBytecode({projectRoot: root, bundle, sourceMap: bundle + '.map'});
+  assert.ok(isBytecode(bundle));
+  assert.deepEqual(fs.readFileSync(bundle).subarray(0, 8), BYTECODE_MAGIC);
+  const log = 'Error: third\n    at third (address at /game/game.bundle.js:1:113)\n    at second (/game/game.bundle.js:1:81)\n    at first (/game/game.bundle.js:1:73)\nnot a frame';
+  assert.equal(
+    symbolicateLog(log, path.dirname(bundle)),
+    'Error: third\n    at third (three.js:10:1)\n    at second (three.js:6:1)\n    at first (three.js:2:1)\nnot a frame',
+  );
+});
+
+test('bytecode for unchanged JavaScript comes from the cache', {skip: process.platform !== 'linux'}, t => {
+  const {compileBytecode, findHermesc} = require('../cli/hermes.cjs');
+  const {root, bundle} = stagedBundle();
+  const calls = path.join(root, 'calls');
+  const stub = path.join(root, 'hermesc');
+  fs.writeFileSync(stub, `#!/bin/sh\necho call >> "${calls}"\nexec "${findHermesc(root).executable}" "$@"\n`, {mode: 0o755});
+  process.env.HERMESC = stub;
+  t.after(() => delete process.env.HERMESC);
+  const map = fs.readFileSync(bundle + '.map');
+  compileBytecode({projectRoot: root, bundle, sourceMap: bundle + '.map'});
+  const bytecode = fs.readFileSync(bundle);
+  fs.writeFileSync(bundle, THREE_FUNCTIONS);
+  fs.writeFileSync(bundle + '.map', map);
+  compileBytecode({projectRoot: root, bundle, sourceMap: bundle + '.map'});
+  assert.equal(fs.readFileSync(calls, 'utf8'), 'call\n');
+  assert.deepEqual(fs.readFileSync(bundle), bytecode);
+  fs.writeFileSync(bundle, THREE_FUNCTIONS + 'second(2);\n');
+  fs.writeFileSync(bundle + '.map', map);
+  compileBytecode({projectRoot: root, bundle, sourceMap: bundle + '.map'});
+  assert.equal(fs.readFileSync(calls, 'utf8'), 'call\ncall\n');
+});
