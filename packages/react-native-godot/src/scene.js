@@ -14,32 +14,36 @@ export const onChanged = (rootTag, callback) =>
     }
   });
 
+// Follows the root's snapshots, which arrive with "snapshot" changes: one when
+// watching starts, and one per Godot frame in which the binding changed.
+export function watchSnapshots(rootTag, callback) {
+  const subscription = onChanged(rootTag, change => {
+    if (change.event === 'snapshot') {
+      callback(change);
+    }
+  });
+  NativeGodotScene.watch(rootTag);
+  return {
+    remove() {
+      subscription.remove();
+      NativeGodotScene.unwatch(rootTag);
+    },
+  };
+}
+
+// The root's latest snapshot, or null until the first one arrives and while
+// the root has no binding.
 export function useGodotScene(rootTag) {
   const [state, setState] = useState(null);
   useEffect(() => {
     let sequence = -1;
-    // A root can stop or its binding can change between the event and the read;
-    // either way there is nothing current to show.
-    const update = () => {
-      try {
-        const binding = getBinding(rootTag);
-        if (!binding.ready) {
-          setState(null);
-          return;
-        }
-        const snapshot = read(rootTag, binding.binding);
-        sequence = snapshot.sequence;
-        setState({rootTag, handle: binding.binding, value: snapshot.payload, sequence});
-      } catch {
-        setState(null);
+    const subscription = watchSnapshots(rootTag, change => {
+      if (change.sequence <= sequence) {
+        return;
       }
-    };
-    const subscription = onChanged(rootTag, change => {
-      if (change.sequence > sequence) {
-        update();
-      }
+      sequence = change.sequence;
+      setState(change.ready && change.snapshot ? {rootTag, handle: change.binding, value: change.snapshot.payload, sequence: change.snapshot.sequence} : null);
     });
-    update();
     return () => subscription.remove();
   }, [rootTag]);
   return state;

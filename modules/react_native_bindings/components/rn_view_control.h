@@ -74,6 +74,7 @@ public:
 	bool can_drop_data(const Point2 &p_point, const Variant &p_data) const override;
 	void drop_data(const Point2 &p_point, const Variant &p_data) override;
 	void set_accessibility(const RNAccessibility &p_accessibility);
+	const RNAccessibility &get_accessibility() const { return accessibility; }
 	bool is_accessibility_grouped() const { return accessibility.grouped; }
 	// An accessible view is one element, as on iOS and Android: its
 	// descendants are hidden from screen readers.

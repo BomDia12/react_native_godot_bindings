@@ -15,6 +15,7 @@
 
 #include <functional>
 #include <memory>
+#include <vector>
 
 ::Color rn_godot_color(const facebook::react::SharedColor &p_color, const ::Color &p_default = ::Color(0, 0, 0, 0));
 // Applies each React Native control's cursor to p_subtree, inheriting from the
@@ -32,6 +33,9 @@ struct RNTouchTarget {
 class RNComponentView {
 	Control *control = nullptr;
 	ObjectID control_id;
+	// The React children's controls in React order. A child leaves as soon as
+	// it is removed, though its control stays in place until finish_removal.
+	std::vector<Control *> react_children;
 
 protected:
 	facebook::react::Tag tag = 0;
@@ -47,7 +51,8 @@ protected:
 	// subclass that gives its control callbacks into itself clears them in its
 	// own destructor while has_control() holds.
 	bool has_control() const { return ObjectDB::get_instance(control_id) != nullptr; }
-	void apply_view_props(const facebook::react::ViewProps &p_props);
+	// Applies p_props, skipping what p_previous, the props applied last, already set.
+	void apply_view_props(const facebook::react::ViewProps *p_previous, const facebook::react::ViewProps &p_props);
 	void apply_transform();
 	virtual Control *get_child_container() { return get_control(); }
 
@@ -87,6 +92,8 @@ public:
 	virtual Node *get_native_node() const { return control; }
 	const std::string &get_native_id() const;
 	facebook::react::PointerEventsMode get_pointer_events() const { return props ? props->pointerEvents : facebook::react::PointerEventsMode::Auto; }
+	// Whether React listens to p_event on this view, from its props' event bits.
+	bool listens_to(facebook::react::ViewEvents::Offset p_event) const { return props && props->events[p_event]; }
 	// Views whose Godot control handles presses itself receive pointer events but no touches.
 	virtual bool owns_activation() const { return false; }
 	// Views that name other views as focus neighbors resolve them once each

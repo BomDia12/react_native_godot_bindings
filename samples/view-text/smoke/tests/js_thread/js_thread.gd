@@ -17,13 +17,16 @@ func _ready() -> void:
 		return
 	super._ready()
 
+# Bounds that depend on time hold only at normal speed, not under sanitizers.
+var timed := OS.get_environment("RN_SMOKE_TIMEOUT_SCALE") in ["", "1"]
+
 func validate_smoke():
 	var busy: Signal = ReactNativeHost.evaluate("(()=>{const end=Date.now()+250;while(Date.now()<end){}return 'done';})()")
 	var start_frame := Engine.get_process_frames()
 	var start_msec := Time.get_ticks_msec()
 	await get_tree().create_timer(0.1).timeout
 	var frames_during_busy := Engine.get_process_frames() - start_frame
-	if frames_during_busy < 3:
+	if timed and frames_during_busy < 3:
 		return "Godot advanced only %d frames while JS was busy" % frames_during_busy
 	if await busy != "done":
 		return "the busy JS evaluation did not complete"
@@ -32,7 +35,33 @@ func validate_smoke():
 	var value = await js("(()=>{const scene=nativeModuleProxy.GodotSceneCxx;const binding=scene.getBinding(%d).binding;return scene.read(%d,binding).payload.value;})()" % [get_root_tag(), get_root_tag()])
 	if value != 0.0:
 		return "a synchronous GodotScene call returned %s" % [value]
+	var failure: String = await validate_sync_call_loop()
+	if not failure.is_empty():
+		return failure
 	return await validate_reload()
+
+var busy_process_msec := 0
+
+func _process(_delta: float) -> void:
+	var end := Time.get_ticks_msec() + busy_process_msec
+	while Time.get_ticks_msec() < end:
+		pass
+
+# Twenty synchronous calls, each after 2 ms of JavaScript, while the game's own
+# processing takes 4 ms a frame. Answering only once a frame would take about
+# twenty frames; answering before each frame draws takes fewer. Headless runs
+# never draw, and sanitizer runs are slow, so only a display run checks it.
+func validate_sync_call_loop() -> String:
+	busy_process_msec = 4
+	var start_frame := Engine.get_process_frames()
+	var answered = await js("(()=>{const scene=nativeModuleProxy.GodotSceneCxx;const binding=scene.getBinding(%d).binding;let answered=0;for(let i=0;i<20;i++){const end=Date.now()+2;while(Date.now()<end){}scene.read(%d,binding);answered++;}return answered;})()" % [get_root_tag(), get_root_tag()])
+	var frames := Engine.get_process_frames() - start_frame
+	busy_process_msec = 0
+	if answered != 20:
+		return "the synchronous call loop answered %s calls" % [answered]
+	if DisplayServer.get_name() != "headless" and timed and frames >= 15:
+		return "twenty synchronous calls took %d frames" % frames
+	return ""
 
 func validate_reload():
 	var old_tag := get_root_tag()
@@ -42,12 +71,12 @@ func validate_reload():
 	var start_msec := Time.get_ticks_msec()
 	ReactNativeHost.reload()
 	var reload_msec := Time.get_ticks_msec() - start_msec
-	if reload_msec >= 250:
+	if timed and reload_msec >= 250:
 		return "reload() blocked the main thread for %d ms" % reload_msec
 	var start_frame := Engine.get_process_frames()
 	await get_tree().create_timer(0.1).timeout
 	var frames_after_reload := Engine.get_process_frames() - start_frame
-	if frames_after_reload < 3:
+	if timed and frames_after_reload < 3:
 		return "Godot advanced only %d frames after the reload" % frames_after_reload
 	await get_tree().process_frame
 	if busy_result[0] != null:

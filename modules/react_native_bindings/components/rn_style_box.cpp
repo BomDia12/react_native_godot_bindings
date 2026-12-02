@@ -70,6 +70,13 @@ void segmented_edge(RNStyleBox::Batch &r_batch, const Point2 &p_a0, const Point2
 }
 
 void band(RNStyleBox::Batch &r_batch, const Band &p_band) {
+	bool visible = false;
+	for (int side = 0; side < 4; ++side) {
+		visible = visible || (p_band.widths[side] > 0 && p_band.colors[side].a > 0);
+	}
+	if (!visible) {
+		return;
+	}
 	const ::Vector<Point2> outer = p_band.outer.contour();
 	const ::Vector<Point2> inner = p_band.inner.contour();
 	const ::Vector<Point2> outer_feather = p_band.outer.grown(0.5).contour();
@@ -437,7 +444,7 @@ void RNStyleBox::_build() {
 	fill(shapes, paint.border_box, paint.background);
 	batches.push_back(shapes);
 
-	const ::Vector<Point2> clip = paint.border_box.contour();
+	const ::Vector<Point2> clip = paint.images.empty() ? ::Vector<Point2>() : paint.border_box.contour();
 	for (size_t i = paint.images.size(); i-- > 0;) {
 		Batch image;
 		background_image(image, paint, i, clip);

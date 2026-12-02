@@ -61,6 +61,7 @@ bool RNMainThreadQueue::run_sync(std::function<void()> p_work) {
 			return false;
 		}
 		tasks.push_back({ std::move(p_work), completion });
+		++queued_sync_calls;
 		task_added.notify_one();
 	}
 	const bool ran = completed.get();
@@ -79,6 +80,7 @@ void RNMainThreadQueue::drain() {
 		{
 			std::lock_guard lock(mutex);
 			pending.swap(tasks);
+			queued_sync_calls = 0;
 		}
 		bool answered_sync_call = false;
 		for (Task &task : pending) {
@@ -105,6 +107,7 @@ void RNMainThreadQueue::drain() {
 void RNMainThreadQueue::close() {
 	std::lock_guard lock(mutex);
 	closed = true;
+	queued_sync_calls = 0;
 	for (Task &task : tasks) {
 		if (task.completion) {
 			task.completion->set_value(false);
@@ -112,6 +115,11 @@ void RNMainThreadQueue::close() {
 	}
 	tasks.clear();
 	task_added.notify_all();
+}
+
+bool RNMainThreadQueue::has_sync_call() const {
+	std::lock_guard lock(mutex);
+	return queued_sync_calls > 0;
 }
 
 size_t RNMainThreadQueue::size() const {

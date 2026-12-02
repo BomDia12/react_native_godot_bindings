@@ -40,19 +40,32 @@ void RNMountingManager::setUIManager(std::weak_ptr<UIManager> p_ui_manager) noex
 	layout_animations = std::make_shared<LayoutAnimationDriver>(runtime_executor, context_container, nullptr);
 	layout_animations->setComponentDescriptorRegistry(component_registry);
 	manager->setAnimationDelegate(layout_animations.get());
-	manager->addOnSurfaceStartCallback([weak = std::weak_ptr<const MountingOverrideDelegate>(layout_animations)](const ShadowTree &p_tree) {
+	layout_override = std::make_shared<RNLayoutAnimationOverride>(layout_animations);
+	manager->addOnSurfaceStartCallback([weak = std::weak_ptr<const MountingOverrideDelegate>(layout_override)](const ShadowTree &p_tree) {
 		p_tree.getMountingCoordinator()->setMountingOverrideDelegate(weak);
 	});
 	ui_manager = manager;
 }
 
+std::optional<MountingTransaction> RNLayoutAnimationOverride::pullTransaction(SurfaceId p_surface, MountingTransaction::Number p_number, const TransactionTelemetry &p_telemetry, ShadowViewMutationList p_mutations) const {
+	std::optional<MountingTransaction> transaction = driver->pullTransaction(p_surface, p_number, p_telemetry, std::move(p_mutations));
+	animating.store(driver->shouldAnimateFrame(), std::memory_order_relaxed);
+	return transaction;
+}
+
 // The layout-animation half of UIManager::animationTick; native Animated runs
-// from its own frame callback.
+// from its own frame callback. Notifying pulls the animated transactions, which
+// happens on the JS thread like every other pull, one tick at a time.
 void RNMountingManager::tick_layout_animations() {
-	auto manager = ui_manager.lock();
-	if (manager && layout_animations && layout_animations->shouldAnimateFrame()) {
-		manager->getShadowTreeRegistry().enumerate([](const ShadowTree &p_tree, bool &) { p_tree.notifyDelegatesOfUpdates(); });
+	if (!layout_override || !js_thread_runner || !layout_override->is_animating() || layout_override->tick_queued.exchange(true)) {
+		return;
 	}
+	js_thread_runner([manager = ui_manager, layout = layout_override] {
+		layout->tick_queued = false;
+		if (auto ui = manager.lock()) {
+			ui->getShadowTreeRegistry().enumerate([](const ShadowTree &p_tree, bool &) { p_tree.notifyDelegatesOfUpdates(); });
+		}
+	});
 }
 
 void RNMountingManager::register_surface(SurfaceId p_surface, const RNMountedSurface &p_mounted) {

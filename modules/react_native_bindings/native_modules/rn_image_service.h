@@ -1,13 +1,17 @@
 #pragma once
 
 #include "../interop/rn_error.h"
+#include "rn_image_probe.h"
 
 #include "core/io/image.h"
+#include "core/object/worker_thread_pool.h"
 #include "scene/resources/texture.h"
 
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
+#include <vector>
 
 namespace facebook::react {
 class ImageSource;
@@ -62,6 +66,9 @@ public:
 	virtual uint64_t start(const RNImageSource &p_source, uint64_t p_encoded_limit, std::function<void(RNImageTransportResponse)> p_completion) = 0;
 	virtual bool cancel(uint64_t p_request) = 0;
 };
+// Loads and caches images for one runtime generation, on the main thread.
+// Decoding runs on Godot's worker pool and imported textures load through
+// threaded resource loads; process() finishes both each frame.
 class RNImageService : public std::enable_shared_from_this<RNImageService> {
 	struct CacheEntry {
 		std::shared_ptr<const RNImageResource> resource;
@@ -73,21 +80,44 @@ class RNImageService : public std::enable_shared_from_this<RNImageService> {
 		std::map<uint64_t, std::function<void(RNImageResult)>> subscribers;
 		std::shared_ptr<RNImageReservation> reservation;
 	};
+	// One image's decode. A worker writes only image and error, and the main
+	// thread reads them once the task completes.
+	struct Decode {
+		uint64_t pending = 0;
+		RNImageFormat format;
+		Vector<uint8_t> bytes;
+		Size2i dimensions;
+		bool cacheable = true;
+		std::shared_ptr<RNImageReservation> reservation;
+		WorkerThreadPool::TaskID task = WorkerThreadPool::INVALID_TASK_ID;
+		Ref<Image> image;
+		Error error = OK;
+	};
+	struct ImportedLoad {
+		uint64_t pending = 0;
+		String path;
+	};
 	RNImageLimits limits;
 	std::shared_ptr<RNImageBudget> budget;
 	std::shared_ptr<RNImageTransport> transport;
 	std::map<String, CacheEntry> cache;
 	std::map<String, std::weak_ptr<const RNImageResource>> live;
 	std::map<uint64_t, Pending> pending;
+	std::deque<std::shared_ptr<Decode>> queued_decodes;
+	std::vector<std::shared_ptr<Decode>> running_decodes;
+	std::vector<ImportedLoad> imported_loads;
 	uint64_t sequence = 0;
-	int active_decodes = 0;
 	uint64_t cached_bytes = 0;
 	bool evict(uint64_t p_required);
 	std::shared_ptr<RNImageReservation> reserve(uint64_t p_bytes);
-	RNImageResult decode(const RNImageSource &p_source, const Vector<uint8_t> &p_bytes, const std::shared_ptr<RNImageReservation> &p_reservation);
-	RNImageResult load_imported(const RNImageSource &p_source);
-	RNImageResult load_local(const RNImageSource &p_source);
+	static void decode_task(void *p_decode);
+	RNError queue_decode(uint64_t p_pending, Vector<uint8_t> p_bytes, std::shared_ptr<RNImageReservation> p_reservation, bool p_cacheable);
+	void start_decodes();
+	RNImageResult finish_decode(const Decode &p_decode);
+	RNImageResult finish_imported(const String &p_path);
+	RNError load_local(uint64_t p_pending, const RNImageSource &p_source);
 	void finish(uint64_t p_id, RNImageTransportResponse p_response);
+	void complete(uint64_t p_pending, const RNImageResult &p_result, bool p_cacheable = true);
 	void remember(const RNImageSource &p_source, const RNImageResult &p_result, bool p_cacheable = true);
 
 public:
@@ -99,8 +129,12 @@ public:
 	uint64_t request(const RNImageSource &p_source, std::function<void(RNImageResult)> p_completion);
 	void cancel(uint64_t p_subscription);
 	std::shared_ptr<const RNImageResource> cached(const RNImageSource &p_source);
+	// Finishes the decodes and imported loads that completed, then starts the
+	// queued decodes that fit.
+	void process();
 	uint64_t used_bytes() const { return budget->used; }
 	size_t pending_count() const { return pending.size(); }
+	size_t decoding_count() const { return running_decodes.size(); }
 	void clear_cache();
 	// Drops cached images that nothing displays, for memory pressure.
 	void trim();

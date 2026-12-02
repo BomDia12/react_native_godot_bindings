@@ -269,8 +269,14 @@ void RNViewComponentView::_restructure(bool p_effect, bool p_clip) {
 	}
 }
 
+static facebook::react::LayoutMetrics unplaced(facebook::react::LayoutMetrics p_layout) {
+	p_layout.frame.origin = {};
+	return p_layout;
+}
+
 void RNViewComponentView::_apply_style() {
 	using namespace facebook::react;
+	painted_layout = unplaced(layout_metrics);
 	const RNStyleBox::Paint paint = rn_view_paint(*props, layout_metrics);
 	const ::Vector<RNFilterStage> stages = rn_filter_stages(props->filter);
 	const bool needs_effect = !stages.is_empty() || props->mixBlendMode != BlendMode::Normal || props->isolation == Isolation::Isolate || material.is_valid();
@@ -298,34 +304,77 @@ static bool names_focus_neighbors(const facebook::react::ViewProps &p_props) {
 	return p_props.nextFocusDown || p_props.nextFocusForward || p_props.nextFocusLeft || p_props.nextFocusRight || p_props.nextFocusUp;
 }
 
+// Whether anything rn_view_paint, filters, blending or clipping read differs.
+static bool paint_changed(const facebook::react::ViewProps &p_old, const facebook::react::ViewProps &p_new, const facebook::react::LayoutMetrics &p_layout) {
+	return p_old.resolveBorderMetrics(p_layout) != p_new.resolveBorderMetrics(p_layout) || p_old.backgroundColor != p_new.backgroundColor || p_old.backgroundImage != p_new.backgroundImage ||
+			p_old.backgroundSize != p_new.backgroundSize || p_old.backgroundPosition != p_new.backgroundPosition || p_old.backgroundRepeat != p_new.backgroundRepeat ||
+			p_old.boxShadow != p_new.boxShadow || p_old.outlineColor != p_new.outlineColor || p_old.outlineWidth != p_new.outlineWidth || p_old.outlineOffset != p_new.outlineOffset ||
+			p_old.outlineStyle != p_new.outlineStyle || p_old.filter != p_new.filter || p_old.mixBlendMode != p_new.mixBlendMode || p_old.isolation != p_new.isolation ||
+			p_old.getClipsContentToBounds() != p_new.getClipsContentToBounds() || p_old.godotThemeType != p_new.godotThemeType;
+}
+
+static bool accessibility_changed(const facebook::react::ViewProps &p_old, const facebook::react::ViewProps &p_new) {
+	return p_old.role != p_new.role || p_old.accessibilityRole != p_new.accessibilityRole || p_old.accessibilityState != p_new.accessibilityState ||
+			p_old.accessibilityValue != p_new.accessibilityValue || p_old.accessibilityElementsHidden != p_new.accessibilityElementsHidden ||
+			p_old.importantForAccessibility != p_new.importantForAccessibility || p_old.accessibilityViewIsModal != p_new.accessibilityViewIsModal ||
+			p_old.accessible != p_new.accessible || p_old.accessibilityActions != p_new.accessibilityActions || p_old.accessibilityLabel != p_new.accessibilityLabel ||
+			p_old.accessibilityHint != p_new.accessibilityHint;
+}
+
+// Native Animated updates props every frame, so only the groups whose props
+// changed are applied again, as upstream's views compare old and new props.
 void RNViewComponentView::update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) {
-	RNComponentView::update_props(p_old, p_new);
 	using facebook::react::PointerEventsMode;
+	const std::shared_ptr<const facebook::react::ViewProps> old = props;
+	RNComponentView::update_props(p_old, p_new);
+	const bool first = !old;
 	const auto is_drop_shadow = [](const facebook::react::FilterFunction &p_function) { return p_function.type == facebook::react::FilterType::DropShadow; };
 	if (!reported_drop_shadows && std::count_if(props->filter.begin(), props->filter.end(), is_drop_shadow) > RN_MAX_DROP_SHADOWS) {
 		reported_drop_shadows = true;
 		WARN_PRINT(vformat("E_UNSUPPORTED_STYLE: React tag %d has more than %d drop-shadow filters; the later ones are ignored.", get_tag(), RN_MAX_DROP_SHADOWS));
 	}
 	const bool self_targetable = props->pointerEvents != PointerEventsMode::None && props->pointerEvents != PointerEventsMode::BoxNone;
-	view->set_focus_mode(self_targetable && props->focusable ? Control::FOCUS_ALL : Control::FOCUS_NONE);
-	view->set_menu_entries(self_targetable ? Array(rn_variant_from_dynamic(props->godotContextMenu)) : Array());
-	view->set_accessibility(rn_view_accessibility(*props));
-	view->set_tooltip_text(String::utf8(props->tooltip.c_str()));
-	view->set_hit_slop(Vector4(props->hitSlop.left, props->hitSlop.top, props->hitSlop.right, props->hitSlop.bottom));
-	_load_skin(String::utf8(props->godotStyleBox.c_str()));
-	_load_material(String::utf8(props->godotMaterial.c_str()));
-	_apply_shader_parameters();
-	const folly::dynamic *preview_uri = props->godotDragPreview.isObject() ? props->godotDragPreview.get_ptr("uri") : nullptr;
-	_load_drag_preview(preview_uri && preview_uri->isString() ? String::utf8(preview_uri->getString().c_str()) : String());
-	auto old = std::static_pointer_cast<const facebook::react::ViewProps>(p_old);
+	if (first || old->pointerEvents != props->pointerEvents || old->focusable != props->focusable) {
+		view->set_focus_mode(self_targetable && props->focusable ? Control::FOCUS_ALL : Control::FOCUS_NONE);
+	}
+	if (first || old->pointerEvents != props->pointerEvents || old->godotContextMenu != props->godotContextMenu) {
+		view->set_menu_entries(self_targetable ? Array(rn_variant_from_dynamic(props->godotContextMenu)) : Array());
+	}
+	if (first || accessibility_changed(*old, *props)) {
+		view->set_accessibility(rn_view_accessibility(*props));
+	}
+	if (first || old->tooltip != props->tooltip) {
+		view->set_tooltip_text(String::utf8(props->tooltip.c_str()));
+	}
+	if (first || old->hitSlop != props->hitSlop) {
+		view->set_hit_slop(Vector4(props->hitSlop.left, props->hitSlop.top, props->hitSlop.right, props->hitSlop.bottom));
+	}
+	if (first || old->godotStyleBox != props->godotStyleBox) {
+		_load_skin(String::utf8(props->godotStyleBox.c_str()));
+	}
+	if (first || old->godotMaterial != props->godotMaterial) {
+		_load_material(String::utf8(props->godotMaterial.c_str()));
+	}
+	if (first || old->godotShaderParameters != props->godotShaderParameters) {
+		_apply_shader_parameters();
+	}
+	if (first || old->godotDragPreview != props->godotDragPreview) {
+		const folly::dynamic *preview_uri = props->godotDragPreview.isObject() ? props->godotDragPreview.get_ptr("uri") : nullptr;
+		_load_drag_preview(preview_uri && preview_uri->isString() ? String::utf8(preview_uri->getString().c_str()) : String());
+	}
 	preferred_focus_pending = props->hasTVPreferredFocus && (preferred_focus_pending || !(old && old->hasTVPreferredFocus));
 	// Neighbors that GDScript set through the native node stay until React
 	// names some of its own.
 	if (!has_focus_references() && old && names_focus_neighbors(*old)) {
 		resolve_focus_references([](facebook::react::Tag) { return nullptr; });
 	}
-	_apply_style();
-	_apply_drag();
+	// A new view paints once its first layout arrives.
+	if (painted_layout && (first || paint_changed(*old, *props, layout_metrics))) {
+		_apply_style();
+	}
+	if (first || old->godotDragData != props->godotDragData || old->godotDropTypes != props->godotDropTypes) {
+		_apply_drag();
+	}
 }
 
 bool RNViewComponentView::has_focus_references() const {
@@ -350,7 +399,7 @@ void RNViewComponentView::resolve_focus_references(const std::function<Control *
 
 void RNViewComponentView::update_layout(const facebook::react::LayoutMetrics &p_metrics) {
 	RNComponentView::update_layout(p_metrics);
-	if (props) {
+	if (props && painted_layout != unplaced(p_metrics)) {
 		_apply_style();
 	}
 }

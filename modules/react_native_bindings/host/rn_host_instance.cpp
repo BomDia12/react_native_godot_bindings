@@ -15,6 +15,7 @@
 #include "../components/rn_video_component_view.h"
 #include "../components/rn_view_component_view.h"
 #include "../components/rn_viewport_component_view.h"
+#include "../input/rn_input_router.h"
 #include "../interop/rn_dynamic.h"
 #include "../interop/rn_value_codec.h"
 #include "../mounting/rn_mounting_manager.h"
@@ -40,6 +41,7 @@
 #include "core/config/project_settings.h"
 #include "core/debugger/engine_debugger.h"
 #include "core/io/file_access.h"
+#include "core/object/message_queue.h"
 #include "core/os/os.h"
 #include "core/profiling/profiling.h"
 #include "scene/main/scene_tree.h"
@@ -177,9 +179,15 @@ String build_mark(const String &p_tail, const String &p_key) {
 }
 
 // The last lines of a script, where builds put their marks. The marks are
-// ASCII, and Latin-1 decodes any byte, wherever the tail starts.
+// ASCII, and Latin-1 decodes any byte, wherever the tail starts, but NUL,
+// which bytecode has before its mark.
 String tail_of(const PackedByteArray &p_bytes) {
-	const int start = MAX(0, p_bytes.size() - 128);
+	int start = MAX(0, p_bytes.size() - 128);
+	for (int i = start; i < p_bytes.size(); ++i) {
+		if (p_bytes[i] == 0) {
+			start = i + 1;
+		}
+	}
 	return String::latin1(Span<char>(reinterpret_cast<const char *>(p_bytes.ptr()) + start, p_bytes.size() - start));
 }
 
@@ -285,7 +293,13 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	images = RNImageService::for_generation(p_setup.generation);
 	images->set_transport(rn_http_image_transport(http));
 	websockets = std::make_shared<RNWebSocketHub>(blobs, p_setup.settings);
-	shaper = std::make_shared<RNTextShaper>(p_setup.theme, main_thread);
+	RNConversionLimits limits;
+	limits.max_depth = uint32_t(p_setup.settings.limit("interop/max_depth"));
+	limits.max_container_entries = uint32_t(p_setup.settings.limit("interop/max_container_entries"));
+	limits.max_visited_values = uint32_t(p_setup.settings.limit("interop/max_visited_values"));
+	limits.max_payload_bytes = uint64_t(p_setup.settings.limit("interop/max_payload_bytes"));
+	RNConversionLimits::configure(limits);
+	shaper = std::make_shared<RNTextShaper>(p_setup.theme, size_t(p_setup.settings.limit("text/max_font_variations")));
 	shaper->set_telemetry(telemetry);
 	scenes = std::make_shared<RNSceneBindings>(p_setup.find_root, p_setup.find_module);
 	host_events = std::make_shared<RNGodotHostEvents>();
@@ -678,9 +692,11 @@ Dictionary RNHostInstance::stats() const {
 	stats["runtimes"] = live_instances.load();
 	stats["scene_bindings"] = int64_t(scenes->binding_count());
 	stats["scene_emitters"] = int64_t(scenes->emitter_count());
+	stats["scene_watches"] = int64_t(scenes->watch_count());
 	stats["main_queue_tasks"] = int64_t(main_thread->size());
 	stats["images_pending"] = int64_t(images->pending_count());
 	stats["fonts"] = int64_t(shaper->font_count());
+	telemetry->pointer_events = RNInputRouter::get_pointer_events_sent();
 	stats["telemetry"] = telemetry->take_stats();
 	{
 		std::lock_guard lock(reading_mutex);
@@ -740,7 +756,7 @@ double RNHostInstance::monitor(RNMonitor p_monitor) const {
 		case RNMonitor::GC_COLLECTIONS:
 			return heap_value("hermes_numCollections");
 		case RNMonitor::IMAGES_DECODING:
-			return 0;
+			return double(images->decoding_count());
 		case RNMonitor::FONTS:
 			return double(shaper->font_count());
 	}
@@ -851,14 +867,31 @@ void RNHostInstance::process_frame() {
 	application->poll();
 	websockets->process_frame();
 	http->process_requests();
+	images->process();
 	blobs->drain_releases();
 	scenes->process_frame();
 	run_loop_observers->onRender();
-	_update_frame_reading(OS::get_singleton()->get_ticks_usec() - started);
+	_update_frame_reading(OS::get_singleton()->get_ticks_usec() - started + pre_draw_usec);
+	pre_draw_usec = 0;
+}
+
+// Answers synchronous calls made while the game processed its frame before the
+// frame renders, instead of at the next frame. The queue drains in order, so a
+// call never overtakes what JavaScript posted before it, and Godot's message
+// queue flushes again so the frame draws any views that mounted whole.
+void RNHostInstance::drain_before_draw() {
+	if (!main_thread->has_sync_call()) {
+		return;
+	}
+	const uint64_t started = OS::get_singleton()->get_ticks_usec();
+	main_thread->drain();
+	MessageQueue::get_singleton()->flush();
+	pre_draw_usec += OS::get_singleton()->get_ticks_usec() - started;
 }
 
 void RNHostInstance::retire(std::vector<SurfaceId> p_surfaces) {
 	retired = true;
+	shaper->retire();
 	main_thread->close();
 	dev_server.reset();
 	log_box->close();

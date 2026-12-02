@@ -62,6 +62,7 @@ private:
 	uint64_t next_binding_identity = 1;
 	bool scene_target_available = false;
 	bool layout_pending = false;
+	bool theme_pending = false;
 
 	void _connect_input(RNComponentView *p_view);
 	void _connect_control(Control *p_control);
@@ -73,6 +74,8 @@ private:
 	void _disconnect_scene_target();
 	void _scene_target_changed(bool p_available);
 	void _surface_changed();
+	void _surface_moved();
+	void _queue_layout();
 	void _update_layout();
 	void _content_size_changed(const Size2 &p_size);
 	void _state_changed();

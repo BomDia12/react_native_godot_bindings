@@ -17,6 +17,8 @@
 #include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
 #include "scene/main/window.h"
+#include "scene/scene_string_names.h"
+#include "servers/rendering/rendering_server.h"
 
 #include <algorithm>
 #include <chrono>
@@ -98,7 +100,11 @@ String ReactNativeHost::get_last_error() const {
 }
 
 Dictionary ReactNativeHost::get_service_stats() const {
-	return instance ? instance->stats() : Dictionary();
+	Dictionary stats = instance ? instance->stats() : Dictionary();
+	if (instance) {
+		stats["theme_captures"] = int64_t(theme_captures);
+	}
+	return stats;
 }
 
 bool ReactNativeHost::_start() {
@@ -122,6 +128,9 @@ bool ReactNativeHost::_start() {
 	}
 	if (!frame_connected) {
 		tree->connect("process_frame", callable_mp(this, &ReactNativeHost::_process_frame));
+		// Emitted on the main thread before rendering, unlike frame_post_draw,
+		// which a threaded renderer emits from its own thread.
+		RenderingServer::get_singleton()->connect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_drain_before_draw));
 		frame_connected = true;
 	}
 	_register_monitors();
@@ -130,9 +139,15 @@ bool ReactNativeHost::_start() {
 		lifecycle_node = lifecycle->get_instance_id();
 		tree->get_root()->call_deferred("add_child", lifecycle, false, Node::INTERNAL_MODE_BACK);
 	}
+	// The root leaves the tree only when the game quits, once every node has
+	// left it and before any is freed. Godot frees TextServer's fallback fonts
+	// next, so the JS thread must not be laying out text anymore.
+	if (!tree->get_root()->is_connected(SceneStringName(tree_exited), callable_mp(this, &ReactNativeHost::shutdown))) {
+		tree->get_root()->connect(SceneStringName(tree_exited), callable_mp(this, &ReactNativeHost::shutdown));
+	}
 	if (!roots.is_empty()) {
 		if (Control *theme_owner = Object::cast_to<Control>(ObjectDB::get_instance(roots[0]))) {
-			theme->publish(RNThemeMetrics::capture(theme_owner, ++theme_revision));
+			theme->publish(_capture_theme(theme_owner, ++theme_revision));
 		}
 	}
 
@@ -209,7 +224,7 @@ void ReactNativeHost::_start_surface(ReactNativeRootView *p_root) {
 // A new revision means a different theme, so text measured with an earlier one
 // is measured again and views apply it.
 void ReactNativeHost::_publish_theme(ReactNativeRootView *p_root, SurfaceId p_surface) {
-	theme->publish(p_surface, RNThemeMetrics::capture(p_root, ++theme_revision));
+	theme->publish(p_surface, _capture_theme(p_root, ++theme_revision));
 	if (theme->get(p_surface)->revision == theme_revision) {
 		p_root->theme_metrics_changed();
 	}
@@ -276,14 +291,21 @@ void ReactNativeHost::restart_root(ReactNativeRootView *p_root) {
 	}
 }
 
-void ReactNativeHost::update_root_layout(ReactNativeRootView *p_root) {
+RNThemeMetrics ReactNativeHost::_capture_theme(Control *p_owner, uint64_t p_revision) {
+	++theme_captures;
+	return RNThemeMetrics::capture(p_owner, p_revision);
+}
+
+void ReactNativeHost::update_root_layout(ReactNativeRootView *p_root, bool p_theme) {
 	if (!instance || p_root->get_root_tag() == 0) {
 		return;
 	}
-	if (!roots.is_empty() && roots[0] == p_root->get_instance_id()) {
-		theme->publish(RNThemeMetrics::capture(p_root, ++theme_revision));
+	if (p_theme) {
+		if (!roots.is_empty() && roots[0] == p_root->get_instance_id()) {
+			theme->publish(_capture_theme(p_root, ++theme_revision));
+		}
+		_publish_theme(p_root, p_root->get_root_tag());
 	}
-	_publish_theme(p_root, p_root->get_root_tag());
 	instance->update_layout(p_root);
 }
 
@@ -492,7 +514,7 @@ void ReactNativeHost::open_debugger() {
 	}
 }
 
-void ReactNativeHost::_bundle_changed(const String &, const String &, bool) {
+void ReactNativeHost::_bundle_changed(const String &, const PackedByteArray &, bool) {
 	if (instance || !roots.is_empty()) {
 		reload();
 	}
@@ -501,6 +523,12 @@ void ReactNativeHost::_bundle_changed(const String &, const String &, bool) {
 void ReactNativeHost::set_application_paused(bool p_paused) {
 	if (instance) {
 		instance->set_paused(p_paused);
+	}
+}
+
+void ReactNativeHost::_drain_before_draw() {
+	if (instance) {
+		instance->drain_before_draw();
 	}
 }
 
@@ -686,6 +714,7 @@ void ReactNativeHost::shutdown() {
 		if (SceneTree *tree = SceneTree::get_singleton()) {
 			tree->disconnect("process_frame", callable_mp(this, &ReactNativeHost::_process_frame));
 		}
+		RenderingServer::get_singleton()->disconnect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_drain_before_draw));
 		frame_connected = false;
 	}
 	evaluations.clear();

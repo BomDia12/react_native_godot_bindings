@@ -469,6 +469,52 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] signals publish ordered changes a
 	CHECK_FALSE(fixture.scenes->get_binding(21, unknown, error));
 	CHECK(error.code == RNErrorCode::STALE_HANDLE);
 }
+TEST_CASE("[ReactNativeBindings][SceneBinding] a watched binding sends one snapshot per frame in which it changed") {
+	SceneFixture fixture;
+	Ref<Resource> target;
+	target.instantiate();
+	target->set_path_cache("res://watched.tres");
+	Ref<RNSceneBinding> resource;
+	resource.instantiate();
+	resource->set_capability("ResourceProbe");
+	resource->set_snapshot_method("get_path");
+	resource->set_snapshot_schema(schema("string"));
+	Dictionary payload_schema = schema("record");
+	payload_schema["fields"] = Dictionary();
+	Dictionary signal;
+	signal["event"] = "updated";
+	signal["arguments"] = Array();
+	signal["payload"] = payload_schema;
+	Dictionary signals;
+	signals["changed"] = signal;
+	resource->set_signals(signals);
+	REQUIRE(fixture.root->attach_scene_binding(target.ptr(), resource).is_empty());
+	const auto snapshots = [&fixture] {
+		std::vector<Dictionary> result;
+		for (const Variant &change : fixture.changes) {
+			if (Dictionary(change)["event"] == Variant("snapshot")) {
+				result.push_back(change);
+			}
+		}
+		return result;
+	};
+	fixture.scenes->watch(11);
+	MessageQueue::get_singleton()->flush();
+	REQUIRE(snapshots().size() == 1);
+	CHECK(bool(snapshots()[0]["ready"]));
+	CHECK(Dictionary(snapshots()[0]["snapshot"])["payload"] == Variant("res://watched.tres"));
+	target->emit_changed();
+	target->emit_changed();
+	MessageQueue::get_singleton()->flush();
+	CHECK(snapshots().size() == 2);
+	MessageQueue::get_singleton()->flush();
+	CHECK(snapshots().size() == 2);
+	fixture.scenes->unwatch(11);
+	target->emit_changed();
+	MessageQueue::get_singleton()->flush();
+	CHECK(snapshots().size() == 2);
+	CHECK(fixture.scenes->watch_count() == 0);
+}
 void record_alert(const String &p_request, const Variant &, const Dictionary &, Array p_requests) {
 	p_requests.push_back(p_request);
 }

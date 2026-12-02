@@ -33,7 +33,6 @@ struct RNRuntimeTelemetry {
 	std::atomic<uint64_t> text_shapes = 0;
 	std::atomic<uint64_t> rich_text_measures = 0;
 	std::atomic<uint64_t> pointer_events = 0;
-	std::atomic<uint64_t> main_thread_decodes = 0;
 
 	void record(const facebook::react::TransactionTelemetry &p_transaction);
 	Dictionary take_stats();

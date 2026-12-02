@@ -142,6 +142,7 @@ private:
 	Totals frame_totals;
 	Totals second_totals;
 	uint64_t second_started_usec = 0;
+	uint64_t pre_draw_usec = 0;
 	RNFrameReading frame_reading;
 	static std::atomic<int64_t> live_instances;
 
@@ -187,6 +188,7 @@ public:
 	void notify_memory_pressure();
 	void open_debugger();
 	void process_frame();
+	void drain_before_draw();
 
 	void retire(std::vector<facebook::react::SurfaceId> p_surfaces);
 	bool is_finished() const;

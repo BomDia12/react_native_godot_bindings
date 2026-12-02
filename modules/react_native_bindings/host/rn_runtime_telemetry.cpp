@@ -50,6 +50,5 @@ Dictionary RNRuntimeTelemetry::take_stats() {
 	stats["text_shapes"] = int64_t(text_shapes.load(std::memory_order_relaxed));
 	stats["rich_text_measures"] = int64_t(rich_text_measures.load(std::memory_order_relaxed));
 	stats["pointer_events"] = int64_t(pointer_events.load(std::memory_order_relaxed));
-	stats["main_thread_decodes"] = int64_t(main_thread_decodes.load(std::memory_order_relaxed));
 	return stats;
 }

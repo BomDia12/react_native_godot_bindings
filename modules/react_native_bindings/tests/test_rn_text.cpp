@@ -1,10 +1,11 @@
 #include "../components/rn_font.h"
 #include "../components/rn_text_shaper.h"
-#include "../host/rn_main_thread_queue.h"
 #include "support/rn_test_fonts.h"
 #include "support/rn_upstream_test_macros.h"
 
 #include "scene/theme/theme_db.h"
+
+#include <future>
 
 namespace TestRNText {
 
@@ -12,10 +13,10 @@ using namespace facebook::react;
 
 struct Shaper {
 	std::shared_ptr<RNThemeMetricsStore> theme = std::make_shared<RNThemeMetricsStore>();
-	std::shared_ptr<RNMainThreadQueue> main_thread = std::make_shared<RNMainThreadQueue>();
-	RNTextShaper shaper{ theme, main_thread };
+	RNTextShaper shaper;
 
-	Shaper() {
+	explicit Shaper(size_t p_max_fonts = RNTextShaper::DEFAULT_MAX_FONTS) :
+			shaper(theme, p_max_fonts) {
 		RNThemeMetrics metrics;
 		metrics.text_font = ThemeDB::get_singleton()->get_fallback_font();
 		metrics.text_font_size = 16;
@@ -227,6 +228,58 @@ TEST_CASE("[ReactNativeBindings][Text][SceneTree] weight, style and features app
 	theme->clear_font("font", "FontVariation");
 	REQUIRE(themed->get_fallbacks().size() == 1);
 	CHECK(int(Dictionary(Ref<FontVariation>(themed->get_fallbacks()[0])->get_variation_opentype())[TS->name_to_tag("wght")]) == 700);
+}
+
+TextAttributes styled(int p_weight, bool p_italic, float p_spacing) {
+	TextAttributes attributes = TextAttributes::defaultTextAttributes();
+	attributes.fontSize = 16;
+	attributes.fontWeight = FontWeight(p_weight);
+	attributes.fontStyle = p_italic ? FontStyle::Italic : FontStyle::Normal;
+	attributes.letterSpacing = p_spacing;
+	return attributes;
+}
+
+Ref<Font> resolve(const RNTextShaper &p_shaper, const TextAttributes &p_attributes) {
+	int size = 0;
+	::Color color;
+	return p_shaper.resolve_font(p_attributes, 1, size, color);
+}
+
+TEST_CASE("[ReactNativeBindings][Text][SceneTree] fonts are built on the thread that asks for them") {
+	Shaper fixture;
+	std::future<Ref<Font>> built = std::async(std::launch::async, [&] { return resolve(fixture.shaper, styled(700, true, 3)); });
+	REQUIRE(built.wait_for(std::chrono::seconds(1)) == std::future_status::ready);
+	const Ref<Font> font = built.get();
+	CHECK(font.is_valid());
+	CHECK(font != ThemeDB::get_singleton()->get_fallback_font());
+	CHECK(fixture.shaper.font_count() == 1);
+}
+
+TEST_CASE("[ReactNativeBindings][Text][SceneTree] a retired shaper builds no fonts") {
+	Shaper fixture;
+	fixture.shaper.retire();
+	CHECK(resolve(fixture.shaper, styled(700, false, 0)) == ThemeDB::get_singleton()->get_fallback_font());
+	CHECK(fixture.shaper.font_count() == 0);
+}
+
+TEST_CASE("[ReactNativeBindings][Text][SceneTree] the font cache keeps its most recently used fonts") {
+	Shaper fixture(16);
+	Ref<Font> last;
+	for (int i = 0; i < 100; ++i) {
+		last = resolve(fixture.shaper, styled(100 * (1 + i % 9), i % 2 == 0, i / 18));
+	}
+	CHECK(fixture.shaper.font_count() == 16);
+	CHECK(resolve(fixture.shaper, styled(100 * (1 + 99 % 9), false, 99 / 18)) == last);
+	fixture.shaper.trim();
+	CHECK(fixture.shaper.font_count() == 0);
+}
+
+TEST_CASE("[ReactNativeBindings][Text][SceneTree] spacings that round to one whole pixel share a font") {
+	Shaper fixture;
+	const Ref<Font> first = resolve(fixture.shaper, styled(400, false, 1.8f));
+	CHECK(resolve(fixture.shaper, styled(400, false, 2.2f)) == first);
+	CHECK(fixture.shaper.font_count() == 1);
+	CHECK(resolve(fixture.shaper, styled(400, false, 2.6f)) != first);
 }
 
 } // namespace TestRNText

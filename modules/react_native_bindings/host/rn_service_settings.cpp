@@ -27,6 +27,11 @@ const IntegerSetting integers[] = {
 	{ "network/websocket/packets_per_frame", 64, 1, 4096 },
 	{ "network/websocket/close_timeout_ms", 2000, 1, 60000 },
 	{ "binary/max_blob_bytes", 32 * 1024 * 1024, 1, INT32_MAX },
+	{ "text/max_font_variations", 256, 16, 65536 },
+	{ "interop/max_depth", 32, 1, 256 },
+	{ "interop/max_container_entries", 4096, 1, 1048576 },
+	{ "interop/max_visited_values", 65536, 1, 16777216 },
+	{ "interop/max_payload_bytes", 16 * 1024 * 1024, 1, INT32_MAX },
 };
 } //namespace
 void rn_register_service_settings() {

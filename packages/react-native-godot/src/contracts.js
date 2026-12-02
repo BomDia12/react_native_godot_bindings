@@ -1,7 +1,7 @@
 'use strict';
 
 import React, {useEffect, useMemo, useState} from 'react';
-import {callAsync, getBinding, onChanged, read} from './scene';
+import {callAsync, onChanged, watchSnapshots} from './scene';
 
 // Contracts name things in snake_case, as Godot does; components receive
 // camelCase props, as React does. An underscore before a digit stays, so names
@@ -20,35 +20,33 @@ function renameKeys(value, rename) {
 }
 
 // The root's contract values, starting from the props the surface started
-// with. Reading once when the binding connects catches writes made before;
-// after that every change carries the values.
+// with. A snapshot when the binding connects catches writes made before; after
+// that every change carries the values.
 function useContract(rootTag, initial) {
   const [contract, setContract] = useState({values: initial, handle: null});
   useEffect(() => {
     let sequence = -1;
-    const connect = () => {
-      const binding = getBinding(rootTag);
-      if (!binding.ready) {
-        setContract(current => ({...current, handle: null}));
-        return;
-      }
-      const snapshot = read(rootTag, binding.binding);
-      sequence = snapshot.sequence;
-      setContract({values: snapshot.payload, handle: binding.binding});
-    };
-    const subscription = onChanged(rootTag, change => {
+    const accept = change => {
       if (change.sequence <= sequence) {
-        return;
+        return false;
       }
       sequence = change.sequence;
-      if (change.event === 'changed') {
+      return true;
+    };
+    const changes = onChanged(rootTag, change => {
+      if (change.event === 'changed' && accept(change)) {
         setContract(current => ({...current, values: change.payload.values}));
-      } else if (change.event === 'ready') {
-        connect();
       }
     });
-    connect();
-    return () => subscription.remove();
+    const snapshots = watchSnapshots(rootTag, change => {
+      if (accept(change)) {
+        setContract(current => (change.ready && change.snapshot ? {values: change.snapshot.payload, handle: change.binding} : {...current, handle: null}));
+      }
+    });
+    return () => {
+      changes.remove();
+      snapshots.remove();
+    };
   }, [rootTag]);
   return contract;
 }

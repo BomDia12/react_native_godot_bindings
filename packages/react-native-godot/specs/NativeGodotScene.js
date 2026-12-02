@@ -16,8 +16,19 @@ export type SceneBinding = {
   schemaVersion?: number,
 };
 
+export type SceneSnapshot = {
+  sequence: number,
+  payload: UnsafeMixed,
+};
+
+export type SceneError = {
+  code: string,
+  message: string,
+};
+
 // A change carries the rootTag of a root binding or the module name of an
-// application module.
+// application module. A watched scope's "snapshot" change carries its snapshot,
+// or the error that kept it from being read.
 export type SceneChange = {
   rootTag?: number,
   module?: string,
@@ -26,6 +37,8 @@ export type SceneChange = {
   sequence: number,
   event: string,
   payload?: UnsafeObject,
+  snapshot?: SceneSnapshot,
+  error?: SceneError,
 };
 
 export interface Spec extends TurboModule {
@@ -37,6 +50,10 @@ export interface Spec extends TurboModule {
   +readModule: (name: string, binding: string) => UnsafeObject;
   +callModule: (name: string, binding: string, command: string, args: Array<UnsafeMixed>) => UnsafeMixed;
   +callModuleAsync: (name: string, binding: string, command: string, args: Array<UnsafeMixed>) => Promise<UnsafeMixed>;
+  +watch: (rootTag: RootTag) => void;
+  +unwatch: (rootTag: RootTag) => void;
+  +watchModule: (name: string) => void;
+  +unwatchModule: (name: string) => void;
   +onChanged: EventEmitter<SceneChange>;
 }
 

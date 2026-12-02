@@ -8,6 +8,7 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <set>
 
 class RNMainThreadQueue;
 class ReactNativeRootView;
@@ -18,7 +19,7 @@ using RNModuleLookup = std::function<std::shared_ptr<const RNSceneAttachment>(co
 // Main-thread state behind the GodotScene module: one binding per running root
 // and per registered application module, connected to the signals its scene
 // binding declares.
-class RNSceneBindings {
+class RNSceneBindings : public std::enable_shared_from_this<RNSceneBindings> {
 	struct Connection {
 		ObjectID target;
 		StringName signal;
@@ -37,9 +38,17 @@ class RNSceneBindings {
 	uint64_t sequence = 0;
 	std::mutex emit_mutex;
 	std::vector<std::function<bool(const Variant &)>> emitters;
+	// Scopes whose snapshots JavaScript follows, and those changed since the
+	// last flush.
+	std::map<RNBindingScope, int> watches;
+	std::set<RNBindingScope> dirty;
+	bool flush_queued = false;
 
 	void _disconnect(Binding &p_binding);
 	void _publish(const RNBindingScope &p_scope, const Binding &p_binding, const StringName &p_event, const Variant &p_payload);
+	Dictionary _change(const RNBindingScope &p_scope, const Binding &p_binding, const StringName &p_event);
+	void _emit(const Dictionary &p_change);
+	void _mark(const RNBindingScope &p_scope);
 	std::shared_ptr<const RNSceneAttachment> _attachment(const RNBindingScope &p_scope) const;
 	bool _refresh(const RNBindingScope &p_scope, Binding &p_binding, RNError &r_error);
 	Binding *_binding(const RNBindingScope &p_scope, RNError &r_error);
@@ -58,6 +67,11 @@ public:
 	void close_scope(const RNBindingScope &p_scope);
 	void process_frame();
 	void shutdown();
+	void watch(const RNBindingScope &p_scope);
+	void unwatch(const RNBindingScope &p_scope);
+	// Publishes one snapshot of each scope that changed since the last flush.
+	void flush_snapshots();
+	size_t watch_count() const { return watches.size(); }
 	size_t binding_count() const { return bindings.size(); }
 	size_t emitter_count();
 };
@@ -85,6 +99,10 @@ public:
 	jsi::Object readModule(jsi::Runtime &rt, const std::string &name, const std::string &binding);
 	jsi::Value callModule(jsi::Runtime &rt, const std::string &name, const std::string &binding, const std::string &command, jsi::Array args);
 	jsi::Value callModuleAsync(jsi::Runtime &rt, const std::string &name, const std::string &binding, const std::string &command, jsi::Array args);
+	void watch(jsi::Runtime &rt, double rootTag);
+	void unwatch(jsi::Runtime &rt, double rootTag);
+	void watchModule(jsi::Runtime &rt, const std::string &name);
+	void unwatchModule(jsi::Runtime &rt, const std::string &name);
 	void emit_changed(const Variant &p_change);
 };
 

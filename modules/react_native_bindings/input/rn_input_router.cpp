@@ -1,5 +1,6 @@
 #include "rn_input_router.h"
 
+#include "../mounting/rn_component_view_registry.h"
 #include "rn_touch_table.h"
 
 #include "core/os/keyboard.h"
@@ -7,6 +8,8 @@
 #include "scene/gui/control.h"
 
 #include <react/renderer/components/view/HostPlatformViewEventEmitter.h>
+
+#include <atomic>
 
 using namespace facebook::react;
 
@@ -104,15 +107,37 @@ std::shared_ptr<const HostPlatformViewEventEmitter> view_emitter(const RNInputRo
 	return std::dynamic_pointer_cast<const HostPlatformViewEventEmitter>(p_target.emitter);
 }
 
+std::atomic<uint64_t> pointer_events_sent = 0;
+
+void count_pointer_event() {
+	pointer_events_sent.fetch_add(1, std::memory_order_relaxed);
+}
+
 } // namespace
 
-RNInputRouter::Target RNInputRouter::target_for(const RNComponentView *p_view, const Point2 &p_local) {
+uint64_t RNInputRouter::get_pointer_events_sent() {
+	return pointer_events_sent.load(std::memory_order_relaxed);
+}
+
+RNInputRouter::Target RNInputRouter::target_for(const RNComponentViewRegistry *p_views, const RNComponentView *p_view, const Point2 &p_local) {
 	if (!p_view) {
 		return Target();
 	}
 	const RNTouchTarget touch_target = p_view->touch_target_at(p_local);
 	Control *focus = p_view->get_focus_control();
-	return { touch_target.tag, touch_target.emitter, p_view->get_control()->get_instance_id(), focus ? focus->get_instance_id() : ObjectID(), p_view->owns_activation() };
+	Target target{ touch_target.tag, touch_target.emitter, p_view->get_control()->get_instance_id(), focus ? focus->get_instance_id() : ObjectID(), p_view->owns_activation() };
+	using Offset = ViewEvents::Offset;
+	for (Node *node = p_view->get_control(); node; node = node->get_parent()) {
+		const RNComponentView *view = node->has_meta(RNComponentView::TAG_META) && p_views ? p_views->find(int(node->get_meta(RNComponentView::TAG_META))) : nullptr;
+		if (!view || view->get_control() != node) {
+			continue;
+		}
+		target.listens_move = target.listens_move || view->listens_to(Offset::PointerMove) || view->listens_to(Offset::PointerMoveCapture);
+		target.listens_hover = target.listens_hover || view->listens_to(Offset::PointerOver) || view->listens_to(Offset::PointerOverCapture) || view->listens_to(Offset::PointerOut) ||
+				view->listens_to(Offset::PointerOutCapture) || view->listens_to(Offset::PointerEnter) || view->listens_to(Offset::PointerEnterCapture) ||
+				view->listens_to(Offset::PointerLeave) || view->listens_to(Offset::PointerLeaveCapture);
+	}
+	return target;
 }
 
 Point RNInputRouter::point(const Point2 &p_point) {
@@ -183,32 +208,34 @@ TouchEvent RNInputRouter::touch_event(const Touch &p_changed, bool p_ended) cons
 	return event;
 }
 
-void RNInputRouter::_hover(const Target &p_target, const Position &p_position, const InputEventWithModifiers *p_modifiers) {
-	if (p_target.tag == hover.tag && p_target.emitter == hover.emitter) {
-		return;
-	}
-	if (hover.is_valid()) {
-		const PointerEvent event = pointer(hover, p_position, MOUSE_POINTER_ID, "mouse", -1, mouse_buttons, 0, true, p_modifiers);
-		hover.emitter->onPointerOut(event);
-		hover.emitter->onPointerLeave(event);
+// Upstream's PointerEventsProcessor derives over, out, enter and leave from the
+// pointer moves it receives, and reads a leave as the pointer leaving React's
+// views. A move is worth sending only where the path listens to some of those
+// events, or where the pointer just left such a path, so the leave can follow.
+// Returns whether this motion leaves such a path.
+bool RNInputRouter::_hover(const Target &p_target, const Position &p_position, const InputEventWithModifiers *p_modifiers) {
+	const bool moved = p_target.tag != hover.tag || p_target.emitter != hover.emitter;
+	const bool left = moved && hover.is_valid() && hover.listens_hover;
+	if (left && !p_target.is_valid()) {
+		hover.emitter->onPointerLeave(pointer(hover, p_position, MOUSE_POINTER_ID, "mouse", -1, mouse_buttons, 0, true, p_modifiers));
+		count_pointer_event();
 	}
 	hover = p_target;
-	if (hover.is_valid()) {
-		const PointerEvent event = pointer(hover, p_position, MOUSE_POINTER_ID, "mouse", -1, mouse_buttons, mouse_buttons ? 0.5f : 0, true, p_modifiers);
-		hover.emitter->onPointerOver(event);
-		hover.emitter->onPointerEnter(event);
-	}
+	return left && p_target.is_valid();
 }
 
 void RNInputRouter::_mouse_motion(const Ref<InputEventMouseMotion> &p_motion, const Target &p_target, const Position &p_position) {
 	mouse_position = p_position;
-	_hover(p_target, p_position, p_motion.ptr());
+	const bool left_hover = _hover(p_target, p_position, p_motion.ptr());
 	const Target active = _mouse_active();
 	const Target &target = active.is_valid() ? active : p_target;
 	if (!target.is_valid()) {
 		return;
 	}
-	target.emitter->onPointerMove(pointer(target, p_position, MOUSE_POINTER_ID, "mouse", -1, mouse_buttons, mouse_buttons ? 0.5f : 0, true, p_motion.ptr()));
+	if (target.listens_move || target.listens_hover || left_hover) {
+		target.emitter->onPointerMove(pointer(target, p_position, MOUSE_POINTER_ID, "mouse", -1, mouse_buttons, mouse_buttons ? 0.5f : 0, true, p_motion.ptr()));
+		count_pointer_event();
+	}
 	if (active.is_valid()) {
 		table->mouse.position = p_position;
 		if (!active.owns_activation) {
@@ -352,7 +379,10 @@ void RNInputRouter::_screen_drag(const Ref<InputEventScreenDrag> &p_drag, const 
 	contact->pressure = p_drag->get_pressure() > 0 ? p_drag->get_pressure() : 0.5f;
 	const Target &target = contact->target;
 	const int index = p_drag->get_index();
-	target.emitter->onPointerMove(pointer(target, p_position, index, "touch", -1, 1, contact->pressure, index == table->primary_touch, nullptr));
+	if (target.listens_move) {
+		target.emitter->onPointerMove(pointer(target, p_position, index, "touch", -1, 1, contact->pressure, index == table->primary_touch, nullptr));
+		count_pointer_event();
+	}
 	if (!target.owns_activation) {
 		target.emitter->onTouchMove(touch_event(touch(target, p_position, index, contact->pressure), false));
 	}
