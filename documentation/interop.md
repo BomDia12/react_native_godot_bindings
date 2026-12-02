@@ -16,7 +16,32 @@ that work finishes and then convert the result on the JS thread; asynchronous me
 return a Promise that settles later. The main thread never waits for JavaScript. Once the
 host shuts down or a reload retires a runtime, that runtime's pending and new
 synchronous calls fail with `E_CANCELLED`, and its queued Godot work is discarded. Nodes and scene-owned resources are only touched on the main thread; the
-JS thread uses only `FileAccess`, `TextServer` and already-loaded fonts.
+JS thread uses only `FileAccess`, `ResourceLoader`, `TextServer` and fonts, which it
+loads and varies itself.
+
+The main thread answers synchronous calls at two points of a frame: when the scene tree
+processes (`SceneTree.process_frame`), and before the frame renders
+(`RenderingServer.frame_pre_draw`). A call made while the game processes its frame is
+answered before the frame draws; a call made while Godot renders or waits for the display
+is answered when the next frame starts. Frames that don't draw, such as in headless runs,
+behind a hidden window, or in low-processor mode with nothing changed, have only the first
+point. Answering before a frame draws also flushes Godot's message queue, so deferred
+calls the game queued since its process step run a little earlier on those frames.
+
+React Native makes no synchronous call into Godot on its own: text measurement builds its
+fonts on the JS thread, and `useGodotScene`, `withGodotContract` and `useGodotModule`
+receive their snapshots with change events (see [Snapshots](#snapshots)). These calls
+stay synchronous because they read live engine state on demand, and each can wait up to a
+frame:
+
+- `GodotScene.call`, `callModule`, `getBinding`, `read`, `getModule` and `readModule`;
+- `GodotHost.getRootState`;
+- the `GodotInput` and `GodotAudio` getters;
+- `Image.queryCache`;
+- measuring `GodotRichText`, because `RichTextLabel` shapes text only inside the scene
+  tree.
+
+Prefer `callAsync` and the hooks where the answer can arrive later.
 
 `ReactNativeHost.evaluate(code)` evaluates JavaScript from Godot without blocking. It
 returns a signal that completes with the converted result:
@@ -45,8 +70,30 @@ including negative zero, stay floating point.
 
 Functions, symbols, BigInt, sparse arrays, class instances, HostObjects, cycles,
 non-finite numbers, unsafe integers, unknown wrappers and unsupported Variant kinds are
-rejected. Each conversion allows at most 32 container levels, 4,096 fields or elements in
-one container, 65,536 visited values, and 16 MiB of aggregate UTF-8 and binary payload.
+rejected. Each conversion has these limits, which Project Settings set:
+
+| Setting | Default | Limit |
+|---|---|---|
+| `react_native/interop/max_depth` | 32 | container levels |
+| `react_native/interop/max_container_entries` | 4,096 | fields or elements in one container |
+| `react_native/interop/max_visited_values` | 65,536 | values in one conversion |
+| `react_native/interop/max_payload_bytes` | 16 MiB | aggregate UTF-8 and binary payload |
+
+A value over a limit fails the whole conversion with `E_LIMIT` and the path where it
+broke, such as `value[3999].name`. Nothing is truncated. Initial properties are checked
+against the same limits; a property over one is left out with an `E_LIMIT` error.
+
+## Snapshots
+
+A root's or module's snapshot reaches JavaScript with its change events. The hooks watch
+the scope with `watch(rootTag)` or `watchModule(name)`, which posts to the main thread and
+returns at once. Godot then reads the snapshot once per frame in which the binding
+changed, at the end of that frame's process step, so a signal emitted in `_process`
+reaches React that frame, and a burst of signals costs one snapshot. Each such read
+arrives as a change whose `event` is `"snapshot"` and whose `snapshot` holds `sequence`
+and `payload`, or `error` when the snapshot couldn't be read. Signal events still arrive
+as they are emitted. The hooks return `null` until the first snapshot arrives, which is
+one render after mounting.
 
 ## Errors
 

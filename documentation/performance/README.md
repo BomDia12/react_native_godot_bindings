@@ -85,9 +85,9 @@ Every CI run checks these limits in the stress smokes:
 
 | Smoke | Limit |
 |---|---|
-| `stress-lists` | no frame spends more than 250 ms mounting; the main-thread queue empties within 10 frames of each step |
+| `stress-lists` | no frame spends more than 500 ms mounting, twice what the 2,000-view mount takes in a development build on the reference machine; the main-thread queue empties within 10 frames of each step |
 | `stress-updates` | the main-thread queue never holds more than 64 tasks; one runtime |
-| `stress-lifecycle` | after every cycle, no runtime but the current one, no active request, socket, Blob, timer, scene binding, watch, image load or queued task; after 25 cycles, objects, nodes, resources, texture memory and signal connections as after 5, and a JavaScript heap within 10% |
+| `stress-lifecycle` | after every cycle, no runtime but the current one, no active request, socket, Blob, scene binding, watch, image load or queued task, and only the timers the bundle keeps without roots; after 25 cycles, objects, nodes, resources, texture memory and signal connections as after 5, and a JavaScript heap within 10% |
 
 Time limits apply only at normal speed: the sanitizer jobs scale timeouts with
 `RN_SMOKE_TIMEOUT_SCALE` and skip them.

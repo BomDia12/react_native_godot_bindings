@@ -83,14 +83,17 @@ types and the `react-native` prop augmentations, and `types/` declares each subp
 `ReactNativeHost` is an engine singleton that runs one upstream `ReactHost`. JavaScript,
 React rendering, layout and text measurement run on its JS thread. Godot nodes and
 scene-owned resources are touched only on the main thread, which drains a task queue
-from `SceneTree.process_frame`. The main thread waits on the JS thread only when the game
+from `SceneTree.process_frame`, and again before a frame renders when a synchronous call
+waits (see [interop](interop.md#threads-and-synchronous-calls)). The main thread waits on the JS thread only when the game
 quits, for up to 10 s; a runtime still blocked in native code is then reported and left
-running. A synchronous TurboModule call that needs Godot blocks the JS thread until its
+running. The host shuts down when the scene tree's root leaves the tree as the game quits,
+while every node still exists and before Godot frees TextServer's fonts, so text the JS
+thread lays out during shutdown leaves nothing behind. A synchronous TurboModule call that needs Godot blocks the JS thread until its
 main-thread task finishes; while the host shuts down, such calls fail with `E_CANCELLED`.
 A main-thread task that throws is reported as an error and skipped. JS timers use the
 steady clock and pause only while the runtime is suspended (see
 [Roots in a scene](#roots-in-a-scene)). Interval ticks that come due while JavaScript is
-busy are skipped, not queued.
+busy are skipped, not queued: an interval waits for its tick to run before it comes due again.
 
 A reload or bundle refresh starts the new runtime at once, and the old runtime is torn
 down off the main thread. From that point on, it cannot reach Godot: its queued Godot work
@@ -109,8 +112,42 @@ read native scroll events on the main thread. Animated layout props, such as `wi
 `ReactNativeHost.evaluate(code)` returns a signal that completes with the converted
 result, for example `var value = await ReactNativeHost.evaluate("1 + 1")`.
 `get_last_error()` reports the latest JavaScript error and `get_service_stats()`
-reports native HTTP, WebSocket and Blob usage, and how many display frames reached
-JavaScript's `requestAnimationFrame`.
+reports native HTTP, WebSocket and Blob usage, how many display frames reached
+JavaScript's `requestAnimationFrame`, and the counts and timings that
+[performance](performance/README.md) describes.
+
+### Performance, profiling and memory
+
+React Native registers Godot Performance monitors under `react_native/`, which the
+editor's Monitors tab shows and `Performance.get_custom_monitor` reads: commit, layout and
+mount time of the last frame, main-thread time, synchronous-call waits, the JavaScript
+heap, garbage collections, decodes in flight and cached fonts. Builds with Godot's
+`profiler=tracy` or `profiler=perfetto` show React Native's main-thread work as zones.
+
+These `ReactNativeHost` methods also work in exported games:
+
+| Method | Effect |
+|---|---|
+| `start_js_profiler(frequency_hz = 1000.0)` | Starts Hermes' sampling profiler |
+| `stop_js_profiler(path)` | Writes a `.cpuprofile` that Chrome DevTools opens, and returns a signal that completes with an error, empty on success |
+| `write_heap_snapshot(path)` | Writes a Chrome heap snapshot the same way |
+| `collect_garbage()` | Runs a full garbage collection |
+| `notify_memory_pressure()` | Does what a system memory warning does |
+
+A memory warning, which Godot sends on iOS as `NOTIFICATION_OS_MEMORY_WARNING`, sends
+`AppState`'s `memoryWarning` event, drops cached images that nothing shows, empties the
+font cache and collects garbage. Godot sends none on Android, so a game there can call
+`notify_memory_pressure()` itself.
+
+Text builds its font variations on the thread that first needs them, keyed by the whole
+pixels of letter spacing they apply, and keeps the 256 most recently used. The
+`react_native/text/max_font_variations` setting changes that limit.
+
+Images decode on Godot's worker pool. At most
+`react_native/images/max_concurrent_decodes` decode at once, and the rest wait in order
+until one finishes and its memory fits; a decode that can't fit even alone fails with
+`E_LIMIT`. Imported textures load through Godot's threaded resource loads. Local images
+therefore load asynchronously, as remote ones do.
 
 Upstream C++ logs through glog. The host routes it into Godot's output: errors print as
 Godot errors, and info and warnings only show with `--verbose`. glog writes no files.
@@ -120,8 +157,11 @@ components whose React cleanup is still pending. Runtime teardown and roots that
 tree together therefore stop their surfaces one at a time, each after React has finished
 with the previous one. Before a root's surface stops, events and state updates its
 controls sent while leaving the tree are flushed, so they cannot keep its components
-alive when the game quits. In development bundles React DevTools keeps stopped surfaces
-alive, so LeakChecker reports them there, such as a closed LogBox.
+alive when the game quits. React DevTools, which development bundles install, tracks host
+components by their public instance, which Fabric creates on first use, and would keep a
+component whose public instance appeared after it was mounted, and with it its whole
+surface. `react-native-godot/setup` creates the public instances before DevTools sees each
+commit, so stopped surfaces are released in development too.
 
 Each `ReactNativeRootView` runs one surface. Surface ids, which React Native calls root
 tags, are allocated as `1, 11, 21, …` and never reused. A root starts its surface when it
@@ -196,7 +236,9 @@ A root shares Godot's input with the game around it. A pointer button, wheel, to
 event that React claims for a target view, meaning any view but the root after `box-none` and
 `box-only` resolve, doesn't reach the game's `_unhandled_input`. The same event over a root's
 empty area, a `box-none` view or a `pointerEvents="none"` subtree does. Mouse motion always
-reaches the game, so game cursors and hover keep working.
+reaches the game, so game cursors and hover keep working. Pointer moves reach JavaScript only
+over views whose path listens to pointer moves, or to the over, out, enter and leave events
+that upstream's pointer event processor derives from those moves, as on other platforms.
 
 The root accepts a claimed event in its own `gui_input`, which Godot calls after the event
 has bubbled through every React and native control with `MOUSE_FILTER_PASS`. A native

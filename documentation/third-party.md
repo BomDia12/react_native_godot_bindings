@@ -12,8 +12,13 @@
 - Build: `scripts/build_hermes.sh [variant]`, Release static `hermesvm_a` and `jsi`, Hades
   GC, tests disabled, linked into the Godot binary. `linux-x86_64-debugger` (the default)
   serves the editor and `template_debug`, `linux-x86_64` serves `template_release` without the
-  debugger, and `android-arm64` cross-compiles with the NDK and Unicode-lite. Variants build
-  into `engines/build/<variant>/`
+  debugger, and `android-arm64` cross-compiles with the NDK and Unicode-lite. The
+  `linux-x86_64-debugger-asan` and `-tsan` variants build with Clang under AddressSanitizer
+  with UndefinedBehaviorSanitizer, or ThreadSanitizer, for the sanitizer editors. Variants
+  build into `engines/build/<variant>/`
+- Bytecode compiler: release bundles compile with the `hermes-compiler` npm package that
+  `react-native` depends on, the same Hermes release; it is a build-time tool and ships in no
+  game
 - Update: change the submodule revision and `baseline.env` together, then rebuild from
   an empty `engines/build/` directory
 
