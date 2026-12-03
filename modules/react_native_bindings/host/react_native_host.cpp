@@ -537,6 +537,7 @@ void ReactNativeHost::_drain_before_draw() {
 	if (instance && scene_processed) {
 		instance->drain_before_draw();
 	}
+	scene_processed = false;
 }
 
 void ReactNativeHost::_process_frame() {

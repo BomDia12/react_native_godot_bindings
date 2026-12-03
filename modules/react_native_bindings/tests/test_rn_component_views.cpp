@@ -7,6 +7,8 @@
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
 #include "scene/resources/image_texture.h"
+#include "scene/resources/material.h"
+#include "scene/resources/shader.h"
 #include "scene/resources/style_box_flat.h"
 
 #include <react/renderer/components/scrollview/ScrollViewProps.h>
@@ -503,6 +505,20 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] removing a StyleBox 
 	skin->set_path("res://rn_test_removed_skin.tres", true);
 	Ref<ImageTexture> preview = ImageTexture::create_from_image(Image::create_empty(4, 4, false, Image::FORMAT_RGBA8));
 	preview->set_path("res://rn_test_removed_preview.tres", true);
+	Ref<Shader> shader;
+	shader.instantiate();
+	shader->set_code("shader_type canvas_item;");
+	Ref<ShaderMaterial> material;
+	material.instantiate();
+	material->set_shader(shader);
+	material->set_path("res://rn_test_removed_material.tres", true);
+	const auto effect_hosts = [](Control *p_control) {
+		int count = 0;
+		for (int i = 0; i < p_control->get_child_count(true); ++i) {
+			count += Object::cast_to<RNEffectHost>(p_control->get_child(i, true)) ? 1 : 0;
+		}
+		return count;
+	};
 	RNViewComponentView view(2);
 	SceneTree::get_singleton()->get_root()->add_child(view.get_control());
 	RNViewControl *control = Object::cast_to<RNViewControl>(view.get_control());
@@ -522,6 +538,12 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] removing a StyleBox 
 	view.update_props(styled, plain);
 	CHECK(control->get_skin().is_null());
 	CHECK(control->get_drag_preview().is_null());
+	auto shaded = std::make_shared<ViewProps>(*plain);
+	shaded->godotMaterial = "res://rn_test_removed_material.tres";
+	view.update_props(plain, shaded);
+	CHECK(effect_hosts(control) == 1);
+	view.update_props(shaded, plain);
+	CHECK(effect_hosts(control) == 0);
 }
 
 } // namespace TestRNComponentViews

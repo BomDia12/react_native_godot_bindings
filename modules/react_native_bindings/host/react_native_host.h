@@ -73,9 +73,10 @@ class ReactNativeHost : public Object {
 	ObjectID lifecycle_node;
 	bool frame_connected = false;
 	bool processing_frame = false;
-	// Whether the scene tree has processed this frame's nodes. Game code that
-	// forces a draw from its own processing must not have React's views
-	// mounted under it, so the drain before a draw waits for this.
+	// Whether the scene tree has processed this frame's nodes and the frame
+	// hasn't drawn yet. Game code that forces a draw from its nodes' processing
+	// or from input must not have React's views mounted under it, so the drain
+	// before a draw waits for this.
 	bool scene_processed = false;
 	std::deque<std::function<void()>> deferred;
 	HashMap<uint64_t, Ref<RNEvaluation>> evaluations;
