@@ -108,7 +108,10 @@ first, and `--release template_release --no-module` builds the same template wit
 for the [HUD comparison](documentation/performance/README.md).
 
 `scripts/run_smoke_tests.py [ids…] [--repeat n]` runs some smoke tests, or one test several
-times, and `RN_SMOKE_TIMEOUT_SCALE` multiplies every timeout. `scripts/run_cpp_tests.sh` runs the
+times, and `RN_SMOKE_TIMEOUT_SCALE` multiplies every timeout. The projects CI imports set
+`editor/import/use_multiple_threads` to false: Godot's threaded reimport fills `ClassDB`'s
+default-value cache (`ClassDB::class_get_default_property_value`) from several import threads at
+once, which intermittently crashes imports. `scripts/run_cpp_tests.sh` runs the
 module unit tests and fails on Godot objects, RIDs or resources leaked at exit.
 
 `scripts/build_godot.sh --sanitizer <asan|tsan>` builds the development editor with Clang
