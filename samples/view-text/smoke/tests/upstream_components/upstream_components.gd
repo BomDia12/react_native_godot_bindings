@@ -204,7 +204,10 @@ func check_virtualized_list() -> bool:
 		return false
 	var at := center("virtualized")
 	var moved := "Math.max(...__godotUpstream.mounted) >= 200 && !__godotUpstream.mounted.has(15)"
-	for i in 400:
+	# The list grows only as it renders, which a slow JavaScript thread, as
+	# under sanitizers, does late, so the wheel turns until the window moves.
+	var deadline := Time.get_ticks_msec() + WAIT_MSEC * maxi(1, int(OS.get_environment("RN_SMOKE_TIMEOUT_SCALE")))
+	while Time.get_ticks_msec() < deadline:
 		wheel_down(at)
 		await get_tree().process_frame
 		if await js(moved):
