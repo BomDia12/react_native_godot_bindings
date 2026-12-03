@@ -50,26 +50,28 @@ calls to the GDScript HUD's 182.
 
 | Quantity | Budget | Current |
 |---|---|---|
-| p95 frame time of C over A, as a log ratio (unlimited lane) | 1.437 | 1.075 |
-| share of long frames of C over A (presented lane) | 0.00069 | −0.00042 |
-| median input latency of C | 34.18 ms | 17.43 ms |
-| peak RSS of C | 124.0 MB over A | 83.0 MB over A |
-| startup of C | 255 ms over A | −10 ms |
-| p95 commit, layout and mount durations | 0.0567, 0.0493 and 0.0663 ms | 0.0487, 0.0425 and 0.0490 ms |
+| p95 frame time of C over A, as a log ratio (unlimited lane) | 1.190 | 1.075 |
+| share of long frames of C over A (presented lane) | 0.00069 | −0.00028 |
+| median input latency of C | 17.57 ms | 17.42 ms |
+| peak RSS of C | 90.1 MB over A | 83.8 MB over A |
+| startup of C | 75 ms over A | 0 ms |
+| p95 commit, layout and mount durations | 0.0501, 0.0437 and 0.0497 ms | 0.0445, 0.0389 and 0.0458 ms |
 | draw calls of C over B | −72 | −72 |
 
 [`budgets.json`](budgets.json) holds the exact values that `run.py check-budgets` reads. The
-budgets come from the campaign, which ran before the work they judge: answering synchronous
-calls before each frame draws, snapshots in change events, fonts and image decodes off the main
-thread, bytecode and the rest. They are ceilings that build set. The current column is the
-median of the check on the latest build, which answers a press within a frame and starts as
-fast as the game without a HUD.
+budgets come from the build that answers synchronous calls before each frame draws, decodes
+fonts and images off the main thread and runs bytecode: it answers a press within a frame and
+starts as fast as the game without a HUD. The current column is the median over that build's
+valid slots.
 
 Budgets are regression baselines on the reference machine, not targets. A check runs four
 slots of both lanes and compares the median of each budgeted quantity over them with its
 budget, which is the `1 − 0.025 / 8` percentile of 10,000 four-slot medians resampled from the
-campaign. A failing quantity is checked once more with four new slots and fails only if it
-exceeds its budget again. Draw calls fail at once when any slot exceeds theirs.
+valid slots of that build's three checks, archived in
+[`checks.tar.gz`](hud-comparison/checks.tar.gz). The long-frame share keeps the campaign's
+tighter budget, because those checks kept only eight of their presented slots. A failing
+quantity is checked once more with four new slots and fails only if it exceeds its budget
+again. Draw calls fail at once when any slot exceeds theirs.
 
 Pull requests that change the JS-thread split, layout, value conversion or mounting record the
 output of a check in their description, as they record negative controls:
