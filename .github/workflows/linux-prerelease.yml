@@ -20,6 +20,8 @@ jobs:
   release:
     name: Build Linux prerelease
     uses: ./.github/workflows/_linux-release-build.yml
+    with:
+      android: true
 
   # Sanitizer reports show on main without holding the prerelease back.
   sanitizers:
