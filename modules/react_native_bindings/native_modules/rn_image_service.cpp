@@ -299,6 +299,7 @@ void RNImageService::start_decodes() {
 		queued_decodes.pop_front();
 		decode->task = WorkerThreadPool::get_singleton()->add_native_task(&RNImageService::decode_task, decode.get(), false, "React Native image decode");
 		running_decodes.push_back(decode);
+		peak_decodes = MAX(peak_decodes, running_decodes.size());
 	}
 }
 

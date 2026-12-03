@@ -696,6 +696,7 @@ Dictionary RNHostInstance::stats() const {
 	stats["scene_watches"] = int64_t(scenes->watch_count());
 	stats["main_queue_tasks"] = int64_t(main_thread->size());
 	stats["images_pending"] = int64_t(images->pending_count());
+	stats["images_decoding_most"] = int64_t(images->most_decoding());
 	stats["fonts"] = int64_t(shaper->font_count());
 	telemetry->pointer_events = RNInputRouter::get_pointer_events_sent() - pointer_events_at_start;
 	stats["telemetry"] = telemetry->take_stats();

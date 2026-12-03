@@ -212,6 +212,7 @@ TEST_CASE("[ReactNativeBindings][Images] decodes over the concurrency limit wait
 	CHECK(service->decoding_count() == 1);
 	CHECK(service->pending_count() == 3);
 	CHECK(pump_images(*service, [&loaded] { return loaded == 3; }));
+	CHECK(service->most_decoding() == 1);
 	CHECK(service->pending_count() == 0);
 }
 TEST_CASE("[ReactNativeBindings][Images] a cancelled queued decode never completes and frees its memory") {

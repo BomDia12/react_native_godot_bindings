@@ -105,6 +105,7 @@ class RNImageService : public std::enable_shared_from_this<RNImageService> {
 	std::map<uint64_t, Pending> pending;
 	std::deque<std::shared_ptr<Decode>> queued_decodes;
 	std::vector<std::shared_ptr<Decode>> running_decodes;
+	size_t peak_decodes = 0;
 	std::vector<ImportedLoad> imported_loads;
 	uint64_t sequence = 0;
 	uint64_t cached_bytes = 0;
@@ -135,6 +136,8 @@ public:
 	uint64_t used_bytes() const { return budget->used; }
 	size_t pending_count() const { return pending.size(); }
 	size_t decoding_count() const { return running_decodes.size(); }
+	// The most decodes that have run at once.
+	size_t most_decoding() const { return peak_decodes; }
 	void clear_cache();
 	// Drops cached images that nothing displays, for memory pressure.
 	void trim();
