@@ -15,7 +15,8 @@ func find_test_id(node: Node, test_id: String) -> Control:
 	return null
 
 # Files under user:// aren't imported, so they decode, which happens on
-# Godot's worker pool: two at once with the default limit, while frames go on.
+# Godot's worker pool: two in flight at once with the default limit, while
+# frames go on.
 func validate_smoke():
 	var sources: Array[String] = []
 	for index in COLORS.size():
@@ -36,5 +37,5 @@ func validate_smoke():
 		DirAccess.remove_absolute(path)
 	var most_decoding := int(ReactNativeHost.get_service_stats().images_decoding_most)
 	if most_decoding != 2:
-		return "at most %d images decoded at once, not 2" % most_decoding
+		return "at most %d image decodes were in flight at once, not 2" % most_decoding
 	return ""

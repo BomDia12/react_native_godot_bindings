@@ -120,7 +120,7 @@ and `Performance.get_custom_monitor` reads:
 
 `ReactNativeHost.get_service_stats()` reports the same counts and totals, with each kind's
 longest duration since the previous call, the pointer events this runtime's roots sent,
-`images_decoding_most`, the most image decodes that have run at once, and `theme_captures`, how
+`images_decoding_most`, the most image decodes in flight at once, and `theme_captures`, how
 many times roots have measured their theme for layout. `start_js_profiler()` and `stop_js_profiler(path)`
 record a `.cpuprofile` of the JavaScript thread, and `write_heap_snapshot(path)` a Chrome heap
 snapshot; both work in exported games. Godot builds with `profiler=tracy` or

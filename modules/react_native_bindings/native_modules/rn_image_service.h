@@ -136,7 +136,7 @@ public:
 	uint64_t used_bytes() const { return budget->used; }
 	size_t pending_count() const { return pending.size(); }
 	size_t decoding_count() const { return running_decodes.size(); }
-	// The most decodes that have run at once.
+	// The most decodes handed to the worker pool at once.
 	size_t most_decoding() const { return peak_decodes; }
 	void clear_cache();
 	// Drops cached images that nothing displays, for memory pressure.
