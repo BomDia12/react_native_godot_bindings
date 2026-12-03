@@ -2,6 +2,11 @@ name: Linux release build
 
 on:
   workflow_call:
+    inputs:
+      android:
+        description: Also link the Android arm64 template
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -59,6 +64,7 @@ jobs:
 
   android:
     name: Link the Android arm64 template
+    if: inputs.android
     runs-on: ubuntu-24.04
     env:
       CC: gcc-13
