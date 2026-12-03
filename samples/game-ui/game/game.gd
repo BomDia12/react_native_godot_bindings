@@ -2,6 +2,7 @@ extends Node2D
 
 const Enemy = preload("res://game/enemy.gd")
 const Inventory = preload("res://game/inventory.gd")
+const Bindings = preload("res://game/bindings.gd")
 const HUD_WIDTH := 340.0
 const POTION_ACTION := "game_potion"
 const TRANSLATIONS := {
@@ -37,14 +38,14 @@ func _ready() -> void:
 		panel.application_key = "EnemyStatus"
 		panel.position = Vector2(12 + index * 220, 12)
 		panel.size = Vector2(180, 36)
-		assert(panel.attach_scene_binding(enemy, enemy.binding()).is_empty())
+		assert(panel.attach_scene_binding(enemy, Bindings.enemy()).is_empty())
 		ui.add_child(panel)
 		panels.append(panel)
 		enemy.died.connect(func(): panel.queue_free(), CONNECT_ONE_SHOT)
 	inventory_root = ReactNativeRootView.new()
 	inventory_root.name = "InventoryHUD"
 	inventory_root.application_key = "GameInventory"
-	assert(inventory_root.attach_scene_binding(inventory, inventory.binding()).is_empty())
+	assert(inventory_root.attach_scene_binding(inventory, Bindings.inventory()).is_empty())
 	ui.add_child(inventory_root)
 	_add_game_ui()
 	get_viewport().size_changed.connect(_layout_roots)

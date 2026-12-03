@@ -1,0 +1,11 @@
+# Suppressions for reports in code outside this repository, each with the
+# reason it is not fixed here. Module code is fixed, never suppressed.
+
+# Godot's WSLPeer destructor force-closes an open connection without freeing
+# its wslay context (modules/websocket/wsl_peer.cpp, ~WSLPeer and close), so a
+# WebSocket that is still open when it is freed leaks the context.
+leak:wslay_event_context_init
+
+# The system's fontconfig keeps the configuration it parses, for Godot's
+# system font fallback, until the process ends.
+leak:libfontconfig.so

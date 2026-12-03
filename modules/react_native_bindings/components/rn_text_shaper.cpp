@@ -1,6 +1,6 @@
 #include "rn_text_shaper.h"
 
-#include "../host/rn_main_thread_queue.h"
+#include "../host/rn_runtime_telemetry.h"
 #include "rn_font.h"
 
 #include <react/renderer/graphics/Color.h>
@@ -138,55 +138,87 @@ String transformed(const String &p_text, std::optional<TextTransform> p_transfor
 
 } // namespace
 
-RNTextShaper::RNTextShaper(std::shared_ptr<const RNThemeMetricsStore> p_theme, std::shared_ptr<RNMainThreadQueue> p_main_thread) :
-		theme(std::move(p_theme)), main_thread(std::move(p_main_thread)) {
+RNTextShaper::RNTextShaper(std::shared_ptr<const RNThemeMetricsStore> p_theme, size_t p_max_fonts) :
+		theme(std::move(p_theme)), max_fonts(MAX(p_max_fonts, size_t(1))) {
+}
+
+Ref<Font> RNTextShaper::_cached(const FontKey &p_key) const {
+	std::lock_guard lock(mutex);
+	auto found = fonts.find(p_key);
+	if (found == fonts.end()) {
+		return Ref<Font>();
+	}
+	recent.splice(recent.begin(), recent, found->second);
+	return found->second->font;
+}
+
+// Two threads can build the same font at once, and the first one kept wins.
+// Evicting drops only the cache's reference; text that uses a font keeps it.
+Ref<Font> RNTextShaper::_remember(const FontKey &p_key, const Ref<Font> &p_font) const {
+	std::lock_guard lock(mutex);
+	auto [found, inserted] = fonts.try_emplace(p_key, recent.end());
+	if (!inserted) {
+		return found->second->font;
+	}
+	recent.push_front({ p_key, p_font });
+	found->second = recent.begin();
+	if (recent.size() > max_fonts) {
+		fonts.erase(recent.back().key);
+		recent.pop_back();
+	}
+	return p_font;
 }
 
 Ref<Font> RNTextShaper::_font(const TextAttributes &p_attributes, const RNThemeMetrics &p_metrics) const {
 	// Zero keys text that asks for no weight apart from text that asks for regular.
 	const int weight = p_attributes.fontWeight ? int(*p_attributes.fontWeight) : 0;
 	const bool italic = p_attributes.fontStyle.value_or(FontStyle::Normal) != FontStyle::Normal;
-	const float spacing = std::isnan(p_attributes.letterSpacing) ? 0 : p_attributes.letterSpacing;
+	const int spacing = std::isnan(p_attributes.letterSpacing) ? 0 : int(Math::round(p_attributes.letterSpacing));
 	const int variant = int(p_attributes.fontVariant.value_or(FontVariant::Default));
 	const RNThemedFontFamily themed = RNThemedFontFamily::parse(p_attributes.fontFamily);
 	const Ref<Font> theme_font = themed.theme_type.empty() ? p_metrics.text_font : p_metrics.get_type("RichTextLabel", themed.theme_type).font;
 	const FontKey key(uint64_t(theme_font.is_valid() ? theme_font->get_instance_id() : ObjectID()), p_attributes.fontFamily, weight, italic, spacing, variant);
-	{
-		std::lock_guard lock(mutex);
-		auto cached = fonts.find(key);
-		if (cached != fonts.end()) {
-			return cached->second;
-		}
+	if (const Ref<Font> cached = _cached(key); cached.is_valid()) {
+		return cached;
 	}
-	Ref<Font> font;
-	main_thread->run_sync([&]() {
-		Ref<Font> base = theme_font;
-		Dictionary variation;
-		if (!themed.family.empty()) {
-			base = rn_load_font_family(String::utf8(themed.family.c_str()), variation);
-		}
-		if (base.is_null()) {
-			ERR_PRINT(vformat("fontFamily '%s' did not resolve to a registered alias or a res:// Godot Font.", String::utf8(themed.family.c_str())));
-			base = theme_font;
-		}
-		const String variation_weight = variation.get("weight", "normal");
-		const int alias_weight = variation_weight == "bold" ? 700 : variation_weight.is_valid_int() ? variation_weight.to_int()
-																									: 400;
-		const bool alias_italic = String(variation.get("style", "normal")) == "italic";
-		RNFontStyle style;
-		style.weight = p_attributes.fontWeight ? weight : alias_weight;
-		style.weight_requested = p_attributes.fontWeight.has_value() || variation.has("weight");
-		style.italic = p_attributes.fontStyle ? italic : alias_italic;
-		style.letter_spacing = spacing;
-		style.features = font_features(p_attributes.fontVariant);
-		font = rn_font_variation(base, style);
-	});
-	if (font.is_null()) {
+	if (retired) {
 		return theme_font;
 	}
+	// Loading a font file and creating variations work off the main thread:
+	// loads defer their signal connections to it, and connecting takes the
+	// object's signal lock.
+	Ref<Font> base = theme_font;
+	Dictionary variation;
+	if (!themed.family.empty()) {
+		base = rn_load_font_family(String::utf8(themed.family.c_str()), variation);
+	}
+	if (base.is_null()) {
+		ERR_PRINT(vformat("fontFamily '%s' did not resolve to a registered alias or a res:// Godot Font.", String::utf8(themed.family.c_str())));
+		base = theme_font;
+	}
+	const String variation_weight = variation.get("weight", "normal");
+	const int alias_weight = variation_weight == "bold" ? 700 : variation_weight.is_valid_int() ? variation_weight.to_int()
+																								: 400;
+	const bool alias_italic = String(variation.get("style", "normal")) == "italic";
+	RNFontStyle style;
+	style.weight = p_attributes.fontWeight ? weight : alias_weight;
+	style.weight_requested = p_attributes.fontWeight.has_value() || variation.has("weight");
+	style.italic = p_attributes.fontStyle ? italic : alias_italic;
+	style.letter_spacing = spacing;
+	style.features = font_features(p_attributes.fontVariant);
+	const Ref<Font> font = rn_font_variation(base, style);
+	return font.is_null() ? theme_font : _remember(key, font);
+}
+
+size_t RNTextShaper::font_count() const {
 	std::lock_guard lock(mutex);
-	fonts[key] = font;
-	return font;
+	return fonts.size();
+}
+
+void RNTextShaper::trim() const {
+	std::lock_guard lock(mutex);
+	fonts.clear();
+	recent.clear();
 }
 
 SurfaceId RNTextShaper::surface_of(const AttributedString &p_string) {
@@ -204,6 +236,9 @@ Ref<Font> RNTextShaper::resolve_font(const TextAttributes &p_attributes, Surface
 }
 
 void RNTextShaper::_shape(const AttributedString &p_string, const ParagraphAttributes &p_paragraph, float p_width, float p_scale, SurfaceId p_surface, RNParagraphLayout &r_layout) const {
+	if (telemetry) {
+		telemetry->text_shapes.fetch_add(1, std::memory_order_relaxed);
+	}
 	const std::shared_ptr<const RNThemeMetrics> metrics = theme->get(p_surface);
 	Vector<RNParagraphLayout::Fragment> fragments;
 	std::optional<TextAlignment> alignment;

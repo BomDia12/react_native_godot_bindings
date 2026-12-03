@@ -15,7 +15,8 @@ class RuntimeScheduler;
 
 // Fires JS timers like PlatformTimerRegistryImpl, but keeps at most one tick of
 // each interval waiting for the JS thread. While JavaScript is busy, interval
-// ticks are skipped, as browsers do, instead of piling up behind it. Paused
+// ticks are skipped, as browsers do, instead of piling up behind it, and an
+// interval that comes due meanwhile fires once its waiting tick has run. Paused
 // timers keep their remaining delay and run it out once resumed.
 class GodotTimerRegistry : public PlatformTimerRegistry {
 	using Clock = std::chrono::steady_clock;
@@ -24,6 +25,8 @@ class GodotTimerRegistry : public PlatformTimerRegistry {
 		double delayMs = 0;
 		bool recurring = false;
 		bool queued = false;
+		// The interval came due again while its tick still waited.
+		bool overdue = false;
 		// The scheduled tick that may fire. Pausing or rescheduling a timer
 		// makes its earlier ticks stale.
 		uint64_t tick = 0;
@@ -54,6 +57,7 @@ public:
 	void setTimerManager(std::weak_ptr<TimerManager> timerManager) override;
 	void quit() override;
 	void setPaused(bool paused);
+	size_t timerCount();
 };
 
 } // namespace facebook::react

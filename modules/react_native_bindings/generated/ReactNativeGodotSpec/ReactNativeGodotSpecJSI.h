@@ -971,7 +971,7 @@ struct NativeGodotSceneSceneBindingBridging {
 
 #pragma mark - NativeGodotSceneSceneChange
 
-template <typename P0, typename P1, typename P2, typename P3, typename P4, typename P5, typename P6>
+template <typename P0, typename P1, typename P2, typename P3, typename P4, typename P5, typename P6, typename P7, typename P8>
 struct NativeGodotSceneSceneChange {
   P0 rootTag{};
   P1 module{};
@@ -979,9 +979,11 @@ struct NativeGodotSceneSceneChange {
   P3 ready{};
   P4 sequence{};
   P5 event{};
-  P6 payload;
+  P6 payload{};
+  P7 snapshot{};
+  P8 error;
   bool operator==(const NativeGodotSceneSceneChange &other) const {
-    return rootTag == other.rootTag && module == other.module && binding == other.binding && ready == other.ready && sequence == other.sequence && event == other.event && payload == other.payload;
+    return rootTag == other.rootTag && module == other.module && binding == other.binding && ready == other.ready && sequence == other.sequence && event == other.event && payload == other.payload && snapshot == other.snapshot && error == other.error;
   }
 };
 
@@ -1000,7 +1002,9 @@ struct NativeGodotSceneSceneChangeBridging {
       bridging::fromJs<decltype(types.ready)>(rt, value.getProperty(rt, "ready"), jsInvoker),
       bridging::fromJs<decltype(types.sequence)>(rt, value.getProperty(rt, "sequence"), jsInvoker),
       bridging::fromJs<decltype(types.event)>(rt, value.getProperty(rt, "event"), jsInvoker),
-      bridging::fromJs<decltype(types.payload)>(rt, value.getProperty(rt, "payload"), jsInvoker)};
+      bridging::fromJs<decltype(types.payload)>(rt, value.getProperty(rt, "payload"), jsInvoker),
+      bridging::fromJs<decltype(types.snapshot)>(rt, value.getProperty(rt, "snapshot"), jsInvoker),
+      bridging::fromJs<decltype(types.error)>(rt, value.getProperty(rt, "error"), jsInvoker)};
     return result;
   }
 
@@ -1026,6 +1030,12 @@ struct NativeGodotSceneSceneChangeBridging {
   static jsi::Object payloadToJs(jsi::Runtime &rt, decltype(types.payload) value) {
     return bridging::toJs(rt, value);
   }
+  static jsi::Object snapshotToJs(jsi::Runtime &rt, decltype(types.snapshot) value) {
+    return bridging::toJs(rt, value);
+  }
+  static jsi::Object errorToJs(jsi::Runtime &rt, decltype(types.error) value) {
+    return bridging::toJs(rt, value);
+  }
 #endif
 
   static jsi::Object toJs(
@@ -1046,6 +1056,106 @@ struct NativeGodotSceneSceneChangeBridging {
     if (value.payload) {
       result.setProperty(rt, "payload", bridging::toJs(rt, value.payload.value(), jsInvoker));
     }
+    if (value.snapshot) {
+      result.setProperty(rt, "snapshot", bridging::toJs(rt, value.snapshot.value(), jsInvoker));
+    }
+    if (value.error) {
+      result.setProperty(rt, "error", bridging::toJs(rt, value.error.value(), jsInvoker));
+    }
+    return result;
+  }
+};
+
+
+
+#pragma mark - NativeGodotSceneSceneError
+
+template <typename P0, typename P1>
+struct NativeGodotSceneSceneError {
+  P0 code{};
+  P1 message;
+  bool operator==(const NativeGodotSceneSceneError &other) const {
+    return code == other.code && message == other.message;
+  }
+};
+
+template <typename T>
+struct NativeGodotSceneSceneErrorBridging {
+  static T types;
+
+  static T fromJs(
+      jsi::Runtime &rt,
+      const jsi::Object &value,
+      const std::shared_ptr<CallInvoker> &jsInvoker) {
+    T result{
+      bridging::fromJs<decltype(types.code)>(rt, value.getProperty(rt, "code"), jsInvoker),
+      bridging::fromJs<decltype(types.message)>(rt, value.getProperty(rt, "message"), jsInvoker)};
+    return result;
+  }
+
+#ifdef DEBUG
+  static jsi::String codeToJs(jsi::Runtime &rt, decltype(types.code) value) {
+    return bridging::toJs(rt, value);
+  }
+  static jsi::String messageToJs(jsi::Runtime &rt, decltype(types.message) value) {
+    return bridging::toJs(rt, value);
+  }
+#endif
+
+  static jsi::Object toJs(
+      jsi::Runtime &rt,
+      const T &value,
+      const std::shared_ptr<CallInvoker> &jsInvoker) {
+    auto result = facebook::jsi::Object(rt);
+    result.setProperty(rt, "code", bridging::toJs(rt, value.code, jsInvoker));
+    result.setProperty(rt, "message", bridging::toJs(rt, value.message, jsInvoker));
+    return result;
+  }
+};
+
+
+
+#pragma mark - NativeGodotSceneSceneSnapshot
+
+template <typename P0, typename P1>
+struct NativeGodotSceneSceneSnapshot {
+  P0 sequence{};
+  P1 payload;
+  bool operator==(const NativeGodotSceneSceneSnapshot &other) const {
+    return sequence == other.sequence && payload == other.payload;
+  }
+};
+
+template <typename T>
+struct NativeGodotSceneSceneSnapshotBridging {
+  static T types;
+
+  static T fromJs(
+      jsi::Runtime &rt,
+      const jsi::Object &value,
+      const std::shared_ptr<CallInvoker> &jsInvoker) {
+    T result{
+      bridging::fromJs<decltype(types.sequence)>(rt, value.getProperty(rt, "sequence"), jsInvoker),
+      bridging::fromJs<decltype(types.payload)>(rt, value.getProperty(rt, "payload"), jsInvoker)};
+    return result;
+  }
+
+#ifdef DEBUG
+  static double sequenceToJs(jsi::Runtime &rt, decltype(types.sequence) value) {
+    return bridging::toJs(rt, value);
+  }
+  static jsi::Value payloadToJs(jsi::Runtime &rt, decltype(types.payload) value) {
+    return bridging::toJs(rt, value);
+  }
+#endif
+
+  static jsi::Object toJs(
+      jsi::Runtime &rt,
+      const T &value,
+      const std::shared_ptr<CallInvoker> &jsInvoker) {
+    auto result = facebook::jsi::Object(rt);
+    result.setProperty(rt, "sequence", bridging::toJs(rt, value.sequence, jsInvoker));
+    result.setProperty(rt, "payload", bridging::toJs(rt, value.payload, jsInvoker));
     return result;
   }
 };
@@ -1066,6 +1176,10 @@ protected:
     methodMap_["readModule"] = MethodMetadata {.argCount = 2, .invoker = __readModule};
     methodMap_["callModule"] = MethodMetadata {.argCount = 4, .invoker = __callModule};
     methodMap_["callModuleAsync"] = MethodMetadata {.argCount = 4, .invoker = __callModuleAsync};
+    methodMap_["watch"] = MethodMetadata {.argCount = 1, .invoker = __watch};
+    methodMap_["unwatch"] = MethodMetadata {.argCount = 1, .invoker = __unwatch};
+    methodMap_["watchModule"] = MethodMetadata {.argCount = 1, .invoker = __watchModule};
+    methodMap_["unwatchModule"] = MethodMetadata {.argCount = 1, .invoker = __unwatchModule};
     eventEmitterMap_["onChanged"] = std::make_shared<AsyncEventEmitter<jsi::Value>>();
   }
   
@@ -1152,6 +1266,38 @@ private:
       count <= 1 ? throw jsi::JSError(rt, "Expected argument in position 1 to be passed") : args[1].asString(rt),
       count <= 2 ? throw jsi::JSError(rt, "Expected argument in position 2 to be passed") : args[2].asString(rt),
       count <= 3 ? throw jsi::JSError(rt, "Expected argument in position 3 to be passed") : args[3].asObject(rt).asArray(rt));
+  }
+
+  static jsi::Value __watch(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
+    static_assert(
+      bridging::getParameterCount(&T::watch) == 2,
+      "Expected watch(...) to have 2 parameters");
+    bridging::callFromJs<void>(rt, &T::watch,  static_cast<NativeGodotSceneCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
+      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asNumber());return jsi::Value::undefined();
+  }
+
+  static jsi::Value __unwatch(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
+    static_assert(
+      bridging::getParameterCount(&T::unwatch) == 2,
+      "Expected unwatch(...) to have 2 parameters");
+    bridging::callFromJs<void>(rt, &T::unwatch,  static_cast<NativeGodotSceneCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
+      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asNumber());return jsi::Value::undefined();
+  }
+
+  static jsi::Value __watchModule(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
+    static_assert(
+      bridging::getParameterCount(&T::watchModule) == 2,
+      "Expected watchModule(...) to have 2 parameters");
+    bridging::callFromJs<void>(rt, &T::watchModule,  static_cast<NativeGodotSceneCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
+      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asString(rt));return jsi::Value::undefined();
+  }
+
+  static jsi::Value __unwatchModule(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
+    static_assert(
+      bridging::getParameterCount(&T::unwatchModule) == 2,
+      "Expected unwatchModule(...) to have 2 parameters");
+    bridging::callFromJs<void>(rt, &T::unwatchModule,  static_cast<NativeGodotSceneCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
+      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asString(rt));return jsi::Value::undefined();
   }
 };
 

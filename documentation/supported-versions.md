@@ -26,7 +26,8 @@ exact pins; toolchain entries describe the reproducible Linux CI environment.
 | websockets | Test-only `15.0.1` | `requirements-ci.txt`, localhost fixture |
 | CMake | CI `3.28` | Workflow |
 | Ninja | CI `1.11` | Workflow |
-| Compiler | CI GCC 13 with C++20 | Workflow and Godot build |
+| Compiler | CI GCC 13 with C++20; Clang 18 for the sanitizer builds | Workflow and Godot build |
+| `hermes-compiler` | `250829098.0.17`, which `react-native` installs and compiles release bundles to bytecode version 98 | Provenance validation against `HERMES_VERSION`, bytecode version test |
 | C++ formatter | Clang Format 18 | `check_format.sh`, Ubuntu CI toolchain |
 
 Each prerelease `react-native-godot.tgz` contains a `godot-platform.json` written by

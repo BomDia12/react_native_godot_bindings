@@ -37,6 +37,32 @@ class RNSceneBindings;
 struct RNSceneAttachment;
 class RNTextShaper;
 class RNThemeMetricsStore;
+struct RNRuntimeTelemetry;
+
+// The Performance monitors React Native registers, in registration order.
+enum class RNMonitor {
+	COMMIT_MS,
+	LAYOUT_MS,
+	MOUNT_MS,
+	MAIN_THREAD_MS,
+	TRANSACTIONS,
+	SYNC_CALL_WAIT_MS,
+	JS_HEAP_ALLOCATED,
+	JS_HEAP_SIZE,
+	GC_COLLECTIONS,
+	IMAGES_DECODING,
+	FONTS,
+};
+
+// What the Performance monitors show about the last frame and second.
+struct RNFrameReading {
+	double commit_ms = 0;
+	double layout_ms = 0;
+	double mount_ms = 0;
+	double main_thread_ms = 0;
+	int64_t transactions = 0;
+	double sync_call_wait_ms = 0;
+};
 
 // One React Native runtime with the Godot services it reaches. ReactNativeHost
 // replaces the instance on a hard reload: the retired instance stops reaching
@@ -67,6 +93,8 @@ private:
 	std::shared_ptr<RNGodotApplication> application;
 	std::shared_ptr<RNBlobService> blobs;
 	std::shared_ptr<RNHTTPService> http;
+	// Roots count the pointer events they send across runtimes.
+	uint64_t pointer_events_at_start = 0;
 	std::shared_ptr<RNImageService> images;
 	std::shared_ptr<facebook::react::RNWebSocketHub> websockets;
 	std::shared_ptr<RNSceneBindings> scenes;
@@ -97,6 +125,32 @@ private:
 	std::vector<SurfaceWork> waiting_surface_work;
 	RNHostRuntime runtime;
 	std::unique_ptr<RNHostTeardown> teardown;
+	std::shared_ptr<RNRuntimeTelemetry> telemetry;
+
+	// Readings that only the JS thread can take. Asking returns the previous one.
+	mutable std::mutex reading_mutex;
+	mutable Dictionary js_heap;
+	mutable int64_t timer_count = 0;
+	mutable bool reading_pending = false;
+
+	struct Totals {
+		uint64_t commit_count = 0;
+		uint64_t commit_usec = 0;
+		uint64_t layout_usec = 0;
+		uint64_t mount_usec = 0;
+		uint64_t sync_call_count = 0;
+		uint64_t sync_call_usec = 0;
+	};
+	Totals frame_totals;
+	Totals second_totals;
+	uint64_t second_started_usec = 0;
+	uint64_t pre_draw_usec = 0;
+	RNFrameReading frame_reading;
+	static std::atomic<int64_t> live_instances;
+
+	void _request_reading() const;
+	Totals _totals() const;
+	void _update_frame_reading(uint64_t p_main_thread_usec);
 
 	void _on_js_thread(std::function<void()> p_task, facebook::react::SchedulerPriority p_priority = facebook::react::SchedulerPriority::ImmediatePriority);
 	void _on_js_thread_after_segments(std::function<void()> p_task, facebook::react::SchedulerPriority p_priority = facebook::react::SchedulerPriority::ImmediatePriority);
@@ -128,8 +182,15 @@ public:
 	void set_fast_refresh(bool p_enabled);
 	void evaluate(const String &p_code, std::function<void(const Variant &p_result)> p_done);
 	Dictionary stats() const;
+	double monitor(RNMonitor p_monitor) const;
+	void collect_garbage();
+	void write_heap_snapshot(const String &p_path, std::function<void(const String &p_error)> p_done);
+	void start_js_profiler(double p_frequency_hz);
+	void stop_js_profiler(const String &p_path, std::function<void(const String &p_error)> p_done);
+	void notify_memory_pressure();
 	void open_debugger();
 	void process_frame();
+	void drain_before_draw();
 
 	void retire(std::vector<facebook::react::SurfaceId> p_surfaces);
 	bool is_finished() const;

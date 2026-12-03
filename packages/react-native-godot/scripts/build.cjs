@@ -12,6 +12,7 @@ const {values} = parseArgs({
     'project-root': {type: 'string'},
     dev: {type: 'string', default: 'false'},
     minify: {type: 'string', default: 'true'},
+    bytecode: {type: 'string', default: 'true'},
   },
 });
 
@@ -20,7 +21,7 @@ if (project == null) {
   console.error(`No Godot project contains ${values['project-root']}.`);
   process.exit(1);
 }
-buildProject(project, {dev: values.dev === 'true', minify: values.minify === 'true'})
+buildProject(project, {dev: values.dev === 'true', minify: values.minify === 'true', bytecode: values.bytecode === 'true'})
   .then(output => console.info('Built ' + output))
   .catch(error => {
     console.error(error.stack ?? error);

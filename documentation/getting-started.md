@@ -82,6 +82,27 @@ carries about 33 MB of Unicode data for JavaScript's internationalization suppor
 [editor](editor.md) describes the inspector, the **React Native** panel, debugging and
 exports.
 
+Release builds, including the editor's export builds, compile the bundle and its segments to
+Hermes bytecode with the `hermes-compiler` that `react-native` installs, as upstream release
+builds do. The bundle keeps its path. `build-godot --bytecode false` keeps JavaScript, and
+development bundles always stay JavaScript for Metro and Fast Refresh. A build whose
+JavaScript didn't change reuses the bytecode it compiled before, from
+`node_modules/.cache/react-native-godot/hermes`. `HERMESC` points the build at another
+`hermesc`, which must emit the bytecode version of the Hermes the templates link.
+
+### Symbolicating errors from exported games
+
+Exports carry no source map. Each build writes one beside the bundle and each segment, which
+maps bytecode back to your sources. Keep the build output folder of each release, then
+rewrite the stack frames in a game's log:
+
+```sh
+npx react-native symbolicate-godot game.log --dir <build output folder>
+```
+
+Without `--dir`, the folder of `react_native/bundle/path` is used. Errors that a game the
+editor runs sends to the **React Native** debugger tab are symbolicated the same way.
+
 Add a `ReactNativeRootView` anywhere in a scene and set its `application_key` to a
 registered component. All roots share one runtime. [Godot platform](godot-platform.md)
 describes roots, threads and the developer server, and [interop](interop.md) describes how

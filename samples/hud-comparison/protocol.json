@@ -1,0 +1,25 @@
+{
+  "seed": 20261124,
+  "slots": ["ABC", "ACB", "BAC", "BCA", "CAB", "CBA", "CBA", "CAB", "BCA", "BAC", "ACB", "ABC"],
+  "warmupFrames": 300,
+  "windowFrames": 3600,
+  "primary": "M1",
+  "secondary": ["M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9"],
+  "margins": {
+    "M1": {"ratio": 1.10, "floorMs": 0.25},
+    "M2": {"ratio": 1.10, "floorMs": 0.25},
+    "M3": {"ratio": 1.10, "floorMs": 0.25},
+    "M4": {"absolute": 0.01},
+    "M5": {"ratio": 1.10},
+    "M6": {"ratio": 1.10},
+    "M7": {"refreshPeriods": 1},
+    "M8": {"absolute": 67108864},
+    "M9": {"absolute": 250}
+  },
+  "alpha": 0.025,
+  "test": "exact Wilcoxon signed-rank, one-sided, Hodges-Lehmann estimate and interval",
+  "budgetBootstrap": {"resamples": 10000, "slotsPerCheck": 4, "prng": "python-random"},
+  "warmupRunsPerArm": 1,
+  "invalidRun": ["exit code != 0", "parity hash mismatch", "fewer than windowFrames samples", "more than 5% latency timeouts"],
+  "redoPerRun": 3
+}

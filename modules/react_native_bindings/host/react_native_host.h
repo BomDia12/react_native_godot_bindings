@@ -23,6 +23,8 @@ class ReactNativeRootView;
 class RNHostInstance;
 class RNAsyncStorageState;
 class RNThemeMetricsStore;
+struct RNThemeMetrics;
+class Control;
 class SubViewport;
 
 // Forwards application pause and resume, which only nodes receive.
@@ -67,9 +69,15 @@ class ReactNativeHost : public Object {
 	facebook::react::SurfaceId next_surface_id = 1;
 	uint64_t generation = 0;
 	uint64_t theme_revision = 0;
+	uint64_t theme_captures = 0;
 	ObjectID lifecycle_node;
 	bool frame_connected = false;
 	bool processing_frame = false;
+	// Whether the scene tree has processed this frame's nodes and the frame
+	// hasn't drawn yet. Game code that forces a draw from its nodes' processing
+	// or from input must not have React's views mounted under it, so the drain
+	// before a draw waits for this.
+	bool scene_processed = false;
 	std::deque<std::function<void()>> deferred;
 	HashMap<uint64_t, Ref<RNEvaluation>> evaluations;
 	HashSet<uint64_t> segment_loads;
@@ -96,8 +104,10 @@ class ReactNativeHost : public Object {
 	void _publish_theme(ReactNativeRootView *p_root, facebook::react::SurfaceId p_surface);
 	void _stop_surface(ReactNativeRootView *p_root, bool p_stop_react = true);
 	void _process_frame();
+	void _drain_before_draw();
+	void _hold_draw_drain() { scene_processed = false; }
 	void _theme_changed();
-	void _bundle_changed(const String &p_path, const String &p_content, bool p_exists);
+	void _bundle_changed(const String &p_path, const PackedByteArray &p_content, bool p_exists);
 	void _record_error(uint64_t p_generation, const String &p_error);
 	void _finish_evaluation(uint64_t p_id, const Variant &p_result);
 	void _module_node_moved(const String &p_name, uint64_t p_identity);
@@ -105,11 +115,16 @@ class ReactNativeHost : public Object {
 	bool _defer(std::function<void()> p_task);
 	void _update_suspension();
 	void _settings_changed();
+	void _register_monitors();
+	RNThemeMetrics _capture_theme(Control *p_owner, uint64_t p_revision);
+	double _monitor(int p_monitor) const;
+	Signal _completion(std::function<void(std::function<void(const Variant &)>)> p_start);
 
 protected:
 	static void _bind_methods();
 
 public:
+	void finish_scene_process() { scene_processed = true; }
 	ReactNativeHost();
 	~ReactNativeHost() override;
 	static ReactNativeHost *get_singleton() { return singleton; }
@@ -123,11 +138,17 @@ public:
 	void reload();
 	void open_debugger();
 	void set_application_paused(bool p_paused);
+	void collect_garbage();
+	Signal write_heap_snapshot(const String &p_path);
+	void start_js_profiler(double p_frequency_hz);
+	Signal stop_js_profiler(const String &p_path);
+	void notify_memory_pressure();
 
 	void register_root(ReactNativeRootView *p_root);
 	void unregister_root(ReactNativeRootView *p_root);
 	void restart_root(ReactNativeRootView *p_root);
-	void update_root_layout(ReactNativeRootView *p_root);
+	// p_theme is false when the root only moved, which leaves its theme as it was.
+	void update_root_layout(ReactNativeRootView *p_root, bool p_theme = true);
 	void scene_binding_changed(facebook::react::SurfaceId p_surface);
 	void root_state_changed(ReactNativeRootView *p_root);
 	void root_drag_changed(ReactNativeRootView *p_root, const Variant &p_data);

@@ -4,6 +4,7 @@
 
 #include <jsi/jsi.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -24,12 +25,39 @@ std::string to_utf8(const String &p_value) {
 	return std::string(utf8.get_data(), utf8.length());
 }
 
-bool fail(RNConversionContext &r_context, RNError &r_error, const String &p_code, const String &p_message, const String &p_path) {
-	r_error = RNError::make(p_code, p_message, r_context.operation, p_path);
+// A value's place in what is converted, as a chain of stack frames that
+// becomes text only when a conversion fails.
+class RNPath {
+	const RNPath *parent = nullptr;
+	const String *name = nullptr;
+	int64_t index = -1;
+
+public:
+	explicit RNPath(const String &p_root) :
+			name(&p_root) {}
+	RNPath(const RNPath &p_parent, const String &p_field) :
+			parent(&p_parent), name(&p_field) {}
+	RNPath(const RNPath &p_parent, int64_t p_index) :
+			parent(&p_parent), index(p_index) {}
+
+	String text() const {
+		if (!parent) {
+			return *name;
+		}
+		const String base = parent->text();
+		if (index >= 0) {
+			return vformat("%s[%d]", base, index);
+		}
+		return base.is_empty() ? *name : base + "." + *name;
+	}
+};
+
+bool fail(RNConversionContext &r_context, RNError &r_error, const String &p_code, const String &p_message, const RNPath &p_path) {
+	r_error = RNError::make(p_code, p_message, r_context.operation, p_path.text());
 	return false;
 }
 
-bool visit(RNConversionContext &r_context, RNError &r_error, uint32_t p_depth, const String &p_path) {
+bool visit(RNConversionContext &r_context, RNError &r_error, uint32_t p_depth, const RNPath &p_path) {
 	if (p_depth > r_context.limits.max_depth) {
 		return fail(r_context, r_error, RNErrorCode::LIMIT, vformat("maximum nesting depth is %d", r_context.limits.max_depth), p_path);
 	}
@@ -40,16 +68,12 @@ bool visit(RNConversionContext &r_context, RNError &r_error, uint32_t p_depth, c
 	return true;
 }
 
-bool add_payload(RNConversionContext &r_context, RNError &r_error, uint64_t p_bytes, const String &p_path) {
+bool add_payload(RNConversionContext &r_context, RNError &r_error, uint64_t p_bytes, const RNPath &p_path) {
 	if (p_bytes > r_context.limits.max_payload_bytes - MIN(r_context.stats.payload_bytes, r_context.limits.max_payload_bytes)) {
 		return fail(r_context, r_error, RNErrorCode::LIMIT, vformat("maximum aggregate payload is %d bytes", r_context.limits.max_payload_bytes), p_path);
 	}
 	r_context.stats.payload_bytes += p_bytes;
 	return true;
-}
-
-String child_path(const String &p_path, const String &p_name) {
-	return p_path.is_empty() ? p_name : p_path + "." + p_name;
 }
 
 bool is_ancestor(jsi::Runtime &p_runtime, const jsi::Object &p_object, const std::vector<jsi::Object> &p_ancestors) {
@@ -75,7 +99,7 @@ bool is_plain_object(jsi::Runtime &p_runtime, const jsi::Object &p_object) {
 	return base_prototype.isObject() && jsi::Object::strictEquals(p_runtime, prototype_value.getObject(p_runtime), base_prototype.getObject(p_runtime));
 }
 
-bool read_string(jsi::Runtime &p_runtime, const jsi::Value &p_value, String &r_value, RNConversionContext &r_context, RNError &r_error, const String &p_path) {
+bool read_string(jsi::Runtime &p_runtime, const jsi::Value &p_value, String &r_value, RNConversionContext &r_context, RNError &r_error, const RNPath &p_path) {
 	if (!p_value.isString()) {
 		return fail(r_context, r_error, RNErrorCode::VALIDATION, "expected string", p_path);
 	}
@@ -90,20 +114,20 @@ bool read_string(jsi::Runtime &p_runtime, const jsi::Value &p_value, String &r_v
 	return true;
 }
 
-bool read_finite(jsi::Runtime &p_runtime, const jsi::Object &p_object, const char *p_name, double &r_value, RNConversionContext &r_context, RNError &r_error, const String &p_path) {
+bool read_finite(jsi::Runtime &p_runtime, const jsi::Object &p_object, const char *p_name, double &r_value, RNConversionContext &r_context, RNError &r_error, const RNPath &p_path) {
 	const jsi::Value value = p_object.getProperty(p_runtime, p_name);
 	if (!value.isNumber() || !std::isfinite(value.getNumber())) {
-		return fail(r_context, r_error, RNErrorCode::VALIDATION, vformat("'%s' must be a finite number", p_name), child_path(p_path, p_name));
+		return fail(r_context, r_error, RNErrorCode::VALIDATION, vformat("'%s' must be a finite number", p_name), RNPath(p_path, String(p_name)));
 	}
 	r_value = value.getNumber();
 	return true;
 }
 
-bool wrapper_name(jsi::Runtime &p_runtime, const jsi::Object &p_object, String &r_name, RNConversionContext &r_context, RNError &r_error, const String &p_path) {
+bool wrapper_name(jsi::Runtime &p_runtime, const jsi::Object &p_object, String &r_name, RNConversionContext &r_context, RNError &r_error, const RNPath &p_path) {
 	if (!p_object.hasProperty(p_runtime, "$godot")) {
 		return false;
 	}
-	return read_string(p_runtime, p_object.getProperty(p_runtime, "$godot"), r_name, r_context, r_error, child_path(p_path, "$godot"));
+	return read_string(p_runtime, p_object.getProperty(p_runtime, "$godot"), r_name, r_context, r_error, RNPath(p_path, String("$godot")));
 }
 
 bool parse_int64(const String &p_text, int64_t &r_value) {
@@ -136,9 +160,9 @@ bool parse_int64(const String &p_text, int64_t &r_value) {
 	return true;
 }
 
-bool from_js_value(jsi::Runtime &p_runtime, const jsi::Value &p_value, const RNValueSchema &p_schema, RNConversionContext &r_context, uint32_t p_depth, const String &p_path, Variant &r_value, RNError &r_error);
+bool from_js_value(jsi::Runtime &p_runtime, const jsi::Value &p_value, const RNValueSchema &p_schema, RNConversionContext &r_context, uint32_t p_depth, const RNPath &p_path, Variant &r_value, RNError &r_error);
 
-bool read_record(jsi::Runtime &p_runtime, const jsi::Object &p_object, const RNValueSchema &p_schema, RNConversionContext &r_context, uint32_t p_depth, const String &p_path, Variant &r_value, RNError &r_error) {
+bool read_record(jsi::Runtime &p_runtime, const jsi::Object &p_object, const RNValueSchema &p_schema, RNConversionContext &r_context, uint32_t p_depth, const RNPath &p_path, Variant &r_value, RNError &r_error) {
 	if (!is_plain_object(p_runtime, p_object)) {
 		return fail(r_context, r_error, RNErrorCode::VALIDATION, "expected a plain record", p_path);
 	}
@@ -170,14 +194,14 @@ bool read_record(jsi::Runtime &p_runtime, const jsi::Object &p_object, const RNV
 				continue;
 			}
 			r_context.ancestors.pop_back();
-			return fail(r_context, r_error, RNErrorCode::VALIDATION, "required field is undefined", child_path(p_path, String(field.name)));
+			return fail(r_context, r_error, RNErrorCode::VALIDATION, "required field is undefined", RNPath(p_path, String(field.name)));
 		}
 		if (value.isNull() && field.nullable) {
 			result[field.name] = Variant();
 			continue;
 		}
 		Variant decoded;
-		if (!from_js_value(p_runtime, value, *field.value, r_context, p_depth + 1, child_path(p_path, String(field.name)), decoded, r_error)) {
+		if (!from_js_value(p_runtime, value, *field.value, r_context, p_depth + 1, RNPath(p_path, String(field.name)), decoded, r_error)) {
 			r_context.ancestors.pop_back();
 			return false;
 		}
@@ -204,12 +228,12 @@ bool read_record(jsi::Runtime &p_runtime, const jsi::Object &p_object, const RNV
 		}
 		if (!declared && (key == "$godot" || p_schema.closed)) {
 			r_context.ancestors.pop_back();
-			return fail(r_context, r_error, RNErrorCode::VALIDATION, vformat("unlisted field '%s'", key), child_path(p_path, key));
+			return fail(r_context, r_error, RNErrorCode::VALIDATION, vformat("unlisted field '%s'", key), RNPath(p_path, key));
 		}
 		if (!declared) {
 			RNValueSchema dynamic = RNValueSchema::value(RNValueType::DYNAMIC);
 			Variant decoded;
-			if (!from_js_value(p_runtime, p_object.getProperty(p_runtime, to_utf8(key).c_str()), dynamic, r_context, p_depth + 1, child_path(p_path, key), decoded, r_error)) {
+			if (!from_js_value(p_runtime, p_object.getProperty(p_runtime, to_utf8(key).c_str()), dynamic, r_context, p_depth + 1, RNPath(p_path, key), decoded, r_error)) {
 				r_context.ancestors.pop_back();
 				return false;
 			}
@@ -221,7 +245,7 @@ bool read_record(jsi::Runtime &p_runtime, const jsi::Object &p_object, const RNV
 	return true;
 }
 
-bool from_js_object(jsi::Runtime &p_runtime, const jsi::Object &p_object, const RNValueSchema &p_schema, RNConversionContext &r_context, uint32_t p_depth, const String &p_path, Variant &r_value, RNError &r_error) {
+bool from_js_object(jsi::Runtime &p_runtime, const jsi::Object &p_object, const RNValueSchema &p_schema, RNConversionContext &r_context, uint32_t p_depth, const RNPath &p_path, Variant &r_value, RNError &r_error) {
 	if (p_object.isFunction(p_runtime)) {
 		return fail(r_context, r_error, RNErrorCode::VALIDATION, "functions use dedicated callback members and cannot be data", p_path);
 	}
@@ -277,10 +301,10 @@ bool from_js_object(jsi::Runtime &p_runtime, const jsi::Object &p_object, const 
 			jsi::Value value = source.getValueAtIndex(p_runtime, i);
 			if (value.isUndefined()) {
 				r_context.ancestors.pop_back();
-				return fail(r_context, r_error, RNErrorCode::VALIDATION, "array entries cannot be absent or undefined", vformat("%s[%d]", p_path, i));
+				return fail(r_context, r_error, RNErrorCode::VALIDATION, "array entries cannot be absent or undefined", RNPath(p_path, int64_t(i)));
 			}
 			Variant decoded;
-			if (!from_js_value(p_runtime, value, element, r_context, p_depth + 1, vformat("%s[%d]", p_path, i), decoded, r_error)) {
+			if (!from_js_value(p_runtime, value, element, r_context, p_depth + 1, RNPath(p_path, int64_t(i)), decoded, r_error)) {
 				r_context.ancestors.pop_back();
 				return false;
 			}
@@ -302,12 +326,12 @@ bool from_js_object(jsi::Runtime &p_runtime, const jsi::Object &p_object, const 
 	};
 	if (p_schema.type == RNValueType::INT64 && require_wrapper("int64")) {
 		String text;
-		if (!read_string(p_runtime, p_object.getProperty(p_runtime, "value"), text, r_context, r_error, child_path(p_path, "value"))) {
+		if (!read_string(p_runtime, p_object.getProperty(p_runtime, "value"), text, r_context, r_error, RNPath(p_path, String("value")))) {
 			return false;
 		}
 		int64_t value = 0;
 		if (!parse_int64(text, value)) {
-			return fail(r_context, r_error, RNErrorCode::VALIDATION, "int64 value must be a canonical signed decimal in range", child_path(p_path, "value"));
+			return fail(r_context, r_error, RNErrorCode::VALIDATION, "int64 value must be a canonical signed decimal in range", RNPath(p_path, String("value")));
 		}
 		r_value = value;
 		return true;
@@ -360,11 +384,11 @@ bool from_js_object(jsi::Runtime &p_runtime, const jsi::Object &p_object, const 
 	}
 	if (p_schema.type == RNValueType::OBJECT && require_wrapper("Object")) {
 		String handle;
-		if (!read_string(p_runtime, p_object.getProperty(p_runtime, "handle"), handle, r_context, r_error, child_path(p_path, "handle"))) {
+		if (!read_string(p_runtime, p_object.getProperty(p_runtime, "handle"), handle, r_context, r_error, RNPath(p_path, String("handle")))) {
 			return false;
 		}
 		if (handle.is_empty()) {
-			return fail(r_context, r_error, RNErrorCode::VALIDATION, "handle must not be empty", child_path(p_path, "handle"));
+			return fail(r_context, r_error, RNErrorCode::VALIDATION, "handle must not be empty", RNPath(p_path, String("handle")));
 		}
 		r_value = handle;
 		return true;
@@ -404,7 +428,7 @@ bool from_js_object(jsi::Runtime &p_runtime, const jsi::Object &p_object, const 
 	return fail(r_context, r_error, RNErrorCode::VALIDATION, vformat("value does not match required typed wrapper"), p_path);
 }
 
-bool from_js_value(jsi::Runtime &p_runtime, const jsi::Value &p_value, const RNValueSchema &p_schema, RNConversionContext &r_context, uint32_t p_depth, const String &p_path, Variant &r_value, RNError &r_error) {
+bool from_js_value(jsi::Runtime &p_runtime, const jsi::Value &p_value, const RNValueSchema &p_schema, RNConversionContext &r_context, uint32_t p_depth, const RNPath &p_path, Variant &r_value, RNError &r_error) {
 	if (!visit(r_context, r_error, p_depth, p_path)) {
 		return false;
 	}
@@ -478,7 +502,7 @@ void set_string(jsi::Runtime &p_runtime, jsi::Object &r_object, const char *p_na
 	r_object.setProperty(p_runtime, p_name, jsi::String::createFromUtf8(p_runtime, to_utf8(p_value)));
 }
 
-bool to_js_value(jsi::Runtime &p_runtime, const Variant &p_value, const RNValueSchema &p_schema, RNConversionContext &r_context, uint32_t p_depth, const String &p_path, jsi::Value &r_value, RNError &r_error) {
+bool to_js_value(jsi::Runtime &p_runtime, const Variant &p_value, const RNValueSchema &p_schema, RNConversionContext &r_context, uint32_t p_depth, const RNPath &p_path, jsi::Value &r_value, RNError &r_error) {
 	if (!visit(r_context, r_error, p_depth, p_path)) {
 		return false;
 	}
@@ -575,7 +599,7 @@ bool to_js_value(jsi::Runtime &p_runtime, const Variant &p_value, const RNValueS
 			const RNValueSchema &element = p_schema.element ? *p_schema.element : dynamic;
 			for (int i = 0; i < source.size(); ++i) {
 				jsi::Value value;
-				if (!to_js_value(p_runtime, source[i], element, r_context, p_depth + 1, vformat("%s[%d]", p_path, i), value, r_error)) {
+				if (!to_js_value(p_runtime, source[i], element, r_context, p_depth + 1, RNPath(p_path, int64_t(i)), value, r_error)) {
 					return false;
 				}
 				result.setValueAtIndex(p_runtime, i, std::move(value));
@@ -591,9 +615,13 @@ bool to_js_value(jsi::Runtime &p_runtime, const Variant &p_value, const RNValueS
 			if (source.size() > int(r_context.limits.max_container_entries)) {
 				return fail(r_context, r_error, RNErrorCode::LIMIT, "record is too large", p_path);
 			}
-			if (!rn_validate_native_value(source, p_schema.type == RNValueType::DYNAMIC ? RNValueSchema::record({}, false) : p_schema, r_error, p_path)) {
+			// Validating a record validates everything inside it, so records
+			// nested in one already validated skip it.
+			const bool validates = !r_context.inside_validated_record;
+			if (validates && !rn_validate_native_value(source, p_schema.type == RNValueType::DYNAMIC ? RNValueSchema::record({}, false) : p_schema, r_error, p_path.text())) {
 				return false;
 			}
+			r_context.inside_validated_record = true;
 			jsi::Object result(p_runtime);
 			r_context.stats.allocated_containers++;
 			const Array keys = source.keys();
@@ -614,20 +642,27 @@ bool to_js_value(jsi::Runtime &p_runtime, const Variant &p_value, const RNValueS
 				if (!add_payload(r_context, r_error, key_utf8.size(), p_path)) {
 					return false;
 				}
-				RNValueSchema field_schema = RNValueSchema::value(RNValueType::DYNAMIC);
+				static const RNValueSchema dynamic = RNValueSchema::value(RNValueType::DYNAMIC);
+				const RNValueSchema *field_schema = &dynamic;
+				RNValueSchema nullable_field;
 				for (const RNRecordFieldSchema &field : p_schema.fields) {
-					if (field.name == StringName(key)) {
-						field_schema = *field.value;
-						field_schema.nullable = field_schema.nullable || field.nullable;
+					if (field.name == key) {
+						field_schema = field.value.get();
+						if (field.nullable && !field_schema->nullable) {
+							nullable_field = *field_schema;
+							nullable_field.nullable = true;
+							field_schema = &nullable_field;
+						}
 						break;
 					}
 				}
 				jsi::Value value;
-				if (!to_js_value(p_runtime, source[keys[i]], field_schema, r_context, p_depth + 1, child_path(p_path, key), value, r_error)) {
+				if (!to_js_value(p_runtime, source[keys[i]], *field_schema, r_context, p_depth + 1, RNPath(p_path, key), value, r_error)) {
 					return false;
 				}
 				result.setProperty(p_runtime, key_utf8.c_str(), std::move(value));
 			}
+			r_context.inside_validated_record = !validates;
 			r_value = jsi::Value(p_runtime, result);
 			return true;
 		}
@@ -744,12 +779,36 @@ bool to_js_value(jsi::Runtime &p_runtime, const Variant &p_value, const RNValueS
 
 } // namespace
 
+namespace {
+
+std::atomic<uint32_t> configured_depth = RNConversionLimits().max_depth;
+std::atomic<uint32_t> configured_entries = RNConversionLimits().max_container_entries;
+std::atomic<uint32_t> configured_visited = RNConversionLimits().max_visited_values;
+std::atomic<uint64_t> configured_payload = RNConversionLimits().max_payload_bytes;
+
+} // namespace
+
+RNConversionLimits RNConversionLimits::configured() {
+	RNConversionLimits limits;
+	limits.max_depth = configured_depth.load(std::memory_order_relaxed);
+	limits.max_container_entries = configured_entries.load(std::memory_order_relaxed);
+	limits.max_visited_values = configured_visited.load(std::memory_order_relaxed);
+	limits.max_payload_bytes = configured_payload.load(std::memory_order_relaxed);
+	return limits;
+}
+
+void RNConversionLimits::configure(const RNConversionLimits &p_limits) {
+	configured_depth.store(p_limits.max_depth, std::memory_order_relaxed);
+	configured_entries.store(p_limits.max_container_entries, std::memory_order_relaxed);
+	configured_visited.store(p_limits.max_visited_values, std::memory_order_relaxed);
+	configured_payload.store(p_limits.max_payload_bytes, std::memory_order_relaxed);
+}
+
 RNDecodedValue RNValueCodec::from_js(facebook::jsi::Runtime &p_runtime, const facebook::jsi::Value &p_value, const RNValueSchema &p_schema, const String &p_operation, const String &p_path) {
 	RNConversionContext context;
 	context.operation = p_operation;
-	context.path = p_path;
 	RNDecodedValue result;
-	from_js_value(p_runtime, p_value, p_schema, context, 0, p_path, result.value, result.error);
+	from_js_value(p_runtime, p_value, p_schema, context, 0, RNPath(p_path), result.value, result.error);
 	result.stats = context.stats;
 	return result;
 }
@@ -757,8 +816,7 @@ RNDecodedValue RNValueCodec::from_js(facebook::jsi::Runtime &p_runtime, const fa
 bool RNValueCodec::to_js(facebook::jsi::Runtime &p_runtime, const Variant &p_value, const RNValueSchema &p_schema, facebook::jsi::Value &r_value, RNError &r_error, RNConversionStats *r_stats, const String &p_operation, const String &p_path) {
 	RNConversionContext context;
 	context.operation = p_operation;
-	context.path = p_path;
-	const bool converted = to_js_value(p_runtime, p_value, p_schema, context, 0, p_path, r_value, r_error);
+	const bool converted = to_js_value(p_runtime, p_value, p_schema, context, 0, RNPath(p_path), r_value, r_error);
 	if (r_stats) {
 		*r_stats = context.stats;
 	}

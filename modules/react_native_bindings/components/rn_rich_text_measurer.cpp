@@ -2,6 +2,7 @@
 
 #include "../host/rn_game_services.h"
 #include "../host/rn_main_thread_queue.h"
+#include "../host/rn_runtime_telemetry.h"
 
 #include "core/io/resource_loader.h"
 #include "scene/gui/rich_text_effect.h"
@@ -30,8 +31,8 @@ void apply_theme(RichTextLabel *p_label, const RNThemeTypeMetrics &p_type) {
 
 } // namespace
 
-RNRichTextMeasurer::RNRichTextMeasurer(std::shared_ptr<RNMainThreadQueue> p_main_thread, std::shared_ptr<RNGameServicesHandle> p_services) :
-		main_thread(std::move(p_main_thread)), services(std::move(p_services)) {
+RNRichTextMeasurer::RNRichTextMeasurer(std::shared_ptr<RNMainThreadQueue> p_main_thread, std::shared_ptr<RNGameServicesHandle> p_services, std::shared_ptr<RNRuntimeTelemetry> p_telemetry) :
+		main_thread(std::move(p_main_thread)), services(std::move(p_services)), telemetry(std::move(p_telemetry)) {
 }
 
 Size2 RNRichTextMeasurer::measure(const String &p_bbcode, const std::vector<std::string> &p_effects, const std::string &p_theme_type, const std::shared_ptr<const RNThemeMetrics> &p_metrics, float p_max_width) {
@@ -47,6 +48,7 @@ Size2 RNRichTextMeasurer::measure(const String &p_bbcode, const std::vector<std:
 		}
 	}
 	Size2 size;
+	telemetry->rich_text_measures.fetch_add(1, std::memory_order_relaxed);
 	const RNThemeTypeMetrics &type = p_metrics->get_type("RichTextLabel", p_theme_type);
 	main_thread->run_sync([&] {
 		RNGameServices *node = services->get();

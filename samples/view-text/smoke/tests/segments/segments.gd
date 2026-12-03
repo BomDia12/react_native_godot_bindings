@@ -72,13 +72,13 @@ func _run() -> void:
 	if await ReactNativeHost.load_segment("res://dist/segments/missing.segment.js"):
 		fail("a missing segment reported success")
 		return
-	var runtime_source := FileAccess.get_file_as_string(BUNDLE.get_base_dir().path_join("runtime_segment.segment.js"))
-	var mark := runtime_source.rfind("//# godotBase=")
+	var runtime_segment := FileAccess.get_file_as_bytes(BUNDLE.get_base_dir().path_join("runtime_segment.segment.js"))
+	var mark := last_index_of(runtime_segment, "//# godotBase=".to_ascii_buffer())
 	if mark < 0:
 		fail("the segment build did not mark the segment's base")
 		return
 	var stale := FileAccess.open("user://stale.segment.js", FileAccess.WRITE)
-	stale.store_string(runtime_source.substr(0, mark) + "//# godotBase=0000000000000000\n")
+	stale.store_buffer(runtime_segment.slice(0, mark) + "//# godotBase=0000000000000000\n".to_ascii_buffer())
 	stale.close()
 	if await ReactNativeHost.load_segment("user://stale.segment.js"):
 		fail("a segment built for another bundle reported success")
@@ -124,3 +124,10 @@ func _run() -> void:
 		return
 	print("RN_SMOKE_OK: segments")
 	get_tree().quit(0)
+
+# Release segments are Hermes bytecode, with the build's mark after it.
+func last_index_of(bytes: PackedByteArray, part: PackedByteArray) -> int:
+	for start in range(bytes.size() - part.size(), -1, -1):
+		if bytes.slice(start, start + part.size()) == part:
+			return start
+	return -1

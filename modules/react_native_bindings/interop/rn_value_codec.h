@@ -14,6 +14,11 @@ struct RNConversionLimits {
 	uint32_t max_container_entries = 4096;
 	uint32_t max_visited_values = 65536;
 	uint64_t max_payload_bytes = 16 * 1024 * 1024;
+
+	// The limits from Project Settings, which every conversion starts from. A
+	// retiring runtime can still convert while the next one configures them.
+	static RNConversionLimits configured();
+	static void configure(const RNConversionLimits &p_limits);
 };
 
 struct RNConversionStats {
@@ -25,10 +30,10 @@ struct RNConversionStats {
 
 struct RNConversionContext {
 	String operation;
-	String path;
-	RNConversionLimits limits;
+	RNConversionLimits limits = RNConversionLimits::configured();
 	RNConversionStats stats;
 	std::vector<facebook::jsi::Object> ancestors;
+	bool inside_validated_record = false;
 };
 
 struct RNDecodedValue {

@@ -1,6 +1,5 @@
 extends Node2D
 
-const Schema = preload("res://game/schemas.gd")
 signal changed(state: Dictionary)
 signal died
 
@@ -40,11 +39,3 @@ func heal(amount: int) -> Dictionary:
 	changed.emit(snapshot())
 	queue_redraw()
 	return snapshot()
-
-func binding() -> RNSceneBinding:
-	var state := Schema.record({"id": Schema.value("string"), "name": Schema.value("string"),
-		"health": Schema.value("integer"), "maxHealth": Schema.value("integer"),
-		"lastDamage": Schema.value("integer"), "revision": Schema.value("integer")})
-	return Schema.binding("EnemyStatus", state, {
-		"damage": Schema.command("apply_damage", [Schema.argument("amount", Schema.value("integer"))], state),
-		"heal": Schema.command("heal", [Schema.argument("amount", Schema.value("integer"))], state)})

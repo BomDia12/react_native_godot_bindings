@@ -79,9 +79,11 @@ void RNComponentViewRegistry::destroy(Tag p_tag) {
 	auto view = views.find(p_tag);
 	ERR_FAIL_COND_MSG(view == views.end(), vformat("Mounting deleted unknown React tag %d.", p_tag));
 	// Freeing this view's control would free children still waiting to be
-	// detached, which may be inserted elsewhere later in the transaction.
+	// detached, which may be inserted elsewhere later in the transaction. Only
+	// views the transaction doesn't delete can be.
 	Control *control = view->second->get_control();
-	for (const auto &[parent, child] : removed) {
+	for (const auto &[parent, child] : moving) {
+		++removal_checks;
 		RNComponentView *pending = find(child);
 		if (pending && (parent == p_tag || control->is_ancestor_of(pending->get_control()))) {
 			pending->finish_removal();
@@ -107,6 +109,9 @@ void RNComponentViewRegistry::remove(Tag p_parent, Tag p_child) {
 	ERR_FAIL_COND_MSG(!parent || !child, vformat("Mounting removed React tag %d from unknown parent %d.", p_child, p_parent));
 	parent->remove_child(child);
 	removed.push_back({ p_parent, p_child });
+	if (!deleting.contains(p_child)) {
+		moving.push_back({ p_parent, p_child });
+	}
 }
 
 void RNComponentViewRegistry::update(const ShadowView &p_old, const ShadowView &p_new) {
@@ -131,6 +136,11 @@ void RNComponentViewRegistry::update(const ShadowView &p_old, const ShadowView &
 }
 
 void RNComponentViewRegistry::apply(const ShadowViewMutationList &p_mutations) {
+	for (const ShadowViewMutation &mutation : p_mutations) {
+		if (mutation.type == ShadowViewMutation::Delete) {
+			deleting.insert(mutation.oldChildShadowView.tag);
+		}
+	}
 	for (const ShadowViewMutation &mutation : p_mutations) {
 		switch (mutation.type) {
 			case ShadowViewMutation::Create:
@@ -158,6 +168,8 @@ void RNComponentViewRegistry::apply(const ShadowViewMutationList &p_mutations) {
 		}
 	}
 	removed.clear();
+	moving.clear();
+	deleting.clear();
 	_resolve_focus_references();
 }
 

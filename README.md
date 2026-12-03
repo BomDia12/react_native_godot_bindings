@@ -104,7 +104,25 @@ without Xvfb.
 
 Release builds use `scripts/build_godot.sh --release <editor|template_debug|template_release>`,
 which builds with `production=yes`. `template_release` needs `scripts/build_hermes.sh linux-x86_64`
-first.
+first, and `--release template_release --no-module` builds the same template without the module
+for the [HUD comparison](documentation/performance/README.md).
+
+`scripts/run_smoke_tests.py [ids…] [--repeat n]` runs some smoke tests, or one test several
+times, and `RN_SMOKE_TIMEOUT_SCALE` multiplies every timeout. The projects CI imports set
+`editor/import/use_multiple_threads` to false: Godot's threaded reimport fills `ClassDB`'s
+default-value cache (`ClassDB::class_get_default_property_value`) from several import threads at
+once, which intermittently crashes imports. `scripts/run_cpp_tests.sh` runs the
+module unit tests and fails on Godot objects, RIDs or resources leaked at exit.
+
+`scripts/build_godot.sh --sanitizer <asan|tsan>` builds the development editor with Clang
+(`clang-$CLANG_VERSION` from `baseline.env` where it is installed) under AddressSanitizer with
+UndefinedBehaviorSanitizer, or ThreadSanitizer, after
+`scripts/build_hermes.sh linux-x86_64-debugger-asan` or `-tsan`. CI runs the unit tests and the
+smoke tests under both on `main`, on the scheduled baseline and on manual runs, not on pull
+requests. Godot's suppression files cover the engine, and `scripts/sanitizers/` holds the
+module's, which may only name third-party code. UndefinedBehaviorSanitizer and
+ThreadSanitizer report without failing the run, as in Godot's CI, and the test scripts fail on
+reports that involve the module's own code; AddressSanitizer stops at its first report.
 
 The JavaScript platform is the `react-native-godot` package in `packages/react-native-godot/`.
 Samples depend on it through `file:../../packages/react-native-godot` and use it as a

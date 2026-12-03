@@ -17,7 +17,8 @@ hermes_api_dir = os.path.join(hermes_source_dir, "API")
 hermes_include_dir = os.path.join(hermes_source_dir, "include")
 
 hermes_platform = {"linuxbsd": "linux", "android": "android"}[env["platform"]]
-hermes_variant = "%s-%s%s" % (hermes_platform, env["arch"], "-debugger" if env.debug_features else "")
+hermes_sanitizer = "-asan" if env.get("use_asan") else "-tsan" if env.get("use_tsan") else ""
+hermes_variant = "%s-%s%s%s" % (hermes_platform, env["arch"], "-debugger" if env.debug_features else "", hermes_sanitizer)
 hermes_build_dir = os.path.join(module_dir, "engines", "build", hermes_variant)
 hermes_archives = [
 	os.path.join(hermes_build_dir, "lib", "libhermesvm_a.a"),

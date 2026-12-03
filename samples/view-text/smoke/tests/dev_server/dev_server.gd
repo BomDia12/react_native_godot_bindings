@@ -110,11 +110,14 @@ func validate_inspector_reload():
 	var generation := ReactNativeHost.get_generation()
 	socket.send_text(JSON.stringify({"id": 1, "method": "Page.reload"}))
 	var replies: Array = []
+	# Metro closes the page's socket once the reloading runtime leaves, and
+	# Godot drops a reply that arrives with that close, as slow runs see.
 	if not await wait_for(func():
 		socket.poll()
 		while socket.get_available_packet_count() > 0:
 			replies.append(JSON.parse_string(socket.get_packet().get_string_from_utf8()))
-		return replies.any(func(reply): return reply is Dictionary and reply.get("id") == 1.0 and reply.has("result"))):
+		var replied := replies.any(func(reply): return reply is Dictionary and reply.get("id") == 1.0 and reply.has("result"))
+		return replied or (socket.get_ready_state() == WebSocketPeer.STATE_CLOSED and socket.get_close_code() == 1000)):
 		return "DevTools got no reply to Page.reload: %s" % [replies]
 	if not await wait_for(func(): return ReactNativeHost.get_generation() == generation + 1 and get_root_tag() != tag and shows("Fast Refresh after 0")):
 		return "Page.reload did not reload the runtime through ReactNativeHost"

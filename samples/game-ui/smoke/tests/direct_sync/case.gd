@@ -23,6 +23,8 @@ func run() -> void:
 		return
 	check(int(ReactNativeHost.get_service_stats().http.started) == 0, "Offline synchronization leased a network request")
 	check((await fixture()).network.is_empty(), "Direct synchronization made a network call")
+	await check_snapshots_without_sync_calls()
+	var watches := int(ReactNativeHost.get_service_stats().scene_watches)
 	enemies[0].died.connect(func(): death_count += 1)
 	enemies[0].apply_damage(100)
 	if not await wait_until(func(): return death_count == 1 and not is_instance_valid(panels[0]), "the enemy death to remove its panel"):
@@ -34,4 +36,17 @@ func run() -> void:
 	enemies[0].heal(10)
 	enemies[0].apply_damage(10)
 	check(death_count == 2, "A new positive-to-zero transition did not emit death")
+	check(await wait_until(func(): return int(ReactNativeHost.get_service_stats().scene_watches) == watches - 1, "the freed panel to stop watching its enemy"), "The freed panel kept watching its enemy")
 	check(is_instance_valid(panels[1]) and is_instance_valid(inventory_root), "Dead enemy damage changed a sibling surface")
+
+# Scene hooks get their snapshots with change events, so a signal a frame makes
+# no synchronous call, and the panel follows within a few frames.
+func check_snapshots_without_sync_calls() -> void:
+	var waits_before := int(ReactNativeHost.get_service_stats().telemetry.sync_call_wait.count)
+	for i in 60:
+		enemies[2].apply_damage(1)
+		await get_tree().process_frame
+	check(int(ReactNativeHost.get_service_stats().telemetry.sync_call_wait.count) == waits_before, "Scene snapshots made synchronous calls into Godot")
+	var last_signal := Engine.get_process_frames()
+	if await wait_until(func(): return await enemy_health(2) == enemies[2].health, "the panel to show the last health"):
+		check(Engine.get_process_frames() - last_signal <= 10, "The panel took %d frames to show the last health" % [Engine.get_process_frames() - last_signal])

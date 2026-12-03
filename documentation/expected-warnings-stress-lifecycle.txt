@@ -1,0 +1,5 @@
+# Each cycle starts a root whose component throws inside its surface boundary.
+^ERROR: \{ \[Error: intentional surface failure\]$
+^ERROR: React Native JS error: Error: intentional surface failure$
+# Each cycle loads a segment that throws.
+^ERROR: React Native segment 'user://stress_throwing\.segment\.js' failed: Godot stress segment$

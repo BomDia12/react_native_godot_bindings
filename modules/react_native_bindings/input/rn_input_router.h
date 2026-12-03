@@ -14,6 +14,8 @@ struct RNTouchTable;
 // pointer and key events, sent through the target's upstream event emitter.
 // One router serves one root; the contacts it reports live in the
 // application's touch table.
+class RNComponentViewRegistry;
+
 class RNInputRouter {
 public:
 	struct Target {
@@ -22,6 +24,11 @@ public:
 		ObjectID control;
 		ObjectID focus;
 		bool owns_activation = false;
+		// Whether a view on the path from the target to its root listens to
+		// pointer moves, or to the over, out, enter and leave events upstream
+		// derives from them.
+		bool listens_move = false;
+		bool listens_hover = false;
 
 		bool is_valid() const { return emitter != nullptr; }
 	};
@@ -49,7 +56,7 @@ private:
 	static facebook::react::PointerEvent pointer(const Target &p_target, const Position &p_position, int p_pointer_id, const char *p_type, int p_button, int p_buttons, float p_pressure, bool p_primary, const InputEventWithModifiers *p_modifiers);
 	facebook::react::TouchEvent touch_event(const facebook::react::Touch &p_changed, bool p_ended) const;
 
-	void _hover(const Target &p_target, const Position &p_position, const InputEventWithModifiers *p_modifiers);
+	bool _hover(const Target &p_target, const Position &p_position, const InputEventWithModifiers *p_modifiers);
 	void _mouse_motion(const Ref<InputEventMouseMotion> &p_motion, const Target &p_target, const Position &p_position);
 	Control *_mouse_button(const Ref<InputEventMouseButton> &p_button, const Target &p_target, const Position &p_position);
 	Control *_screen_touch(const Ref<InputEventScreenTouch> &p_touch, const Target &p_target, const Position &p_position);
@@ -64,7 +71,9 @@ public:
 	RNInputRouter(std::shared_ptr<RNTouchTable> p_table, ObjectID p_root) :
 			table(std::move(p_table)), root(p_root) {}
 
-	static Target target_for(const RNComponentView *p_view, const Point2 &p_local);
+	static Target target_for(const RNComponentViewRegistry *p_views, const RNComponentView *p_view, const Point2 &p_local);
+	// Pointer move, over, out, enter and leave events sent by every router.
+	static uint64_t get_pointer_events_sent();
 
 	// Returns the pressed view's focus control after a primary press.
 	Control *route_pointer(const Ref<InputEvent> &p_event, const Target &p_target, const Position &p_position);

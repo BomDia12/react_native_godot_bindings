@@ -40,6 +40,21 @@ TEST_CASE("[ReactNativeBindings][MainThreadQueue] sync calls block their thread 
 	CHECK(value == 7);
 }
 
+TEST_CASE("[ReactNativeBindings][MainThreadQueue] the queue reports a waiting sync call, which drains after earlier posts") {
+	RNMainThreadQueue queue;
+	Vector<int> order;
+	queue.post([&order]() { order.push_back(1); });
+	CHECK_FALSE(queue.has_sync_call());
+	std::thread caller([&]() { queue.run_sync([&order]() { order.push_back(2); }); });
+	while (!queue.has_sync_call()) {
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	}
+	queue.drain();
+	caller.join();
+	CHECK_FALSE(queue.has_sync_call());
+	CHECK(order == Vector<int>({ 1, 2 }));
+}
+
 TEST_CASE("[ReactNativeBindings][MainThreadQueue] one drain answers a loop of sync calls") {
 	RNMainThreadQueue queue;
 	std::atomic<int> answered = 0;

@@ -5,6 +5,7 @@
 #include "support/rn_upstream_test_macros.h"
 
 #include "core/crypto/crypto_core.h"
+#include "core/os/os.h"
 
 #include <react/renderer/imagemanager/ImageResponseObserverCoordinator.h>
 
@@ -27,6 +28,18 @@ public:
 	void didReceiveFailure(const facebook::react::ImageLoadError &) const override {}
 };
 
+// Decodes finish on worker threads and complete when the service processes.
+bool pump(RNImageService &p_service, const std::function<bool()> &p_done, RNMainThreadQueue *p_main_thread = nullptr) {
+	for (int i = 0; i < 5000 && !p_done(); ++i) {
+		if (p_main_thread) {
+			p_main_thread->drain();
+		}
+		p_service.process();
+		OS::get_singleton()->delay_usec(200);
+	}
+	return p_done();
+}
+
 facebook::react::ImageSource upstream_source(const String &p_uri, float p_scale) {
 	facebook::react::ImageSource source;
 	source.type = facebook::react::ImageSource::Type::Local;
@@ -41,14 +54,14 @@ TEST_CASE("[ReactNativeBindings][Images] callers at different scales share one d
 	Ref<Texture2D> applied;
 	RNTextureSources textures(service, 1, [&applied](int, const Ref<Texture2D> &p_texture) { applied = p_texture; }, nullptr);
 	textures.set_source(0, upstream_source(data_uri(), 1));
-	REQUIRE(applied.is_valid());
+	REQUIRE(pump(*service, [&applied] { return applied.is_valid(); }));
 	const uint64_t used = service->used_bytes();
 
 	RNImageManager manager(service, main_thread);
 	const facebook::react::ImageRequest request = manager.requestImage(upstream_source(data_uri(), 2), 1, {}, 1);
 	auto observer = std::make_shared<ImageObserver>();
 	request.getObserverCoordinator().addObserver(observer);
-	REQUIRE(observer->received);
+	REQUIRE(pump(*service, [&observer] { return bool(observer->received); }, main_thread.get()));
 	CHECK(observer->received->texture == applied);
 
 	facebook::react::RNImageLoader loader(service, main_thread);
@@ -62,12 +75,13 @@ TEST_CASE("[ReactNativeBindings][Images] callers at different scales share one d
 
 TEST_CASE("[ReactNativeBindings][Images] a consumed image request resumes for a later observer") {
 	auto service = std::make_shared<RNImageService>(RNImageLimits());
-	RNImageManager manager(service, std::make_shared<RNMainThreadQueue>());
+	auto main_thread = std::make_shared<RNMainThreadQueue>();
+	RNImageManager manager(service, main_thread);
 	const facebook::react::ImageRequest request = manager.requestImage(upstream_source(data_uri(), 1), 1, {}, 1);
 	const facebook::react::ImageResponseObserverCoordinator &coordinator = request.getObserverCoordinator();
 	auto first = std::make_shared<ImageObserver>();
 	coordinator.addObserver(first);
-	REQUIRE(first->received);
+	REQUIRE(pump(*service, [&first] { return bool(first->received); }, main_thread.get()));
 	coordinator.removeObserver(first);
 
 	auto second = std::make_shared<ImageObserver>();

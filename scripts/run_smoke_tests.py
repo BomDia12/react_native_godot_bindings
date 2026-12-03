@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 import os
 from contextlib import nullcontext
 from network_fixture import FIXTURES
@@ -152,10 +153,19 @@ def prepare_project_imports(
 
 def godot_command(repo_root: Path, godot_binary: Path, manifest: SmokeManifest) -> list[str]:
     project = str(repo_root / manifest.project_dir)
+    pinning = ["taskset", "-c", manifest.cpus] if manifest.cpus else []
     if manifest.editor:
         # The project's editor_smoke addon runs the script inside the editor.
-        return [str(godot_binary), "--headless", "--editor", "--path", project, "--", f"--editor-smoke={manifest.scene}"]
-    return [str(godot_binary), "--headless", "--path", project, manifest.scene]
+        return pinning + [str(godot_binary), "--headless", "--editor", "--path", project, "--", f"--editor-smoke={manifest.scene}"]
+    return pinning + [str(godot_binary), "--headless", "--path", project, manifest.scene]
+
+
+# Sanitizer builds run several times slower, so their jobs scale every timeout.
+def timeout_scale() -> float:
+    scale = float(os.environ.get("RN_SMOKE_TIMEOUT_SCALE", "1"))
+    if scale < 1:
+        raise ValueError("RN_SMOKE_TIMEOUT_SCALE must be at least 1")
+    return scale
 
 
 def run_test(
@@ -179,7 +189,7 @@ def run_test(
                 environment = os.environ.copy()
                 if server:
                     environment["GODOT_SMOKE_NETWORK_FIXTURE"] = str(server.readiness_path)
-                completed = run_captured(command, manifest.timeout_seconds, environment)
+                completed = run_captured(command, manifest.timeout_seconds * timeout_scale(), environment)
             exit_code = completed.returncode
             log = completed.stdout + completed.stderr
         except subprocess.TimeoutExpired as error:
@@ -196,7 +206,7 @@ def run_test(
         test_id=manifest.id,
     )
     if timed_out:
-        failures.insert(0, f"runtime exceeded {manifest.timeout_seconds}s timeout")
+        failures.insert(0, f"runtime exceeded {manifest.timeout_seconds * timeout_scale():g}s timeout")
     return SmokeResult(
         test_id=manifest.id,
         duration=duration,
@@ -204,6 +214,45 @@ def run_test(
         log_path=log_path.relative_to(repo_root),
         failures=tuple(failures),
     )
+
+
+# Runs a test until it fails or has passed p_repeat times, which catches a failure
+# that only some runs show.
+def run_repeated(
+    repo_root: Path,
+    godot_binary: Path,
+    manifest: SmokeManifest,
+    log_dir: Path,
+    project_lock: threading.Lock,
+    repeat: int,
+) -> SmokeResult:
+    for attempt in range(1, repeat + 1):
+        result = run_test(repo_root, godot_binary, manifest, log_dir, project_lock)
+        if result.failures:
+            if repeat > 1:
+                return SmokeResult(**{**result.__dict__, "failures": (f"failed on run {attempt} of {repeat}",) + result.failures})
+            return result
+    return result
+
+
+def parse_arguments(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Builds the smoke bundles and runs the headless smoke tests.")
+    parser.add_argument("ids", nargs="*", help="test ids to run; all tests when none are given")
+    parser.add_argument("--repeat", type=int, default=1, help="run each test this many times, failing on the first failure")
+    arguments = parser.parse_args(argv)
+    if arguments.repeat < 1:
+        parser.error("--repeat must be at least 1")
+    return arguments
+
+
+def select_manifests(manifests: list[SmokeManifest], ids: list[str]) -> list[SmokeManifest]:
+    if not ids:
+        return manifests
+    known = {manifest.id for manifest in manifests}
+    unknown = sorted(set(ids) - known)
+    if unknown:
+        raise ValueError(f"unknown smoke test ids: {', '.join(unknown)}")
+    return [manifest for manifest in manifests if manifest.id in ids]
 
 
 def summarize(results: list[SmokeResult]) -> bool:
@@ -221,9 +270,11 @@ def summarize(results: list[SmokeResult]) -> bool:
     return not failed
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     try:
-        manifests = discover_manifests(REPO_ROOT)
+        manifests = select_manifests(discover_manifests(REPO_ROOT), arguments.ids)
+        timeout_scale()
         groups = group_bundles(manifests)
         jobs = int(os.environ.get("SMOKE_JOBS", "2"))
         if jobs < 1:
@@ -245,12 +296,13 @@ def main() -> int:
     with ThreadPoolExecutor(max_workers=min(jobs, len(manifests))) as executor:
         futures = {
             executor.submit(
-                run_test,
+                run_repeated,
                 REPO_ROOT,
                 godot_binary,
                 manifest,
                 log_dir,
                 project_locks[manifest.project_dir],
+                arguments.repeat,
             ): manifest.id
             for manifest in manifests
         }

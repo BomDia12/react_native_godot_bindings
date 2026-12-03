@@ -1,0 +1,3145 @@
+{
+  "campaign": "baseline",
+  "rehearsal": false,
+  "attempts": [
+    {
+      "lane": "unlimited",
+      "slot": 0,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot00/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.58",
+        "governor": "powersave"
+      },
+      "seconds": 2.1332536980007717
+    },
+    {
+      "lane": "unlimited",
+      "slot": 0,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot00/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.58",
+        "governor": "powersave"
+      },
+      "seconds": 4.252244662000521
+    },
+    {
+      "lane": "unlimited",
+      "slot": 0,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot00/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.69",
+        "governor": "powersave"
+      },
+      "seconds": 3.9305872109998745
+    },
+    {
+      "lane": "unlimited",
+      "slot": 0,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "unlimited/slot00/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.88",
+        "governor": "powersave"
+      },
+      "seconds": 2.083917112000563
+    },
+    {
+      "lane": "unlimited",
+      "slot": 1,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot01/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.88",
+        "governor": "powersave"
+      },
+      "seconds": 2.148303271998884
+    },
+    {
+      "lane": "unlimited",
+      "slot": 1,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot01/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.97",
+        "governor": "powersave"
+      },
+      "seconds": 4.040207993999502
+    },
+    {
+      "lane": "unlimited",
+      "slot": 1,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot01/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.05",
+        "governor": "powersave"
+      },
+      "seconds": 4.1137406550005835
+    },
+    {
+      "lane": "unlimited",
+      "slot": 1,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "unlimited/slot01/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.97",
+        "governor": "powersave"
+      },
+      "seconds": 2.1289130370005296
+    },
+    {
+      "lane": "unlimited",
+      "slot": 2,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot02/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.97",
+        "governor": "powersave"
+      },
+      "seconds": 4.1417559159999655
+    },
+    {
+      "lane": "unlimited",
+      "slot": 2,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot02/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.97",
+        "governor": "powersave"
+      },
+      "seconds": 2.2121611520014994
+    },
+    {
+      "lane": "unlimited",
+      "slot": 2,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot02/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.97",
+        "governor": "powersave"
+      },
+      "seconds": 3.8940160920010385
+    },
+    {
+      "lane": "unlimited",
+      "slot": 2,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "unlimited/slot02/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.97",
+        "governor": "powersave"
+      },
+      "seconds": 2.1502961509995657
+    },
+    {
+      "lane": "unlimited",
+      "slot": 3,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot03/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.97",
+        "governor": "powersave"
+      },
+      "seconds": 4.08688026100026
+    },
+    {
+      "lane": "unlimited",
+      "slot": 3,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot03/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.97",
+        "governor": "powersave"
+      },
+      "seconds": 3.937058003999482
+    },
+    {
+      "lane": "unlimited",
+      "slot": 3,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot03/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.06",
+        "governor": "powersave"
+      },
+      "seconds": 2.1319068920001882
+    },
+    {
+      "lane": "unlimited",
+      "slot": 3,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "unlimited/slot03/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.06",
+        "governor": "powersave"
+      },
+      "seconds": 2.182647440000437
+    },
+    {
+      "lane": "unlimited",
+      "slot": 4,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot04/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.05",
+        "governor": "powersave"
+      },
+      "seconds": 3.8981250379983976
+    },
+    {
+      "lane": "unlimited",
+      "slot": 4,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot04/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.13",
+        "governor": "powersave"
+      },
+      "seconds": 2.1416972540009738
+    },
+    {
+      "lane": "unlimited",
+      "slot": 4,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot04/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.13",
+        "governor": "powersave"
+      },
+      "seconds": 4.080394727998282
+    },
+    {
+      "lane": "unlimited",
+      "slot": 4,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "unlimited/slot04/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.36",
+        "governor": "powersave"
+      },
+      "seconds": 2.120362118999765
+    },
+    {
+      "lane": "unlimited",
+      "slot": 5,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot05/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.36",
+        "governor": "powersave"
+      },
+      "seconds": 3.918805375999
+    },
+    {
+      "lane": "unlimited",
+      "slot": 5,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot05/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.33",
+        "governor": "powersave"
+      },
+      "seconds": 4.116794936000588
+    },
+    {
+      "lane": "unlimited",
+      "slot": 5,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot05/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.46",
+        "governor": "powersave"
+      },
+      "seconds": 2.1415324390000023
+    },
+    {
+      "lane": "unlimited",
+      "slot": 5,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "unlimited/slot05/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.46",
+        "governor": "powersave"
+      },
+      "seconds": 2.2169186560004164
+    },
+    {
+      "lane": "unlimited",
+      "slot": 6,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot06/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.43",
+        "governor": "powersave"
+      },
+      "seconds": 3.932573689999117
+    },
+    {
+      "lane": "unlimited",
+      "slot": 6,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot06/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.39",
+        "governor": "powersave"
+      },
+      "seconds": 4.160126259999743
+    },
+    {
+      "lane": "unlimited",
+      "slot": 6,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot06/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.39",
+        "governor": "powersave"
+      },
+      "seconds": 2.182391409000047
+    },
+    {
+      "lane": "unlimited",
+      "slot": 6,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "unlimited/slot06/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.36",
+        "governor": "powersave"
+      },
+      "seconds": 2.1635511530002987
+    },
+    {
+      "lane": "unlimited",
+      "slot": 7,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot07/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.36",
+        "governor": "powersave"
+      },
+      "seconds": 3.9608338979996915
+    },
+    {
+      "lane": "unlimited",
+      "slot": 7,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot07/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.33",
+        "governor": "powersave"
+      },
+      "seconds": 2.147380422000424
+    },
+    {
+      "lane": "unlimited",
+      "slot": 7,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot07/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.38",
+        "governor": "powersave"
+      },
+      "seconds": 4.070331585000531
+    },
+    {
+      "lane": "unlimited",
+      "slot": 7,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "unlimited/slot07/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.38",
+        "governor": "powersave"
+      },
+      "seconds": 2.2321029380000255
+    },
+    {
+      "lane": "unlimited",
+      "slot": 8,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot08/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.35",
+        "governor": "powersave"
+      },
+      "seconds": 4.045184849999714
+    },
+    {
+      "lane": "unlimited",
+      "slot": 8,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot08/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.49",
+        "governor": "powersave"
+      },
+      "seconds": 3.9252298880001035
+    },
+    {
+      "lane": "unlimited",
+      "slot": 8,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot08/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.49",
+        "governor": "powersave"
+      },
+      "seconds": 2.1652336549996107
+    },
+    {
+      "lane": "unlimited",
+      "slot": 8,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "unlimited/slot08/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.45",
+        "governor": "powersave"
+      },
+      "seconds": 2.140813538000657
+    },
+    {
+      "lane": "unlimited",
+      "slot": 9,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot09/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.45",
+        "governor": "powersave"
+      },
+      "seconds": 4.047149486999842
+    },
+    {
+      "lane": "unlimited",
+      "slot": 9,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot09/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.49",
+        "governor": "powersave"
+      },
+      "seconds": 2.16715902299984
+    },
+    {
+      "lane": "unlimited",
+      "slot": 9,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot09/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.53",
+        "governor": "powersave"
+      },
+      "seconds": 3.9410582180007623
+    },
+    {
+      "lane": "unlimited",
+      "slot": 9,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "unlimited/slot09/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.53",
+        "governor": "powersave"
+      },
+      "seconds": 2.1637693630000285
+    },
+    {
+      "lane": "unlimited",
+      "slot": 10,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot10/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.49",
+        "governor": "powersave"
+      },
+      "seconds": 2.169026808000126
+    },
+    {
+      "lane": "unlimited",
+      "slot": 10,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot10/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.49",
+        "governor": "powersave"
+      },
+      "seconds": 3.9982202230003168
+    },
+    {
+      "lane": "unlimited",
+      "slot": 10,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot10/B-attempt1",
+      "valid": false,
+      "reason": "exit code 124",
+      "exitCode": 124,
+      "host": {
+        "load": "1.53",
+        "governor": "powersave"
+      },
+      "seconds": 300.0157959600001
+    },
+    {
+      "lane": "unlimited",
+      "slot": 10,
+      "export": "B",
+      "attempt": 2,
+      "dir": "unlimited/slot10/B-attempt2",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.36",
+        "governor": "powersave"
+      },
+      "seconds": 4.198503958001311
+    },
+    {
+      "lane": "unlimited",
+      "slot": 10,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "unlimited/slot10/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.50",
+        "governor": "powersave"
+      },
+      "seconds": 2.1389721060004376
+    },
+    {
+      "lane": "unlimited",
+      "slot": 11,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot11/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.50",
+        "governor": "powersave"
+      },
+      "seconds": 2.0671070360003796
+    },
+    {
+      "lane": "unlimited",
+      "slot": 11,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot11/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.54",
+        "governor": "powersave"
+      },
+      "seconds": 4.11728694500016
+    },
+    {
+      "lane": "unlimited",
+      "slot": 11,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot11/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.54",
+        "governor": "powersave"
+      },
+      "seconds": 4.010333047999666
+    },
+    {
+      "lane": "unlimited",
+      "slot": 11,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "unlimited/slot11/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.13",
+        "governor": "powersave"
+      },
+      "seconds": 2.11893907600097
+    },
+    {
+      "lane": "presented",
+      "slot": 0,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot00/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.28",
+        "governor": "powersave"
+      },
+      "seconds": 66.41083304700078
+    },
+    {
+      "lane": "presented",
+      "slot": 0,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot00/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.29",
+        "governor": "powersave"
+      },
+      "seconds": 66.43688110099902
+    },
+    {
+      "lane": "presented",
+      "slot": 0,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot00/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.37",
+        "governor": "powersave"
+      },
+      "seconds": 66.77267177600152
+    },
+    {
+      "lane": "presented",
+      "slot": 0,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "presented/slot00/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.33",
+        "governor": "powersave"
+      },
+      "seconds": 66.44193361500038
+    },
+    {
+      "lane": "presented",
+      "slot": 1,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot01/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.31",
+        "governor": "powersave"
+      },
+      "seconds": 66.45396215600158
+    },
+    {
+      "lane": "presented",
+      "slot": 1,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot01/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.40",
+        "governor": "powersave"
+      },
+      "seconds": 66.77894084400032
+    },
+    {
+      "lane": "presented",
+      "slot": 1,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot01/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.20",
+        "governor": "powersave"
+      },
+      "seconds": 66.46606878199964
+    },
+    {
+      "lane": "presented",
+      "slot": 1,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "presented/slot01/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.37",
+        "governor": "powersave"
+      },
+      "seconds": 66.54074482299984
+    },
+    {
+      "lane": "presented",
+      "slot": 2,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot02/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.35",
+        "governor": "powersave"
+      },
+      "seconds": 66.3144751639993
+    },
+    {
+      "lane": "presented",
+      "slot": 2,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot02/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.23",
+        "governor": "powersave"
+      },
+      "seconds": 66.33348519099854
+    },
+    {
+      "lane": "presented",
+      "slot": 2,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot02/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.36",
+        "governor": "powersave"
+      },
+      "seconds": 66.69427566000013
+    },
+    {
+      "lane": "presented",
+      "slot": 2,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "presented/slot02/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.27",
+        "governor": "powersave"
+      },
+      "seconds": 66.30869795599938
+    },
+    {
+      "lane": "presented",
+      "slot": 3,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot03/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.32",
+        "governor": "powersave"
+      },
+      "seconds": 66.38234488200033
+    },
+    {
+      "lane": "presented",
+      "slot": 3,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot03/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.50",
+        "governor": "powersave"
+      },
+      "seconds": 66.6790289970013
+    },
+    {
+      "lane": "presented",
+      "slot": 3,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot03/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.53",
+        "governor": "powersave"
+      },
+      "seconds": 66.46474710899929
+    },
+    {
+      "lane": "presented",
+      "slot": 3,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "presented/slot03/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.86",
+        "governor": "powersave"
+      },
+      "seconds": 66.34566309699949
+    },
+    {
+      "lane": "presented",
+      "slot": 4,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot04/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.56",
+        "governor": "powersave"
+      },
+      "seconds": 66.62389994599835
+    },
+    {
+      "lane": "presented",
+      "slot": 4,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot04/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.42",
+        "governor": "powersave"
+      },
+      "seconds": 66.25937989299928
+    },
+    {
+      "lane": "presented",
+      "slot": 4,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot04/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.45",
+        "governor": "powersave"
+      },
+      "seconds": 66.37331059999997
+    },
+    {
+      "lane": "presented",
+      "slot": 4,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "presented/slot04/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.60",
+        "governor": "powersave"
+      },
+      "seconds": 66.32510707099937
+    },
+    {
+      "lane": "presented",
+      "slot": 5,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot05/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.59",
+        "governor": "powersave"
+      },
+      "seconds": 66.64663220500006
+    },
+    {
+      "lane": "presented",
+      "slot": 5,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot05/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.34",
+        "governor": "powersave"
+      },
+      "seconds": 66.39543155299907
+    },
+    {
+      "lane": "presented",
+      "slot": 5,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot05/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.21",
+        "governor": "powersave"
+      },
+      "seconds": 66.34163117700155
+    },
+    {
+      "lane": "presented",
+      "slot": 5,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "presented/slot05/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.15",
+        "governor": "powersave"
+      },
+      "seconds": 66.33102805599992
+    },
+    {
+      "lane": "presented",
+      "slot": 6,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot06/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.15",
+        "governor": "powersave"
+      },
+      "seconds": 66.55014093499994
+    },
+    {
+      "lane": "presented",
+      "slot": 6,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot06/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.20",
+        "governor": "powersave"
+      },
+      "seconds": 66.33047575900127
+    },
+    {
+      "lane": "presented",
+      "slot": 6,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot06/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.17",
+        "governor": "powersave"
+      },
+      "seconds": 66.27490728500197
+    },
+    {
+      "lane": "presented",
+      "slot": 6,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "presented/slot06/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.38",
+        "governor": "powersave"
+      },
+      "seconds": 66.30056853699716
+    },
+    {
+      "lane": "presented",
+      "slot": 7,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot07/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.16",
+        "governor": "powersave"
+      },
+      "seconds": 66.56313869199948
+    },
+    {
+      "lane": "presented",
+      "slot": 7,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot07/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.28",
+        "governor": "powersave"
+      },
+      "seconds": 66.28245494200019
+    },
+    {
+      "lane": "presented",
+      "slot": 7,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot07/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.15",
+        "governor": "powersave"
+      },
+      "seconds": 66.31673127999966
+    },
+    {
+      "lane": "presented",
+      "slot": 7,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "presented/slot07/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.38",
+        "governor": "powersave"
+      },
+      "seconds": 66.25314804200025
+    },
+    {
+      "lane": "presented",
+      "slot": 8,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot08/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.18",
+        "governor": "powersave"
+      },
+      "seconds": 66.34962926700246
+    },
+    {
+      "lane": "presented",
+      "slot": 8,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot08/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.27",
+        "governor": "powersave"
+      },
+      "seconds": 66.66855905799821
+    },
+    {
+      "lane": "presented",
+      "slot": 8,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot08/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.18",
+        "governor": "powersave"
+      },
+      "seconds": 66.34637433999887
+    },
+    {
+      "lane": "presented",
+      "slot": 8,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "presented/slot08/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.50",
+        "governor": "powersave"
+      },
+      "seconds": 66.41288645300028
+    },
+    {
+      "lane": "presented",
+      "slot": 9,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot09/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.31",
+        "governor": "powersave"
+      },
+      "seconds": 66.37113619199954
+    },
+    {
+      "lane": "presented",
+      "slot": 9,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot09/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.40",
+        "governor": "powersave"
+      },
+      "seconds": 66.40610677599943
+    },
+    {
+      "lane": "presented",
+      "slot": 9,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot09/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.35",
+        "governor": "powersave"
+      },
+      "seconds": 66.68380323900055
+    },
+    {
+      "lane": "presented",
+      "slot": 9,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "presented/slot09/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.29",
+        "governor": "powersave"
+      },
+      "seconds": 66.35909190099937
+    },
+    {
+      "lane": "presented",
+      "slot": 10,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot10/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.26",
+        "governor": "powersave"
+      },
+      "seconds": 66.31387715800065
+    },
+    {
+      "lane": "presented",
+      "slot": 10,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot10/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.12",
+        "governor": "powersave"
+      },
+      "seconds": 66.57366294700023
+    },
+    {
+      "lane": "presented",
+      "slot": 10,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot10/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.04",
+        "governor": "powersave"
+      },
+      "seconds": 66.51113387900023
+    },
+    {
+      "lane": "presented",
+      "slot": 10,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "presented/slot10/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.23",
+        "governor": "powersave"
+      },
+      "seconds": 66.41346466100003
+    },
+    {
+      "lane": "presented",
+      "slot": 11,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot11/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.30",
+        "governor": "powersave"
+      },
+      "seconds": 66.3344444230006
+    },
+    {
+      "lane": "presented",
+      "slot": 11,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot11/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.10",
+        "governor": "powersave"
+      },
+      "seconds": 66.42280642599962
+    },
+    {
+      "lane": "presented",
+      "slot": 11,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot11/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.03",
+        "governor": "powersave"
+      },
+      "seconds": 66.68688224000016
+    },
+    {
+      "lane": "presented",
+      "slot": 11,
+      "export": "A-control",
+      "attempt": 1,
+      "dir": "presented/slot11/A-control-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.28",
+        "governor": "powersave"
+      },
+      "seconds": 66.42166705999989
+    }
+  ],
+  "runs": {
+    "unlimited": {
+      "0": {
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.254,
+          "M2": 0.209,
+          "M3": 0.343,
+          "M8": 260878336,
+          "M9": 1099.99999999854,
+          "M13": 6.0,
+          "M10": {}
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.95,
+          "M2": 0.713,
+          "M3": 1.311,
+          "M8": 300851200,
+          "M9": 1139.99999999942,
+          "M13": 182.0,
+          "M10": {}
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 1.075,
+          "M2": 0.545,
+          "M3": 1.684,
+          "M8": 379490304,
+          "M9": 1299.99999999927,
+          "M13": 110.0,
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.05490510948905109,
+              "maxMs": 0.312
+            },
+            "layout": {
+              "p95MeanMs": 0.047277372262773724,
+              "maxMs": 0.284
+            },
+            "mount": {
+              "p95MeanMs": 0.06631386861313868,
+              "maxMs": 0.665
+            }
+          }
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.259,
+          "M2": 0.212,
+          "M3": 0.357,
+          "M8": 257593344,
+          "M9": 1119.99999999898,
+          "M13": 6.0,
+          "M10": {}
+        }
+      },
+      "1": {
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.267,
+          "M2": 0.214,
+          "M3": 0.357,
+          "M8": 261132288,
+          "M9": 1120.0000000008,
+          "M13": 6.0,
+          "M10": {}
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 1.084,
+          "M2": 0.552,
+          "M3": 1.59,
+          "M8": 378544128,
+          "M9": 1329.99999999993,
+          "M13": 110.0,
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.058564285714285715,
+              "maxMs": 0.673
+            },
+            "layout": {
+              "p95MeanMs": 0.050864285714285716,
+              "maxMs": 0.607
+            },
+            "mount": {
+              "p95MeanMs": 0.06416428571428572,
+              "maxMs": 0.419
+            }
+          }
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.904,
+          "M2": 0.687,
+          "M3": 1.265,
+          "M8": 300388352,
+          "M9": 1170.00000000007,
+          "M13": 182.0,
+          "M10": {}
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.27,
+          "M2": 0.211,
+          "M3": 0.39,
+          "M8": 259825664,
+          "M9": 1099.99999999854,
+          "M13": 6.0,
+          "M10": {}
+        }
+      },
+      "2": {
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.873,
+          "M2": 0.692,
+          "M3": 1.137,
+          "M8": 301305856,
+          "M9": 1190.00000000051,
+          "M13": 182.0,
+          "M10": {}
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.271,
+          "M2": 0.219,
+          "M3": 0.378,
+          "M8": 262787072,
+          "M9": 1139.99999999942,
+          "M13": 6.0,
+          "M10": {}
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 1.052,
+          "M2": 0.542,
+          "M3": 1.502,
+          "M8": 381747200,
+          "M9": 1269.99999999862,
+          "M13": 110.0,
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.04949655172413793,
+              "maxMs": 0.311
+            },
+            "layout": {
+              "p95MeanMs": 0.04301379310344828,
+              "maxMs": 0.288
+            },
+            "mount": {
+              "p95MeanMs": 0.059613793103448276,
+              "maxMs": 0.667
+            }
+          }
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.261,
+          "M2": 0.214,
+          "M3": 0.334,
+          "M8": 257806336,
+          "M9": 1129.9999999992,
+          "M13": 6.0,
+          "M10": {}
+        }
+      },
+      "3": {
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.876,
+          "M2": 0.688,
+          "M3": 1.136,
+          "M8": 300883968,
+          "M9": 1139.99999999942,
+          "M13": 182.0,
+          "M10": {}
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 1.047,
+          "M2": 0.543,
+          "M3": 1.532,
+          "M8": 384450560,
+          "M9": 1309.99999999949,
+          "M13": 110.0,
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.050194444444444444,
+              "maxMs": 0.321
+            },
+            "layout": {
+              "p95MeanMs": 0.043326388888888887,
+              "maxMs": 0.292
+            },
+            "mount": {
+              "p95MeanMs": 0.059145833333333335,
+              "maxMs": 0.687
+            }
+          }
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.26,
+          "M2": 0.214,
+          "M3": 0.319,
+          "M8": 263868416,
+          "M9": 1100.00000000036,
+          "M13": 6.0,
+          "M10": {}
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.257,
+          "M2": 0.209,
+          "M3": 0.353,
+          "M8": 257200128,
+          "M9": 1149.99999999964,
+          "M13": 6.0,
+          "M10": {}
+        }
+      },
+      "4": {
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 1.079,
+          "M2": 0.544,
+          "M3": 1.605,
+          "M8": 385400832,
+          "M9": 1270.00000000044,
+          "M13": 110.0,
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.05156617647058823,
+              "maxMs": 0.332
+            },
+            "layout": {
+              "p95MeanMs": 0.04463235294117647,
+              "maxMs": 0.304
+            },
+            "mount": {
+              "p95MeanMs": 0.06263970588235294,
+              "maxMs": 0.682
+            }
+          }
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.264,
+          "M2": 0.215,
+          "M3": 0.364,
+          "M8": 261607424,
+          "M9": 1119.99999999898,
+          "M13": 6.0,
+          "M10": {}
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.868,
+          "M2": 0.687,
+          "M3": 1.163,
+          "M8": 300863488,
+          "M9": 1139.99999999942,
+          "M13": 182.0,
+          "M10": {}
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.26,
+          "M2": 0.215,
+          "M3": 0.3,
+          "M8": 257474560,
+          "M9": 1090.00000000015,
+          "M13": 6.0,
+          "M10": {}
+        }
+      },
+      "5": {
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 1.052,
+          "M2": 0.539,
+          "M3": 1.519,
+          "M8": 381710336,
+          "M9": 1300.00000000109,
+          "M13": 110.0,
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.050090277777777775,
+              "maxMs": 0.345
+            },
+            "layout": {
+              "p95MeanMs": 0.043368055555555556,
+              "maxMs": 0.31
+            },
+            "mount": {
+              "p95MeanMs": 0.058798611111111114,
+              "maxMs": 0.686
+            }
+          }
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.878,
+          "M2": 0.686,
+          "M3": 1.141,
+          "M8": 301142016,
+          "M9": 1170.00000000007,
+          "M13": 182.0,
+          "M10": {}
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.256,
+          "M2": 0.209,
+          "M3": 0.348,
+          "M8": 261316608,
+          "M9": 1119.99999999898,
+          "M13": 6.0,
+          "M10": {}
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.266,
+          "M2": 0.216,
+          "M3": 0.35,
+          "M8": 258465792,
+          "M9": 1149.99999999964,
+          "M13": 6.0,
+          "M10": {}
+        }
+      },
+      "6": {
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 1.053,
+          "M2": 0.539,
+          "M3": 1.558,
+          "M8": 379785216,
+          "M9": 1319.99999999971,
+          "M13": 110.0,
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.052127659574468084,
+              "maxMs": 0.333
+            },
+            "layout": {
+              "p95MeanMs": 0.045085106382978725,
+              "maxMs": 0.31
+            },
+            "mount": {
+              "p95MeanMs": 0.062028368794326244,
+              "maxMs": 0.747
+            }
+          }
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.907,
+          "M2": 0.698,
+          "M3": 1.21,
+          "M8": 301674496,
+          "M9": 1149.99999999964,
+          "M13": 182.0,
+          "M10": {}
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.278,
+          "M2": 0.216,
+          "M3": 0.365,
+          "M8": 263913472,
+          "M9": 1110.00000000058,
+          "M13": 6.0,
+          "M10": {}
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.26,
+          "M2": 0.209,
+          "M3": 0.349,
+          "M8": 258023424,
+          "M9": 1129.9999999992,
+          "M13": 6.0,
+          "M10": {}
+        }
+      },
+      "7": {
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 1.05,
+          "M2": 0.541,
+          "M3": 1.503,
+          "M8": 379777024,
+          "M9": 1339.99999999833,
+          "M13": 110.0,
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.047287671232876714,
+              "maxMs": 0.297
+            },
+            "layout": {
+              "p95MeanMs": 0.041369863013698625,
+              "maxMs": 0.275
+            },
+            "mount": {
+              "p95MeanMs": 0.05793150684931507,
+              "maxMs": 0.442
+            }
+          }
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.258,
+          "M2": 0.214,
+          "M3": 0.297,
+          "M8": 262983680,
+          "M9": 1119.99999999898,
+          "M13": 6.0,
+          "M10": {}
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.859,
+          "M2": 0.68,
+          "M3": 1.13,
+          "M8": 300937216,
+          "M9": 1170.00000000007,
+          "M13": 182.0,
+          "M10": {}
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.253,
+          "M2": 0.207,
+          "M3": 0.353,
+          "M8": 258244608,
+          "M9": 1210.00000000095,
+          "M13": 6.0,
+          "M10": {}
+        }
+      },
+      "8": {
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.878,
+          "M2": 0.688,
+          "M3": 1.193,
+          "M8": 302034944,
+          "M9": 1140.00000000124,
+          "M13": 182.0,
+          "M10": {}
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 1.057,
+          "M2": 0.542,
+          "M3": 1.58,
+          "M8": 380186624,
+          "M9": 1299.99999999927,
+          "M13": 110.0,
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.04990277777777778,
+              "maxMs": 0.331
+            },
+            "layout": {
+              "p95MeanMs": 0.0430625,
+              "maxMs": 0.301
+            },
+            "mount": {
+              "p95MeanMs": 0.06245833333333334,
+              "maxMs": 0.716
+            }
+          }
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.263,
+          "M2": 0.215,
+          "M3": 0.352,
+          "M8": 260685824,
+          "M9": 1079.99999999993,
+          "M13": 6.0,
+          "M10": {}
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.259,
+          "M2": 0.212,
+          "M3": 0.36,
+          "M8": 260288512,
+          "M9": 1110.00000000058,
+          "M13": 6.0,
+          "M10": {}
+        }
+      },
+      "9": {
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.858,
+          "M2": 0.687,
+          "M3": 1.12,
+          "M8": 300969984,
+          "M9": 1139.99999999942,
+          "M13": 182.0,
+          "M10": {}
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.257,
+          "M2": 0.211,
+          "M3": 0.334,
+          "M8": 262193152,
+          "M9": 1139.99999999942,
+          "M13": 6.0,
+          "M10": {}
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 1.062,
+          "M2": 0.545,
+          "M3": 1.546,
+          "M8": 379551744,
+          "M9": 1319.99999999971,
+          "M13": 110.0,
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.04904379562043795,
+              "maxMs": 0.379
+            },
+            "layout": {
+              "p95MeanMs": 0.04248175182481752,
+              "maxMs": 0.332
+            },
+            "mount": {
+              "p95MeanMs": 0.060029197080291974,
+              "maxMs": 0.671
+            }
+          }
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.264,
+          "M2": 0.213,
+          "M3": 0.352,
+          "M8": 260579328,
+          "M9": 1139.99999999942,
+          "M13": 6.0,
+          "M10": {}
+        }
+      },
+      "10": {
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.267,
+          "M2": 0.212,
+          "M3": 0.366,
+          "M8": 261193728,
+          "M9": 1140.00000000124,
+          "M13": 6.0,
+          "M10": {}
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 1.08,
+          "M2": 0.551,
+          "M3": 1.546,
+          "M8": 385413120,
+          "M9": 1280.00000000065,
+          "M13": 110.0,
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.04980851063829787,
+              "maxMs": 0.322
+            },
+            "layout": {
+              "p95MeanMs": 0.043326241134751774,
+              "maxMs": 0.294
+            },
+            "mount": {
+              "p95MeanMs": 0.06031205673758865,
+              "maxMs": 0.673
+            }
+          }
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.861,
+          "M2": 0.683,
+          "M3": 1.139,
+          "M8": 319025152,
+          "M9": 1319.99999999971,
+          "M13": 182.0,
+          "M10": {}
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.264,
+          "M2": 0.21,
+          "M3": 0.311,
+          "M8": 276041728,
+          "M9": 1119.99999999898,
+          "M13": 6.0,
+          "M10": {}
+        }
+      },
+      "11": {
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.252,
+          "M2": 0.21,
+          "M3": 0.295,
+          "M8": 261623808,
+          "M9": 1090.00000000015,
+          "M13": 6.0,
+          "M10": {}
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.864,
+          "M2": 0.687,
+          "M3": 1.127,
+          "M8": 300232704,
+          "M9": 1170.00000000007,
+          "M13": 182.0,
+          "M10": {}
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 1.055,
+          "M2": 0.544,
+          "M3": 1.543,
+          "M8": 382881792,
+          "M9": 1380.00000000102,
+          "M13": 110.0,
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.05491489361702128,
+              "maxMs": 0.361
+            },
+            "layout": {
+              "p95MeanMs": 0.047645390070921986,
+              "maxMs": 0.323
+            },
+            "mount": {
+              "p95MeanMs": 0.0657872340425532,
+              "maxMs": 0.695
+            }
+          }
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.263,
+          "M2": 0.214,
+          "M3": 0.4,
+          "M8": 259944448,
+          "M9": 1090.00000000015,
+          "M13": 6.0,
+          "M10": {}
+        }
+      }
+    },
+    "presented": {
+      "0": {
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.001388888888888889,
+          "M5": 22.834918995746648,
+          "M6": 19.790263129647098
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 53.29590325389255,
+          "M6": 50.081229724292676,
+          "M7": 1.265
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0011111111111111111,
+          "M5": 70.26664180533785,
+          "M6": 43.40992053839382,
+          "M7": 34.16
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0002777777777777778,
+          "M5": 23.00317046271131,
+          "M6": 19.789492236303115
+        }
+      },
+      "1": {
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 23.00332959664541,
+          "M6": 19.789629138290536
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.001388888888888889,
+          "M5": 69.62766891347155,
+          "M6": 42.756796687156076,
+          "M7": 34.1265
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.001388888888888889,
+          "M5": 53.95738151694801,
+          "M6": 50.57447358485096,
+          "M7": 1.2734999999999999
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 23.289826755585878,
+          "M6": 20.252023265726848
+        }
+      },
+      "2": {
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0008333333333333334,
+          "M5": 52.928858101992795,
+          "M6": 49.715924223597064,
+          "M7": 1.2814999999999999
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0011111111111111111,
+          "M5": 22.838205272326565,
+          "M6": 19.793111236016358
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.001388888888888889,
+          "M5": 69.31391146263596,
+          "M6": 42.771755122065606,
+          "M7": 34.16
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 23.009653547876248,
+          "M6": 19.795069596334713
+        }
+      },
+      "3": {
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0011111111111111111,
+          "M5": 55.217263044065234,
+          "M6": 52.008920543033916,
+          "M7": 1.3250000000000002
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 74.48905071761838,
+          "M6": 46.78790714009137,
+          "M7": 34.1935
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.001388888888888889,
+          "M5": 23.35499119516832,
+          "M6": 20.139448929166885
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0008333333333333334,
+          "M5": 22.84124206546009,
+          "M6": 19.795743123398744
+        }
+      },
+      "4": {
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 69.85753562032359,
+          "M6": 42.96323013937576,
+          "M7": 34.129999999999995
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0002777777777777778,
+          "M5": 22.997170502543977,
+          "M6": 19.78433050586504
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0008333333333333334,
+          "M5": 56.23399800793173,
+          "M6": 52.687709845269374,
+          "M7": 1.3090000000000002
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0002777777777777778,
+          "M5": 22.999763034794377,
+          "M6": 19.955676750777474
+        }
+      },
+      "5": {
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0002777777777777778,
+          "M5": 69.49906410463468,
+          "M6": 42.78166233205006,
+          "M7": 34.144000000000005
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 50.61639597446956,
+          "M6": 47.738540684951225,
+          "M7": 1.144
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0008333333333333334,
+          "M5": 21.679065285421157,
+          "M6": 18.630446729658804
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0002777777777777778,
+          "M5": 21.50543643039558,
+          "M6": 18.626755963334755
+        }
+      },
+      "6": {
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0002777777777777778,
+          "M5": 67.05595584141788,
+          "M6": 41.147972902688245,
+          "M7": 34.0925
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 51.12376381003946,
+          "M6": 48.24593604589817,
+          "M7": 1.136
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 21.67386442157942,
+          "M6": 18.625977237294816
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 21.664713541964186,
+          "M6": 18.956624349218664
+        }
+      },
+      "7": {
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0002777777777777778,
+          "M5": 66.13369001549574,
+          "M6": 40.762709191136764,
+          "M7": 34.079
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0002777777777777778,
+          "M5": 21.680800685519817,
+          "M6": 18.97070059982984
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 51.65756770833615,
+          "M6": 48.608924368172055,
+          "M7": 1.1585
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0002777777777777778,
+          "M5": 21.49904840471813,
+          "M6": 18.621223027708616
+        }
+      },
+      "8": {
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0011111111111111111,
+          "M5": 50.93971849560762,
+          "M6": 47.89348948258125,
+          "M7": 1.1665
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0002777777777777778,
+          "M5": 66.34093156443814,
+          "M6": 40.9553710168215,
+          "M7": 34.084
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0011111111111111111,
+          "M5": 22.170060713980543,
+          "M6": 19.29302993430368
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.001388888888888889,
+          "M5": 21.681080152768278,
+          "M6": 18.80156169497874
+        }
+      },
+      "9": {
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0002777777777777778,
+          "M5": 52.462245249048685,
+          "M6": 49.24681731442957,
+          "M7": 1.209
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.001388888888888889,
+          "M5": 22.158278579832285,
+          "M6": 19.11362961466449
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0008333333333333334,
+          "M5": 66.99937836081824,
+          "M6": 41.282445252625386,
+          "M7": 34.076
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 21.850156033827428,
+          "M6": 18.801297052363136
+        }
+      },
+      "10": {
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0,
+          "M5": 22.006929000094527,
+          "M6": 18.959815753927593
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0002777777777777778,
+          "M5": 66.47507298937641,
+          "M6": 40.76461218941404,
+          "M7": 34.093500000000006
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 51.92276056676023,
+          "M6": 48.927216687908675,
+          "M7": 1.1815
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 21.668526661395347,
+          "M6": 18.621390099636624
+        }
+      },
+      "11": {
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 21.838653085326815,
+          "M6": 18.960691050826384
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 51.250405013514204,
+          "M6": 48.37496974872958,
+          "M7": 1.169
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0011111111111111111,
+          "M5": 67.32057156315457,
+          "M6": 41.44105535922832,
+          "M7": 34.099000000000004
+        },
+        "A-control": {
+          "arm": "A",
+          "lane": "presented",
+          "refreshPeriodMs": 16.667778301203267,
+          "M4": 0.0005555555555555556,
+          "M5": 21.5053439340342,
+          "M6": 18.62667584837608
+        }
+      }
+    }
+  },
+  "comparison": {
+    "M1": {
+      "name": "p95 frame time (ms)",
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "differences": [
+        0.12361395596717663,
+        0.181583821607415,
+        0.1865128374580531,
+        0.17831811993414542,
+        0.21759825059778448,
+        0.18080179966253862,
+        0.14925606201883887,
+        0.20077652116731373,
+        0.18554339223512084,
+        0.213305102313922,
+        0.2266218156905347,
+        0.19972327710611112
+      ],
+      "margin": 0.2514414769407135,
+      "estimate": 0.18928400953542893,
+      "interval": [
+        0.16739972712697987,
+        0.20608260396282777
+      ],
+      "p": 0.000244140625,
+      "medians": {
+        "B": 0.8745,
+        "C": 1.056
+      },
+      "verdict": "non-inferior"
+    },
+    "M2": {
+      "name": "median frame time (ms)",
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "differences": [
+        -0.2686956257510517,
+        -0.21878624594525406,
+        -0.24431995417802319,
+        -0.23667951799940815,
+        -0.23338504536640672,
+        -0.2411620568168881,
+        -0.25850353185337516,
+        -0.22867351932367092,
+        -0.23852283649369738,
+        -0.23154849755910523,
+        -0.21476005041787558,
+        -0.23338504536640672
+      ],
+      "margin": 0.31034899001607275,
+      "estimate": -0.23642600696942184,
+      "interval": [
+        -0.24851318417353627,
+        -0.2277328819723311
+      ],
+      "p": 0.000244140625,
+      "medians": {
+        "B": 0.687,
+        "C": 0.5435000000000001
+      },
+      "adjustedP": 0.001953125,
+      "verdict": "non-inferior"
+    },
+    "M3": {
+      "name": "p99 frame time (ms)",
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "differences": [
+        0.25038171103857226,
+        0.22866189405265666,
+        0.278404338573544,
+        0.29906075101944,
+        0.3221208830454517,
+        0.2861471527336971,
+        0.25278258783990676,
+        0.28524547804658823,
+        0.2809537039230963,
+        0.32234226485822703,
+        0.30552026570018515,
+        0.3141693383233844
+      ],
+      "margin": 0.1982754847361963,
+      "estimate": 0.28619922488785454,
+      "interval": [
+        0.2656677074808343,
+        0.3042447087959621
+      ],
+      "p": 1.0,
+      "medians": {
+        "B": 1.1400000000000001,
+        "C": 1.546
+      },
+      "adjustedP": 1.0,
+      "verdict": "worse"
+    },
+    "M4": {
+      "name": "share of long frames",
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "differences": [
+        0.0005555555555555556,
+        0.0,
+        0.0005555555555555556,
+        -0.0005555555555555556,
+        -0.00027777777777777783,
+        -0.0002777777777777778,
+        -0.0002777777777777778,
+        -0.0002777777777777778,
+        -0.0008333333333333333,
+        0.0005555555555555557,
+        -0.0002777777777777778,
+        0.0005555555555555556
+      ],
+      "margin": 0.01,
+      "estimate": -6.94444444444444e-05,
+      "interval": [
+        -0.00041666666666666664,
+        0.0002777777777777778
+      ],
+      "p": 0.000244140625,
+      "medians": {
+        "B": 0.0005555555555555556,
+        "C": 0.0005555555555555556
+      },
+      "adjustedP": 0.001953125,
+      "verdict": "non-inferior"
+    },
+    "M5": {
+      "name": "process CPU ms per second",
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "differences": [
+        0.27643770799557826,
+        0.2549675264120053,
+        0.2696969167581929,
+        0.2993765036542465,
+        0.21693644202710638,
+        0.3170377314370382,
+        0.2712779983336978,
+        0.24704159567635484,
+        0.26416413235336084,
+        0.2445895683708107,
+        0.24706979452175898,
+        0.27274233883949367
+      ],
+      "margin": 0.09531017980432493,
+      "estimate": 0.26348884749930057,
+      "interval": [
+        0.24704159567635484,
+        0.28205376297939855
+      ],
+      "p": 1.0,
+      "medians": {
+        "B": 52.192502907904455,
+        "C": 68.31724151289527
+      },
+      "adjustedP": 1.0,
+      "verdict": "worse"
+    },
+    "M6": {
+      "name": "main-thread CPU ms per second",
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "differences": [
+        -0.14295828286889253,
+        -0.1679188048158428,
+        -0.1504473310111687,
+        -0.10579047768158199,
+        -0.20403758174442854,
+        -0.10962949187910329,
+        -0.1591369324740153,
+        -0.17603946997056555,
+        -0.15649661417477714,
+        -0.1764073872827685,
+        -0.18251946338604638,
+        -0.15471046121070053
+      ],
+      "margin": 0.09531017980432493,
+      "estimate": -0.15916000019376053,
+      "interval": [
+        -0.176223428626667,
+        -0.13685464124871238
+      ],
+      "p": 0.000244140625,
+      "medians": {
+        "B": 49.08701700116912,
+        "C": 42.0989260231922
+      },
+      "adjustedP": 0.001953125,
+      "verdict": "non-inferior"
+    },
+    "M7": {
+      "name": "median input latency (ms)",
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "differences": [
+        32.894999999999996,
+        32.853,
+        32.878499999999995,
+        32.8685,
+        32.821,
+        33.00000000000001,
+        32.9565,
+        32.920500000000004,
+        32.917500000000004,
+        32.867,
+        32.912000000000006,
+        32.93000000000001
+      ],
+      "margin": 16.667778301203267,
+      "estimate": 32.898875000000004,
+      "interval": [
+        32.8685,
+        32.934250000000006
+      ],
+      "p": 1.0,
+      "medians": {
+        "B": 1.1952500000000001,
+        "C": 34.112750000000005
+      },
+      "adjustedP": 1.0,
+      "verdict": "worse"
+    },
+    "M8": {
+      "name": "peak RSS (bytes)",
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "differences": [
+        78639104,
+        78155776,
+        80441344,
+        83566592,
+        84537344,
+        80568320,
+        78110720,
+        78839808,
+        78151680,
+        78581760,
+        66387968,
+        82649088
+      ],
+      "margin": 67108864,
+      "estimate": 79436800.0,
+      "interval": [
+        78131200.0,
+        81559552.0
+      ],
+      "p": 0.999755859375,
+      "medians": {
+        "B": 300953600.0,
+        "C": 380948480.0
+      },
+      "adjustedP": 1.0,
+      "verdict": "worse"
+    },
+    "M9": {
+      "name": "startup (ms)",
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "differences": [
+        159.99999999984993,
+        159.99999999985994,
+        79.99999999811007,
+        170.00000000007003,
+        130.00000000102,
+        130.00000000102,
+        170.00000000007003,
+        169.9999999982599,
+        159.9999999980298,
+        180.00000000029013,
+        -39.99999999906004,
+        210.00000000094997
+      ],
+      "margin": 250,
+      "estimate": 155.00000000065506,
+      "interval": [
+        104.99999999956503,
+        170.00000000098498
+      ],
+      "p": 0.000244140625,
+      "medians": {
+        "B": 1159.999999999855,
+        "C": 1305.0000000002901
+      },
+      "adjustedP": 0.001953125,
+      "verdict": "non-inferior"
+    }
+  },
+  "description": {
+    "M10": {
+      "commit": {
+        "p95MeanMs": 0.05014236111111111,
+        "maxMs": 0.673
+      },
+      "layout": {
+        "p95MeanMs": 0.04334722222222222,
+        "maxMs": 0.607
+      },
+      "mount": {
+        "p95MeanMs": 0.06117021276595745,
+        "maxMs": 0.747
+      }
+    },
+    "M11": {
+      "M2": {
+        "estimate": 0.0015000000000000013,
+        "interval": [
+          -0.0020000000000000018,
+          0.0050000000000000044
+        ]
+      },
+      "M8": {
+        "estimate": 3105792.0,
+        "interval": [
+          851968.0,
+          4739072.0
+        ]
+      },
+      "M5": {
+        "estimate": 0.1595653449775467,
+        "interval": [
+          -0.05237243906939071,
+          0.33536642100697556
+        ]
+      }
+    },
+    "M13": {
+      "perSlot": {
+        "0": -72.0,
+        "1": -72.0,
+        "2": -72.0,
+        "3": -72.0,
+        "4": -72.0,
+        "5": -72.0,
+        "6": -72.0,
+        "7": -72.0,
+        "8": -72.0,
+        "9": -72.0,
+        "10": -72.0,
+        "11": -72.0
+      },
+      "medians": {
+        "A": 6.0,
+        "B": 182.0,
+        "C": 110.0
+      }
+    },
+    "C-A": {
+      "M1": {
+        "estimate": 1.402264321084965,
+        "interval": [
+          1.376898617067985,
+          1.4178721266991179
+        ],
+        "scale": "log ratio"
+      },
+      "M2": {
+        "estimate": 0.9378939469139976,
+        "interval": [
+          0.9264695960201318,
+          0.949706873696859
+        ],
+        "scale": "log ratio"
+      },
+      "M3": {
+        "estimate": 1.5145070982469095,
+        "interval": [
+          1.4624329478347504,
+          1.569138247515692
+        ],
+        "scale": "log ratio"
+      },
+      "M4": {
+        "estimate": -0.00013888888888888886,
+        "interval": [
+          -0.0005555555555555556,
+          0.00027777777777777783
+        ],
+        "scale": "difference"
+      },
+      "M5": {
+        "estimate": 1.1174957575742555,
+        "interval": [
+          1.1078402510154752,
+          1.1362446422686652
+        ],
+        "scale": "log ratio"
+      },
+      "M6": {
+        "estimate": 0.7778504296576387,
+        "interval": [
+          0.7677079778471099,
+          0.8042184138852513
+        ],
+        "scale": "log ratio"
+      },
+      "M8": {
+        "estimate": 119417856.0,
+        "interval": [
+          117702656.0,
+          121376768.0
+        ],
+        "scale": "difference"
+      },
+      "M9": {
+        "estimate": 195.00000000062005,
+        "interval": [
+          169.99999999916508,
+          215.00000000013995
+        ],
+        "scale": "difference"
+      }
+    }
+  },
+  "budgets": {
+    "level": 0.996875,
+    "slotsPerCheck": 4,
+    "budgets": {
+      "M1": 1.437304315970985,
+      "M4": 0.0006944444444444445,
+      "M7": 34.17675,
+      "M8": 124006400.0,
+      "M9": 255.00000000010994,
+      "M10.commit": 0.0567395896656535,
+      "M10.layout": 0.04925483789260385,
+      "M10.mount": 0.06631386861313868,
+      "M13": -72.0
+    }
+  }
+}

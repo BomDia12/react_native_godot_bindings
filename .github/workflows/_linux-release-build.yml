@@ -107,6 +107,8 @@ jobs:
           submodules: recursive
 
       - uses: ./.github/actions/prepare-linux-build
+        with:
+          extra-packages: xvfb xauth libgl1-mesa-dri
 
       - uses: actions/download-artifact@v6
         with:
@@ -128,6 +130,20 @@ jobs:
           RN_CONSUMER_TEMPLATES="$PWD/artifacts/react-native-godot-templates.tpz" \
             scripts/run_consumer.sh
 
+      # Hosted runners have no GPU, so the campaign runs on the reference machine.
+      # This checks parity and the harness end to end in Xvfb, with no verdicts.
+      - name: Rehearse the HUD comparison
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          mkdir -p artifacts/hud-comparison/templates
+          cp godot/bin/godot.linuxbsd.template_release.x86_64.react_native artifacts/hud-comparison/templates/module_template_release.x86_64
+          npm --prefix packages/react-native-godot ci
+          python3 scripts/hud_comparison/export.py --editor "$(find "$RUNNER_TEMP/editor" -type f -name 'godot.linuxbsd.editor.*' -print -quit)" --only A B C
+          python3 scripts/hud_comparison/run.py --output xvfb parity
+          python3 scripts/hud_comparison/run.py --output xvfb campaign rehearsal --lane unlimited --slots 1 --no-control
+          python3 scripts/hud_comparison/analyze.py artifacts/hud-comparison/campaigns/rehearsal --rehearsal
+
       - uses: actions/upload-artifact@v5
         with:
           name: linux-release-package
@@ -146,4 +162,8 @@ jobs:
         with:
           name: linux-release-package-failure
           if-no-files-found: ignore
-          path: artifacts/smoke-logs/**
+          path: |
+            artifacts/smoke-logs/**
+            artifacts/hud-comparison/exports/*/export.log
+            artifacts/hud-comparison/parity/**
+            artifacts/hud-comparison/campaigns/rehearsal/**

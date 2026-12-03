@@ -97,8 +97,10 @@ void ReactNativeRootView::_notification(int p_what) {
 			_connect_window(false);
 			host->unregister_root(this);
 		} break;
+		case NOTIFICATION_TRANSFORM_CHANGED: {
+			_surface_moved();
+		} break;
 		case NOTIFICATION_RESIZED:
-		case NOTIFICATION_TRANSFORM_CHANGED:
 		case NOTIFICATION_LAYOUT_DIRECTION_CHANGED:
 		case NOTIFICATION_TRANSLATION_CHANGED:
 		case NOTIFICATION_THEME_CHANGED:
@@ -187,6 +189,17 @@ RNRootState ReactNativeRootView::get_state() const {
 // measuring the theme cannot add its probe controls, so updates run deferred
 // and at most once per frame.
 void ReactNativeRootView::_surface_changed() {
+	theme_pending = true;
+	_queue_layout();
+}
+
+// A root that only moved keeps its theme, so a root that follows something on
+// screen every frame doesn't measure the theme every frame.
+void ReactNativeRootView::_surface_moved() {
+	_queue_layout();
+}
+
+void ReactNativeRootView::_queue_layout() {
 	if (surface_id != 0 && !layout_pending) {
 		layout_pending = true;
 		callable_mp(this, &ReactNativeRootView::_update_layout).call_deferred();
@@ -196,8 +209,9 @@ void ReactNativeRootView::_surface_changed() {
 void ReactNativeRootView::_update_layout() {
 	layout_pending = false;
 	if (surface_id != 0 && ReactNativeHost::get_singleton()) {
-		ReactNativeHost::get_singleton()->update_root_layout(this);
+		ReactNativeHost::get_singleton()->update_root_layout(this, theme_pending);
 	}
+	theme_pending = false;
 }
 
 void ReactNativeRootView::_content_size_changed(const Size2 &p_size) {
@@ -597,7 +611,7 @@ void ReactNativeRootView::_begin_input(const Ref<InputEvent> &p_event, ObjectID 
 		host->back_pressed(false);
 		return;
 	}
-	const RNInputRouter::Target target = RNInputRouter::target_for(focused, Point2());
+	const RNInputRouter::Target target = RNInputRouter::target_for(views.get(), focused, Point2());
 	if (Ref<InputEventKey> key = p_event; key.is_valid()) {
 		input_router.route_key(key, target);
 	} else if (p_event->is_action_released(SNAME("ui_accept"))) {
@@ -695,7 +709,7 @@ void ReactNativeRootView::_route(const Ref<InputEvent> &p_event, RNComponentView
 	position.screen = p_viewport->get_screen_transform().xform(viewport_position);
 	position.page = root_transform.affine_inverse().xform(position.screen);
 	const Point2 local = p_view ? p_view->get_control()->get_global_transform_with_canvas().affine_inverse().xform(viewport_position) : Point2();
-	Control *pressed = input_router.route_pointer(p_event, RNInputRouter::target_for(p_view, local), position);
+	Control *pressed = input_router.route_pointer(p_event, RNInputRouter::target_for(views.get(), p_view, local), position);
 	if (Ref<InputEventMouseButton> button = p_event; button.is_valid() && button->is_pressed()) {
 		callable_mp(this, &ReactNativeRootView::_cancel_mouse_taken_by_popup).call_deferred(p_viewport->get_instance_id());
 	}

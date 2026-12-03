@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""Runs the HUD comparison: parity, the probe self-check, the campaign and the
+budget check. Every run is a fresh process of an exported game."""
+import argparse
+import glob
+import json
+import os
+import statistics
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import analyze  # noqa: E402
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+OUTPUT = REPO_ROOT / "artifacts/hud-comparison"
+EXPORTS = OUTPUT / "exports"
+BUDGETS = REPO_ROOT / "documentation/performance/budgets.json"
+RUN_TIMEOUT_SECONDS = 300
+LANES = ("unlimited", "presented")
+
+
+def host_readings() -> dict:
+    readings = {"load": Path("/proc/loadavg").read_text(encoding="utf-8").split()[0]}
+    governor = Path("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")
+    if governor.is_file():
+        readings["governor"] = governor.read_text(encoding="utf-8").strip()
+    temperatures = [int(Path(path).read_text(encoding="utf-8")) / 1000 for path in glob.glob("/sys/class/thermal/thermal_zone*/temp")]
+    if temperatures:
+        readings["temperatureC"] = max(temperatures)
+    return readings
+
+
+# The campaign presents on the reference machine's display, with V-Sync in the
+# presented lane. Off-screen outputs have no display to sync to, so their
+# presented lane limits frames to PRESENTED_FPS instead: gamescope's headless
+# output renders on the GPU, and Xvfb serves CI's rehearsal.
+OUTPUTS = {
+    "display": [],
+    "gamescope": ["gamescope", "--backend", "headless", "-W", "1280", "-H", "720", "-w", "1280", "-h", "720", "-r", "60", "--"],
+    "xvfb": ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24 -nolisten tcp"],
+}
+PRESENTED_FPS = 60
+
+
+def run_game(export: str, lane: str, out: Path, output: str, parity: bool = False) -> dict:
+    """Runs one export and returns its exit code, wall time and host readings.
+    The wrapper's own exit code is not the game's, so the game writes its own."""
+    out.mkdir(parents=True, exist_ok=True)
+    binary = EXPORTS / export / "game.x86_64"
+    driver = "wayland" if output == "display" and os.environ.get("WAYLAND_DISPLAY") else "x11"
+    game = [str(binary), "--display-driver", driver, "--audio-driver", "Dummy"]
+    if lane == "unlimited":
+        game += ["--disable-vsync"]
+    elif output != "display":
+        game += ["--disable-vsync", "--max-fps", str(PRESENTED_FPS)]
+    game += ["--", f"--out={out}"] + (["--parity"] if parity else [])
+    exit_file = out / "exit_code"
+    exit_file.unlink(missing_ok=True)
+    command = OUTPUTS[output] + ["sh", "-c", '"$@"; echo $? > "$EXIT_FILE"', "sh"] + game
+    host = host_readings()
+    started = time.monotonic()
+    try:
+        completed = subprocess.run(command, cwd=binary.parent, capture_output=True, text=True, timeout=RUN_TIMEOUT_SECONDS, env={**os.environ, "EXIT_FILE": str(exit_file)})
+        log = completed.stdout + completed.stderr
+    except subprocess.TimeoutExpired as error:
+        log = f"timed out after {RUN_TIMEOUT_SECONDS}s\n{error.stdout or ''}{error.stderr or ''}"
+    (out / "output.log").write_text(log if isinstance(log, str) else log.decode(errors="replace"), encoding="utf-8")
+    exit_code = int(exit_file.read_text(encoding="utf-8")) if exit_file.is_file() else 124
+    return {"exitCode": exit_code, "host": host, "seconds": time.monotonic() - started}
+
+
+def validity(out: Path, result: dict, protocol: dict, reference_hash: str | None) -> str:
+    """Why a run is invalid, or an empty string."""
+    if result["exitCode"] != 0:
+        return f"exit code {result['exitCode']}"
+    run_file = out / "run.json"
+    if not run_file.is_file():
+        return "no run.json"
+    run = json.loads(run_file.read_text(encoding="utf-8"))
+    if reference_hash and run["stateHash"] != reference_hash:
+        return "parity hash mismatch"
+    frames, _ = analyze.read_frames(out, protocol)
+    if len(frames) < protocol["windowFrames"]:
+        return f"{len(frames)} of {protocol['windowFrames']} window frames"
+    if run["arm"] != "A" and run["latencySamples"] and run["latencyTimeouts"] / run["latencySamples"] > 0.05:
+        return f"{run['latencyTimeouts']} of {run['latencySamples']} latency timeouts"
+    return ""
+
+
+def parity(output: str) -> int:
+    directory = OUTPUT / "parity"
+    runs = {}
+    for export in ("A", "B", "C"):
+        result = run_game(export, "presented", directory / export, output, parity=True)
+        if result["exitCode"] != 0:
+            print(f"Parity run {export} failed with exit code {result['exitCode']}; see {directory / export / 'output.log'}")
+            return 1
+        runs[export] = json.loads((directory / export / "run.json").read_text(encoding="utf-8"))
+    failures = []
+    hashes = {export: run["stateHash"] for export, run in runs.items()}
+    if len(set(hashes.values())) != 1:
+        failures.append(f"the world's state differs between arms: {hashes}")
+    for export in ("B", "C"):
+        for checkpoint in runs[export]["checkpoints"]:
+            if not checkpoint["matched"]:
+                failures.append(f"{export} at frame {checkpoint['frame']} showed {checkpoint['shown']}, not {checkpoint['expected']}")
+    states = {export: [checkpoint["stateHash"] for checkpoint in runs[export]["checkpoints"]] for export in ("A", "B", "C")}
+    if len({tuple(value) for value in states.values()}) != 1:
+        failures.append("the world's state differs between arms at a checkpoint")
+    shown = {export: [checkpoint["shown"] for checkpoint in runs[export]["checkpoints"]] for export in ("B", "C")}
+    if shown["B"] != shown["C"]:
+        failures.append("B and C showed different content at the checkpoints")
+    (directory / "parity.json").write_text(json.dumps({"stateHash": hashes["A"], "failures": failures}, indent=2) + "\n", encoding="utf-8")
+    for failure in failures:
+        print("Parity failure: " + failure)
+    print("Parity passed" if not failures else "Parity failed")
+    return 1 if failures else 0
+
+
+def self_check(output: str) -> int:
+    out = OUTPUT / "self-check"
+    result = run_game("check", "unlimited", out, output)
+    if result["exitCode"] != 0:
+        print(f"The self-check failed with exit code {result['exitCode']}")
+        return 1
+    failures = analyze.self_check(json.loads((out / "probe_check.json").read_text(encoding="utf-8")))
+    for failure in failures:
+        print("Self-check failure: " + failure)
+    print("Self-check passed" if not failures else "Self-check failed")
+    return 1 if failures else 0
+
+
+def reference_hash() -> str:
+    parity_file = OUTPUT / "parity/parity.json"
+    if not parity_file.is_file():
+        raise SystemExit("Run parity first.")
+    result = json.loads(parity_file.read_text(encoding="utf-8"))
+    if result["failures"]:
+        raise SystemExit("Parity failed; arms that fail parity are not measured.")
+    return result["stateHash"]
+
+
+def run_slots(campaign: Path, lanes: tuple[str, ...], slots: list[int], protocol: dict, output: str, control: bool, resume: bool) -> list[dict]:
+    """Runs the slots, redoing invalid runs in place, and records every attempt."""
+    attempts_file = campaign / "attempts.json"
+    attempts = json.loads(attempts_file.read_text(encoding="utf-8")) if resume and attempts_file.is_file() else []
+    done = {(attempt["lane"], attempt["slot"], attempt["export"]) for attempt in attempts if attempt["valid"] or attempt["attempt"] > protocol["redoPerRun"]}
+    expected_hash = reference_hash()
+    for lane in lanes:
+        if not any((lane, slot, export) not in done for slot in slots for export in ("A", "B", "C")):
+            continue
+        for export in ("A", "B", "C") + (("A-control",) if control else ()):
+            for warmup in range(protocol["warmupRunsPerArm"]):
+                run_game(export, lane, campaign / lane / "warmup" / f"{export}-{warmup}", output)
+        for slot in slots:
+            order = list(protocol["slots"][slot % len(protocol["slots"])]) + (["A-control"] if control else [])
+            for export in order:
+                if (lane, slot, export) in done:
+                    continue
+                for attempt in range(1, protocol["redoPerRun"] + 2):
+                    directory = f"{lane}/slot{slot:02d}/{export}-attempt{attempt}"
+                    result = run_game(export, lane, campaign / directory, output)
+                    reason = validity(campaign / directory, result, protocol, expected_hash)
+                    attempts.append({"lane": lane, "slot": slot, "export": export, "attempt": attempt, "dir": directory, "valid": not reason, "reason": reason, **result})
+                    attempts_file.write_text(json.dumps(attempts, indent=2) + "\n", encoding="utf-8")
+                    print(f"{lane} slot {slot} {export} attempt {attempt}: {'valid' if not reason else reason}", flush=True)
+                    if not reason:
+                        break
+    return attempts
+
+
+def campaign_command(arguments: argparse.Namespace, protocol: dict) -> int:
+    campaign = OUTPUT / "campaigns" / arguments.name
+    campaign.mkdir(parents=True, exist_ok=True)
+    lanes = LANES if arguments.lane == "both" else (arguments.lane,)
+    slots = list(range(arguments.slots if arguments.slots else len(protocol["slots"])))
+    run_slots(campaign, lanes, slots, protocol, arguments.output, not arguments.no_control, arguments.resume)
+    return 0
+
+
+def check_budgets(arguments: argparse.Namespace, protocol: dict) -> int:
+    budget = json.loads(BUDGETS.read_text(encoding="utf-8"))
+    slots_per_check = budget["slotsPerCheck"]
+    failing: set[str] | None = None
+    for round_index in range(2):
+        check = OUTPUT / "checks" / f"{time.strftime('%Y%m%d-%H%M%S')}-{round_index + 1}"
+        check.mkdir(parents=True)
+        slots = list(range(round_index * slots_per_check, (round_index + 1) * slots_per_check))
+        run_slots(check, LANES, slots, protocol, arguments.output, False, False)
+        campaign = analyze.load_campaign(check, protocol)
+        quantities = analyze.budget_quantities(campaign["measures"]["unlimited"], campaign["measures"]["presented"])
+        exceeded = analyze.check_against(quantities, budget)
+        medians = {name: (max(values.values()) if name == "M13" else statistics.median(values.values())) for name, values in quantities.items() if values}
+        print(json.dumps({"round": round_index + 1, "medians": medians, "budgets": budget["budgets"], "exceeded": exceeded}, indent=2))
+        over = {name for name, value in exceeded.items() if value}
+        # Draw calls don't drift with load, so they fail without a repeat.
+        if "M13" in over:
+            print("Budget check failed: draw calls")
+            return 1
+        failing = over if failing is None else failing & over
+        if not failing:
+            print("Budget check passed")
+            return 0
+    print("Budget check failed: " + ", ".join(sorted(failing)))
+    return 1
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", choices=sorted(OUTPUTS), default="display", help="where games render")
+    parser.add_argument("--protocol", type=Path, default=analyze.PROTOCOL)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("parity", help="run every arm once with --parity in the presented lane")
+    commands.add_parser("self-check", help="check that the probe measures main-thread work")
+    campaign = commands.add_parser("campaign", help="run the protocol's slots")
+    campaign.add_argument("name")
+    campaign.add_argument("--lane", choices=LANES + ("both",), default="both")
+    campaign.add_argument("--resume", action="store_true")
+    campaign.add_argument("--no-control", action="store_true", help="skip arm A on the control template")
+    campaign.add_argument("--slots", type=int, help="run only the first N slots, as CI's rehearsal does")
+    commands.add_parser("check-budgets", help="run four slots of both lanes against the budgets")
+    arguments = parser.parse_args(argv)
+    protocol = json.loads(arguments.protocol.read_text(encoding="utf-8"))
+    if arguments.command == "parity":
+        return parity(arguments.output)
+    if arguments.command == "self-check":
+        return self_check(arguments.output)
+    if arguments.command == "campaign":
+        return campaign_command(arguments, protocol)
+    return check_budgets(arguments, protocol)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

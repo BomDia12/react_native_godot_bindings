@@ -24,3 +24,9 @@ __pycache__/
 /modules/react_native_bindings/thirdparty/boost/
 /modules/react_native_bindings/thirdparty/icu/
 /modules/react_native_bindings/thirdparty/configured/
+
+/samples/hud-comparison/node_modules/
+/samples/hud-comparison/dist/
+/samples/hud-comparison/.godot/
+/samples/hud-comparison/game/
+/samples/hud-comparison/**/*.uid

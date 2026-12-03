@@ -6,6 +6,10 @@
 
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
+#include "scene/resources/image_texture.h"
+#include "scene/resources/material.h"
+#include "scene/resources/shader.h"
+#include "scene/resources/style_box_flat.h"
 
 #include <react/renderer/components/scrollview/ScrollViewProps.h>
 #include <react/renderer/graphics/Color.h>
@@ -403,6 +407,143 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a malformed command 
 	CHECK_FALSE(succeeded);
 	CHECK_FALSE(queue.run_sync(malformed));
 	ERR_PRINT_ON;
+}
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] removing and deleting a long list examines no pending removals") {
+	Surface surface;
+	const ShadowView list = view(2, { .size = { .width = 100, .height = 100 } });
+	ShadowViewMutationList mount = { ShadowViewMutation::CreateMutation(list), ShadowViewMutation::InsertMutation(1, list, 0) };
+	std::vector<ShadowView> rows;
+	for (int i = 0; i < 2000; ++i) {
+		rows.push_back(view(10 + i, { .origin = { .x = 0, .y = Float(i) }, .size = { .width = 10, .height = 1 } }));
+		mount.push_back(ShadowViewMutation::CreateMutation(rows.back()));
+		mount.push_back(ShadowViewMutation::InsertMutation(2, rows.back(), i));
+	}
+	surface.registry->apply(mount);
+	Control *list_control = surface.registry->find(2)->get_control();
+	CHECK(react_order(list_control).size() == 2000);
+	CHECK(int(list_control->get_child(1999)->get_meta("_react_native_tag")) == 2009);
+
+	ShadowViewMutationList unmount;
+	for (int i = 1999; i >= 0; --i) {
+		unmount.push_back(ShadowViewMutation::RemoveMutation(2, rows[i], i));
+	}
+	for (const ShadowView &row : rows) {
+		unmount.push_back(ShadowViewMutation::DeleteMutation(row));
+	}
+	surface.registry->apply(unmount);
+	CHECK(list_control->get_child_count() == 0);
+	CHECK(surface.registry->get_removal_checks() == 0);
+}
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] inserts in the middle keep React order beside authored children") {
+	Surface surface;
+	Control *authored = memnew(Control);
+	surface.container->add_child(authored);
+	const ShadowView a = view(2, {});
+	const ShadowView b = view(3, {});
+	const ShadowView c = view(4, {});
+	const ShadowView d = view(5, {});
+	surface.registry->apply({
+			ShadowViewMutation::CreateMutation(a),
+			ShadowViewMutation::CreateMutation(b),
+			ShadowViewMutation::CreateMutation(c),
+			ShadowViewMutation::InsertMutation(1, a, 0),
+			ShadowViewMutation::InsertMutation(1, c, 1),
+			ShadowViewMutation::InsertMutation(1, b, 1),
+	});
+	CHECK(react_order(surface.container) == ::Vector<Tag>({ 2, 3, 4 }));
+	surface.registry->apply({
+			ShadowViewMutation::CreateMutation(d),
+			ShadowViewMutation::RemoveMutation(1, c, 2),
+			ShadowViewMutation::InsertMutation(1, d, 0),
+			ShadowViewMutation::InsertMutation(1, c, 1),
+	});
+	CHECK(react_order(surface.container) == ::Vector<Tag>({ 5, 4, 2, 3 }));
+	CHECK(surface.container->get_child(0) == authored);
+}
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] opacity-only updates leave the other prop groups as they are") {
+	RNViewComponentView view(2);
+	SceneTree::get_singleton()->get_root()->add_child(view.get_control());
+	auto props = std::make_shared<ViewProps>();
+	props->accessibilityLabel = "Health";
+	props->tooltip = "Party health";
+	view.update_props(nullptr, props);
+	Control *control = view.get_control();
+	control->set_accessibility_name("sentinel");
+	control->set_tooltip_text("sentinel");
+	control->set_meta("react_native_test_id", "sentinel");
+	RNViewControl *view_control = Object::cast_to<RNViewControl>(control);
+	REQUIRE(view_control);
+	RNAccessibility sentinel;
+	sentinel.role_description = "sentinel";
+	view_control->set_accessibility(sentinel);
+	std::shared_ptr<const ViewProps> previous = props;
+	for (int i = 1; i <= 100; ++i) {
+		auto next = std::make_shared<ViewProps>(*previous);
+		next->opacity = i / 100.0f;
+		view.update_props(previous, next);
+		previous = next;
+	}
+	CHECK(control->get_accessibility_name() == "sentinel");
+	CHECK(control->get_tooltip_text() == "sentinel");
+	CHECK(String(control->get_meta("react_native_test_id")) == "sentinel");
+	CHECK(view_control->get_accessibility().role_description == "sentinel");
+	CHECK(control->get_modulate().a == doctest::Approx(1.0));
+	auto relabeled = std::make_shared<ViewProps>(*previous);
+	relabeled->accessibilityLabel = "Mana";
+	relabeled->opacity = 0.5f;
+	view.update_props(previous, relabeled);
+	CHECK(control->get_accessibility_name() == "Mana");
+	CHECK(control->get_modulate().a == doctest::Approx(0.5));
+}
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] removing a StyleBox or drag preview prop takes the resource off the view") {
+	Ref<StyleBoxFlat> skin;
+	skin.instantiate();
+	skin->set_path("res://rn_test_removed_skin.tres", true);
+	Ref<ImageTexture> preview = ImageTexture::create_from_image(Image::create_empty(4, 4, false, Image::FORMAT_RGBA8));
+	preview->set_path("res://rn_test_removed_preview.tres", true);
+	Ref<Shader> shader;
+	shader.instantiate();
+	shader->set_code("shader_type canvas_item;");
+	Ref<ShaderMaterial> material;
+	material.instantiate();
+	material->set_shader(shader);
+	material->set_path("res://rn_test_removed_material.tres", true);
+	const auto effect_hosts = [](Control *p_control) {
+		int count = 0;
+		for (int i = 0; i < p_control->get_child_count(true); ++i) {
+			count += Object::cast_to<RNEffectHost>(p_control->get_child(i, true)) ? 1 : 0;
+		}
+		return count;
+	};
+	RNViewComponentView view(2);
+	SceneTree::get_singleton()->get_root()->add_child(view.get_control());
+	RNViewControl *control = Object::cast_to<RNViewControl>(view.get_control());
+	REQUIRE(control);
+	auto styled = std::make_shared<ViewProps>();
+	styled->godotStyleBox = "res://rn_test_removed_skin.tres";
+	styled->godotDragPreview = folly::dynamic::object("uri", "res://rn_test_removed_preview.tres");
+	view.update_props(nullptr, styled);
+	LayoutMetrics layout;
+	layout.frame.size = { 40, 20 };
+	view.update_layout(layout);
+	CHECK(control->get_skin() == skin);
+	CHECK(control->get_drag_preview() == preview);
+	auto plain = std::make_shared<ViewProps>(*styled);
+	plain->godotStyleBox = "";
+	plain->godotDragPreview = nullptr;
+	view.update_props(styled, plain);
+	CHECK(control->get_skin().is_null());
+	CHECK(control->get_drag_preview().is_null());
+	auto shaded = std::make_shared<ViewProps>(*plain);
+	shaded->godotMaterial = "res://rn_test_removed_material.tres";
+	view.update_props(plain, shaded);
+	CHECK(effect_hosts(control) == 1);
+	view.update_props(shaded, plain);
+	CHECK(effect_hosts(control) == 0);
 }
 
 } // namespace TestRNComponentViews

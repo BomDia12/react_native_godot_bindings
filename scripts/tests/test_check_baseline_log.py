@@ -21,6 +21,39 @@ class CheckBaselineLogTests(unittest.TestCase):
     def test_accepts_one_matching_success_marker(self):
         self.assertEqual(validate_log("RN_SMOKE_OK: case\n", self.allowlist, 0, "case"), [])
 
+    def test_rejects_undefined_behavior_in_module_code_only(self):
+        module = "/src/modules/react_native_bindings/native_modules/rn_http_service.cpp:435:6: runtime error: member access"
+        engine = "scene/resources/style_box_flat.cpp:442:35: runtime error: division by zero"
+        vendored = "/src/modules/react_native_bindings/thirdparty/react-native/HermesInstance.cpp:58:40: runtime error: implicit conversion"
+        failures = validate_log(f"RN_SMOKE_OK: case\n{module}\n", self.allowlist, 0, "case")
+        self.assertTrue(any("undefined behavior in module code" in failure for failure in failures))
+        report = "\n".join([
+            vendored,
+            "0x7ba2faffc8b0: note: object has invalid vptr",
+            "    #0 0x55840c20145f in facebook::react::HermesInstance::create() HermesInstance.cpp:58:40",
+            "",
+            "SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior /src/modules/react_native_bindings/thirdparty/react-native/HermesInstance.cpp:58:40",
+        ])
+        self.assertEqual(validate_log(f"RN_SMOKE_OK: case\n{engine}\n{report}\n", self.allowlist, 0, "case"), [])
+
+    def test_rejects_data_races_that_involve_module_code_only(self):
+        def race(frame: str) -> str:
+            return "\n".join([
+                "==================",
+                "WARNING: ThreadSanitizer: data race (pid=1)",
+                "  Write of size 8 at 0x1 by main thread:",
+                "    #0 Control::_size_changed() godot/scene/gui/control.cpp:2235:19 (godot+0x1)",
+                "  Previous read of size 8 at 0x1 by thread T3:",
+                f"    #0 {frame}",
+                "SUMMARY: ThreadSanitizer: data race godot/scene/gui/control.cpp:2235:19 in Control::_size_changed()",
+                "==================",
+            ])
+        engine = race("RichTextLabel::_process_line_caches() godot/scene/gui/rich_text_label.cpp:4189:22 (godot+0x2)")
+        module = race("RNTextShaper::shape() /src/modules/react_native_bindings/components/rn_text_shaper.cpp:90:3 (godot+0x3)")
+        self.assertEqual(validate_log(f"RN_SMOKE_OK: case\n{engine}\n", self.allowlist, 0, "case"), [])
+        failures = validate_log(f"RN_SMOKE_OK: case\n{module}\n", self.allowlist, 0, "case")
+        self.assertTrue(any("data race involving module code" in failure for failure in failures))
+
     def test_rejects_missing_duplicate_and_wrong_markers(self):
         missing = validate_log("", self.allowlist, 0, "case")
         duplicate = validate_log("RN_SMOKE_OK: case\nRN_SMOKE_OK: case\n", self.allowlist, 0, "case")

@@ -5,6 +5,7 @@
 #include "../root_view/react_native_root_view.h"
 #include "rn_js_promise.h"
 
+#include "core/object/message_queue.h"
 #include "core/os/thread.h"
 
 namespace {
@@ -30,6 +31,32 @@ public:
 	}
 };
 
+// Flushes the snapshots a frame's changes marked, once Godot's message queue
+// reaches it at the end of the process step. A runtime that retired since then
+// is gone, so the flush does nothing.
+class SnapshotFlushCallable : public CallableCustom {
+	std::weak_ptr<RNSceneBindings> bindings;
+	static bool equal(const CallableCustom *p_a, const CallableCustom *p_b) { return p_a == p_b; }
+	static bool less(const CallableCustom *p_a, const CallableCustom *p_b) { return std::less<const CallableCustom *>()(p_a, p_b); }
+
+public:
+	explicit SnapshotFlushCallable(std::weak_ptr<RNSceneBindings> p_bindings) :
+			bindings(std::move(p_bindings)) {}
+	uint32_t hash() const override { return uint32_t(reinterpret_cast<uintptr_t>(this)); }
+	String get_as_text() const override { return "RNSceneSnapshotFlush"; }
+	// Godot's message queue skips callables without an object unless they are valid.
+	bool is_valid() const override { return true; }
+	CompareEqualFunc get_compare_equal_func() const override { return equal; }
+	CompareLessFunc get_compare_less_func() const override { return less; }
+	ObjectID get_object() const override { return ObjectID(); }
+	void call(const Variant **, int, Variant &, Callable::CallError &r_error) const override {
+		r_error.error = Callable::CallError::CALL_OK;
+		if (std::shared_ptr<RNSceneBindings> alive = bindings.lock()) {
+			alive->flush_snapshots();
+		}
+	}
+};
+
 bool live_target(ObjectID p_target) {
 	Object *target = ObjectDB::get_instance(p_target);
 	Node *node = Object::cast_to<Node>(target);
@@ -46,10 +73,11 @@ struct SceneValueContext {
 	RNObjectRegistry &objects;
 	RNBindingScope scope;
 	uint32_t visited = 0;
+	RNConversionLimits limits = RNConversionLimits::configured();
 };
 
 bool convert_scene_value(const Variant &p_value, const RNValueSchema &p_schema, SceneValueContext &r_context, SceneValueMode p_mode, Variant &r_value, RNError &r_error, uint32_t p_depth = 0) {
-	if (++r_context.visited > 65536 || p_depth > 32) {
+	if (++r_context.visited > r_context.limits.max_visited_values || p_depth > r_context.limits.max_depth) {
 		r_error = RNError::make(RNErrorCode::LIMIT, "scene value exceeds structural limits", "GodotScene", "value");
 		return false;
 	}
@@ -151,6 +179,11 @@ facebook::jsi::Value to_js(facebook::jsi::Runtime &p_runtime, const Variant &p_v
 
 } // namespace
 
+size_t RNSceneBindings::emitter_count() {
+	std::lock_guard lock(emit_mutex);
+	return emitters.size();
+}
+
 void RNSceneBindings::add_emitter(std::function<bool(const Variant &)> p_emit) {
 	std::lock_guard lock(emit_mutex);
 	emitters.push_back(std::move(p_emit));
@@ -183,7 +216,7 @@ Dictionary RNSceneBindings::_envelope(const Binding &p_binding) const {
 	return value;
 }
 
-void RNSceneBindings::_publish(const RNBindingScope &p_scope, const Binding &p_binding, const StringName &p_event, const Variant &p_payload) {
+Dictionary RNSceneBindings::_change(const RNBindingScope &p_scope, const Binding &p_binding, const StringName &p_event) {
 	++sequence;
 	Dictionary change = _envelope(p_binding);
 	if (p_scope.is_module()) {
@@ -192,11 +225,77 @@ void RNSceneBindings::_publish(const RNBindingScope &p_scope, const Binding &p_b
 		change["rootTag"] = p_scope.root_tag;
 	}
 	change["event"] = String(p_event);
+	return change;
+}
+
+void RNSceneBindings::_emit(const Dictionary &p_change) {
+	std::lock_guard lock(emit_mutex);
+	std::erase_if(emitters, [&p_change](const std::function<bool(const Variant &)> &p_emit) { return !p_emit(p_change); });
+}
+
+void RNSceneBindings::_publish(const RNBindingScope &p_scope, const Binding &p_binding, const StringName &p_event, const Variant &p_payload) {
+	Dictionary change = _change(p_scope, p_binding, p_event);
 	if (p_payload.get_type() != Variant::NIL) {
 		change["payload"] = p_payload;
 	}
-	std::lock_guard lock(emit_mutex);
-	std::erase_if(emitters, [&change](const std::function<bool(const Variant &)> &p_emit) { return !p_emit(change); });
+	_emit(change);
+	_mark(p_scope);
+}
+
+// The first change of a frame queues one flush, so a burst of signals costs one
+// snapshot.
+void RNSceneBindings::_mark(const RNBindingScope &p_scope) {
+	if (!watches.contains(p_scope)) {
+		return;
+	}
+	dirty.insert(p_scope);
+	if (!flush_queued) {
+		flush_queued = true;
+		MessageQueue::get_singleton()->push_callable(Callable(memnew(SnapshotFlushCallable(weak_from_this()))));
+	}
+}
+
+void RNSceneBindings::watch(const RNBindingScope &p_scope) {
+	++watches[p_scope];
+	_mark(p_scope);
+}
+
+void RNSceneBindings::unwatch(const RNBindingScope &p_scope) {
+	auto found = watches.find(p_scope);
+	if (found != watches.end() && --found->second == 0) {
+		watches.erase(found);
+		dirty.erase(p_scope);
+	}
+}
+
+void RNSceneBindings::flush_snapshots() {
+	flush_queued = false;
+	std::set<RNBindingScope> changed;
+	changed.swap(dirty);
+	for (const RNBindingScope &scope : changed) {
+		RNError error;
+		Binding *binding = _binding(scope, error);
+		if (!binding) {
+			continue;
+		}
+		// Finding a binding for the first time publishes it, which marks the
+		// scope again, but this snapshot already includes that change.
+		dirty.erase(scope);
+		Dictionary change = _change(scope, *binding, "snapshot");
+		Variant snapshot;
+		if (binding->attachment && invoke(scope, binding->handle, StringName(), Array(), false, snapshot, error)) {
+			Dictionary value;
+			value["sequence"] = Dictionary(snapshot)["sequence"];
+			value["payload"] = Dictionary(snapshot)["payload"];
+			change["snapshot"] = value;
+		} else if (error.is_set()) {
+			Dictionary failure;
+			failure["code"] = error.code;
+			failure["message"] = error.message;
+			change["error"] = failure;
+		}
+		_emit(change);
+	}
 }
 
 std::shared_ptr<const RNSceneAttachment> RNSceneBindings::_attachment(const RNBindingScope &p_scope) const {
@@ -377,6 +476,8 @@ void RNSceneBindings::binding_changed(const RNBindingScope &p_scope) {
 }
 
 void RNSceneBindings::close_scope(const RNBindingScope &p_scope) {
+	watches.erase(p_scope);
+	dirty.erase(p_scope);
 	auto found = bindings.find(p_scope);
 	if (found != bindings.end()) {
 		_disconnect(found->second);
@@ -399,6 +500,8 @@ void RNSceneBindings::shutdown() {
 		_disconnect(binding);
 	}
 	bindings.clear();
+	watches.clear();
+	dirty.clear();
 }
 
 namespace facebook::react {
@@ -502,6 +605,24 @@ jsi::Value RNGodotSceneModule::callModule(jsi::Runtime &rt, const std::string &n
 
 jsi::Value RNGodotSceneModule::callModuleAsync(jsi::Runtime &rt, const std::string &name, const std::string &binding, const std::string &command, jsi::Array args) {
 	return _invoke_async(rt, module_scope(name), binding, command, std::move(args));
+}
+
+// Watching runs on the main thread like everything else that touches the
+// bindings, without making JavaScript wait for it.
+void RNGodotSceneModule::watch(jsi::Runtime &, double rootTag) {
+	context.main_thread->post([scenes = context.scenes, scope = RNBindingScope(int(rootTag))] { scenes->watch(scope); });
+}
+
+void RNGodotSceneModule::unwatch(jsi::Runtime &, double rootTag) {
+	context.main_thread->post([scenes = context.scenes, scope = RNBindingScope(int(rootTag))] { scenes->unwatch(scope); });
+}
+
+void RNGodotSceneModule::watchModule(jsi::Runtime &, const std::string &name) {
+	context.main_thread->post([scenes = context.scenes, scope = module_scope(name)] { scenes->watch(scope); });
+}
+
+void RNGodotSceneModule::unwatchModule(jsi::Runtime &, const std::string &name) {
+	context.main_thread->post([scenes = context.scenes, scope = module_scope(name)] { scenes->unwatch(scope); });
 }
 
 void RNGodotSceneModule::emit_changed(const Variant &p_change) {

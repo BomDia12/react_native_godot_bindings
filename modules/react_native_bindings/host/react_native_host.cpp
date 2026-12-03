@@ -13,9 +13,12 @@
 #include "core/io/resource_loader.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
+#include "main/performance.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
 #include "scene/main/window.h"
+#include "scene/scene_string_names.h"
+#include "servers/rendering/rendering_server.h"
 
 #include <algorithm>
 #include <chrono>
@@ -30,6 +33,10 @@ void RNHostLifecycle::_notification(int p_what) {
 	}
 	if (p_what == NOTIFICATION_APPLICATION_PAUSED || p_what == NOTIFICATION_APPLICATION_RESUMED) {
 		host->set_application_paused(p_what == NOTIFICATION_APPLICATION_PAUSED);
+	} else if (p_what == NOTIFICATION_OS_MEMORY_WARNING) {
+		host->notify_memory_pressure();
+	} else if (p_what == NOTIFICATION_PROCESS) {
+		host->finish_scene_process();
 	} else if (p_what == NOTIFICATION_WM_GO_BACK_REQUEST && host->handles_back_press()) {
 		host->back_pressed(true);
 	}
@@ -68,6 +75,11 @@ void ReactNativeHost::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_service_stats"), &ReactNativeHost::get_service_stats);
 	ClassDB::bind_method(D_METHOD("reload"), &ReactNativeHost::reload);
 	ClassDB::bind_method(D_METHOD("open_debugger"), &ReactNativeHost::open_debugger);
+	ClassDB::bind_method(D_METHOD("collect_garbage"), &ReactNativeHost::collect_garbage);
+	ClassDB::bind_method(D_METHOD("write_heap_snapshot", "path"), &ReactNativeHost::write_heap_snapshot);
+	ClassDB::bind_method(D_METHOD("start_js_profiler", "frequency_hz"), &ReactNativeHost::start_js_profiler, DEFVAL(1000.0));
+	ClassDB::bind_method(D_METHOD("stop_js_profiler", "path"), &ReactNativeHost::stop_js_profiler);
+	ClassDB::bind_method(D_METHOD("notify_memory_pressure"), &ReactNativeHost::notify_memory_pressure);
 	ClassDB::bind_method(D_METHOD("post_message", "name", "payload"), &ReactNativeHost::post_message, DEFVAL(Variant()));
 	ClassDB::bind_method(D_METHOD("register_module", "name", "target", "binding"), &ReactNativeHost::register_module);
 	ClassDB::bind_method(D_METHOD("unregister_module", "name"), &ReactNativeHost::unregister_module);
@@ -90,7 +102,11 @@ String ReactNativeHost::get_last_error() const {
 }
 
 Dictionary ReactNativeHost::get_service_stats() const {
-	return instance ? instance->stats() : Dictionary();
+	Dictionary stats = instance ? instance->stats() : Dictionary();
+	if (instance) {
+		stats["theme_captures"] = int64_t(theme_captures);
+	}
+	return stats;
 }
 
 bool ReactNativeHost::_start() {
@@ -114,16 +130,31 @@ bool ReactNativeHost::_start() {
 	}
 	if (!frame_connected) {
 		tree->connect("process_frame", callable_mp(this, &ReactNativeHost::_process_frame));
+		tree->connect("physics_frame", callable_mp(this, &ReactNativeHost::_hold_draw_drain));
+		// Emitted on the main thread before rendering, unlike frame_post_draw,
+		// which a threaded renderer emits from its own thread.
+		RenderingServer::get_singleton()->connect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_drain_before_draw));
 		frame_connected = true;
 	}
+	_register_monitors();
 	if (!ObjectDB::get_instance(lifecycle_node)) {
 		RNHostLifecycle *lifecycle = memnew(RNHostLifecycle);
+		// Processed after every other node, also while the game is paused.
+		lifecycle->set_process_mode(Node::PROCESS_MODE_ALWAYS);
+		lifecycle->set_process_priority(INT32_MAX);
+		lifecycle->set_process(true);
 		lifecycle_node = lifecycle->get_instance_id();
 		tree->get_root()->call_deferred("add_child", lifecycle, false, Node::INTERNAL_MODE_BACK);
 	}
+	// The root leaves the tree only when the game quits, once every node has
+	// left it and before any is freed. Godot frees TextServer's fallback fonts
+	// next, so the JS thread must not be laying out text anymore.
+	if (!tree->get_root()->is_connected(SceneStringName(tree_exited), callable_mp(this, &ReactNativeHost::shutdown))) {
+		tree->get_root()->connect(SceneStringName(tree_exited), callable_mp(this, &ReactNativeHost::shutdown));
+	}
 	if (!roots.is_empty()) {
 		if (Control *theme_owner = Object::cast_to<Control>(ObjectDB::get_instance(roots[0]))) {
-			theme->publish(RNThemeMetrics::capture(theme_owner, ++theme_revision));
+			theme->publish(_capture_theme(theme_owner, ++theme_revision));
 		}
 	}
 
@@ -200,7 +231,7 @@ void ReactNativeHost::_start_surface(ReactNativeRootView *p_root) {
 // A new revision means a different theme, so text measured with an earlier one
 // is measured again and views apply it.
 void ReactNativeHost::_publish_theme(ReactNativeRootView *p_root, SurfaceId p_surface) {
-	theme->publish(p_surface, RNThemeMetrics::capture(p_root, ++theme_revision));
+	theme->publish(p_surface, _capture_theme(p_root, ++theme_revision));
 	if (theme->get(p_surface)->revision == theme_revision) {
 		p_root->theme_metrics_changed();
 	}
@@ -267,14 +298,21 @@ void ReactNativeHost::restart_root(ReactNativeRootView *p_root) {
 	}
 }
 
-void ReactNativeHost::update_root_layout(ReactNativeRootView *p_root) {
+RNThemeMetrics ReactNativeHost::_capture_theme(Control *p_owner, uint64_t p_revision) {
+	++theme_captures;
+	return RNThemeMetrics::capture(p_owner, p_revision);
+}
+
+void ReactNativeHost::update_root_layout(ReactNativeRootView *p_root, bool p_theme) {
 	if (!instance || p_root->get_root_tag() == 0) {
 		return;
 	}
-	if (!roots.is_empty() && roots[0] == p_root->get_instance_id()) {
-		theme->publish(RNThemeMetrics::capture(p_root, ++theme_revision));
+	if (p_theme) {
+		if (!roots.is_empty() && roots[0] == p_root->get_instance_id()) {
+			theme->publish(_capture_theme(p_root, ++theme_revision));
+		}
+		_publish_theme(p_root, p_root->get_root_tag());
 	}
-	_publish_theme(p_root, p_root->get_root_tag());
 	instance->update_layout(p_root);
 }
 
@@ -483,7 +521,7 @@ void ReactNativeHost::open_debugger() {
 	}
 }
 
-void ReactNativeHost::_bundle_changed(const String &, const String &, bool) {
+void ReactNativeHost::_bundle_changed(const String &, const PackedByteArray &, bool) {
 	if (instance || !roots.is_empty()) {
 		reload();
 	}
@@ -495,7 +533,15 @@ void ReactNativeHost::set_application_paused(bool p_paused) {
 	}
 }
 
+void ReactNativeHost::_drain_before_draw() {
+	if (instance && scene_processed) {
+		instance->drain_before_draw();
+	}
+	scene_processed = false;
+}
+
 void ReactNativeHost::_process_frame() {
+	scene_processed = false;
 	std::deque<std::function<void()>> pending;
 	pending.swap(deferred);
 	for (const std::function<void()> &task : pending) {
@@ -564,8 +610,98 @@ void ReactNativeHost::_finish_evaluation(uint64_t p_id, const Variant &p_result)
 	evaluation->emit_signal("completed", p_result);
 }
 
+namespace {
+
+struct MonitorInfo {
+	const char *id;
+	RNMonitor monitor;
+	Performance::MonitorType type;
+};
+
+// Ids of two parts group under "react_native" in the editor's Monitors tab.
+const MonitorInfo MONITORS[] = {
+	{ "react_native/commit_ms", RNMonitor::COMMIT_MS, Performance::MONITOR_TYPE_TIME },
+	{ "react_native/layout_ms", RNMonitor::LAYOUT_MS, Performance::MONITOR_TYPE_TIME },
+	{ "react_native/mount_ms", RNMonitor::MOUNT_MS, Performance::MONITOR_TYPE_TIME },
+	{ "react_native/main_thread_ms", RNMonitor::MAIN_THREAD_MS, Performance::MONITOR_TYPE_TIME },
+	{ "react_native/transactions", RNMonitor::TRANSACTIONS, Performance::MONITOR_TYPE_QUANTITY },
+	{ "react_native/sync_call_wait_ms", RNMonitor::SYNC_CALL_WAIT_MS, Performance::MONITOR_TYPE_TIME },
+	{ "react_native/js_heap_allocated", RNMonitor::JS_HEAP_ALLOCATED, Performance::MONITOR_TYPE_MEMORY },
+	{ "react_native/js_heap_size", RNMonitor::JS_HEAP_SIZE, Performance::MONITOR_TYPE_MEMORY },
+	{ "react_native/gc_collections", RNMonitor::GC_COLLECTIONS, Performance::MONITOR_TYPE_QUANTITY },
+	{ "react_native/images_decoding", RNMonitor::IMAGES_DECODING, Performance::MONITOR_TYPE_QUANTITY },
+	{ "react_native/fonts", RNMonitor::FONTS, Performance::MONITOR_TYPE_QUANTITY },
+};
+
+} // namespace
+
+// Monitors outlive reloads and read whichever runtime is current.
+void ReactNativeHost::_register_monitors() {
+	Performance *performance = Performance::get_singleton();
+	if (!performance) {
+		return;
+	}
+	for (const MonitorInfo &info : MONITORS) {
+		if (!performance->has_custom_monitor(info.id)) {
+			performance->add_custom_monitor(info.id, callable_mp(this, &ReactNativeHost::_monitor), { int(info.monitor) }, info.type);
+		}
+	}
+}
+
+double ReactNativeHost::_monitor(int p_monitor) const {
+	return instance ? instance->monitor(RNMonitor(p_monitor)) : 0;
+}
+
+// A signal that completes once with the value p_start's callback receives.
+Signal ReactNativeHost::_completion(std::function<void(std::function<void(const Variant &)>)> p_start) {
+	Ref<RNEvaluation> evaluation;
+	evaluation.instantiate();
+	const uint64_t id = next_evaluation++;
+	evaluations[id] = evaluation;
+	const Signal completed(evaluation.ptr(), "completed");
+	if (!instance) {
+		callable_mp(this, &ReactNativeHost::_finish_evaluation).call_deferred(id, "React Native is not running.");
+		return completed;
+	}
+	p_start([this, id](const Variant &p_result) { _finish_evaluation(id, p_result); });
+	return completed;
+}
+
+void ReactNativeHost::collect_garbage() {
+	if (instance) {
+		instance->collect_garbage();
+	}
+}
+
+Signal ReactNativeHost::write_heap_snapshot(const String &p_path) {
+	return _completion([this, p_path](std::function<void(const Variant &)> p_done) { instance->write_heap_snapshot(p_path, [p_done](const String &p_error) { p_done(p_error); }); });
+}
+
+void ReactNativeHost::start_js_profiler(double p_frequency_hz) {
+	if (instance) {
+		instance->start_js_profiler(p_frequency_hz);
+	}
+}
+
+Signal ReactNativeHost::stop_js_profiler(const String &p_path) {
+	return _completion([this, p_path](std::function<void(const Variant &)> p_done) { instance->stop_js_profiler(p_path, [p_done](const String &p_error) { p_done(p_error); }); });
+}
+
+void ReactNativeHost::notify_memory_pressure() {
+	if (instance) {
+		instance->notify_memory_pressure();
+	}
+}
+
 void ReactNativeHost::shutdown() {
 	_retire();
+	if (Performance *performance = Performance::get_singleton()) {
+		for (const MonitorInfo &info : MONITORS) {
+			if (performance->has_custom_monitor(info.id)) {
+				performance->remove_custom_monitor(info.id);
+			}
+		}
+	}
 	_sync_back_press();
 	for (const String &path : scene_loads) {
 		ResourceLoader::load_threaded_get(path);
@@ -586,7 +722,9 @@ void ReactNativeHost::shutdown() {
 	if (frame_connected) {
 		if (SceneTree *tree = SceneTree::get_singleton()) {
 			tree->disconnect("process_frame", callable_mp(this, &ReactNativeHost::_process_frame));
+			tree->disconnect("physics_frame", callable_mp(this, &ReactNativeHost::_hold_draw_drain));
 		}
+		RenderingServer::get_singleton()->disconnect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_drain_before_draw));
 		frame_connected = false;
 	}
 	evaluations.clear();

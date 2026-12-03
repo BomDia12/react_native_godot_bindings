@@ -8,9 +8,12 @@
 #include "core/io/resource_loader.h"
 #include "core/math/math_funcs.h"
 #include "core/os/thread.h"
+#include "core/profiling/profiling.h"
 #include "scene/resources/image_texture.h"
 
 #include <react/renderer/imagemanager/primitives.h>
+
+#include <algorithm>
 
 namespace {
 constexpr uint64_t WORKSPACE_BYTES = 32 * 1024 * 1024;
@@ -52,11 +55,18 @@ RNImageService::RNImageService(const RNImageLimits &p_limits) :
 		limits(p_limits), budget(std::make_shared<RNImageBudget>()) {
 	budget->maximum = limits.valid() ? limits.total_bytes : 0;
 }
+// No worker or threaded load outlives the service.
 RNImageService::~RNImageService() {
 	if (transport) {
 		for (const auto &entry : pending) {
 			transport->cancel(entry.second.transport_id);
 		}
+	}
+	for (const std::shared_ptr<Decode> &decode : running_decodes) {
+		WorkerThreadPool::get_singleton()->wait_for_task_completion(decode->task);
+	}
+	for (const ImportedLoad &load : imported_loads) {
+		ResourceLoader::load_threaded_get(load.path);
 	}
 }
 std::shared_ptr<RNImageService> RNImageService::for_generation(uint64_t p_generation) {
@@ -228,51 +238,94 @@ void RNImageService::remember(const RNImageSource &p_source, const RNImageResult
 	cached_bytes += p_result.resource->reservation->bytes;
 	evict(0);
 }
-RNImageResult RNImageService::decode(const RNImageSource &p_source, const Vector<uint8_t> &p_bytes, const std::shared_ptr<RNImageReservation> &p_reservation) {
-	if (active_decodes >= limits.concurrent_decodes || p_bytes.size() <= 0 || uint64_t(p_bytes.size()) > limits.encoded_bytes) {
-		return failure(RNErrorCode::LIMIT, "Image encoded/concurrent decode limit exceeded");
+void RNImageService::decode_task(void *p_decode) {
+	Decode *decode = static_cast<Decode *>(p_decode);
+	decode->image.instantiate();
+	switch (decode->format) {
+		case RNImageFormat::PNG:
+			decode->error = decode->image->load_png_from_buffer(decode->bytes);
+			break;
+		case RNImageFormat::JPEG:
+			decode->error = decode->image->load_jpg_from_buffer(decode->bytes);
+			break;
+		default:
+			decode->error = decode->image->load_webp_from_buffer(decode->bytes);
+			break;
+	}
+}
+
+// Checks the encoded image against the limits and queues its decode. The
+// decode's working memory is reserved only when it starts.
+RNError RNImageService::queue_decode(uint64_t p_pending, Vector<uint8_t> p_bytes, std::shared_ptr<RNImageReservation> p_reservation, bool p_cacheable) {
+	if (p_bytes.size() <= 0 || uint64_t(p_bytes.size()) > limits.encoded_bytes) {
+		return failure(RNErrorCode::LIMIT, "Image encoded limit exceeded").error;
 	}
 	RNImageHeader header;
-	if (!rn_probe_image(p_bytes.ptr(), p_bytes.size(), header)) {
-		return failure(RNErrorCode::LIMIT, "Unsupported, corrupt or oversized image header");
+	if (!rn_probe_image(p_bytes.ptr(), p_bytes.size(), header) || uint64_t(header.size.x) * uint64_t(header.size.y) * 4 > limits.decoded_bytes) {
+		return failure(RNErrorCode::LIMIT, "Unsupported, corrupt or oversized image header").error;
 	}
-	const Size2i dimensions = header.size;
-	const uint64_t pixels = uint64_t(dimensions.x) * uint64_t(dimensions.y);
-	if (pixels * 4 > limits.decoded_bytes) {
-		return failure(RNErrorCode::LIMIT, "Unsupported, corrupt or oversized image header");
+	auto decode = std::make_shared<Decode>();
+	decode->pending = p_pending;
+	decode->format = header.format;
+	decode->bytes = std::move(p_bytes);
+	decode->dimensions = header.size;
+	decode->cacheable = p_cacheable;
+	decode->reservation = std::move(p_reservation);
+	queued_decodes.push_back(decode);
+	start_decodes();
+	return RNError();
+}
+
+// Starts queued decodes, oldest first, while fewer than the limit run and the
+// next one's working memory fits. One that can't fit even alone fails.
+void RNImageService::start_decodes() {
+	while (!queued_decodes.empty() && int(running_decodes.size()) < limits.concurrent_decodes) {
+		const std::shared_ptr<Decode> decode = queued_decodes.front();
+		const uint64_t pixels = uint64_t(decode->dimensions.x) * uint64_t(decode->dimensions.y);
+		const uint64_t required = WORKSPACE_BYTES + uint64_t(decode->bytes.size()) * 3 + pixels * 64 + 1024;
+		const uint64_t reserved = decode->reservation ? decode->reservation->bytes : 0;
+		if (!decode->reservation) {
+			decode->reservation = std::make_shared<RNImageReservation>();
+			decode->reservation->budget = budget;
+		}
+		if (!evict(required > reserved ? required - reserved : 0) || !decode->reservation->resize(required)) {
+			if (!running_decodes.empty()) {
+				return;
+			}
+			queued_decodes.pop_front();
+			complete(decode->pending, failure(RNErrorCode::LIMIT, "Live images leave insufficient decode/upload memory"));
+			continue;
+		}
+		queued_decodes.pop_front();
+		decode->task = WorkerThreadPool::get_singleton()->add_native_task(&RNImageService::decode_task, decode.get(), false, "React Native image decode");
+		running_decodes.push_back(decode);
+		peak_decodes = MAX(peak_decodes, running_decodes.size());
 	}
-	const uint64_t retained = pixels * 32 + 1024;
-	const uint64_t required = WORKSPACE_BYTES + uint64_t(p_bytes.size()) * 3 + pixels * 64 + 1024;
-	if (!evict(required > p_reservation->bytes ? required - p_reservation->bytes : 0) || !p_reservation->resize(required)) {
-		return failure(RNErrorCode::LIMIT, "Live images leave insufficient decode/upload memory");
-	}
-	++active_decodes;
-	Ref<Image> image;
-	image.instantiate();
-	Error error = header.format == RNImageFormat::PNG ? image->load_png_from_buffer(p_bytes) : header.format == RNImageFormat::JPEG ? image->load_jpg_from_buffer(p_bytes)
-																																	: image->load_webp_from_buffer(p_bytes);
-	--active_decodes;
-	if (error != OK || image->get_size() != dimensions) {
+}
+
+// Textures upload on the main thread, where the decoded image becomes one.
+RNImageResult RNImageService::finish_decode(const Decode &p_decode) {
+	if (p_decode.error != OK || p_decode.image.is_null() || p_decode.image->get_size() != p_decode.dimensions) {
 		return failure(RNErrorCode::NATIVE, "Native image decoding failed");
 	}
 	auto resource = std::make_shared<RNImageResource>();
-	resource->pixels = dimensions;
-	resource->texture = ImageTexture::create_from_image(image);
+	resource->pixels = p_decode.dimensions;
+	resource->texture = ImageTexture::create_from_image(p_decode.image);
 	if (resource->texture.is_null()) {
 		return failure(RNErrorCode::NATIVE, "Texture upload failed");
 	}
+	const uint64_t pixels = uint64_t(p_decode.dimensions.x) * uint64_t(p_decode.dimensions.y);
 	resource->reservation = std::make_shared<RNImageReservation>();
 	resource->reservation->budget = budget;
-	resource->reservation->bytes = retained;
-	p_reservation->bytes -= retained;
-	image.unref();
-	p_reservation->resize(uint64_t(p_bytes.size()) * 3);
+	resource->reservation->bytes = pixels * 32 + 1024;
+	p_decode.reservation->bytes -= MIN(p_decode.reservation->bytes, resource->reservation->bytes);
 	RNImageResult result;
 	result.resource = resource;
 	return result;
 }
-RNImageResult RNImageService::load_imported(const RNImageSource &p_source) {
-	Ref<Texture2D> texture = ResourceLoader::load(p_source.uri, "Texture2D", ResourceLoader::CACHE_MODE_IGNORE);
+
+RNImageResult RNImageService::finish_imported(const String &p_path) {
+	Ref<Texture2D> texture = ResourceLoader::load_threaded_get(p_path);
 	if (texture.is_null()) {
 		return failure(RNErrorCode::NATIVE, "Native imported texture load failed");
 	}
@@ -289,72 +342,70 @@ RNImageResult RNImageService::load_imported(const RNImageSource &p_source) {
 	result.resource = resource;
 	return result;
 }
-RNImageResult RNImageService::load_local(const RNImageSource &p_source) {
+
+RNError RNImageService::load_local(uint64_t p_pending, const RNImageSource &p_source) {
 	if (!limits.valid()) {
-		return failure(RNErrorCode::VALIDATION, "Invalid react_native/images ProjectSettings");
+		return failure(RNErrorCode::VALIDATION, "Invalid react_native/images ProjectSettings").error;
 	}
 	Vector<uint8_t> bytes;
 	std::shared_ptr<RNImageReservation> reservation;
 	if (p_source.uri.begins_with("data:")) {
 		const int comma = p_source.uri.find(",");
 		if (comma < 0 || !p_source.uri.substr(0, comma).ends_with(";base64")) {
-			return failure(RNErrorCode::UNSUPPORTED, "Only base64 image data URLs are supported");
+			return failure(RNErrorCode::UNSUPPORTED, "Only base64 image data URLs are supported").error;
 		}
 		const uint64_t characters = p_source.uri.length() - comma - 1;
 		const uint64_t bound = ((characters + 3) / 4) * 3;
 		if (bound > limits.encoded_bytes) {
-			return failure(RNErrorCode::LIMIT, "Image data URL exceeds encoded limit");
+			return failure(RNErrorCode::LIMIT, "Image data URL exceeds encoded limit").error;
 		}
-		reservation = reserve(WORKSPACE_BYTES + bound * 3 + characters * 4);
+		reservation = reserve(bound * 3 + characters * 4);
 		if (!reservation) {
-			return failure(RNErrorCode::LIMIT, "Image data URL exceeds aggregate memory");
+			return failure(RNErrorCode::LIMIT, "Image data URL exceeds aggregate memory").error;
 		}
 		const CharString base64 = p_source.uri.substr(comma + 1).ascii();
 		bytes.resize(bound);
 		size_t decoded = 0;
 		if (CryptoCore::b64_decode(bytes.ptrw(), bytes.size(), &decoded, reinterpret_cast<const uint8_t *>(base64.get_data()), base64.length()) != OK) {
-			return failure(RNErrorCode::VALIDATION, "Invalid image base64");
+			return failure(RNErrorCode::VALIDATION, "Invalid image base64").error;
 		}
 		bytes.resize(decoded);
 	} else {
 		const String path = ResourceLoader::import_remap(p_source.uri);
 		if (path != p_source.uri) {
-			return load_imported(p_source);
+			if (ResourceLoader::load_threaded_request(p_source.uri, "Texture2D", false, ResourceLoader::CACHE_MODE_IGNORE) != OK) {
+				return failure(RNErrorCode::NATIVE, "Native imported texture load failed").error;
+			}
+			imported_loads.push_back({ p_pending, p_source.uri });
+			return RNError();
 		}
 		Ref<FileAccess> file = FileAccess::open(path, FileAccess::READ);
 		if (file.is_null()) {
-			return failure(RNErrorCode::NATIVE, "Image file cannot be opened");
+			return failure(RNErrorCode::NATIVE, "Image file cannot be opened").error;
 		}
 		const uint64_t size = file->get_length();
 		if (!size || size > limits.encoded_bytes) {
-			return failure(RNErrorCode::LIMIT, "Image file exceeds encoded limit");
+			return failure(RNErrorCode::LIMIT, "Image file exceeds encoded limit").error;
 		}
-		reservation = reserve(WORKSPACE_BYTES + size * 3);
+		reservation = reserve(size * 3);
 		if (!reservation) {
-			return failure(RNErrorCode::LIMIT, "Insufficient image input/workspace memory");
+			return failure(RNErrorCode::LIMIT, "Insufficient image input memory").error;
 		}
 		bytes.resize(size);
 		if (file->get_buffer(bytes.ptrw(), size) != size) {
-			return failure(RNErrorCode::NATIVE, "Truncated image file");
+			return failure(RNErrorCode::NATIVE, "Truncated image file").error;
 		}
 	}
-	return decode(p_source, bytes, reservation);
+	return queue_decode(p_pending, std::move(bytes), std::move(reservation), true);
 }
+
+// Cached images complete at once. Everything else completes from process(),
+// and requests for one shared image join while it loads.
 uint64_t RNImageService::request(const RNImageSource &p_source, std::function<void(RNImageResult)> p_completion) {
 	if (auto resource = cached(p_source)) {
 		RNImageResult result;
 		result.resource = resource;
 		p_completion(result);
-		return 0;
-	}
-	if (!p_source.remote) {
-		auto result = load_local(p_source);
-		remember(p_source, result);
-		p_completion(result);
-		return 0;
-	}
-	if (!transport) {
-		p_completion(failure(RNErrorCode::UNSUPPORTED, "Image HTTP transport is not installed"));
 		return 0;
 	}
 	const uint64_t subscription = ++sequence;
@@ -366,16 +417,31 @@ uint64_t RNImageService::request(const RNImageSource &p_source, std::function<vo
 			}
 		}
 	}
-	auto reservation = reserve(limits.encoded_bytes * 3 + WORKSPACE_BYTES);
-	if (!reservation) {
-		p_completion(failure(RNErrorCode::LIMIT, "Image request exceeds aggregate memory"));
+	if (p_source.remote && !transport) {
+		p_completion(failure(RNErrorCode::UNSUPPORTED, "Image HTTP transport is not installed"));
 		return 0;
+	}
+	std::shared_ptr<RNImageReservation> reservation;
+	if (p_source.remote) {
+		reservation = reserve(limits.encoded_bytes * 3 + WORKSPACE_BYTES);
+		if (!reservation) {
+			p_completion(failure(RNErrorCode::LIMIT, "Image request exceeds aggregate memory"));
+			return 0;
+		}
 	}
 	Pending work;
 	work.source = p_source;
 	work.reservation = reservation;
 	work.subscribers[subscription] = std::move(p_completion);
 	pending[subscription] = std::move(work);
+	if (!p_source.remote) {
+		const RNError error = load_local(subscription, p_source);
+		if (error.is_set()) {
+			complete(subscription, RNImageResult{ {}, error });
+			return 0;
+		}
+		return pending.contains(subscription) ? subscription : 0;
+	}
 	std::weak_ptr<RNImageService> weak = shared_from_this();
 	const auto held_reservation = reservation;
 	uint64_t transport_id = transport->start(p_source, limits.encoded_bytes, [weak, subscription, held_reservation](RNImageTransportResponse response) { if (auto service = weak.lock()) { service->finish(subscription, std::move(response)); } });
@@ -385,31 +451,92 @@ uint64_t RNImageService::request(const RNImageSource &p_source, std::function<vo
 	}
 	return subscription;
 }
+
 void RNImageService::finish(uint64_t p_id, RNImageTransportResponse p_response) {
 	auto found = pending.find(p_id);
 	if (found == pending.end()) {
 		return;
 	}
-	Pending work = std::move(found->second);
-	pending.erase(found);
-	if (work.subscribers.empty()) {
+	if (found->second.subscribers.empty()) {
+		pending.erase(found);
 		return;
 	}
-	RNImageResult result = p_response.error.is_set() ? RNImageResult{ {}, p_response.error } : decode(work.source, p_response.bytes, work.reservation);
-	remember(work.source, result, p_response.cacheable);
-	for (const auto &subscriber : work.subscribers) {
-		subscriber.second(result);
+	if (p_response.error.is_set()) {
+		complete(p_id, RNImageResult{ {}, p_response.error }, p_response.cacheable);
+		return;
+	}
+	std::shared_ptr<RNImageReservation> reservation = found->second.reservation;
+	found->second.reservation.reset();
+	const RNError error = queue_decode(p_id, std::move(p_response.bytes), std::move(reservation), p_response.cacheable);
+	if (error.is_set()) {
+		complete(p_id, RNImageResult{ {}, error });
 	}
 }
+
+void RNImageService::complete(uint64_t p_pending, const RNImageResult &p_result, bool p_cacheable) {
+	auto found = pending.find(p_pending);
+	if (found == pending.end()) {
+		return;
+	}
+	Pending work = std::move(found->second);
+	pending.erase(found);
+	remember(work.source, p_result, p_cacheable);
+	for (const auto &subscriber : work.subscribers) {
+		subscriber.second(p_result);
+	}
+}
+
+void RNImageService::process() {
+	GodotProfileZone("RNImageService::process");
+	for (size_t i = 0; i < running_decodes.size();) {
+		const std::shared_ptr<Decode> decode = running_decodes[i];
+		if (!WorkerThreadPool::get_singleton()->is_task_completed(decode->task)) {
+			++i;
+			continue;
+		}
+		WorkerThreadPool::get_singleton()->wait_for_task_completion(decode->task);
+		running_decodes.erase(running_decodes.begin() + i);
+		complete(decode->pending, finish_decode(*decode), decode->cacheable);
+	}
+	for (size_t i = 0; i < imported_loads.size();) {
+		const ImportedLoad load = imported_loads[i];
+		const ResourceLoader::ThreadLoadStatus status = ResourceLoader::load_threaded_get_status(load.path);
+		if (status == ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
+			++i;
+			continue;
+		}
+		imported_loads.erase(imported_loads.begin() + i);
+		complete(load.pending, status == ResourceLoader::THREAD_LOAD_LOADED ? finish_imported(load.path) : failure(RNErrorCode::NATIVE, "Native imported texture load failed"));
+	}
+	start_decodes();
+}
+
+// A cancelled image that is still queued stops; one that is decoding or loading
+// finishes into the cache with no one told.
 void RNImageService::cancel(uint64_t p_subscription) {
 	for (auto it = pending.begin(); it != pending.end(); ++it) {
-		if (it->second.subscribers.erase(p_subscription)) {
-			if (it->second.subscribers.empty() && transport->cancel(it->second.transport_id)) {
-				pending.erase(it);
-			}
+		if (!it->second.subscribers.erase(p_subscription)) {
+			continue;
+		}
+		if (!it->second.subscribers.empty()) {
 			return;
 		}
+		const uint64_t id = it->first;
+		if (it->second.source.remote && transport->cancel(it->second.transport_id)) {
+			pending.erase(it);
+			return;
+		}
+		auto queued = std::find_if(queued_decodes.begin(), queued_decodes.end(), [id](const std::shared_ptr<Decode> &p_decode) { return p_decode->pending == id; });
+		if (queued != queued_decodes.end()) {
+			queued_decodes.erase(queued);
+			pending.erase(it);
+		}
+		return;
 	}
+}
+void RNImageService::trim() {
+	cache.clear();
+	cached_bytes = 0;
 }
 void RNImageService::clear_cache() {
 	cache.clear();

@@ -5,11 +5,16 @@
 #include "rn_effect_host.h"
 #include "rn_view_control.h"
 
+#include <optional>
+
 class RNViewComponentView : public RNComponentView {
 	RNViewControl *view;
 	RNEffectHost *effect = nullptr;
 	RNClipControl *clip = nullptr;
 	bool reported_drop_shadows = false;
+	// The layout the style was last painted for, without the view's position,
+	// which painting doesn't read.
+	std::optional<facebook::react::LayoutMetrics> painted_layout;
 	bool preferred_focus_pending = false;
 	String skin_path;
 	uint64_t skin_request = 0;

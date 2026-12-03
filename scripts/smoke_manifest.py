@@ -15,7 +15,8 @@ MANIFEST_FIELDS = {
     "bundle",
     "inputs",
 }
-OPTIONAL_FIELDS = {"fixture", "editor"}
+OPTIONAL_FIELDS = {"fixture", "editor", "cpus"}
+CPUS_PATTERN = re.compile(r"[0-9]+(?:[,-][0-9]+)*")
 BUNDLE_FIELDS = {"mode", "package_dir", "script", "output"}
 FIXTURE_KINDS = {"local_network", "metro"}
 ID_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -53,6 +54,8 @@ class SmokeManifest:
     inputs: tuple[Path, ...]
     fixture: Fixture | None = None
     editor: bool = False
+    # The CPUs the test runs on, as taskset -c names them.
+    cpus: str | None = None
 
 
 @dataclass(frozen=True)
@@ -151,6 +154,9 @@ def load_manifest(repo_root: Path, manifest_path: Path) -> SmokeManifest:
     editor = data.get("editor", False)
     if not isinstance(editor, bool):
         raise ManifestError("editor must be a boolean")
+    cpus = data.get("cpus")
+    if cpus is not None and (not isinstance(cpus, str) or CPUS_PATTERN.fullmatch(cpus) is None):
+        raise ManifestError("cpus must be a CPU list such as 0,1 or 0-3")
     if editor and not scene.endswith(".gd"):
         raise ManifestError("an editor smoke's scene must be a .gd script")
     scene_relative = _relative_path(repo_root, scene.removeprefix("res://"), "scene")
@@ -213,6 +219,7 @@ def load_manifest(repo_root: Path, manifest_path: Path) -> SmokeManifest:
         inputs=inputs,
         fixture=fixture,
         editor=editor,
+        cpus=cpus,
     )
 
 

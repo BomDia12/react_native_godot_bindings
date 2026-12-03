@@ -24,6 +24,7 @@
     "samples/game-ui/game/game.gd",
     "samples/game-ui/game/inventory.gd",
     "samples/game-ui/game/schemas.gd",
+    "samples/game-ui/game/bindings.gd",
     "samples/game-ui/godot.entry.js",
     "samples/game-ui/metro.config.js",
     "samples/game-ui/package-lock.json",

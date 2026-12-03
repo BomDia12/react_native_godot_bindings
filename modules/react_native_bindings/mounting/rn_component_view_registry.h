@@ -33,6 +33,10 @@ class RNComponentViewRegistry {
 	std::unordered_map<facebook::react::Tag, RNComponentView *> roots;
 	std::unordered_set<std::string> reported_unknown;
 	std::vector<std::pair<facebook::react::Tag, facebook::react::Tag>> removed;
+	// Removed views the transaction doesn't delete, which it may insert again.
+	std::vector<std::pair<facebook::react::Tag, facebook::react::Tag>> moving;
+	std::unordered_set<facebook::react::Tag> deleting;
+	uint64_t removal_checks = 0;
 	std::unordered_set<facebook::react::Tag> focus_references;
 	std::function<void(RNComponentView *)> change_listener;
 	std::function<void(facebook::react::Tag)> destroy_listener;
@@ -45,6 +49,7 @@ public:
 
 	void register_root(facebook::react::Tag p_tag, RNComponentView *p_root);
 	void unregister_root(facebook::react::Tag p_tag);
+	bool is_root(facebook::react::Tag p_tag) const { return roots.contains(p_tag); }
 	RNComponentView *find(facebook::react::Tag p_tag) const;
 	RNComponentView *find_for_control(Control *p_control) const;
 	RNComponentView *find_by_native_id(const std::string &p_native_id) const;
@@ -59,4 +64,6 @@ public:
 	void apply(const facebook::react::ShadowViewMutationList &p_mutations);
 	void clear();
 	void theme_changed();
+	// Pending removals that deletions examined, for complexity tests.
+	uint64_t get_removal_checks() const { return removal_checks; }
 };

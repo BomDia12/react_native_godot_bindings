@@ -31,7 +31,7 @@ public:
 	ScreenReader() { display->screen_reader_active = 1; }
 	~ScreenReader() {
 		display->screen_reader_active = -1;
-		memdelete(server);
+		RNTestAccessibilityServer::uninstall(server);
 	}
 
 	// The scene tree rate-limits accessibility updates, and a node entering the

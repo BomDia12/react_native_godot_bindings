@@ -4,6 +4,7 @@
 #include "core/object/class_db.h"
 #include "core/object/object.h"
 #include "core/string/ustring.h"
+#include "core/variant/variant.h"
 
 class ReactNativeFileSingleton : public Object {
 	GDCLASS(ReactNativeFileSingleton, Object);
@@ -11,7 +12,7 @@ class ReactNativeFileSingleton : public Object {
 	static ReactNativeFileSingleton *singleton;
 
 	String configured_path;
-	String cached_content;
+	PackedByteArray cached_content;
 	uint64_t last_modified_time = 0;
 	bool file_exists = false;
 
@@ -31,7 +32,7 @@ public:
 	void set_monitored_file(const String &p_path);
 	String get_monitored_file() const;
 
-	String get_file_content() const;
+	PackedByteArray get_file_content() const;
 	bool has_file() const;
 
 	void force_refresh();

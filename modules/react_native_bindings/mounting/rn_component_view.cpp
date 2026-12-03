@@ -5,15 +5,9 @@
 
 #include <react/renderer/graphics/Color.h>
 
+#include <algorithm>
+
 using namespace facebook::react;
-
-namespace {
-
-bool is_component_control(Node *p_node) {
-	return p_node->has_meta(RNComponentView::TAG_META) && !p_node->has_meta(RNComponentView::DETACHING_META);
-}
-
-} // namespace
 
 ::Color rn_godot_color(const SharedColor &p_color, const ::Color &p_default) {
 	if (!p_color) {
@@ -145,8 +139,9 @@ RNComponentView::~RNComponentView() {
 }
 
 void RNComponentView::update_props(const Props::Shared &, const Props::Shared &p_new) {
+	const std::shared_ptr<const ViewProps> previous = props;
 	props = std::static_pointer_cast<const ViewProps>(p_new);
-	apply_view_props(*props);
+	apply_view_props(previous.get(), *props);
 }
 
 // Native Animated changes props between commits. They layer over the props
@@ -156,7 +151,7 @@ void RNComponentView::synchronously_update_props(const ComponentDescriptor &p_de
 	update_props(old_props, p_descriptor.cloneProps(p_context, old_props, RawProps(p_props)));
 }
 
-void RNComponentView::apply_view_props(const ViewProps &p_props) {
+void RNComponentView::apply_view_props(const ViewProps *p_previous, const ViewProps &p_props) {
 	control->set_modulate(::Color(1, 1, 1, p_props.opacity));
 	control->set_clip_contents(p_props.getClipsContentToBounds());
 	const bool branch_enabled = p_props.pointerEvents != PointerEventsMode::None;
@@ -164,8 +159,11 @@ void RNComponentView::apply_view_props(const ViewProps &p_props) {
 	// reaches its children or whatever is behind it.
 	control->set_mouse_filter(branch_enabled && p_props.pointerEvents != PointerEventsMode::BoxNone ? Control::MOUSE_FILTER_PASS : Control::MOUSE_FILTER_IGNORE);
 	control->set_mouse_behavior_recursive(branch_enabled ? Control::MOUSE_BEHAVIOR_INHERITED : Control::MOUSE_BEHAVIOR_DISABLED);
-	control->set_meta("react_native_test_id", String::utf8(p_props.testId.c_str()));
-	if (Control *focus = get_focus_control()) {
+	if (!p_previous || p_previous->testId != p_props.testId) {
+		control->set_meta("react_native_test_id", String::utf8(p_props.testId.c_str()));
+	}
+	Control *focus = get_focus_control();
+	if (focus && (!p_previous || p_previous->accessibilityLabel != p_props.accessibilityLabel || p_previous->accessibilityHint != p_props.accessibilityHint || p_previous->accessibilityLiveRegion != p_props.accessibilityLiveRegion)) {
 		focus->set_accessibility_name(String::utf8(p_props.accessibilityLabel.c_str()));
 		focus->set_accessibility_description(String::utf8(p_props.accessibilityHint.c_str()));
 		focus->set_accessibility_live(live_mode(p_props.accessibilityLiveRegion));
@@ -189,7 +187,11 @@ void RNComponentView::apply_transform() {
 	}
 	const Transform transform = props->resolveTransform(layout_metrics);
 	const Transform2D matrix(transform.matrix[0], transform.matrix[1], transform.matrix[4], transform.matrix[5], transform.matrix[12], transform.matrix[13]);
-	control->set_offset_transform_enabled(matrix != Transform2D());
+	const bool transformed = matrix != Transform2D();
+	if (!transformed && !control->is_offset_transform_enabled()) {
+		return;
+	}
+	control->set_offset_transform_enabled(transformed);
 	control->set_offset_transform_visual_only(false);
 	// Upstream resolves transforms around the view's center, where iOS and Android anchor layers.
 	control->set_offset_transform_pivot_ratio(Vector2(0.5, 0.5));
@@ -214,7 +216,9 @@ void RNComponentView::update_state(const State::Shared &p_state) {
 void RNComponentView::update_layout(const LayoutMetrics &p_metrics) {
 	layout_metrics = p_metrics;
 	control->set_visible(p_metrics.displayType != DisplayType::None);
-	control->set_layout_direction(Control::LAYOUT_DIRECTION_LTR);
+	if (control->get_layout_direction() != Control::LAYOUT_DIRECTION_LTR) {
+		control->set_layout_direction(Control::LAYOUT_DIRECTION_LTR);
+	}
 	control->set_position(Point2(p_metrics.frame.origin.x, p_metrics.frame.origin.y));
 	control->set_size(Size2(p_metrics.frame.size.width, p_metrics.frame.size.height));
 	apply_transform();
@@ -224,29 +228,26 @@ void RNComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter
 	event_emitter = p_emitter;
 }
 
+// Fabric numbers an insert as if the transaction's earlier removes happened,
+// which react_children reflects. Controls the scene authored beside React's
+// keep their places, because the child moves next to its React sibling.
 void RNComponentView::insert_child(RNComponentView *p_child, int p_index) {
 	Control *container = get_child_container();
 	Control *child = p_child->get_control();
 	child->remove_meta(DETACHING_META);
-	Node *anchor = nullptr;
-	int react_index = 0;
-	for (int i = 0; i < container->get_child_count(); ++i) {
-		Node *sibling = container->get_child(i);
-		if (sibling != child && is_component_control(sibling) && react_index++ == p_index) {
-			anchor = sibling;
-			break;
-		}
-	}
+	const size_t index = MIN(size_t(MAX(p_index, 0)), react_children.size());
+	react_children.insert(react_children.begin() + index, child);
+	Control *anchor = index + 1 < react_children.size() ? react_children[index + 1] : nullptr;
 	if (child->get_parent() != container) {
 		if (child->get_parent()) {
 			child->get_parent()->remove_child(child);
 		}
 		container->add_child(child);
 	}
-	if (!anchor) {
-		container->move_child(child, container->get_child_count() - 1);
-	} else {
+	if (anchor && anchor->get_parent() == container) {
 		container->move_child(child, anchor->get_index() - (child->get_index() < anchor->get_index() ? 1 : 0));
+	} else if (child->get_index() != container->get_child_count() - 1) {
+		container->move_child(child, container->get_child_count() - 1);
 	}
 	rn_inherit_clip(child);
 	rn_refresh_cursors(child);
@@ -256,6 +257,7 @@ void RNComponentView::insert_child(RNComponentView *p_child, int p_index) {
 // Godot focus and state, so the control stays until the transaction ends.
 void RNComponentView::remove_child(RNComponentView *p_child) {
 	Control *child = p_child->get_control();
+	react_children.erase(std::remove(react_children.begin(), react_children.end(), child), react_children.end());
 	if (child->get_parent() == get_child_container()) {
 		child->set_meta(DETACHING_META, true);
 	}

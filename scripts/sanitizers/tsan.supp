@@ -1,0 +1,11 @@
+# Suppressions for reports in code outside this repository, each with the
+# reason it is not fixed here. Module code is fixed, never suppressed.
+
+# glog records the time of the last log line in a global that every logging
+# thread writes without a lock (thirdparty/glog/src/raw_logging.cc).
+race:google::RawLog__SetLastTime
+
+# Godot's RenderingServer counts redraw requests in a global that every
+# thread increments without a lock, such as a texture loading on a worker
+# (servers/rendering/rendering_server_default.h, redraw_request).
+race:RenderingServerDefault::redraw_request

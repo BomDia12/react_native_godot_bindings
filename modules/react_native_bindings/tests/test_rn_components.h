@@ -7,11 +7,13 @@
 #include "../components/rn_text_control.h"
 #include "../components/rn_text_input_control.h"
 #include "../native_modules/rn_image_probe.h"
+#include "../native_modules/rn_image_service.h"
 #include "support/rn_test_display_server.h"
 
 #include "core/crypto/crypto_core.h"
 #include "core/input/input.h"
 #include "core/object/message_queue.h"
+#include "core/os/os.h"
 #include "scene/main/scene_tree.h"
 #include "scene/theme/theme_db.h"
 #include "tests/test_macros.h"
@@ -38,6 +40,14 @@ Vector<uint8_t> png_bytes() {
 String data_uri() {
 	const auto bytes = png_bytes();
 	return "data:image/png;base64," + CryptoCore::b64_encode_str(bytes.ptr(), bytes.size());
+}
+// Decodes finish on worker threads and complete when the service processes.
+bool pump_images(RNImageService &p_service, const std::function<bool()> &p_done) {
+	for (int i = 0; i < 5000 && !p_done(); ++i) {
+		p_service.process();
+		OS::get_singleton()->delay_usec(200);
+	}
+	return p_done();
 }
 class Transport : public RNImageTransport {
 public:
@@ -117,6 +127,7 @@ TEST_CASE("[ReactNativeBindings][Images] decoded pixel budget and reservation li
 	REQUIRE(RNImageService::normalize(source(data_uri()), normalized, error));
 	RNImageResult result;
 	service->request(normalized, [&result](RNImageResult loaded) { result = loaded; });
+	REQUIRE(pump_images(*service, [&result] { return result.resource || result.error.is_set(); }));
 	REQUIRE_FALSE(result.error.is_set());
 	REQUIRE(bool(result.resource));
 	CHECK(result.resource->pixels == Size2i(2, 2));
@@ -169,18 +180,73 @@ TEST_CASE("[ReactNativeBindings][Images] credentialed sources bypass cache and d
 	CHECK(rejected == 1);
 	transport->finish(2);
 	transport->finish(3);
-	CHECK(completions == 2);
+	CHECK(pump_images(*service, [&completions] { return completions == 2; }));
 	CHECK_FALSE(bool(service->cached(credentialed)));
 	CHECK(service->used_bytes() == 0);
 	service->request(stateless, [](RNImageResult result) { CHECK_FALSE(result.error.is_set()); });
 	transport->finish(4);
-	CHECK(bool(service->cached(stateless)));
+	CHECK(pump_images(*service, [&] { return bool(service->cached(stateless)); }));
 	CHECK_FALSE(bool(service->cached(credentialed)));
 	service->clear_cache();
-	service->request(stateless, [](RNImageResult result) { CHECK_FALSE(result.error.is_set()); });
+	bool finished = false;
+	service->request(stateless, [&finished](RNImageResult result) { CHECK_FALSE(result.error.is_set()); finished = true; });
 	transport->finish(5, false);
+	CHECK(pump_images(*service, [&finished] { return finished; }));
 	CHECK_FALSE(bool(service->cached(stateless)));
 	CHECK(service->used_bytes() == 0);
+}
+TEST_CASE("[ReactNativeBindings][Images] decodes over the concurrency limit wait their turn instead of failing") {
+	RNImageLimits config;
+	config.concurrent_decodes = 1;
+	auto service = std::make_shared<RNImageService>(config);
+	int loaded = 0;
+	for (const Color &color : { Color(1, 0, 0), Color(0, 1, 0), Color(0, 0, 1) }) {
+		Ref<Image> image = Image::create_empty(2, 2, false, Image::FORMAT_RGBA8);
+		image->fill(color);
+		const Vector<uint8_t> bytes = image->save_png_to_buffer();
+		RNImageSource normalized;
+		RNError error;
+		REQUIRE(RNImageService::normalize(source("data:image/png;base64," + CryptoCore::b64_encode_str(bytes.ptr(), bytes.size())), normalized, error));
+		service->request(normalized, [&loaded](RNImageResult result) { CHECK_FALSE(result.error.is_set()); ++loaded; });
+	}
+	CHECK(service->decoding_count() == 1);
+	CHECK(service->pending_count() == 3);
+	CHECK(pump_images(*service, [&loaded] { return loaded == 3; }));
+	CHECK(service->most_decoding() == 1);
+	CHECK(service->pending_count() == 0);
+}
+TEST_CASE("[ReactNativeBindings][Images] a cancelled queued decode never completes and frees its memory") {
+	RNImageLimits config;
+	config.concurrent_decodes = 1;
+	auto service = std::make_shared<RNImageService>(config);
+	RNImageSource first;
+	RNImageSource second;
+	RNError error;
+	REQUIRE(RNImageService::normalize(source(data_uri()), first, error));
+	Ref<Image> image = Image::create_empty(4, 4, false, Image::FORMAT_RGBA8);
+	const Vector<uint8_t> bytes = image->save_png_to_buffer();
+	REQUIRE(RNImageService::normalize(source("data:image/png;base64," + CryptoCore::b64_encode_str(bytes.ptr(), bytes.size())), second, error));
+	bool first_loaded = false;
+	bool second_completed = false;
+	service->request(first, [&first_loaded](RNImageResult) { first_loaded = true; });
+	const uint64_t queued = service->request(second, [&second_completed](RNImageResult) { second_completed = true; });
+	REQUIRE(queued != 0);
+	service->cancel(queued);
+	CHECK(service->pending_count() == 1);
+	CHECK(pump_images(*service, [&first_loaded] { return first_loaded; }));
+	CHECK_FALSE(second_completed);
+	CHECK(service->used_bytes() == 1152);
+}
+TEST_CASE("[ReactNativeBindings][Images] a service destroyed while decoding waits for its worker") {
+	auto service = std::make_shared<RNImageService>(RNImageLimits());
+	RNImageSource normalized;
+	RNError error;
+	REQUIRE(RNImageService::normalize(source(data_uri()), normalized, error));
+	bool completed = false;
+	service->request(normalized, [&completed](RNImageResult) { completed = true; });
+	CHECK(service->decoding_count() == 1);
+	service.reset();
+	CHECK_FALSE(completed);
 }
 TEST_CASE("[ReactNativeBindings][Text][SceneTree] text sized before insertion shapes at its final width") {
 	auto *text = memnew(RNTextControl);

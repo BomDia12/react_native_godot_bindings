@@ -10,6 +10,18 @@
 
 namespace TestRNValueCodec {
 
+// Nests a value in arrays one by one, since a braced Array of one Array is a
+// copy of it for some compilers.
+Variant nested_in_arrays(const Variant &p_value, int p_depth) {
+	Variant value = p_value;
+	for (int i = 0; i < p_depth; ++i) {
+		Array outer;
+		outer.push_back(value);
+		value = outer;
+	}
+	return value;
+}
+
 using namespace facebook;
 
 const RNValueSchema DYNAMIC = RNValueSchema::value(RNValueType::DYNAMIC);
@@ -88,6 +100,44 @@ TEST_CASE("[ReactNativeBindings][ValueCodec] initial properties leave out values
 	ERR_PRINT_ON;
 	CHECK(plain == Dictionary({ { "label", "normal" } }));
 	CHECK(properties.has("data"));
+}
+
+TEST_CASE("[ReactNativeBindings][ValueCodec] large arrays of records round-trip, and errors name their path") {
+	RNTestRuntime runtime;
+	Array items;
+	for (int i = 0; i < 4000; ++i) {
+		items.push_back(Dictionary({ { "id", vformat("item-%d", i) }, { "name", vformat("Item %d", i) }, { "quantity", int64_t(i % 7) }, { "equipped", i % 2 == 0 } }));
+	}
+	jsi::Value value;
+	RNError error;
+	REQUIRE(RNValueCodec::to_js(runtime, items, DYNAMIC, value, error));
+	const RNDecodedValue decoded = RNValueCodec::from_js(runtime, value, DYNAMIC, "test");
+	REQUIRE(decoded.ok());
+	CHECK(decoded.value == Variant(items));
+	Dictionary last = items[3999];
+	last["name"] = RID();
+	CHECK_FALSE(RNValueCodec::to_js(runtime, items, DYNAMIC, value, error));
+	CHECK(error.path == "value[3999]");
+}
+
+TEST_CASE("[ReactNativeBindings][ValueCodec] configured limits fail a conversion instead of truncating it") {
+	RNTestRuntime runtime;
+	const RNConversionLimits defaults = RNConversionLimits::configured();
+	RNConversionLimits shallow = defaults;
+	shallow.max_depth = 4;
+	RNConversionLimits::configure(shallow);
+	const RNDecodedValue deep = RNValueCodec::from_js(runtime, runtime.evaluate("[[[[[1]]]]]"), DYNAMIC, "test");
+	CHECK(deep.error.code == RNErrorCode::LIMIT);
+	CHECK(deep.error.path == "value[0][0][0][0][0]");
+	const RNDecodedValue fits = RNValueCodec::from_js(runtime, runtime.evaluate("[[[[1]]]]"), DYNAMIC, "test");
+	CHECK(fits.ok());
+	CHECK(fits.value == nested_in_arrays(int64_t(1), 4));
+	const Variant nested = nested_in_arrays(1, 5);
+	ERR_PRINT_OFF;
+	const Dictionary properties = rn_initial_properties(Dictionary({ { "deep", nested }, { "label", "kept" } }));
+	ERR_PRINT_ON;
+	CHECK(properties == Dictionary({ { "label", "kept" } }));
+	RNConversionLimits::configure(defaults);
 }
 
 } // namespace TestRNValueCodec

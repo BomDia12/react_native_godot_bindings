@@ -15,10 +15,7 @@ export function onModuleChanged(name, callback) {
   return subscription;
 }
 
-// The GDScript object registered with ReactNativeHost.register_module(name).
-// A module registered again later needs a fresh getGodotModule().
-export function getGodotModule(name) {
-  const {ready, binding} = NativeGodotScene.getModule(name);
+function moduleFor(name, ready, binding) {
   return {
     ready,
     read: () => NativeGodotScene.readModule(name, binding),
@@ -28,32 +25,31 @@ export function getGodotModule(name) {
   };
 }
 
-// The module and its latest snapshot, or null while it isn't registered.
+// The GDScript object registered with ReactNativeHost.register_module(name).
+// A module registered again later needs a fresh getGodotModule().
+export function getGodotModule(name) {
+  const {ready, binding} = NativeGodotScene.getModule(name);
+  return moduleFor(name, ready, binding);
+}
+
+// The module and its latest snapshot, or null until the first snapshot arrives
+// and while it isn't registered.
 export function useGodotModule(name) {
   const [state, setState] = useState(null);
   useEffect(() => {
     let sequence = -1;
-    const update = () => {
-      try {
-        const module = getGodotModule(name);
-        if (!module.ready) {
-          setState(null);
-          return;
-        }
-        const snapshot = module.read();
-        sequence = snapshot.sequence;
-        setState({module, value: snapshot.payload, sequence});
-      } catch {
-        setState(null);
+    const subscription = NativeGodotScene.onChanged(change => {
+      if (change.module !== name || change.event !== 'snapshot' || change.sequence <= sequence) {
+        return;
       }
-    };
-    const subscription = onModuleChanged(name, change => {
-      if (change.sequence > sequence) {
-        update();
-      }
+      sequence = change.sequence;
+      setState(change.ready && change.snapshot ? {module: moduleFor(name, true, change.binding), value: change.snapshot.payload, sequence: change.snapshot.sequence} : null);
     });
-    update();
-    return () => subscription.remove();
+    NativeGodotScene.watchModule(name);
+    return () => {
+      subscription.remove();
+      NativeGodotScene.unwatchModule(name);
+    };
   }, [name]);
   return state;
 }

@@ -13,8 +13,27 @@ MODULE_DIR="$REPO_ROOT/modules/react_native_bindings"
 PLATFORM=linuxbsd
 TARGET=editor
 RELEASE=false
+MODULE_ENABLED=true
 BINARY_SUFFIX=.dev
 BUILD_ARGS=(platform=linuxbsd target=editor dev_build=yes tests=yes)
+SANITIZER=
+# A development editor under AddressSanitizer with UndefinedBehaviorSanitizer,
+# or under ThreadSanitizer, built with clang as Godot recommends.
+if [[ ${1:-} == --sanitizer ]]; then
+	SANITIZER=${2:?Usage: scripts/build_godot.sh --sanitizer <asan|tsan> [scons args]}
+	shift 2
+	# The pinned clang where it is installed, as in CI, or the host's.
+	CLANG_SUFFIX=$(command -v "clang-$CLANG_VERSION" >/dev/null && echo "-$CLANG_VERSION" || true)
+	BUILD_ARGS+=(use_llvm=yes linker=lld "CC=clang$CLANG_SUFFIX" "CXX=clang++$CLANG_SUFFIX")
+	case "$SANITIZER" in
+		asan) BUILD_ARGS+=(use_asan=yes use_ubsan=yes) ;;
+		tsan) BUILD_ARGS+=(use_tsan=yes) ;;
+		*)
+			echo "Unknown sanitizer: $SANITIZER. Use asan or tsan." >&2
+			exit 1
+			;;
+	esac
+fi
 if [[ ${1:-} == --release ]]; then
 	RELEASE=true
 	BINARY_SUFFIX=
@@ -25,6 +44,13 @@ if [[ ${1:-} == --release ]]; then
 		shift
 	fi
 	BUILD_ARGS=(platform="$PLATFORM" target="$TARGET" production=yes)
+	# A control build of the same engine without the module, for measuring
+	# what the module costs a game that doesn't use it.
+	if [[ ${1:-} == --no-module ]]; then
+		MODULE_ENABLED=false
+		BUILD_ARGS+=(module_react_native_bindings_enabled=no)
+		shift
+	fi
 fi
 
 HERMES_VARIANT=linux-x86_64
@@ -34,6 +60,9 @@ if [[ $PLATFORM == android ]]; then
 fi
 if [[ $TARGET != template_release ]]; then
 	HERMES_VARIANT+=-debugger
+fi
+if [[ -n $SANITIZER ]]; then
+	HERMES_VARIANT+=-$SANITIZER
 fi
 HERMES_BUILD_DIR="$MODULE_DIR/engines/build/$HERMES_VARIANT"
 
@@ -55,14 +84,18 @@ for module_file in SCsub config.py register_types.cpp register_types.h; do
 done
 
 for archive in "$HERMES_BUILD_DIR/lib/libhermesvm_a.a" "$HERMES_BUILD_DIR/jsi/libjsi.a"; do
-	if [[ ! -f "$archive" ]]; then
+	if [[ $MODULE_ENABLED == true && ! -f "$archive" ]]; then
 		echo "Hermes archive is missing: $archive. Run scripts/build_hermes.sh $HERMES_VARIANT." >&2
 		exit 1
 	fi
 done
 
 command -v scons >/dev/null
-command -v "${CXX:-g++}" >/dev/null
+if [[ -n $SANITIZER ]]; then
+	command -v "clang++$CLANG_SUFFIX" >/dev/null
+else
+	command -v "${CXX:-g++}" >/dev/null
+fi
 
 # RN_AUTOLINKING names the autolinking.json of a project whose linked native
 # modules the editor includes.
@@ -89,7 +122,7 @@ scons \
 	"${AUTOLINKING_ARGS[@]}" \
 	"$@"
 
-if ! grep -q '^#define MODULE_REACT_NATIVE_BINDINGS_ENABLED' "$GODOT_SOURCE_DIR/modules/modules_enabled.gen.h"; then
+if [[ $MODULE_ENABLED == true ]] && ! grep -q '^#define MODULE_REACT_NATIVE_BINDINGS_ENABLED' "$GODOT_SOURCE_DIR/modules/modules_enabled.gen.h"; then
 	echo "Godot disabled the React Native module; check native module dependencies." >&2
 	exit 1
 fi
@@ -118,10 +151,15 @@ if [[ $PLATFORM == android ]]; then
 	exit 0
 fi
 
-# Options such as use_llvm add their own suffix before the module's.
-OUTPUT=$(ls -t "$GODOT_SOURCE_DIR/bin"/godot.linuxbsd."$TARGET$BINARY_SUFFIX".x86_64*.react_native 2>/dev/null | head -n 1 || true)
+# Options such as use_llvm add their own suffix before the module's, and a build
+# without the module has no module suffix.
+PATTERN="godot.linuxbsd.$TARGET$BINARY_SUFFIX.x86_64*.react_native"
+if [[ $MODULE_ENABLED == false ]]; then
+	PATTERN="godot.linuxbsd.$TARGET$BINARY_SUFFIX.x86_64"
+fi
+OUTPUT=$(ls -t "$GODOT_SOURCE_DIR"/bin/$PATTERN 2>/dev/null | head -n 1 || true)
 if [[ ! -x "$OUTPUT" ]]; then
-	echo "Godot build did not produce a godot.linuxbsd.$TARGET$BINARY_SUFFIX.x86_64*.react_native binary" >&2
+	echo "Godot build did not produce a $PATTERN binary" >&2
 	exit 1
 fi
 
