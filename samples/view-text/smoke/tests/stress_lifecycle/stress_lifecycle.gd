@@ -31,6 +31,9 @@ func fail(message: String) -> void:
 	get_tree().quit(1)
 
 func _ready() -> void:
+	# Idle HTTP requests stay for reuse, as many as happened to overlap, so
+	# without them every cycle ends with the same nodes.
+	ProjectSettings.set_setting("react_native/network/http/max_idle_requests", 0)
 	network = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("GODOT_SMOKE_NETWORK_FIXTURE")))
 	_run.call_deferred()
 
