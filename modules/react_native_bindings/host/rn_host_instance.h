@@ -190,6 +190,7 @@ public:
 	void notify_memory_pressure();
 	void open_debugger();
 	void process_frame();
+	void induce_events();
 	void drain_before_draw();
 
 	void retire(std::vector<facebook::react::SurfaceId> p_surfaces);

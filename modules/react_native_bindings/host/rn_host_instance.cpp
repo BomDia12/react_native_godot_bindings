@@ -875,7 +875,7 @@ void RNHostInstance::process_frame() {
 	images->process();
 	blobs->drain_releases();
 	scenes->process_frame();
-	run_loop_observers->onRender();
+	induce_events();
 	_update_frame_reading(OS::get_singleton()->get_ticks_usec() - started + pre_draw_usec);
 	pre_draw_usec = 0;
 }
@@ -892,6 +892,13 @@ void RNHostInstance::drain_before_draw() {
 	main_thread->drain();
 	MessageQueue::get_singleton()->flush();
 	pre_draw_usec += OS::get_singleton()->get_ticks_usec() - started;
+}
+
+// Hands JavaScript the events and native state updates queued since the last
+// beat. Godot routes input and runs game code at several points of a frame, so
+// the host beats at each of them instead of once per frame.
+void RNHostInstance::induce_events() {
+	run_loop_observers->onRender();
 }
 
 void RNHostInstance::retire(std::vector<SurfaceId> p_surfaces) {

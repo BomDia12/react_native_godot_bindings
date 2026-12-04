@@ -14,6 +14,12 @@ var counter_point := Vector2.ZERO
 var secondary_point := Vector2.ZERO
 var stop_log_start := 0
 var count_before_cancel := 0
+# Frames that draw give JavaScript an event beat before drawing. Headless runs
+# never draw, and sanitizer runs are slow, so only a display run times it.
+var timed := DisplayServer.get_name() != "headless" and OS.get_environment("RN_SMOKE_TIMEOUT_SCALE") in ["", "1"]
+var press_frame := -1
+var press_shown_after := -1
+var paced_from := 0
 
 func fail(message: String) -> void:
 	printerr("RN_SMOKE_FAILED: pressable-interaction: %s" % message)
@@ -125,6 +131,10 @@ func _process(_delta: float) -> void:
 		fail("timed out at stage %d with state %s" % [stage, state()])
 		return
 
+	if press_frame >= 0 and find_panel_with_color(get_child(0, true), PRESSED_COLOR) != null:
+		press_shown_after = Engine.get_process_frames() - press_frame
+		press_frame = -1
+		Engine.max_fps = 0
 	poll_state()
 	var current := state()
 	var log_values := event_log()
@@ -150,10 +160,18 @@ func _process(_delta: float) -> void:
 			counter_point = counter.get_global_rect().get_center()
 			secondary_point = secondary.get_global_rect().get_center()
 			mouse_motion(counter_point)
+			# Godot paces a frame only once max_fps has held for a frame, so
+			# the press below waits for paced frames.
+			if timed:
+				Engine.max_fps = 10
+			paced_from = Engine.get_process_frames() + 2
 			stage = 1
 		1:
-			if not has_log("hover-in"):
+			if not has_log("hover-in") or Engine.get_process_frames() < paced_from:
 				return
+			# A press pushed while the game processes reaches JavaScript before
+			# the frame draws, so a paced loop mounts its commit the next frame.
+			press_frame = Engine.get_process_frames()
 			mouse_button(counter_point, MOUSE_BUTTON_LEFT, true)
 			stage = 2
 		2:
@@ -161,6 +179,9 @@ func _process(_delta: float) -> void:
 				return
 			counter = find_panel_with_color(get_child(0, true), PRESSED_COLOR)
 			if counter == null:
+				return
+			if timed and press_shown_after != 1:
+				fail("a press pushed during processing showed after %d frames instead of 1" % press_shown_after)
 				return
 			mouse_button(counter_point, MOUSE_BUTTON_LEFT, false)
 			stage = 3

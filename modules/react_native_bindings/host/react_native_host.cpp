@@ -130,7 +130,7 @@ bool ReactNativeHost::_start() {
 	}
 	if (!frame_connected) {
 		tree->connect("process_frame", callable_mp(this, &ReactNativeHost::_process_frame));
-		tree->connect("physics_frame", callable_mp(this, &ReactNativeHost::_hold_draw_drain));
+		tree->connect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
 		// Emitted on the main thread before rendering, unlike frame_post_draw,
 		// which a threaded renderer emits from its own thread.
 		RenderingServer::get_singleton()->connect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_drain_before_draw));
@@ -533,7 +533,17 @@ void ReactNativeHost::set_application_paused(bool p_paused) {
 	}
 }
 
+void ReactNativeHost::_physics_frame() {
+	scene_processed = false;
+	if (instance) {
+		instance->induce_events();
+	}
+}
+
 void ReactNativeHost::_drain_before_draw() {
+	if (instance) {
+		instance->induce_events();
+	}
 	if (instance && scene_processed) {
 		instance->drain_before_draw();
 	}
@@ -722,7 +732,7 @@ void ReactNativeHost::shutdown() {
 	if (frame_connected) {
 		if (SceneTree *tree = SceneTree::get_singleton()) {
 			tree->disconnect("process_frame", callable_mp(this, &ReactNativeHost::_process_frame));
-			tree->disconnect("physics_frame", callable_mp(this, &ReactNativeHost::_hold_draw_drain));
+			tree->disconnect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
 		}
 		RenderingServer::get_singleton()->disconnect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_drain_before_draw));
 		frame_connected = false;

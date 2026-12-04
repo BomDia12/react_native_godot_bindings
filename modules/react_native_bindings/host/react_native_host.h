@@ -105,7 +105,7 @@ class ReactNativeHost : public Object {
 	void _stop_surface(ReactNativeRootView *p_root, bool p_stop_react = true);
 	void _process_frame();
 	void _drain_before_draw();
-	void _hold_draw_drain() { scene_processed = false; }
+	void _physics_frame();
 	void _theme_changed();
 	void _bundle_changed(const String &p_path, const PackedByteArray &p_content, bool p_exists);
 	void _record_error(uint64_t p_generation, const String &p_error);

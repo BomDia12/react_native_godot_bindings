@@ -31,3 +31,5 @@ for CASE in component_contracts presentations theme_geometry; do
 done
 # Synchronous calls answered before each frame draws need frames that draw.
 run_display view-text res://smoke/tests/js_thread/JSThread.tscn js-thread
+# Events reach JavaScript before each frame draws, which needs frames that draw.
+run_display view-text res://smoke/tests/pressable_interaction/SmokeMain.tscn pressable-interaction
