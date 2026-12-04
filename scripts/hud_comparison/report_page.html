@@ -468,7 +468,8 @@ function strip(width, measure) {
 }
 
 function drawStrips() {
-  legend(document.getElementById("arm-legend"), ARMS.map(arm => arm.key));
+  const ran = new Set(Object.values(data.runs).flatMap(lane => Object.values(lane).flatMap(Object.keys)));
+  legend(document.getElementById("arm-legend"), ARMS.map(arm => arm.key).filter(key => ran.has(key)));
   const container = document.getElementById("strips");
   container.replaceChildren(...Object.keys(MEASURES).map(measure => {
     const card = el("div", { class: "card" });
@@ -538,7 +539,7 @@ function drawFrames() {
   const lanes = Object.keys(data.frameQuantiles || {});
   if (!lanes.includes(lane)) lane = lanes[0];
   toggle.replaceChildren(...lanes.map(name => {
-    const button = el("button", { type: "button", "aria-pressed": String(name === lane) }, name === "unlimited" ? "Unlimited (no V-Sync)" : "Presented (V-Sync)");
+    const button = el("button", { type: "button", "aria-pressed": String(name === lane) }, name === "unlimited" ? "Unlimited (no V-Sync)" : data.presentedVsync ? "Presented (V-Sync)" : "Presented (60 fps)");
     button.addEventListener("click", () => { lane = name; drawFrames(); });
     return button;
   }));

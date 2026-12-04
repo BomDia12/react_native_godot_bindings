@@ -253,7 +253,7 @@ class ReportPageTests(unittest.TestCase):
         rows += [f"{n},{n},0,{int(frame_ms * 1000) if n % 2 else 1000},30" for n in range(PROTOCOL["warmupFrames"] + PROTOCOL["windowFrames"])]
         (run_dir / "frames.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
         latencies = [{"frame": 10, "ms": 999.0}, {"frame": 400, "ms": latency_ms}]
-        (run_dir / "run.json").write_text(json.dumps({"latencies": latencies}), encoding="utf-8")
+        (run_dir / "run.json").write_text(json.dumps({"latencies": latencies, "vsync": 0}), encoding="utf-8")
 
     def test_charts_every_valid_run_and_no_nan(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -272,6 +272,7 @@ class ReportPageTests(unittest.TestCase):
             self.assertEqual(data["latencyQuantiles"]["C"][0], 10.0)
             self.assertEqual(data["latencyQuantiles"]["C"][-1], 20.0)
             self.assertIsNone(data["comparison"]["M1"]["estimate"])
+            self.assertFalse(data["presentedVsync"])
             page = report_page.render({"campaign": "</script>"})
             self.assertNotIn("</script>\"", page)
             self.assertNotIn(report_page.DATA_MARKER, page)

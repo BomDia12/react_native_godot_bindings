@@ -58,6 +58,40 @@ Williams design, and the analysis is descriptive: Hodges–Lehmann estimates and
 margins or verdicts. D − C compares each HUD's change from the GDScript HUD on its own template,
 so the templates' own difference cancels.
 
+The campaign ran 12 slots of both lanes on the reference machine, rendering off-screen in
+gamescope. All 144 runs were valid, none redone. Its presented lane is limited to 60 frames per
+second instead of V-Sync, so its numbers aren't comparable with the campaign above, and C is this
+project's current build, not the campaign's.
+[`report.md`](react-ui-comparison/report.md) has every number,
+[`report.html`](react-ui-comparison/report.html) charts them, and
+[`versions.json`](react-ui-comparison/versions.json) records the GodotJS, V8 and godot-react-ui
+versions and the SHA-256 of the GodotJS template, its editor and godot-react-ui's library.
+
+| Measure | D − B | C − B | D − C, each over its own B |
+|---|---|---|---|
+| median input latency | +1.4 ms (1.3 to 1.5) | +16.3 ms (16.3 to 16.3) | −14.9 ms (−17.5 to −14.9) |
+| p99 frame time | +134% (132 to 137) | +110% (108 to 111) | +11.5% (10.8 to 12.4) |
+| p95 frame time | +33% (32 to 36) | +32% (31 to 36) | +1.1% (−1.0 to 3.2) |
+| median frame time | +0.1% (−0.1 to 0.4) | +29% (28 to 29) | −22% (−23 to −22) |
+| share of long frames | 0 | 0 | 0 (−0.26 pp to 0) |
+| process CPU | +7.0% (0.1 to 8.1) | +50% (48 to 55) | −28% (−51 to −27) |
+| main-thread CPU | +6.8% (−1.0 to 8.0) | +14.5% (13.1 to 17.7) | −6.3% (−30 to −4.0) |
+| peak RSS | +35 MB (34 to 36) | +44 MB (43 to 44) | −9 MB (−9.5 to −8.3) |
+| startup | +30 ms (10 to 45) | −10 ms (−30 to 15) | +30 ms (5 to 65) |
+| draw calls | −5 | −49 | +44 |
+
+Each cell is the Hodges–Lehmann estimate across slots, with its 95% interval; D − B is against B
+on the GodotJS template. godot-react-ui's HUD answers a press in the frame it arrives, 1.4 ms
+after the GDScript HUD (2.5 ms against 1.1 ms), where React Native's takes the next 60 fps frame.
+Its median frame costs no more than the GDScript HUD's, and its p95 frame is a third longer, as
+React Native's is. Its slowest 1% of frames are the longest of the three: 2.63 ms, against 2.35
+ms for React Native and 1.13 ms for GDScript. Long frames came only in five runs of the last two
+slots, in arms with and without a HUD, so each comparison's median is 0. It uses 7% more CPU than
+the GDScript HUD, React Native 50%, and 35 MB more memory to React Native's 44 MB. It starts 30
+ms later than the GDScript HUD and issues 154 draw calls to its 159. The GodotJS template alone,
+A-js against A, has frame times within 2.3% and CPU within 1% of this project's template, and
+uses 9 MB more memory.
+
 Three things read differently for D. It runs JavaScript on the main thread and C on its own, so
 process CPU (M5) is the CPU comparison, and main-thread CPU (M6) counts D's JavaScript but not
 C's. Input latency (M7) includes any frame D's React scheduler waits before committing. A-js
@@ -80,7 +114,7 @@ P=samples/hud-comparison/protocol-react-ui.json
 python3 scripts/hud_comparison/run.py --protocol $P parity
 python3 scripts/hud_comparison/run.py self-check
 python3 scripts/hud_comparison/run.py self-check --export check-js
-python3 scripts/hud_comparison/run.py --protocol $P campaign react-ui --no-control
+python3 scripts/hud_comparison/run.py --output gamescope --protocol $P campaign react-ui --no-control
 python3 scripts/hud_comparison/analyze.py artifacts/hud-comparison/campaigns/react-ui --protocol $P
 ```
 
