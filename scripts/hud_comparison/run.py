@@ -192,6 +192,10 @@ def check_budgets(arguments: argparse.Namespace, protocol: dict) -> int:
         run_slots(check, LANES, slots, protocol, arguments.output, False, False)
         campaign = analyze.load_campaign(check, protocol)
         quantities = analyze.budget_quantities(campaign["measures"]["unlimited"], campaign["measures"]["presented"])
+        missing = analyze.unmeasured(quantities, budget)
+        if missing:
+            print("Budget check failed: no valid slot measured " + ", ".join(missing))
+            return 1
         exceeded = analyze.check_against(quantities, budget)
         medians = {name: (max(values.values()) if name == "M13" else statistics.median(values.values())) for name, values in quantities.items() if values}
         print(json.dumps({"round": round_index + 1, "medians": medians, "budgets": budget["budgets"], "exceeded": exceeded}, indent=2))

@@ -127,6 +127,12 @@ class BudgetTests(unittest.TestCase):
         exceeded = analyze.check_against({"M9": {0: 90.0, 1: 120.0, 2: 95.0}, "M13": {0: 4.0, 1: 6.0}}, budget)
         self.assertEqual(exceeded, {"M9": False, "M13": True})
 
+    def test_a_check_without_valid_slots_measures_nothing(self):
+        budget = {"budgets": {"M7": 17.0, "M9": 100.0}}
+        self.assertEqual(analyze.unmeasured({"M7": {}, "M9": {0: 90.0}}, budget), ["M7"])
+        self.assertEqual(analyze.unmeasured({}, budget), ["M7", "M9"])
+        self.assertEqual(analyze.unmeasured({"M7": {0: 16.0}, "M9": {0: 90.0}}, budget), [])
+
 
 class SelfCheckTests(unittest.TestCase):
     def test_recomputes_the_self_check(self):

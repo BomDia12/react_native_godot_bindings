@@ -339,6 +339,11 @@ def check_against(quantities: dict[str, dict[int, float]], budget: dict) -> dict
     return exceeded
 
 
+def unmeasured(quantities: dict[str, dict[int, float]], budget: dict) -> list[str]:
+    """The budgeted quantities that no valid slot of the check measured."""
+    return sorted(name for name in budget["budgets"] if not quantities.get(name))
+
+
 # Probe self-check
 
 
