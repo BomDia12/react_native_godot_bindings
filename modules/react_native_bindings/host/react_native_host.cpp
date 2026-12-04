@@ -130,6 +130,8 @@ bool ReactNativeHost::_start() {
 	}
 	if (!frame_connected) {
 		tree->connect("process_frame", callable_mp(this, &ReactNativeHost::_process_frame));
+		// Godot routes input and runs game code at several points of a frame, so
+		// the host hands JavaScript its events at each of them.
 		tree->connect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
 		// Emitted on the main thread before rendering, unlike frame_post_draw,
 		// which a threaded renderer emits from its own thread.
@@ -543,9 +545,9 @@ void ReactNativeHost::_physics_frame() {
 void ReactNativeHost::_drain_before_draw() {
 	if (instance) {
 		instance->induce_events();
-	}
-	if (instance && scene_processed) {
-		instance->drain_before_draw();
+		if (scene_processed) {
+			instance->drain_before_draw();
+		}
 	}
 	scene_processed = false;
 }

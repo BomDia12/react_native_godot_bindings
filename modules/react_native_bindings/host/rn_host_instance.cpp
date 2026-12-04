@@ -597,7 +597,7 @@ void RNHostInstance::stop_surface(ReactNativeRootView *p_root, bool p_stop_react
 		// A root's controls still report changes while it leaves the tree. Those
 		// events and state updates hold the surface's components until the next
 		// event beat, which never comes when the game quits, so flush them first.
-		run_loop_observers->onRender();
+		induce_events();
 		// React unmounts at higher priorities, so roots that leave together stop
 		// one at a time, each after React has finished with the previous one.
 		_on_js_thread_after_segments([host = runtime.react_host.get(), surface] { host->stopSurface(surface); }, SchedulerPriority::LowPriority);
@@ -895,8 +895,7 @@ void RNHostInstance::drain_before_draw() {
 }
 
 // Hands JavaScript the events and native state updates queued since the last
-// beat. Godot routes input and runs game code at several points of a frame, so
-// the host beats at each of them instead of once per frame.
+// beat, which upstream calls on each rendered frame.
 void RNHostInstance::induce_events() {
 	run_loop_observers->onRender();
 }

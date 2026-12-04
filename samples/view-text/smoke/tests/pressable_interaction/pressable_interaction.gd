@@ -22,6 +22,7 @@ var press_shown_after := -1
 var paced_from := 0
 
 func fail(message: String) -> void:
+	Engine.max_fps = 0
 	printerr("RN_SMOKE_FAILED: pressable-interaction: %s" % message)
 	get_tree().quit(1)
 
@@ -135,6 +136,9 @@ func _process(_delta: float) -> void:
 		press_shown_after = Engine.get_process_frames() - press_frame
 		press_frame = -1
 		Engine.max_fps = 0
+	elif timed and press_frame >= 0 and Engine.get_process_frames() - press_frame > 3:
+		fail("a press pushed during processing did not show within 3 frames")
+		return
 	poll_state()
 	var current := state()
 	var log_values := event_log()
@@ -160,14 +164,16 @@ func _process(_delta: float) -> void:
 			counter_point = counter.get_global_rect().get_center()
 			secondary_point = secondary.get_global_rect().get_center()
 			mouse_motion(counter_point)
-			# Godot paces a frame only once max_fps has held for a frame, so
-			# the press below waits for paced frames.
-			if timed:
-				Engine.max_fps = 10
-			paced_from = Engine.get_process_frames() + 2
 			stage = 1
 		1:
-			if not has_log("hover-in") or Engine.get_process_frames() < paced_from:
+			if not has_log("hover-in"):
+				return
+			# Godot paces frames from the second frame after max_fps changes.
+			if paced_from == 0:
+				if timed:
+					Engine.max_fps = 10
+				paced_from = Engine.get_process_frames() + 2
+			if Engine.get_process_frames() < paced_from:
 				return
 			# A press pushed while the game processes reaches JavaScript before
 			# the frame draws, so a paced loop mounts its commit the next frame.

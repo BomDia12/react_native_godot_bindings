@@ -192,22 +192,15 @@ def check_budgets(arguments: argparse.Namespace, protocol: dict) -> int:
         run_slots(check, LANES, slots, protocol, arguments.output, False, False)
         campaign = analyze.load_campaign(check, protocol)
         quantities = analyze.budget_quantities(campaign["measures"]["unlimited"], campaign["measures"]["presented"])
-        missing = analyze.unmeasured(quantities, budget)
-        if missing:
-            print("Budget check failed: no valid slot measured " + ", ".join(missing))
-            return 1
         exceeded = analyze.check_against(quantities, budget)
         medians = {name: (max(values.values()) if name == "M13" else statistics.median(values.values())) for name, values in quantities.items() if values}
         print(json.dumps({"round": round_index + 1, "medians": medians, "budgets": budget["budgets"], "exceeded": exceeded}, indent=2))
-        over = {name for name, value in exceeded.items() if value}
-        # Draw calls don't drift with load, so they fail without a repeat.
-        if "M13" in over:
-            print("Budget check failed: draw calls")
-            return 1
-        failing = over if failing is None else failing & over
-        if not failing:
+        verdict, failing = analyze.check_round(quantities, budget, failing)
+        if verdict == "passed":
             print("Budget check passed")
             return 0
+        if verdict == "failed":
+            break
     print("Budget check failed: " + ", ".join(sorted(failing)))
     return 1
 

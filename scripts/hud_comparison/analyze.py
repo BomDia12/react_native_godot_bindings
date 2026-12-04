@@ -339,9 +339,19 @@ def check_against(quantities: dict[str, dict[int, float]], budget: dict) -> dict
     return exceeded
 
 
-def unmeasured(quantities: dict[str, dict[int, float]], budget: dict) -> list[str]:
-    """The budgeted quantities that no valid slot of the check measured."""
-    return sorted(name for name in budget["budgets"] if not quantities.get(name))
+def check_round(quantities: dict[str, dict[int, float]], budget: dict, failing: set[str] | None) -> tuple[str, set[str]]:
+    """One round of a budget check, given what failed the round before. Returns
+    ("passed", set()), ("repeat", the quantities still over budget), or
+    ("failed", what failed): a quantity no valid slot measured, or draw calls,
+    which don't drift with load and so fail without a repeat."""
+    missing = {name for name in budget["budgets"] if not quantities.get(name)}
+    if missing:
+        return "failed", missing
+    over = {name for name, value in check_against(quantities, budget).items() if value}
+    if "M13" in over:
+        return "failed", {"M13"}
+    failing = over if failing is None else failing & over
+    return ("repeat", failing) if failing else ("passed", set())
 
 
 # Probe self-check
