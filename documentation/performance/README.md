@@ -134,8 +134,8 @@ longest duration since the previous call, the pointer events this runtime's root
 `images_decoding_most`, the most image decodes in flight at once, `theme_captures`, how
 many times roots have measured their theme for layout, `frame_wait`, the time frames spent
 blocked waiting for React work, and `frame_waits_expired`, how many of those waits reached
-their deadline. The host adds `frame_render_usec`, the render time the frame wait's deadline
-leaves. `start_js_profiler()` and `stop_js_profiler(path)`
+their deadline, and `frame_wait_budget_usec`, how long the last frame could wait. The host adds
+`frame_render_usec`, the render time the frame wait's deadline leaves. `start_js_profiler()` and `stop_js_profiler(path)`
 record a `.cpuprofile` of the JavaScript thread, and `write_heap_snapshot(path)` a Chrome heap
 snapshot; both work in exported games. Godot builds with `profiler=tracy` or
 `profiler=perfetto` show React Native's main-thread work as zones next to the engine's.

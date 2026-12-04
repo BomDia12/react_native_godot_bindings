@@ -44,6 +44,10 @@ var physics_change_requested := false
 var scene_viewport := SubViewport.new()
 # What the host should count as each recent frame's render time, newest last.
 var render_usec: Array[int] = []
+# The budgets the frames about to draw should get, newest last.
+var expected_budgets: Array[int] = []
+var budgets_checked := 0
+var vsync_mode := DisplayServer.VSYNC_ENABLED
 
 func fail(message: String) -> void:
 	if failed:
@@ -77,6 +81,7 @@ func _ready() -> void:
 	if not error.is_empty():
 		fail("the probe binding failed: %s" % [error])
 		return
+	RenderingServer.frame_pre_draw.connect(_frame_drawing)
 	RenderingServer.frame_post_draw.connect(_frame_drawn)
 
 func find_label_text(node: Node, value: String) -> RNTextControl:
@@ -94,6 +99,15 @@ func shows(text: String) -> bool:
 func expect(text: String) -> void:
 	expected_text = text
 	draws_since_change = 0
+
+# A frame may wait up to 90% of its period, but not into the longest render time
+# of its last 8 frames plus 1 ms.
+func _frame_drawing() -> void:
+	if stage != "budget":
+		return
+	var period := 1000000 / Engine.max_fps
+	var reserved: int = render_usec.max() + 1000
+	expected_budgets.append(0 if period <= reserved else mini(int(period * 0.9), period - reserved))
 
 # A renderer on the main thread emits frame_post_draw right after the frame
 # that made the change draws.
@@ -179,14 +193,35 @@ func _process(_delta: float) -> void:
 				if probe.presses != ROUNDS:
 					fail("the press handler called the game %d times" % probe.presses)
 					return
-				ProjectSettings.set_setting(MAX_FRAME_WAIT, 0.0)
-				pause_frames = 2
-				stage = "no wait"
+				# Without V-Sync, a 2 ms period leaves less than the cap once the
+				# render time is reserved, so the budget shows which render time the
+				# frame wait used.
+				vsync_mode = DisplayServer.window_get_vsync_mode()
+				DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+				Engine.max_fps = 500
+				pause_frames = 3
+				stage = "budget" if drawn else "no wait"
 				return
 			var center := (get_native_node("press") as Control).get_global_rect().get_center()
 			press_at(center, true)
 			press_at(center, false)
 			expect("presses %d" % (probe.presses + 1))
+		"budget":
+			if expected_budgets.is_empty():
+				return
+			var budget := int(ReactNativeHost.get_service_stats().frame_wait_budget_usec)
+			if budget != expected_budgets.back():
+				fail("a frame could wait %d us instead of %d us" % [budget, expected_budgets.back()])
+				return
+			if budget < 1000:
+				budgets_checked += 1
+			if budgets_checked < ROUNDS:
+				return
+			DisplayServer.window_set_vsync_mode(vsync_mode)
+			Engine.max_fps = 20 if timed else 0
+			ProjectSettings.set_setting(MAX_FRAME_WAIT, 0.0)
+			pause_frames = 2
+			stage = "no wait"
 		"no wait":
 			if check_rounds(1):
 				ProjectSettings.set_setting(MAX_FRAME_WAIT, 0.9)

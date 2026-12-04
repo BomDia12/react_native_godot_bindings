@@ -703,6 +703,7 @@ Dictionary RNHostInstance::stats() const {
 	stats["images_pending"] = int64_t(images->pending_count());
 	stats["images_decoding_most"] = int64_t(images->most_decoding());
 	stats["fonts"] = int64_t(shaper->font_count());
+	stats["frame_wait_budget_usec"] = int64_t(frame_wait_budget_usec);
 	telemetry->pointer_events = RNInputRouter::get_pointer_events_sent() - pointer_events_at_start;
 	stats["telemetry"] = telemetry->take_stats();
 	{
@@ -911,17 +912,18 @@ void RNHostInstance::drain_before_draw(double p_max_frame_wait, uint64_t p_rende
 	pre_draw_usec += OS::get_singleton()->get_ticks_usec() - started - waited_usec;
 }
 
-std::optional<std::chrono::steady_clock::time_point> RNHostInstance::_frame_wait_deadline(double p_max_frame_wait, uint64_t p_render_usec) const {
+std::optional<std::chrono::steady_clock::time_point> RNHostInstance::_frame_wait_deadline(double p_max_frame_wait, uint64_t p_render_usec) {
+	frame_wait_budget_usec = 0;
 	if (suspended || retired || p_max_frame_wait <= 0) {
 		return std::nullopt;
 	}
 	const uint64_t period = RNFrameClock::target_period_usec(display, Engine::get_singleton()->get_max_fps());
-	const uint64_t budget = RNFrameClock::wait_budget_usec(period, p_max_frame_wait, p_render_usec);
-	if (budget == 0) {
+	frame_wait_budget_usec = RNFrameClock::wait_budget_usec(period, p_max_frame_wait, p_render_usec);
+	if (frame_wait_budget_usec == 0) {
 		return std::nullopt;
 	}
 	// Godot's tick clock and steady_clock differ, so only the time left carries over.
-	const uint64_t ends = Engine::get_singleton()->get_frame_ticks() + budget;
+	const uint64_t ends = Engine::get_singleton()->get_frame_ticks() + frame_wait_budget_usec;
 	const uint64_t now = OS::get_singleton()->get_ticks_usec();
 	return std::chrono::steady_clock::now() + std::chrono::microseconds(ends > now ? ends - now : 0);
 }

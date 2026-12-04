@@ -104,10 +104,11 @@ renders grow waits less. Godot reads those times back a few frames late, and Sub
 game doesn't register aren't counted. With a separate rendering thread, the cap alone bounds
 the wait. JavaScript that stays busy past the deadline draws a frame late, and with V-Sync off
 and no `max_fps`, frames don't wait at all. `get_service_stats()` reports the render time the
-deadline leaves as `frame_render_usec`.
+deadline leaves as `frame_render_usec`, and the last frame's budget as `frame_wait_budget_usec`.
 
 Apart from that bounded wait, the main thread waits on the JS thread only when the game quits,
-for up to 10 s; a runtime still blocked in native code is then reported and left running. The host shuts down when the scene tree's root leaves the tree as the game quits,
+for up to 10 s; a runtime still blocked in native code is then reported and left running.
+The host shuts down when the scene tree's root leaves the tree as the game quits,
 while every node still exists and before Godot frees TextServer's fonts, so text the JS
 thread lays out during shutdown leaves nothing behind. A synchronous TurboModule call that needs Godot blocks the JS thread until its
 main-thread task finishes; while the host shuts down, such calls fail with `E_CANCELLED`.
