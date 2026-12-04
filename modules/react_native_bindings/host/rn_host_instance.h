@@ -160,7 +160,7 @@ private:
 	void _request_reading() const;
 	Totals _totals() const;
 	void _update_frame_reading(uint64_t p_main_thread_usec);
-	std::optional<std::chrono::steady_clock::time_point> _frame_wait_deadline(double p_max_frame_wait, uint64_t p_render_usec);
+	uint64_t _frame_wait_budget_usec(double p_max_frame_wait, uint64_t p_render_usec) const;
 	bool _wait_for_javascript(std::chrono::steady_clock::time_point p_deadline, uint64_t &r_waited_usec);
 
 	void _on_js_thread(std::function<void()> p_task, facebook::react::SchedulerPriority p_priority = facebook::react::SchedulerPriority::ImmediatePriority);

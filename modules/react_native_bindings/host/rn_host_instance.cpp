@@ -900,9 +900,13 @@ void RNHostInstance::process_frame() {
 void RNHostInstance::drain_before_draw(double p_max_frame_wait, uint64_t p_render_usec) {
 	const uint64_t started = OS::get_singleton()->get_ticks_usec();
 	uint64_t waited_usec = 0;
-	const std::optional<std::chrono::steady_clock::time_point> deadline = _frame_wait_deadline(p_max_frame_wait, p_render_usec);
-	if (deadline) {
-		const bool settled = _wait_for_javascript(*deadline, waited_usec);
+	frame_wait_budget_usec = _frame_wait_budget_usec(p_max_frame_wait, p_render_usec);
+	if (frame_wait_budget_usec > 0) {
+		// Godot's tick clock and steady_clock differ, so only the time left carries over.
+		const uint64_t ends = Engine::get_singleton()->get_frame_ticks() + frame_wait_budget_usec;
+		const uint64_t now = OS::get_singleton()->get_ticks_usec();
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(ends > now ? ends - now : 0);
+		const bool settled = _wait_for_javascript(deadline, waited_usec);
 		telemetry->record_frame_wait(waited_usec, settled);
 		frame_wait_usec += waited_usec;
 	} else {
@@ -912,20 +916,12 @@ void RNHostInstance::drain_before_draw(double p_max_frame_wait, uint64_t p_rende
 	pre_draw_usec += OS::get_singleton()->get_ticks_usec() - started - waited_usec;
 }
 
-std::optional<std::chrono::steady_clock::time_point> RNHostInstance::_frame_wait_deadline(double p_max_frame_wait, uint64_t p_render_usec) {
-	frame_wait_budget_usec = 0;
+uint64_t RNHostInstance::_frame_wait_budget_usec(double p_max_frame_wait, uint64_t p_render_usec) const {
 	if (suspended || retired || p_max_frame_wait <= 0) {
-		return std::nullopt;
+		return 0;
 	}
 	const uint64_t period = RNFrameClock::target_period_usec(display, Engine::get_singleton()->get_max_fps());
-	frame_wait_budget_usec = RNFrameClock::wait_budget_usec(period, p_max_frame_wait, p_render_usec);
-	if (frame_wait_budget_usec == 0) {
-		return std::nullopt;
-	}
-	// Godot's tick clock and steady_clock differ, so only the time left carries over.
-	const uint64_t ends = Engine::get_singleton()->get_frame_ticks() + frame_wait_budget_usec;
-	const uint64_t now = OS::get_singleton()->get_ticks_usec();
-	return std::chrono::steady_clock::now() + std::chrono::microseconds(ends > now ? ends - now : 0);
+	return RNFrameClock::wait_budget_usec(period, p_max_frame_wait, p_render_usec);
 }
 
 // A task can queue more JavaScript work, such as a snapshot that a synchronous
