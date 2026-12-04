@@ -15,8 +15,9 @@ in [`protocol.json`](../../samples/hud-comparison/protocol.json) and the analysi
 The verdicts compare C with B by slot, with an exact one-sided Wilcoxon signed-rank test of
 each measure's non-inferiority margin, Hodges–Lehmann estimates and intervals, and Holm's
 adjustment across the secondary measures. [`report.md`](hud-comparison/report.md) has every
-number, attempt and host reading, and [`hud-comparison/`](hud-comparison/) holds the raw
-campaign.
+number, attempt and host reading, [`report.html`](hud-comparison/report.html) charts them with
+each arm's frame-time and latency distributions, and [`hud-comparison/`](hud-comparison/) holds
+the raw campaign. The campaign's exports are in [`exports.json`](hud-comparison/exports.json).
 
 The campaign ran 12 slots of both lanes on the reference machine: an AMD Ryzen 7 5700X (16
 threads), an NVIDIA GeForce RTX 3060 Ti (driver 620.73.04), 15 GiB of RAM and Linux
@@ -45,6 +46,43 @@ including the scene hooks' reads, were answered once per frame. Commits, layouts
 take about 0.05 ms at their 95th percentile, and React Native builds into a game that doesn't
 use it cost 3 MB of memory and no measurable frame time. The React Native HUD issues 110 draw
 calls to the GDScript HUD's 182.
+
+### godot-react-ui
+
+[`protocol-react-ui.json`](../../samples/hud-comparison/protocol-react-ui.json) adds arm D, the
+same HUD written with [godot-react-ui](https://github.com/BreakaClub/godot-react-ui) 0.11.0, which
+draws one `ReactUiRoot` from React components that read the world from JavaScript on GodotJS. D
+needs GodotJS's engine module, so it runs on a GodotJS release template beside A and B on that
+template (A-js and B-js), while A, B and C run on this project's. Six exports share each slot in a
+Williams design, and the analysis is descriptive: Hodges–Lehmann estimates and intervals, with no
+margins or verdicts. D − C compares each HUD's change from the GDScript HUD on its own template,
+so the templates' own difference cancels.
+
+Three things read differently for D. It runs JavaScript on the main thread and C on its own, so
+process CPU (M5) is the CPU comparison, and main-thread CPU (M6) counts D's JavaScript but not
+C's. Input latency (M7) includes any frame D's React scheduler waits before committing. A-js
+against A compares the two templates, GodotJS in and this project's module out, not GodotJS
+alone.
+
+GodotJS publishes no build for Godot 4.7, so
+[`build_godotjs.sh`](../../scripts/hud_comparison/build_godotjs.sh) compiles the template and
+the editor that exports to it into `artifacts/`, from `GODOT_COMMIT` and the GodotJS commit and
+patches godot-react-ui qualifies. V8 and godot-react-ui's native library are downloaded prebuilt.
+One more GodotJS patch,
+[`godotjs_patches/`](../../scripts/hud_comparison/godotjs_patches/), reads a GDExtension method's
+argument types from its `PropertyInfo` in release builds, where Godot leaves them empty; without
+it, D's first call into `ReactUiRoot` crashes a release template.
+
+```sh
+scripts/hud_comparison/build_godotjs.sh
+python3 scripts/hud_comparison/export.py --only A B C check A-js B-js D check-js
+P=samples/hud-comparison/protocol-react-ui.json
+python3 scripts/hud_comparison/run.py --protocol $P parity
+python3 scripts/hud_comparison/run.py self-check
+python3 scripts/hud_comparison/run.py self-check --export check-js
+python3 scripts/hud_comparison/run.py --protocol $P campaign react-ui --no-control
+python3 scripts/hud_comparison/analyze.py artifacts/hud-comparison/campaigns/react-ui --protocol $P
+```
 
 ## Budgets
 
@@ -86,7 +124,9 @@ The exports need `artifacts/hud-comparison/templates/module_template_release.x86
 `scripts/build_godot.sh --release template_release` build of the change, and
 `control_template_release.x86_64` from `--release template_release --no-module` for arm A on
 the control template. `run.py parity`, `self-check` and `campaign <name>` run the rest of the
-protocol, and `analyze.py <campaign>` writes its report. Runs appear on the display by default;
+protocol, and `analyze.py <campaign>` writes `report.json`, `report.md` and `report.html`, a
+self-contained page of charts, into the campaign, with the export sizes from `export.py`'s
+`exports.json` (`--exports` names another). Runs appear on the display by default;
 `--output gamescope` renders them off-screen on the GPU, and `--output xvfb` in Xvfb, both with
 the presented lane limited to 60 frames per second instead of V-Sync.
 

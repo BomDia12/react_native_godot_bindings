@@ -3125,6 +3125,83 @@
         ],
         "scale": "difference"
       }
+    },
+    "M12": {
+      "A": {
+        "arm": "A",
+        "template": {
+          "file": "module_template_release.x86_64",
+          "sha256": "c4ff0cc86e9ba30a3ccd7eba3c2c827968c01f9d33c1fb555120a37947b7cc8f"
+        },
+        "binary": {
+          "bytes": 135503480,
+          "sha256": "c4ff0cc86e9ba30a3ccd7eba3c2c827968c01f9d33c1fb555120a37947b7cc8f"
+        },
+        "pck": {
+          "bytes": 33080,
+          "sha256": "d07136b8fe32a335ffbe96647b61137cd40826d054a22a4de884e462764d96e8"
+        }
+      },
+      "B": {
+        "arm": "B",
+        "template": {
+          "file": "module_template_release.x86_64",
+          "sha256": "c4ff0cc86e9ba30a3ccd7eba3c2c827968c01f9d33c1fb555120a37947b7cc8f"
+        },
+        "binary": {
+          "bytes": 135503480,
+          "sha256": "c4ff0cc86e9ba30a3ccd7eba3c2c827968c01f9d33c1fb555120a37947b7cc8f"
+        },
+        "pck": {
+          "bytes": 33080,
+          "sha256": "25d0b03c37ab4063fd5dcf048425a0ef533cdf5c8260bf3706a490604afaa2f8"
+        }
+      },
+      "C": {
+        "arm": "C",
+        "template": {
+          "file": "module_template_release.x86_64",
+          "sha256": "c4ff0cc86e9ba30a3ccd7eba3c2c827968c01f9d33c1fb555120a37947b7cc8f"
+        },
+        "binary": {
+          "bytes": 135503480,
+          "sha256": "c4ff0cc86e9ba30a3ccd7eba3c2c827968c01f9d33c1fb555120a37947b7cc8f"
+        },
+        "pck": {
+          "bytes": 926904,
+          "sha256": "f2058d9bad6b5d2b4ed712d7dd6104549b96d6ae50b23c30c1ef21c0bcc8433b"
+        }
+      },
+      "A-control": {
+        "arm": "A",
+        "template": {
+          "file": "control_template_release.x86_64",
+          "sha256": "dd4eebcd46bc684bcd655cc9c57f021e7c25d8b6d379b7350dfe85e24f7f4bac"
+        },
+        "binary": {
+          "bytes": 86201688,
+          "sha256": "dd4eebcd46bc684bcd655cc9c57f021e7c25d8b6d379b7350dfe85e24f7f4bac"
+        },
+        "pck": {
+          "bytes": 33080,
+          "sha256": "d50fcd079db458a33936bb50d3b4b88d36bf3f660cb22e071e0ad66443a8543d"
+        }
+      },
+      "check": {
+        "arm": "check",
+        "template": {
+          "file": "module_template_release.x86_64",
+          "sha256": "c4ff0cc86e9ba30a3ccd7eba3c2c827968c01f9d33c1fb555120a37947b7cc8f"
+        },
+        "binary": {
+          "bytes": 135503480,
+          "sha256": "c4ff0cc86e9ba30a3ccd7eba3c2c827968c01f9d33c1fb555120a37947b7cc8f"
+        },
+        "pck": {
+          "bytes": 33080,
+          "sha256": "2b86b14a9201cc1c260ff6eb7e6a43a534e42f678dfc826e8fb178ab683fde58"
+        }
+      }
     }
   },
   "budgets": {

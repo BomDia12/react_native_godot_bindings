@@ -17,7 +17,13 @@ OUTPUT = REPO_ROOT / "artifacts/hud-comparison"
 TEMPLATES = OUTPUT / "templates"
 STATE_SCRIPTS = ("enemy.gd", "inventory.gd", "schemas.gd")
 JS_PROJECT_FILES = ("package.json", "package-lock.json", "metro.config.js", "babel.config.js", "hud.entry.js")
-SCENES = {"A": "ArmBare.tscn", "B": "ArmGodot.tscn", "C": "ArmReact.tscn"}
+REACT_UI_FILES = ("arm_react_ui.gd", "ArmReactUi.tscn")
+SCENES = {"A": "ArmBare.tscn", "B": "ArmGodot.tscn", "C": "ArmReact.tscn", "D": "ArmReactUi.tscn"}
+GODOTJS_TEMPLATE = "godotjs_template_release.x86_64"
+GODOTJS_EDITOR = OUTPUT / "editors/godotjs_editor.x86_64"
+REACT_UI_BUNDLE = b"GodotJS/react_ui/hud.js"
+REACT_UI_LIBRARY = "libgodot_react_ui.linux.x86_64.so"
+REACT_UI_EXTENSION = "res://addons/godot-react-ui/react_ui.gdextension"
 # Each export: its arm, and the template it runs on.
 EXPORTS = {
     "A": ("A", "module_template_release.x86_64"),
@@ -25,7 +31,13 @@ EXPORTS = {
     "C": ("C", "module_template_release.x86_64"),
     "A-control": ("A", "control_template_release.x86_64"),
     "check": ("check", "module_template_release.x86_64"),
+    "A-js": ("A", GODOTJS_TEMPLATE),
+    "B-js": ("B", GODOTJS_TEMPLATE),
+    "D": ("D", GODOTJS_TEMPLATE),
+    "check-js": ("check", GODOTJS_TEMPLATE),
 }
+# The godot-react-ui comparison's exports need the GodotJS engine, so only --only makes them.
+DEFAULT_EXPORTS = ["A", "B", "C", "A-control", "check"]
 PRESET = """[preset.0]
 
 name="Linux"
@@ -82,8 +94,9 @@ def find_editor() -> Path:
 
 
 def stage(arm: str, destination: Path) -> None:
-    """Copies the sample and the game's state scripts. Only C keeps the
-    JavaScript project, so the editor adds a bundle to C's export alone."""
+    """Copies the sample and the game's state scripts. Only C keeps the React
+    Native project and only D the godot-react-ui one, so each export holds its
+    own JavaScript alone."""
     if destination.exists():
         shutil.rmtree(destination)
     shutil.copytree(SAMPLE, destination, ignore=shutil.ignore_patterns("node_modules", ".godot", "dist", "*.uid"))
@@ -96,6 +109,10 @@ def stage(arm: str, destination: Path) -> None:
             (destination / name).unlink()
         (destination / "arm_react.gd").unlink()
         (destination / "ArmReact.tscn").unlink()
+    if arm != "D":
+        shutil.rmtree(destination / "react_ui")
+        for name in REACT_UI_FILES:
+            (destination / name).unlink()
     if arm != "C" and (dependencies := module_dependencies(destination)):
         raise SystemExit(f"The {arm} arm must run without the module, but names {dependencies}.")
     main_scene = "ProbeCheck.tscn" if arm == "check" else SCENES[arm]
@@ -111,6 +128,21 @@ def stage(arm: str, destination: Path) -> None:
             manifest = destination / name
             manifest.write_text(manifest.read_text(encoding="utf-8").replace("../../packages/react-native-godot", package), encoding="utf-8")
         subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=destination, check=True, stdout=subprocess.DEVNULL)
+    if arm == "D":
+        stage_react_ui(destination / "react_ui")
+
+
+def stage_react_ui(project: Path) -> None:
+    """Installs godot-react-ui, whose postinstall adds its prebuilt addon to the
+    Godot project above, and bundles the HUD where GodotJS loads hud.ts from."""
+    subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=project, check=True, stdout=subprocess.DEVNULL)
+    # The postinstall hides only a node_modules beside project.godot from the editor.
+    (project / "node_modules/.gdignore").touch()
+    subprocess.run(["npm", "run", "build"], cwd=project, check=True, stdout=subprocess.DEVNULL)
+    # An extension the editor first finds during a headless import crashes it on
+    # exit, so the project starts with the extension registered, as an opened
+    # project would.
+    (project.parent / ".godot/extension_list.cfg").write_text(f"{REACT_UI_EXTENSION}\n", encoding="utf-8")
 
 
 def export(editor: Path, staged: Path, template: Path, output: Path) -> None:
@@ -133,34 +165,48 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def file_entry(path: Path) -> dict:
+    return {"bytes": path.stat().st_size, "sha256": sha256(path)}
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--editor", type=Path, default=None)
-    parser.add_argument("--only", nargs="*", choices=sorted(EXPORTS), help="exports to make; all by default")
+    parser.add_argument("--only", nargs="*", choices=sorted(EXPORTS), help=f"exports to make; {' '.join(DEFAULT_EXPORTS)} by default")
     arguments = parser.parse_args(argv)
-    editor = (arguments.editor or find_editor()).resolve()
     manifest_file = OUTPUT / "exports.json"
     manifest = json.loads(manifest_file.read_text(encoding="utf-8")) if manifest_file.is_file() else {"exports": {}}
-    manifest["editor"] = sha256(editor)
-    for name in arguments.only or EXPORTS:
+    manifest.pop("editor", None)
+    for name in arguments.only or DEFAULT_EXPORTS:
         arm, template_name = EXPORTS[name]
         template = TEMPLATES / template_name
         if not template.is_file():
             raise SystemExit(f"Missing template {template}; build it as documentation/performance/README.md describes.")
+        editor = GODOTJS_EDITOR if template_name == GODOTJS_TEMPLATE else (arguments.editor or find_editor()).resolve()
+        if not editor.is_file():
+            raise SystemExit(f"Missing editor {editor}; build it with scripts/hud_comparison/build_godotjs.sh.")
         staged = OUTPUT / "stage" / name
         stage(arm, staged)
         binary = OUTPUT / "exports" / name / "game.x86_64"
+        if binary.parent.exists():
+            shutil.rmtree(binary.parent)
         export(editor, staged, template, binary)
         pck = binary.with_suffix(".pck")
         bundled = holds_bundle(pck)
         if bundled != (arm == "C"):
             raise SystemExit(f"The {name} export {'holds' if bundled else 'lacks'} the React Native bundle.")
+        library = binary.parent / REACT_UI_LIBRARY
+        if (REACT_UI_BUNDLE in pck.read_bytes()) != (arm == "D") or library.is_file() != (arm == "D"):
+            raise SystemExit(f"Only D's export may hold, and it must hold, the godot-react-ui bundle and {REACT_UI_LIBRARY}.")
         manifest["exports"][name] = {
             "arm": arm,
+            "editor": {"sha256": sha256(editor)},
             "template": {"file": template_name, "sha256": sha256(template)},
-            "binary": {"bytes": binary.stat().st_size, "sha256": sha256(binary)},
-            "pck": {"bytes": pck.stat().st_size, "sha256": sha256(pck)},
+            "binary": file_entry(binary),
+            "pck": file_entry(pck),
         }
+        if arm == "D":
+            manifest["exports"][name]["library"] = file_entry(library)
         print(f"Exported {name}: {binary}")
     manifest_file.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return 0
