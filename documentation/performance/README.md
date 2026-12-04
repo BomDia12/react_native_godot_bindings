@@ -71,7 +71,8 @@ valid slots of that build's three checks, archived in
 [`checks.tar.gz`](hud-comparison/checks.tar.gz). The long-frame share keeps the campaign's
 tighter budget, because those checks kept only eight of their presented slots. A failing
 quantity is checked once more with four new slots and fails only if it exceeds its budget
-again. Draw calls fail at once when any slot exceeds theirs.
+again. Draw calls fail at once when any slot exceeds theirs, and so does a check in which no
+valid slot measured a budgeted quantity, as when a hidden window stops drawing.
 
 Pull requests that change the JS-thread split, layout, value conversion or mounting record the
 output of a check in their description, as they record negative controls:

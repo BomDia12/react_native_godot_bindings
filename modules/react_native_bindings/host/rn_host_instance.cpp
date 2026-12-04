@@ -597,7 +597,7 @@ void RNHostInstance::stop_surface(ReactNativeRootView *p_root, bool p_stop_react
 		// A root's controls still report changes while it leaves the tree. Those
 		// events and state updates hold the surface's components until the next
 		// event beat, which never comes when the game quits, so flush them first.
-		run_loop_observers->onRender();
+		induce_events();
 		// React unmounts at higher priorities, so roots that leave together stop
 		// one at a time, each after React has finished with the previous one.
 		_on_js_thread_after_segments([host = runtime.react_host.get(), surface] { host->stopSurface(surface); }, SchedulerPriority::LowPriority);
@@ -875,7 +875,7 @@ void RNHostInstance::process_frame() {
 	images->process();
 	blobs->drain_releases();
 	scenes->process_frame();
-	run_loop_observers->onRender();
+	induce_events();
 	_update_frame_reading(OS::get_singleton()->get_ticks_usec() - started + pre_draw_usec);
 	pre_draw_usec = 0;
 }
@@ -892,6 +892,12 @@ void RNHostInstance::drain_before_draw() {
 	main_thread->drain();
 	MessageQueue::get_singleton()->flush();
 	pre_draw_usec += OS::get_singleton()->get_ticks_usec() - started;
+}
+
+// Hands JavaScript the events and native state updates queued since the last
+// beat, which upstream calls on each rendered frame.
+void RNHostInstance::induce_events() {
+	run_loop_observers->onRender();
 }
 
 void RNHostInstance::retire(std::vector<SurfaceId> p_surfaces) {

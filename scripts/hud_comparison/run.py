@@ -195,16 +195,14 @@ def check_budgets(arguments: argparse.Namespace, protocol: dict) -> int:
         exceeded = analyze.check_against(quantities, budget)
         medians = {name: (max(values.values()) if name == "M13" else statistics.median(values.values())) for name, values in quantities.items() if values}
         print(json.dumps({"round": round_index + 1, "medians": medians, "budgets": budget["budgets"], "exceeded": exceeded}, indent=2))
-        over = {name for name, value in exceeded.items() if value}
-        # Draw calls don't drift with load, so they fail without a repeat.
-        if "M13" in over:
-            print("Budget check failed: draw calls")
-            return 1
-        failing = over if failing is None else failing & over
-        if not failing:
+        verdict, failing = analyze.check_round(quantities, budget, failing)
+        if verdict == "passed":
             print("Budget check passed")
             return 0
-    print("Budget check failed: " + ", ".join(sorted(failing)))
+        if verdict != "repeat":
+            print(f"Budget check failed: {verdict}: " + ", ".join(sorted(failing)))
+            return 1
+    print("Budget check failed: over budget in both rounds: " + ", ".join(sorted(failing)))
     return 1
 
 

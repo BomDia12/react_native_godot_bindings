@@ -84,7 +84,11 @@ types and the `react-native` prop augmentations, and `types/` declares each subp
 React rendering, layout and text measurement run on its JS thread. Godot nodes and
 scene-owned resources are touched only on the main thread, which drains a task queue
 from `SceneTree.process_frame`, and again before a frame renders when a synchronous call
-waits (see [interop](interop.md#threads-and-synchronous-calls)). The main thread waits on the JS thread only when the game
+waits (see [interop](interop.md#threads-and-synchronous-calls)). Fabric hands JavaScript the
+events and native state updates queued since its last event beat. The host beats at the start
+of each physics step, at the end of its `process_frame` work, and before each frame draws, so
+input that Godot routes while the game processes reaches JavaScript before that frame draws
+instead of a frame later. The main thread waits on the JS thread only when the game
 quits, for up to 10 s; a runtime still blocked in native code is then reported and left
 running. The host shuts down when the scene tree's root leaves the tree as the game quits,
 while every node still exists and before Godot frees TextServer's fonts, so text the JS
