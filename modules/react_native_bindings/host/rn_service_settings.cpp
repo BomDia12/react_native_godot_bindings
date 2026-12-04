@@ -44,6 +44,7 @@ void rn_register_service_settings() {
 	GLOBAL_DEF("react_native/text/font_scale", 1.0);
 	GLOBAL_DEF(PropertyInfo(Variant::INT, "react_native/audio/max_polyphony", PROPERTY_HINT_RANGE, "1,32"), 8);
 	settings->set_custom_property_info(PropertyInfo(Variant::FLOAT, "react_native/text/font_scale", PROPERTY_HINT_RANGE, "0.01,16,0.01"));
+	GLOBAL_DEF(PropertyInfo(Variant::FLOAT, "react_native/rendering/max_frame_wait", PROPERTY_HINT_RANGE, "0,0.9,0.01"), 0.5);
 	GLOBAL_DEF("react_native/appearance/color_scheme", "light");
 	settings->set_custom_property_info(PropertyInfo(Variant::STRING, "react_native/appearance/color_scheme", PROPERTY_HINT_ENUM, "light,dark"));
 	GLOBAL_DEF("react_native/appearance/follow_system", false);
@@ -76,6 +77,9 @@ bool RNServiceSettings::snapshot(RNServiceSettings &r_settings, RNError &r_error
 		return false;
 	}
 	snapshot.font_scale = scale;
+	if (!read_max_frame_wait(snapshot.max_frame_wait, r_error)) {
+		return false;
+	}
 	snapshot.color_scheme = settings->get_setting("react_native/appearance/color_scheme", "light");
 	const Variant follow = settings->get_setting("react_native/appearance/follow_system", false);
 	if ((snapshot.color_scheme != "light" && snapshot.color_scheme != "dark") || follow.get_type() != Variant::BOOL) {
@@ -110,6 +114,16 @@ bool RNServiceSettings::snapshot(RNServiceSettings &r_settings, RNError &r_error
 		return false;
 	}
 	r_settings = snapshot;
+	return true;
+}
+
+bool RNServiceSettings::read_max_frame_wait(double &r_max_frame_wait, RNError &r_error) {
+	const Variant wait = ProjectSettings::get_singleton()->get_setting("react_native/rendering/max_frame_wait", 0.5);
+	if ((wait.get_type() != Variant::FLOAT && wait.get_type() != Variant::INT) || !std::isfinite(double(wait)) || double(wait) < 0 || double(wait) > 0.9) {
+		r_error = RNError::make(RNErrorCode::VALIDATION, "max frame wait must be in [0,0.9]", "settings.max_frame_wait", "react_native/rendering/max_frame_wait");
+		return false;
+	}
+	r_max_frame_wait = wait;
 	return true;
 }
 

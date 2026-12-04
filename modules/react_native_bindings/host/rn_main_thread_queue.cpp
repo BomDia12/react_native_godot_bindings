@@ -13,7 +13,7 @@ namespace {
 
 // A sync call blocks JS until the main thread answers, so a loop of them would
 // otherwise get one answer per frame. The main thread briefly waits for the next
-// one, which is the only time it waits, and never for longer than the budget.
+// one, never for longer than the budget.
 constexpr std::chrono::microseconds NEXT_SYNC_CALL_WAIT(200);
 constexpr std::chrono::milliseconds SYNC_CALLS_BUDGET(4);
 
@@ -61,7 +61,6 @@ bool RNMainThreadQueue::run_sync(std::function<void()> p_work) {
 			return false;
 		}
 		tasks.push_back({ std::move(p_work), completion });
-		++queued_sync_calls;
 		task_added.notify_one();
 	}
 	const bool ran = completed.get();
@@ -71,28 +70,28 @@ bool RNMainThreadQueue::run_sync(std::function<void()> p_work) {
 	return ran;
 }
 
+bool RNMainThreadQueue::run_queued() {
+	std::deque<Task> pending;
+	{
+		std::lock_guard lock(mutex);
+		pending.swap(tasks);
+	}
+	bool answered_sync_call = false;
+	for (Task &task : pending) {
+		const bool ran = !is_closed() && run_task(task.work);
+		if (task.completion) {
+			task.completion->set_value(ran);
+			answered_sync_call = true;
+		}
+	}
+	return answered_sync_call;
+}
+
 void RNMainThreadQueue::drain() {
 	GodotProfileZone("RNMainThreadQueue::drain");
 	const auto started = std::chrono::steady_clock::now();
 	const auto deadline = started + SYNC_CALLS_BUDGET;
-	while (true) {
-		std::deque<Task> pending;
-		{
-			std::lock_guard lock(mutex);
-			pending.swap(tasks);
-			queued_sync_calls = 0;
-		}
-		bool answered_sync_call = false;
-		for (Task &task : pending) {
-			const bool ran = !is_closed() && run_task(task.work);
-			if (task.completion) {
-				task.completion->set_value(ran);
-				answered_sync_call = true;
-			}
-		}
-		if (!answered_sync_call) {
-			break;
-		}
+	while (run_queued()) {
 		const auto wait_until = std::min(std::chrono::steady_clock::now() + NEXT_SYNC_CALL_WAIT, deadline);
 		std::unique_lock lock(mutex);
 		if (!task_added.wait_until(lock, wait_until, [this] { return closed || !tasks.empty(); }) || closed) {
@@ -104,10 +103,21 @@ void RNMainThreadQueue::drain() {
 	}
 }
 
+void RNMainThreadQueue::wait(std::chrono::steady_clock::time_point p_deadline) {
+	std::unique_lock lock(mutex);
+	task_added.wait_until(lock, p_deadline, [this] { return closed || woken || !tasks.empty(); });
+	woken = false;
+}
+
+void RNMainThreadQueue::wake() {
+	std::lock_guard lock(mutex);
+	woken = true;
+	task_added.notify_all();
+}
+
 void RNMainThreadQueue::close() {
 	std::lock_guard lock(mutex);
 	closed = true;
-	queued_sync_calls = 0;
 	for (Task &task : tasks) {
 		if (task.completion) {
 			task.completion->set_value(false);
@@ -115,11 +125,6 @@ void RNMainThreadQueue::close() {
 	}
 	tasks.clear();
 	task_added.notify_all();
-}
-
-bool RNMainThreadQueue::has_sync_call() const {
-	std::lock_guard lock(mutex);
-	return queued_sync_calls > 0;
 }
 
 size_t RNMainThreadQueue::size() const {

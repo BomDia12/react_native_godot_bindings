@@ -52,4 +52,33 @@ TEST_CASE("[ReactNativeBindings][FrameClock] a stall resynchronizes instead of c
 	CHECK(ticks_between(clock, 1506.9, 1600, 6.9, display) <= 6);
 }
 
+TEST_CASE("[ReactNativeBindings][FrameClock] the target period follows a presented display, max_fps or the slower of both") {
+	CHECK(RNFrameClock::target_period_usec({ true, 60 }, 0) == 16666);
+	CHECK(RNFrameClock::target_period_usec({ false, 60 }, 20) == 50000);
+	CHECK(RNFrameClock::target_period_usec({ true, 60 }, 20) == 50000);
+	CHECK(RNFrameClock::target_period_usec({ true, 60 }, 240) == 16666);
+	CHECK(RNFrameClock::target_period_usec({ false, 60 }, 0) == 0);
+}
+
+TEST_CASE("[ReactNativeBindings][FrameClock] the wait budget is capped by max_frame_wait and leaves the frame its render time") {
+	CHECK(RNFrameClock::wait_budget_usec(16000, 0.5, 2000) == 8000);
+	CHECK(RNFrameClock::wait_budget_usec(16000, 0.5, 9000) == 6000);
+	CHECK(RNFrameClock::wait_budget_usec(16000, 0.5, 14000) == 1000);
+	CHECK(RNFrameClock::wait_budget_usec(16000, 0.5, 15000) == 0);
+	CHECK(RNFrameClock::wait_budget_usec(16000, 0, 0) == 0);
+	CHECK(RNFrameClock::wait_budget_usec(0, 0.5, 0) == 0);
+}
+
+TEST_CASE("[ReactNativeBindings][FrameClock] render times keep the longest of the last eight frames") {
+	RNRenderTimes times;
+	CHECK(times.longest_usec() == 0);
+	times.record(5000);
+	for (int i = 0; i < 7; ++i) {
+		times.record(1000);
+	}
+	CHECK(times.longest_usec() == 5000);
+	times.record(1000);
+	CHECK(times.longest_usec() == 1000);
+}
+
 } // namespace TestRNFrameClock

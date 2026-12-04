@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../interop/rn_scene_binding.h"
+#include "rn_frame_clock.h"
 #include "rn_service_settings.h"
 
 #include "core/input/input_event.h"
@@ -78,6 +79,8 @@ class ReactNativeHost : public Object {
 	// or from input must not have React's views mounted under it, so the drain
 	// before a draw waits for this.
 	bool scene_processed = false;
+	RNRenderTimes render_times;
+	bool measuring_render = false;
 	std::deque<std::function<void()>> deferred;
 	HashMap<uint64_t, Ref<RNEvaluation>> evaluations;
 	HashSet<uint64_t> segment_loads;
@@ -105,6 +108,8 @@ class ReactNativeHost : public Object {
 	void _stop_surface(ReactNativeRootView *p_root, bool p_stop_react = true);
 	void _process_frame();
 	void _drain_before_draw();
+	void _measure_render_times();
+	void _record_render_time();
 	void _physics_frame();
 	void _theme_changed();
 	void _bundle_changed(const String &p_path, const PackedByteArray &p_content, bool p_exists);

@@ -13,6 +13,7 @@
 #include "core/io/resource_loader.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
+#include "core/os/os.h"
 #include "main/performance.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
@@ -105,6 +106,7 @@ Dictionary ReactNativeHost::get_service_stats() const {
 	Dictionary stats = instance ? instance->stats() : Dictionary();
 	if (instance) {
 		stats["theme_captures"] = int64_t(theme_captures);
+		stats["frame_render_usec"] = int64_t(render_times.longest_usec());
 	}
 	return stats;
 }
@@ -136,6 +138,9 @@ bool ReactNativeHost::_start() {
 		// Emitted on the main thread before rendering, unlike frame_post_draw,
 		// which a threaded renderer emits from its own thread.
 		RenderingServer::get_singleton()->connect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_drain_before_draw));
+		if (!OS::get_singleton()->is_separate_thread_rendering_enabled()) {
+			RenderingServer::get_singleton()->connect("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time));
+		}
 		frame_connected = true;
 	}
 	_register_monitors();
@@ -431,6 +436,10 @@ std::shared_ptr<const RNSceneAttachment> ReactNativeHost::find_module(const Stri
 }
 
 void ReactNativeHost::_settings_changed() {
+	RNError error;
+	if (!RNServiceSettings::read_max_frame_wait(settings.max_frame_wait, error)) {
+		ERR_PRINT(error.describe());
+	}
 	const bool fast_refresh = GLOBAL_GET("react_native/dev_server/fast_refresh");
 	if (instance && fast_refresh != settings.dev_server.fast_refresh) {
 		settings.dev_server.fast_refresh = fast_refresh;
@@ -546,10 +555,44 @@ void ReactNativeHost::_drain_before_draw() {
 	if (instance) {
 		instance->induce_events();
 		if (scene_processed) {
-			instance->drain_before_draw();
+			instance->drain_before_draw(settings.max_frame_wait, render_times.longest_usec());
 		}
+		_measure_render_times();
 	}
 	scene_processed = false;
+}
+
+// The frame wait leaves the frame its render time, which only follows the wait
+// when the main thread renders. Measuring turns on again at each frame, so a
+// game that turns it off can't leave the reading stale.
+void ReactNativeHost::_measure_render_times() {
+	measuring_render = settings.max_frame_wait > 0 && !OS::get_singleton()->is_separate_thread_rendering_enabled();
+	if (!measuring_render) {
+		return;
+	}
+	RenderingServer *rendering = RenderingServer::get_singleton();
+	rendering->viewport_set_measure_render_time(SceneTree::get_singleton()->get_root()->get_viewport_rid(), true);
+	for (const KeyValue<String, ObjectID> &entry : viewports) {
+		if (const SubViewport *viewport = Object::cast_to<SubViewport>(ObjectDB::get_instance(entry.value))) {
+			rendering->viewport_set_measure_render_time(viewport->get_viewport_rid(), true);
+		}
+	}
+}
+
+// Godot reads a viewport's render time back a few frames after it renders.
+void ReactNativeHost::_record_render_time() {
+	if (!measuring_render) {
+		return;
+	}
+	measuring_render = false;
+	const RenderingServer *rendering = RenderingServer::get_singleton();
+	double render_ms = rendering->get_frame_setup_time_cpu() + rendering->viewport_get_measured_render_time_cpu(SceneTree::get_singleton()->get_root()->get_viewport_rid());
+	for (const KeyValue<String, ObjectID> &entry : viewports) {
+		if (const SubViewport *viewport = Object::cast_to<SubViewport>(ObjectDB::get_instance(entry.value))) {
+			render_ms += rendering->viewport_get_measured_render_time_cpu(viewport->get_viewport_rid());
+		}
+	}
+	render_times.record(uint64_t(render_ms * 1000));
 }
 
 void ReactNativeHost::_process_frame() {
@@ -638,6 +681,7 @@ const MonitorInfo MONITORS[] = {
 	{ "react_native/main_thread_ms", RNMonitor::MAIN_THREAD_MS, Performance::MONITOR_TYPE_TIME },
 	{ "react_native/transactions", RNMonitor::TRANSACTIONS, Performance::MONITOR_TYPE_QUANTITY },
 	{ "react_native/sync_call_wait_ms", RNMonitor::SYNC_CALL_WAIT_MS, Performance::MONITOR_TYPE_TIME },
+	{ "react_native/frame_wait_ms", RNMonitor::FRAME_WAIT_MS, Performance::MONITOR_TYPE_TIME },
 	{ "react_native/js_heap_allocated", RNMonitor::JS_HEAP_ALLOCATED, Performance::MONITOR_TYPE_MEMORY },
 	{ "react_native/js_heap_size", RNMonitor::JS_HEAP_SIZE, Performance::MONITOR_TYPE_MEMORY },
 	{ "react_native/gc_collections", RNMonitor::GC_COLLECTIONS, Performance::MONITOR_TYPE_QUANTITY },
@@ -737,6 +781,9 @@ void ReactNativeHost::shutdown() {
 			tree->disconnect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
 		}
 		RenderingServer::get_singleton()->disconnect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_drain_before_draw));
+		if (RenderingServer::get_singleton()->is_connected("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time))) {
+			RenderingServer::get_singleton()->disconnect("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time));
+		}
 		frame_connected = false;
 	}
 	evaluations.clear();

@@ -40,19 +40,60 @@ TEST_CASE("[ReactNativeBindings][MainThreadQueue] sync calls block their thread 
 	CHECK(value == 7);
 }
 
-TEST_CASE("[ReactNativeBindings][MainThreadQueue] the queue reports a waiting sync call, which drains after earlier posts") {
+TEST_CASE("[ReactNativeBindings][MainThreadQueue] a sync call drains after earlier posts") {
 	RNMainThreadQueue queue;
 	Vector<int> order;
 	queue.post([&order]() { order.push_back(1); });
-	CHECK_FALSE(queue.has_sync_call());
 	std::thread caller([&]() { queue.run_sync([&order]() { order.push_back(2); }); });
-	while (!queue.has_sync_call()) {
+	while (queue.size() < 2) {
 		std::this_thread::sleep_for(std::chrono::milliseconds(1));
 	}
 	queue.drain();
 	caller.join();
-	CHECK_FALSE(queue.has_sync_call());
+	CHECK(queue.size() == 0);
 	CHECK(order == Vector<int>({ 1, 2 }));
+}
+
+TEST_CASE("[ReactNativeBindings][MainThreadQueue] run_queued runs what was queued and leaves later posts for the next call") {
+	RNMainThreadQueue queue;
+	Vector<int> order;
+	queue.post([&]() {
+		order.push_back(1);
+		queue.post([&order]() { order.push_back(3); });
+	});
+	queue.post([&order]() { order.push_back(2); });
+	CHECK_FALSE(queue.run_queued());
+	CHECK(order == Vector<int>({ 1, 2 }));
+	CHECK(queue.size() == 1);
+	queue.run_queued();
+	CHECK(order == Vector<int>({ 1, 2, 3 }));
+}
+
+TEST_CASE("[ReactNativeBindings][MainThreadQueue] wait returns on a wake, a post or the deadline") {
+	using namespace std::chrono;
+	RNMainThreadQueue queue;
+	const auto far = steady_clock::now() + seconds(10);
+
+	queue.wake();
+	auto started = steady_clock::now();
+	queue.wait(far);
+	CHECK(steady_clock::now() - started < seconds(1));
+
+	std::thread poster([&queue]() {
+		std::this_thread::sleep_for(milliseconds(20));
+		queue.post([] {});
+	});
+	started = steady_clock::now();
+	queue.wait(far);
+	CHECK(steady_clock::now() - started < seconds(1));
+	poster.join();
+	queue.run_queued();
+
+	started = steady_clock::now();
+	queue.wait(started + milliseconds(30));
+	const auto waited = steady_clock::now() - started;
+	CHECK(waited >= milliseconds(30));
+	CHECK(waited < seconds(1));
 }
 
 TEST_CASE("[ReactNativeBindings][MainThreadQueue] one drain answers a loop of sync calls") {

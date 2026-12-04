@@ -7,6 +7,7 @@ const MONITORS := [
 	"react_native/main_thread_ms",
 	"react_native/transactions",
 	"react_native/sync_call_wait_ms",
+	"react_native/frame_wait_ms",
 	"react_native/js_heap_allocated",
 	"react_native/js_heap_size",
 	"react_native/gc_collections",

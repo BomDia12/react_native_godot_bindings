@@ -34,10 +34,12 @@
 #include "rn_frame_callbacks.h"
 #include "rn_game_services.h"
 #include "rn_inspector_socket.h"
+#include "rn_js_thread.h"
 #include "rn_log_box_surface.h"
 #include "rn_main_thread_queue.h"
 #include "rn_runtime_telemetry.h"
 
+#include "core/config/engine.h"
 #include "core/config/project_settings.h"
 #include "core/debugger/engine_debugger.h"
 #include "core/io/file_access.h"
@@ -69,6 +71,7 @@
 #include <react/renderer/core/LayoutConstraints.h>
 #include <react/runtime/ReactHost.h>
 #include <react/runtime/platform/godot/GodotTimerRegistry.h>
+#include <react/threading/MessageQueueThreadImpl.h>
 #include <react/utils/RunLoopObserverManager.h>
 
 #include <cmath>
@@ -324,7 +327,9 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 		}
 	});
 
+	js_thread = std::make_shared<RNJSThread>(main_thread);
 	auto context = std::make_shared<ContextContainer>();
+	context->insert(MessageQueueThreadFactoryKey, MessageQueueThreadFactory([thread = js_thread] { return thread; }));
 	context->insert(HttpClientFactoryKey, rn_http_client_factory(http, main_thread));
 	context->insert(WebSocketClientFactoryKey, rn_web_socket_client_factory(main_thread));
 	if (dev_server) {
@@ -698,6 +703,7 @@ Dictionary RNHostInstance::stats() const {
 	stats["images_pending"] = int64_t(images->pending_count());
 	stats["images_decoding_most"] = int64_t(images->most_decoding());
 	stats["fonts"] = int64_t(shaper->font_count());
+	stats["frame_wait_budget_usec"] = int64_t(frame_wait_budget_usec);
 	telemetry->pointer_events = RNInputRouter::get_pointer_events_sent() - pointer_events_at_start;
 	stats["telemetry"] = telemetry->take_stats();
 	{
@@ -751,6 +757,8 @@ double RNHostInstance::monitor(RNMonitor p_monitor) const {
 			return double(frame_reading.transactions);
 		case RNMonitor::SYNC_CALL_WAIT_MS:
 			return frame_reading.sync_call_wait_ms;
+		case RNMonitor::FRAME_WAIT_MS:
+			return frame_reading.frame_wait_ms;
 		case RNMonitor::JS_HEAP_ALLOCATED:
 			return heap_value("hermes_allocatedBytes");
 		case RNMonitor::JS_HEAP_SIZE:
@@ -833,6 +841,8 @@ void RNHostInstance::_update_frame_reading(uint64_t p_main_thread_usec) {
 	frame_reading.layout_ms = transactions ? (totals.layout_usec - frame_totals.layout_usec) / 1000.0 / transactions : 0;
 	frame_reading.mount_ms = (totals.mount_usec - frame_totals.mount_usec) / 1000.0;
 	frame_reading.main_thread_ms = p_main_thread_usec / 1000.0;
+	frame_reading.frame_wait_ms = frame_wait_usec / 1000.0;
+	frame_wait_usec = 0;
 	frame_totals = totals;
 	const uint64_t now = OS::get_singleton()->get_ticks_usec();
 	if (now - second_started_usec >= 1000000) {
@@ -865,9 +875,10 @@ void RNHostInstance::process_frame() {
 		mounting->tick_layout_animations();
 	}
 	main_thread->drain();
+	display = RNFrameClock::Display::current();
 	if (!suspended) {
 		_run_animation_frame();
-		frames->process_frame(OS::get_singleton()->get_ticks_usec(), RNFrameClock::Display::current());
+		frames->process_frame(OS::get_singleton()->get_ticks_usec(), display);
 	}
 	application->poll();
 	websockets->process_frame();
@@ -880,18 +891,56 @@ void RNHostInstance::process_frame() {
 	pre_draw_usec = 0;
 }
 
-// Answers synchronous calls made while the game processed its frame before the
-// frame renders, instead of at the next frame. The queue drains in order, so a
-// call never overtakes what JavaScript posted before it, and Godot's message
-// queue flushes again so the frame draws any views that mounted whole.
-void RNHostInstance::drain_before_draw() {
-	if (!main_thread->has_sync_call()) {
-		return;
-	}
+// Applies what JavaScript mounted while the game processed its frame before the
+// frame renders, instead of at the next frame. When a frame period paces the
+// loop, the frame keeps applying mounts and answering synchronous calls until
+// JavaScript is idle or the deadline passes. The queue runs in order, so a call
+// never overtakes what JavaScript posted before it, and Godot's message queue
+// flushes again so the frame draws any views that mounted whole.
+void RNHostInstance::drain_before_draw(double p_max_frame_wait, uint64_t p_render_usec) {
 	const uint64_t started = OS::get_singleton()->get_ticks_usec();
-	main_thread->drain();
-	MessageQueue::get_singleton()->flush();
-	pre_draw_usec += OS::get_singleton()->get_ticks_usec() - started;
+	uint64_t waited_usec = 0;
+	frame_wait_budget_usec = _frame_wait_budget_usec(p_max_frame_wait, p_render_usec);
+	if (frame_wait_budget_usec > 0) {
+		// Godot's tick clock and steady_clock differ, so only the time left carries over.
+		const uint64_t ends = Engine::get_singleton()->get_frame_ticks() + frame_wait_budget_usec;
+		const uint64_t now = OS::get_singleton()->get_ticks_usec();
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(ends > now ? ends - now : 0);
+		const bool settled = _wait_for_javascript(deadline, waited_usec);
+		telemetry->record_frame_wait(waited_usec, settled);
+		frame_wait_usec += waited_usec;
+	} else {
+		main_thread->drain();
+		MessageQueue::get_singleton()->flush();
+	}
+	pre_draw_usec += OS::get_singleton()->get_ticks_usec() - started - waited_usec;
+}
+
+uint64_t RNHostInstance::_frame_wait_budget_usec(double p_max_frame_wait, uint64_t p_render_usec) const {
+	if (suspended || retired || p_max_frame_wait <= 0) {
+		return 0;
+	}
+	const uint64_t period = RNFrameClock::target_period_usec(display, Engine::get_singleton()->get_max_fps());
+	return RNFrameClock::wait_budget_usec(period, p_max_frame_wait, p_render_usec);
+}
+
+// A task can queue more JavaScript work, such as a snapshot that a synchronous
+// call's signal queued on Godot's message queue, so the frame waits for that too.
+// A task can also reload, which retires this runtime and leaves nothing to wait for.
+bool RNHostInstance::_wait_for_javascript(std::chrono::steady_clock::time_point p_deadline, uint64_t &r_waited_usec) {
+	while (true) {
+		main_thread->run_queued();
+		MessageQueue::get_singleton()->flush();
+		if (retired || (js_thread->is_idle() && main_thread->size() == 0)) {
+			return true;
+		}
+		if (std::chrono::steady_clock::now() >= p_deadline) {
+			return false;
+		}
+		const uint64_t sleeping = OS::get_singleton()->get_ticks_usec();
+		main_thread->wait(p_deadline);
+		r_waited_usec += OS::get_singleton()->get_ticks_usec() - sleeping;
+	}
 }
 
 // Hands JavaScript the events and native state updates queued since the last
