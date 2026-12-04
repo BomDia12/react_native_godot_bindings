@@ -90,7 +90,8 @@ of each physics step, at the end of its `process_frame` work, and before each fr
 input that Godot routes while the game processes reaches JavaScript before that frame draws
 instead of a frame later.
 
-When V-Sync or `Engine.max_fps` paces the loop, a frame also waits before it draws for the
+When V-Sync that waits for the display (`enabled` or `adaptive`, on a window that can draw)
+or `Engine.max_fps` paces the loop, a frame also waits before it draws for the
 React work it started: JavaScript's handlers, renders and timers, and the mounts they post.
 Meanwhile it answers synchronous calls and applies mounts as they arrive, and it draws once
 JavaScript is idle or a deadline passes. A change the game makes in `_process` or
@@ -102,9 +103,11 @@ the root viewport and the SubViewports registered with `register_viewport`, so a
 renders grow waits less. Godot reads those times back a few frames late, and SubViewports the
 game doesn't register aren't counted. With a separate rendering thread, the cap alone bounds
 the wait. JavaScript that stays busy past the deadline draws a frame late, and with V-Sync off
-and no `max_fps`, frames don't wait at all. The main thread waits on the JS thread only when the game
-quits, for up to 10 s; a runtime still blocked in native code is then reported and left
-running. The host shuts down when the scene tree's root leaves the tree as the game quits,
+and no `max_fps`, frames don't wait at all. `get_service_stats()` reports the render time the
+deadline leaves as `frame_render_usec`.
+
+Apart from that bounded wait, the main thread waits on the JS thread only when the game quits,
+for up to 10 s; a runtime still blocked in native code is then reported and left running. The host shuts down when the scene tree's root leaves the tree as the game quits,
 while every node still exists and before Godot frees TextServer's fonts, so text the JS
 thread lays out during shutdown leaves nothing behind. A synchronous TurboModule call that needs Godot blocks the JS thread until its
 main-thread task finishes; while the host shuts down, such calls fail with `E_CANCELLED`.

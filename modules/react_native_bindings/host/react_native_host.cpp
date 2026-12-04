@@ -106,6 +106,7 @@ Dictionary ReactNativeHost::get_service_stats() const {
 	Dictionary stats = instance ? instance->stats() : Dictionary();
 	if (instance) {
 		stats["theme_captures"] = int64_t(theme_captures);
+		stats["frame_render_usec"] = int64_t(render_times.longest_usec());
 	}
 	return stats;
 }

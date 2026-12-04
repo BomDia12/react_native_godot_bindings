@@ -105,7 +105,7 @@ Time limits apply only at normal speed: the sanitizer jobs scale timeouts with
 
 ## Measuring a game
 
-When V-Sync or `Engine.max_fps` paces the loop, each frame waits before it draws for the React
+When V-Sync that waits for the display or `Engine.max_fps` paces the loop, each frame waits before it draws for the React
 work it started, for at most `react_native/rendering/max_frame_wait` of the frame period
 (default 0.5) and never into the time its recent renders took plus 1 ms (see
 [Godot platform](../godot-platform.md#threads-and-surfaces)). A change the game makes while it
@@ -134,7 +134,8 @@ longest duration since the previous call, the pointer events this runtime's root
 `images_decoding_most`, the most image decodes in flight at once, `theme_captures`, how
 many times roots have measured their theme for layout, `frame_wait`, the time frames spent
 blocked waiting for React work, and `frame_waits_expired`, how many of those waits reached
-their deadline. `start_js_profiler()` and `stop_js_profiler(path)`
+their deadline. The host adds `frame_render_usec`, the render time the frame wait's deadline
+leaves. `start_js_profiler()` and `stop_js_profiler(path)`
 record a `.cpuprofile` of the JavaScript thread, and `write_heap_snapshot(path)` a Chrome heap
 snapshot; both work in exported games. Godot builds with `profiler=tracy` or
 `profiler=perfetto` show React Native's main-thread work as zones next to the engine's.

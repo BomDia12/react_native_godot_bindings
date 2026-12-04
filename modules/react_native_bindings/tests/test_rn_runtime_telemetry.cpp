@@ -49,11 +49,12 @@ TEST_CASE("[ReactNativeBindings][Telemetry] a transaction's commit, layout and m
 TEST_CASE("[ReactNativeBindings][Telemetry] frame waits record their blocked time and count the ones that expired") {
 	RNRuntimeTelemetry telemetry;
 	telemetry.record_frame_wait(300, true);
+	telemetry.record_frame_wait(100, true);
 	telemetry.record_frame_wait(900, false);
 	const Dictionary stats = telemetry.take_stats();
 	const Dictionary wait = stats["frame_wait"];
-	CHECK(int64_t(wait["count"]) == 2);
-	CHECK(int64_t(wait["total_usec"]) == 1200);
+	CHECK(int64_t(wait["count"]) == 3);
+	CHECK(int64_t(wait["total_usec"]) == 1300);
 	CHECK(int64_t(wait["max_usec"]) == 900);
 	CHECK(int64_t(stats["frame_waits_expired"]) == 1);
 }

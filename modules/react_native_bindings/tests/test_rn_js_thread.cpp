@@ -47,7 +47,7 @@ TEST_CASE("[ReactNativeBindings][JSThread] the thread is idle only once a runnab
 	thread.quitSynchronous();
 }
 
-TEST_CASE("[ReactNativeBindings][JSThread] the main-thread queue is woken once per idle transition") {
+TEST_CASE("[ReactNativeBindings][JSThread] the main-thread queue is woken when the thread goes idle, not while it stays idle") {
 	auto queue = std::make_shared<RNMainThreadQueue>();
 	RNJSThread thread(queue);
 	thread.runOnQueueSync([&] {

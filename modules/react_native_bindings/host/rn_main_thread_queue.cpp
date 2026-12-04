@@ -13,7 +13,7 @@ namespace {
 
 // A sync call blocks JS until the main thread answers, so a loop of them would
 // otherwise get one answer per frame. The main thread briefly waits for the next
-// one, which is the only time it waits, and never for longer than the budget.
+// one, never for longer than the budget.
 constexpr std::chrono::microseconds NEXT_SYNC_CALL_WAIT(200);
 constexpr std::chrono::milliseconds SYNC_CALLS_BUDGET(4);
 

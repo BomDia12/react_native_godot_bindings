@@ -120,7 +120,7 @@ bool RNServiceSettings::snapshot(RNServiceSettings &r_settings, RNError &r_error
 bool RNServiceSettings::read_max_frame_wait(double &r_max_frame_wait, RNError &r_error) {
 	const Variant wait = ProjectSettings::get_singleton()->get_setting("react_native/rendering/max_frame_wait", 0.5);
 	if ((wait.get_type() != Variant::FLOAT && wait.get_type() != Variant::INT) || !std::isfinite(double(wait)) || double(wait) < 0 || double(wait) > 0.9) {
-		r_error = RNError::make(RNErrorCode::VALIDATION, "max frame wait must be in [0,0.9]", "settings.snapshot", "react_native/rendering/max_frame_wait");
+		r_error = RNError::make(RNErrorCode::VALIDATION, "max frame wait must be in [0,0.9]", "settings.max_frame_wait", "react_native/rendering/max_frame_wait");
 		return false;
 	}
 	r_max_frame_wait = wait;

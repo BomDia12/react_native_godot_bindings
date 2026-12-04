@@ -41,6 +41,9 @@ var expected_text := ""
 var draws_since_change := 0
 var late_draws: Array[int] = []
 var physics_change_requested := false
+var scene_viewport := SubViewport.new()
+# What the host should count as each recent frame's render time, newest last.
+var render_usec: Array[int] = []
 
 func fail(message: String) -> void:
 	if failed:
@@ -65,6 +68,11 @@ func _init() -> void:
 
 func _ready() -> void:
 	add_child(probe)
+	scene_viewport.size = Vector2i(64, 64)
+	scene_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	scene_viewport.add_child(ColorRect.new())
+	add_child(scene_viewport)
+	ReactNativeHost.register_viewport("frame-wait", scene_viewport)
 	var error := attach_scene_binding(probe, probe_binding())
 	if not error.is_empty():
 		fail("the probe binding failed: %s" % [error])
@@ -90,6 +98,11 @@ func expect(text: String) -> void:
 # A renderer on the main thread emits frame_post_draw right after the frame
 # that made the change draws.
 func _frame_drawn() -> void:
+	var render_ms := RenderingServer.get_frame_setup_time_cpu() + RenderingServer.viewport_get_measured_render_time_cpu(get_tree().root.get_viewport_rid())
+	render_ms += RenderingServer.viewport_get_measured_render_time_cpu(scene_viewport.get_viewport_rid())
+	render_usec.append(int(render_ms * 1000))
+	if render_usec.size() > 8:
+		render_usec.pop_front()
 	if expected_text.is_empty():
 		return
 	if shows(expected_text):
@@ -149,6 +162,9 @@ func _process(_delta: float) -> void:
 			stage = "process"
 		"process":
 			if check_rounds(0):
+				if drawn and int(ReactNativeHost.get_service_stats().frame_render_usec) != render_usec.max():
+					fail("the frame wait left %s us for rendering instead of the root and SubViewport's %d" % [ReactNativeHost.get_service_stats().frame_render_usec, render_usec.max()])
+					return
 				stage = "physics"
 				return
 			probe.process_change()
@@ -198,7 +214,7 @@ func check_busy_javascript() -> void:
 		fail("only %d frames drew while JavaScript was busy for 250 ms" % frames)
 		return
 	if timed and longest_wait > 50000:
-		fail("a frame waited %d us, past its 45 ms deadline" % longest_wait)
+		fail("a frame waited %d us, more than 5 ms past its 45 ms deadline" % longest_wait)
 		return
 	Engine.max_fps = 0
 	print("RN_SMOKE_OK: frame-wait")

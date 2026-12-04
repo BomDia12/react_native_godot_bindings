@@ -224,6 +224,16 @@ TEST_CASE("[ReactNativeBindings][Settings] immutable snapshots reject bad limits
 	project->set_setting(scale, 0.0);
 	CHECK_FALSE(RNServiceSettings::snapshot(settings, error));
 	project->set_setting(scale, old_scale);
+	const String wait = "react_native/rendering/max_frame_wait";
+	const Variant old_wait = project->get_setting(wait, 0.5);
+	for (const Variant &rejected : { Variant(-0.1), Variant(0.95), Variant("0.5") }) {
+		project->set_setting(wait, rejected);
+		CHECK_FALSE(RNServiceSettings::snapshot(settings, error));
+	}
+	project->set_setting(wait, 0.9);
+	REQUIRE(RNServiceSettings::snapshot(settings, error));
+	CHECK(settings.max_frame_wait == doctest::Approx(0.9));
+	project->set_setting(wait, old_wait);
 }
 TEST_CASE("[ReactNativeBindings][Settings] developer server settings validate and stay off by default") {
 	auto project = ProjectSettings::get_singleton();
