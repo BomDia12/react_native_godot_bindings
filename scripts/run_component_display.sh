@@ -33,3 +33,5 @@ done
 run_display view-text res://smoke/tests/js_thread/JSThread.tscn js-thread
 # Events reach JavaScript before each frame draws, which needs frames that draw.
 run_display view-text res://smoke/tests/pressable_interaction/SmokeMain.tscn pressable-interaction
+# Frames wait for the React work they started before they draw.
+run_display view-text res://smoke/tests/frame_wait/SmokeMain.tscn frame-wait

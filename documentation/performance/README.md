@@ -105,6 +105,13 @@ Time limits apply only at normal speed: the sanitizer jobs scale timeouts with
 
 ## Measuring a game
 
+When V-Sync or `Engine.max_fps` paces the loop, each frame waits before it draws for the React
+work it started, for at most `react_native/rendering/max_frame_wait` of the frame period
+(default 0.5) and never into the time its recent renders took plus 1 ms (see
+[Godot platform](../godot-platform.md#threads-and-surfaces)). A change the game makes while it
+processes, and the views React mounts for it, then draw in the same frame. Setting it to 0
+brings back a frame of latency in exchange for never blocking the main thread.
+
 React Native registers these Godot Performance monitors, which the editor's Monitors tab shows
 and `Performance.get_custom_monitor` reads:
 
@@ -116,6 +123,7 @@ and `Performance.get_custom_monitor` reads:
 | `react_native/main_thread_ms` | React Native's main-thread time last frame |
 | `react_native/transactions` | transactions applied last frame |
 | `react_native/sync_call_wait_ms` | mean JS-thread wait per synchronous call over the last second |
+| `react_native/frame_wait_ms` | time the last frame spent blocked waiting for React work before it drew, which `main_thread_ms` doesn't count |
 | `react_native/js_heap_allocated`, `react_native/js_heap_size` | the Hermes heap |
 | `react_native/gc_collections` | garbage collections so far |
 | `react_native/images_decoding` | image decodes in flight |
@@ -123,8 +131,10 @@ and `Performance.get_custom_monitor` reads:
 
 `ReactNativeHost.get_service_stats()` reports the same counts and totals, with each kind's
 longest duration since the previous call, the pointer events this runtime's roots sent,
-`images_decoding_most`, the most image decodes in flight at once, and `theme_captures`, how
-many times roots have measured their theme for layout. `start_js_profiler()` and `stop_js_profiler(path)`
+`images_decoding_most`, the most image decodes in flight at once, `theme_captures`, how
+many times roots have measured their theme for layout, `frame_wait`, the time frames spent
+blocked waiting for React work, and `frame_waits_expired`, how many of those waits reached
+their deadline. `start_js_profiler()` and `stop_js_profiler(path)`
 record a `.cpuprofile` of the JavaScript thread, and `write_heap_snapshot(path)` a Chrome heap
 snapshot; both work in exported games. Godot builds with `profiler=tracy` or
 `profiler=perfetto` show React Native's main-thread work as zones next to the engine's.

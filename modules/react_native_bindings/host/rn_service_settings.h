@@ -16,6 +16,8 @@ struct RNDevServerSettings {
 struct RNServiceSettings {
 	HashMap<String, int64_t> limits;
 	double font_scale = 1;
+	// The share of the frame period that a frame may wait for React work it started.
+	double max_frame_wait = 0.5;
 	String color_scheme = "light";
 	bool follow_system = false;
 	String trusted_certificates;
@@ -27,6 +29,7 @@ struct RNServiceSettings {
 		return value ? *value : 0;
 	}
 	static bool snapshot(RNServiceSettings &r_settings, RNError &r_error);
+	static bool read_max_frame_wait(double &r_max_frame_wait, RNError &r_error);
 };
 void rn_register_service_settings();
 

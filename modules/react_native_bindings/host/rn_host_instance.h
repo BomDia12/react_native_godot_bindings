@@ -1,5 +1,6 @@
 #pragma once
 
+#include "rn_frame_clock.h"
 #include "rn_host_teardown.h"
 #include "rn_service_settings.h"
 
@@ -9,6 +10,7 @@
 #include <react/renderer/core/ReactPrimitives.h>
 
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -30,6 +32,7 @@ class RNGodotHostEvents;
 class RNHTTPService;
 class RNFrameCallbacks;
 class RNImageService;
+class RNJSThread;
 class RNLogBoxSurface;
 class RNMainThreadQueue;
 class RNMountingManager;
@@ -47,6 +50,7 @@ enum class RNMonitor {
 	MAIN_THREAD_MS,
 	TRANSACTIONS,
 	SYNC_CALL_WAIT_MS,
+	FRAME_WAIT_MS,
 	JS_HEAP_ALLOCATED,
 	JS_HEAP_SIZE,
 	GC_COLLECTIONS,
@@ -62,6 +66,7 @@ struct RNFrameReading {
 	double main_thread_ms = 0;
 	int64_t transactions = 0;
 	double sync_call_wait_ms = 0;
+	double frame_wait_ms = 0;
 };
 
 // One React Native runtime with the Godot services it reaches. ReactNativeHost
@@ -87,6 +92,7 @@ private:
 	std::function<void(const String &)> on_error;
 	std::atomic<bool> retired = false;
 	std::shared_ptr<RNMainThreadQueue> main_thread;
+	std::shared_ptr<RNJSThread> js_thread;
 	std::shared_ptr<RNGameServicesHandle> game_services;
 	std::shared_ptr<RNAsyncStorageState> async_storage;
 	std::shared_ptr<RNTextShaper> shaper;
@@ -145,12 +151,16 @@ private:
 	Totals second_totals;
 	uint64_t second_started_usec = 0;
 	uint64_t pre_draw_usec = 0;
+	uint64_t frame_wait_usec = 0;
+	RNFrameClock::Display display;
 	RNFrameReading frame_reading;
 	static std::atomic<int64_t> live_instances;
 
 	void _request_reading() const;
 	Totals _totals() const;
 	void _update_frame_reading(uint64_t p_main_thread_usec);
+	std::optional<std::chrono::steady_clock::time_point> _frame_wait_deadline(double p_max_frame_wait, uint64_t p_render_usec) const;
+	bool _wait_for_javascript(std::chrono::steady_clock::time_point p_deadline, uint64_t &r_waited_usec);
 
 	void _on_js_thread(std::function<void()> p_task, facebook::react::SchedulerPriority p_priority = facebook::react::SchedulerPriority::ImmediatePriority);
 	void _on_js_thread_after_segments(std::function<void()> p_task, facebook::react::SchedulerPriority p_priority = facebook::react::SchedulerPriority::ImmediatePriority);
@@ -191,7 +201,7 @@ public:
 	void open_debugger();
 	void process_frame();
 	void induce_events();
-	void drain_before_draw();
+	void drain_before_draw(double p_max_frame_wait, uint64_t p_render_usec);
 
 	void retire(std::vector<facebook::react::SurfaceId> p_surfaces);
 	bool is_finished() const;

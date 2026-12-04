@@ -83,12 +83,26 @@ types and the `react-native` prop augmentations, and `types/` declares each subp
 `ReactNativeHost` is an engine singleton that runs one upstream `ReactHost`. JavaScript,
 React rendering, layout and text measurement run on its JS thread. Godot nodes and
 scene-owned resources are touched only on the main thread, which drains a task queue
-from `SceneTree.process_frame`, and again before a frame renders when a synchronous call
-waits (see [interop](interop.md#threads-and-synchronous-calls)). Fabric hands JavaScript the
+from `SceneTree.process_frame`, and again right before a frame draws (see
+[interop](interop.md#threads-and-synchronous-calls)). Fabric hands JavaScript the
 events and native state updates queued since its last event beat. The host beats at the start
 of each physics step, at the end of its `process_frame` work, and before each frame draws, so
 input that Godot routes while the game processes reaches JavaScript before that frame draws
-instead of a frame later. The main thread waits on the JS thread only when the game
+instead of a frame later.
+
+When V-Sync or `Engine.max_fps` paces the loop, a frame also waits before it draws for the
+React work it started: JavaScript's handlers, renders and timers, and the mounts they post.
+Meanwhile it answers synchronous calls and applies mounts as they arrive, and it draws once
+JavaScript is idle or a deadline passes. A change the game makes in `_process` or
+`_physics_process`, or a press it routes then, therefore shows in the frame that made it.
+`react_native/rendering/max_frame_wait` (default 0.5, from 0 to 0.9) caps the wait at that
+share of the frame period, counted from the frame's start, and 0 turns it off. The deadline
+also leaves the frame the longest render time of its last 8 frames plus 1 ms, measured on
+the root viewport and the SubViewports registered with `register_viewport`, so a game whose
+renders grow waits less. Godot reads those times back a few frames late, and SubViewports the
+game doesn't register aren't counted. With a separate rendering thread, the cap alone bounds
+the wait. JavaScript that stays busy past the deadline draws a frame late, and with V-Sync off
+and no `max_fps`, frames don't wait at all. The main thread waits on the JS thread only when the game
 quits, for up to 10 s; a runtime still blocked in native code is then reported and left
 running. The host shuts down when the scene tree's root leaves the tree as the game quits,
 while every node still exists and before Godot frees TextServer's fonts, so text the JS
@@ -124,7 +138,7 @@ JavaScript's `requestAnimationFrame`, and the counts and timings that
 
 React Native registers Godot Performance monitors under `react_native/`, which the
 editor's Monitors tab shows and `Performance.get_custom_monitor` reads: commit, layout and
-mount time of the last frame, main-thread time, synchronous-call waits, the JavaScript
+mount time of the last frame, main-thread time, synchronous-call waits, the frame wait, the JavaScript
 heap, garbage collections, decodes in flight and cached fonts. Builds with Godot's
 `profiler=tracy` or `profiler=perfetto` show React Native's main-thread work as zones.
 

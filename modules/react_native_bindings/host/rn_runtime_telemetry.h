@@ -30,10 +30,14 @@ struct RNRuntimeTelemetry {
 	RNDurationTotals mount;
 	RNDurationTotals main_thread_drain;
 	RNDurationTotals sync_call_wait;
+	// The time frames spend blocked waiting for React work they started.
+	RNDurationTotals frame_wait;
+	std::atomic<uint64_t> frame_waits_expired = 0;
 	std::atomic<uint64_t> text_shapes = 0;
 	std::atomic<uint64_t> rich_text_measures = 0;
 	std::atomic<uint64_t> pointer_events = 0;
 
 	void record(const facebook::react::TransactionTelemetry &p_transaction);
+	void record_frame_wait(uint64_t p_usec, bool p_settled);
 	Dictionary take_stats();
 };

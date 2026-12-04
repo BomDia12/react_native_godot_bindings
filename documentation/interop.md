@@ -23,7 +23,10 @@ The main thread answers synchronous calls at two points of a frame: when the sce
 processes (`SceneTree.process_frame`), and before the frame renders
 (`RenderingServer.frame_pre_draw`) once every node has processed. A call made while the game
 processes its frame is answered before the frame draws; a call made while Godot renders or
-waits for the display is answered when the next frame starts. A draw that game code forces
+waits for the display is answered when the next frame starts. When a frame period paces the
+loop, a frame waits before it draws for the React work it started (see
+[Godot platform](godot-platform.md#threads-and-surfaces)), and a call made during that wait is
+answered at once. A draw that game code forces
 with `RenderingServer.force_draw()` from a node's `_process` or `_physics_process`, or from
 input handling, answers nothing, so React Native mounts no views in the middle of those
 callbacks. One forced from a timer, a tween or a deferred call, which Godot runs after the

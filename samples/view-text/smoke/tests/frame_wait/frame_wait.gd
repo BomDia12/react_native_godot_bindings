@@ -1,0 +1,205 @@
+extends ReactNativeRootView
+
+const TIMEOUT_MSEC := 50000
+const ROUNDS := 5
+const MAX_FRAME_WAIT := "react_native/rendering/max_frame_wait"
+
+# A node whose values change while the game processes its frame.
+class Probe extends Node:
+	signal changed(state: Dictionary)
+	var processed := 0
+	var physics := 0
+	var presses := 0
+
+	func snapshot() -> Dictionary:
+		return {"processed": processed, "physics": physics, "presses": presses}
+
+	func press() -> void:
+		presses += 1
+		changed.emit(snapshot())
+
+	func process_change() -> void:
+		processed += 1
+		changed.emit(snapshot())
+
+	func physics_change() -> void:
+		physics += 1
+		changed.emit(snapshot())
+
+# Only frames that draw wait for React work, and sanitizer runs are slow, so
+# only a display run at normal speed counts frames.
+var drawn := DisplayServer.get_name() != "headless"
+var timed := drawn and OS.get_environment("RN_SMOKE_TIMEOUT_SCALE") in ["", "1"]
+var probe := Probe.new()
+var started_msec := Time.get_ticks_msec()
+var failed := false
+var stage := "mount"
+var rounds := 0
+var pause_frames := 0
+# The text the frame that made a change must draw, and the draws since then.
+var expected_text := ""
+var draws_since_change := 0
+var late_draws: Array[int] = []
+var physics_change_requested := false
+
+func fail(message: String) -> void:
+	if failed:
+		return
+	failed = true
+	Engine.max_fps = 0
+	printerr("RN_SMOKE_FAILED: frame-wait: %s" % message)
+	get_tree().quit(1)
+
+func probe_binding() -> RNSceneBinding:
+	var state := {"type": "record", "fields": {"processed": {"type": "integer"}, "physics": {"type": "integer"}, "presses": {"type": "integer"}}}
+	var binding := RNSceneBinding.new()
+	binding.capability = "FrameWaitProbe"
+	binding.snapshot_method = &"snapshot"
+	binding.snapshot_schema = state
+	binding.signals = {"changed": {"event": "changed", "arguments": ["state"], "payload": {"type": "record", "fields": {"state": state}}}}
+	binding.commands = {"press": {"method": "press", "mode": "sync", "arguments": [], "result": {"type": "void"}}}
+	return binding
+
+func _init() -> void:
+	ProjectSettings.set_setting(MAX_FRAME_WAIT, 0.9)
+
+func _ready() -> void:
+	add_child(probe)
+	var error := attach_scene_binding(probe, probe_binding())
+	if not error.is_empty():
+		fail("the probe binding failed: %s" % [error])
+		return
+	RenderingServer.frame_post_draw.connect(_frame_drawn)
+
+func find_label_text(node: Node, value: String) -> RNTextControl:
+	if node is RNTextControl and node.get_text() == value:
+		return node
+	for child in node.get_children():
+		var found := find_label_text(child, value)
+		if found != null:
+			return found
+	return null
+
+func shows(text: String) -> bool:
+	return find_label_text(get_child(0, true), text) != null
+
+func expect(text: String) -> void:
+	expected_text = text
+	draws_since_change = 0
+
+# A renderer on the main thread emits frame_post_draw right after the frame
+# that made the change draws.
+func _frame_drawn() -> void:
+	if expected_text.is_empty():
+		return
+	if shows(expected_text):
+		late_draws.append(draws_since_change)
+		expected_text = ""
+		pause_frames = 2
+		return
+	draws_since_change += 1
+	if draws_since_change > 3:
+		fail("'%s' did not show within 3 frames in stage %s" % [expected_text, stage])
+
+func press_at(position: Vector2, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.device = 1
+	event.position = position
+	event.global_position = position
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	get_viewport().push_input(event)
+
+# Every round of a stage drew its change the frame it made it, or the next.
+func check_rounds(late: int) -> bool:
+	if late_draws.size() < ROUNDS:
+		return false
+	if timed and late_draws.any(func(draws): return draws != late):
+		fail("stage %s drew its changes after %s frames instead of %d" % [stage, late_draws, late])
+		return false
+	late_draws.clear()
+	return true
+
+func _physics_process(_delta: float) -> void:
+	if physics_change_requested:
+		physics_change_requested = false
+		probe.physics_change()
+		expect("physics %d" % probe.physics)
+
+func _process(_delta: float) -> void:
+	if failed:
+		return
+	if Time.get_ticks_msec() - started_msec > TIMEOUT_MSEC:
+		fail("timed out in stage %s" % stage)
+		return
+	if not drawn and not expected_text.is_empty() and shows(expected_text):
+		late_draws.append(0)
+		expected_text = ""
+	if not expected_text.is_empty() or physics_change_requested or pause_frames > 0:
+		pause_frames -= 1
+		return
+	match stage:
+		"mount":
+			if not shows("process 0") or not shows("physics 0") or get_native_node("press") == null:
+				return
+			# Godot paces frames from the second frame after max_fps changes.
+			if timed:
+				Engine.max_fps = 20
+			pause_frames = 2
+			stage = "process"
+		"process":
+			if check_rounds(0):
+				stage = "physics"
+				return
+			probe.process_change()
+			expect("process %d" % probe.processed)
+		"physics":
+			if check_rounds(0):
+				stage = "press"
+				return
+			physics_change_requested = true
+		"press":
+			if check_rounds(0):
+				if probe.presses != ROUNDS:
+					fail("the press handler called the game %d times" % probe.presses)
+					return
+				ProjectSettings.set_setting(MAX_FRAME_WAIT, 0.0)
+				pause_frames = 2
+				stage = "no wait"
+				return
+			var center := (get_native_node("press") as Control).get_global_rect().get_center()
+			press_at(center, true)
+			press_at(center, false)
+			expect("presses %d" % (probe.presses + 1))
+		"no wait":
+			if check_rounds(1):
+				ProjectSettings.set_setting(MAX_FRAME_WAIT, 0.9)
+				pause_frames = 2
+				stage = "busy"
+				return
+			probe.process_change()
+			expect("process %d" % probe.processed)
+		"busy":
+			stage = "busy running"
+			check_busy_javascript()
+
+# Frames keep coming while JavaScript stays busy, each waiting no longer than
+# its deadline: 90% of the 50 ms period.
+func check_busy_javascript() -> void:
+	ReactNativeHost.get_service_stats()
+	var start_frame := Engine.get_process_frames()
+	var result = await ReactNativeHost.evaluate("(()=>{const end=Date.now()+250;while(Date.now()<end){}return 'done';})()")
+	var frames := Engine.get_process_frames() - start_frame
+	var longest_wait := int(ReactNativeHost.get_service_stats().telemetry.frame_wait.max_usec)
+	if result != "done":
+		fail("the busy JavaScript did not finish")
+		return
+	if timed and frames < 3:
+		fail("only %d frames drew while JavaScript was busy for 250 ms" % frames)
+		return
+	if timed and longest_wait > 50000:
+		fail("a frame waited %d us, past its 45 ms deadline" % longest_wait)
+		return
+	Engine.max_fps = 0
+	print("RN_SMOKE_OK: frame-wait")
+	get_tree().quit(0)

@@ -40,6 +40,13 @@ void RNRuntimeTelemetry::record(const TransactionTelemetry &p_transaction) {
 	mount.record(microseconds_between(p_transaction.getMountStartTime(), p_transaction.getMountEndTime()));
 }
 
+void RNRuntimeTelemetry::record_frame_wait(uint64_t p_usec, bool p_settled) {
+	frame_wait.record(p_usec);
+	if (!p_settled) {
+		frame_waits_expired.fetch_add(1, std::memory_order_relaxed);
+	}
+}
+
 Dictionary RNRuntimeTelemetry::take_stats() {
 	Dictionary stats;
 	stats["commit"] = commit.take_stats();
@@ -47,6 +54,8 @@ Dictionary RNRuntimeTelemetry::take_stats() {
 	stats["mount"] = mount.take_stats();
 	stats["main_thread_drain"] = main_thread_drain.take_stats();
 	stats["sync_call_wait"] = sync_call_wait.take_stats();
+	stats["frame_wait"] = frame_wait.take_stats();
+	stats["frame_waits_expired"] = int64_t(frame_waits_expired.load(std::memory_order_relaxed));
 	stats["text_shapes"] = int64_t(text_shapes.load(std::memory_order_relaxed));
 	stats["rich_text_measures"] = int64_t(rich_text_measures.load(std::memory_order_relaxed));
 	stats["pointer_events"] = int64_t(pointer_events.load(std::memory_order_relaxed));
