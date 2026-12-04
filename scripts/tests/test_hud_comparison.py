@@ -129,12 +129,12 @@ class BudgetTests(unittest.TestCase):
 
     def test_a_round_without_a_measured_quantity_fails(self):
         budget = {"budgets": {"M7": 17.0, "M9": 100.0}}
-        self.assertEqual(analyze.check_round({"M7": {}, "M9": {0: 90.0}}, budget, None), ("failed", {"M7"}))
-        self.assertEqual(analyze.check_round({}, budget, None), ("failed", {"M7", "M9"}))
+        self.assertEqual(analyze.check_round({"M7": {}, "M9": {0: 90.0}}, budget, None), ("unmeasured", {"M7"}))
+        self.assertEqual(analyze.check_round({}, budget, None), ("unmeasured", {"M7", "M9"}))
 
     def test_draw_calls_fail_without_a_repeat(self):
         budget = {"budgets": {"M9": 100.0, "M13": 5.0}}
-        self.assertEqual(analyze.check_round({"M9": {0: 90.0}, "M13": {0: 6.0}}, budget, None), ("failed", {"M13"}))
+        self.assertEqual(analyze.check_round({"M9": {0: 90.0}, "M13": {0: 6.0}}, budget, None), ("draw calls", {"M13"}))
 
     def test_a_quantity_over_budget_fails_only_when_it_repeats(self):
         budget = {"budgets": {"M7": 17.0, "M9": 100.0}}

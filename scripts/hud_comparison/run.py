@@ -199,9 +199,10 @@ def check_budgets(arguments: argparse.Namespace, protocol: dict) -> int:
         if verdict == "passed":
             print("Budget check passed")
             return 0
-        if verdict == "failed":
-            break
-    print("Budget check failed: " + ", ".join(sorted(failing)))
+        if verdict != "repeat":
+            print(f"Budget check failed: {verdict}: " + ", ".join(sorted(failing)))
+            return 1
+    print("Budget check failed: over budget in both rounds: " + ", ".join(sorted(failing)))
     return 1
 
 
