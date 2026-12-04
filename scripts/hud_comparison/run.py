@@ -20,6 +20,7 @@ EXPORTS = OUTPUT / "exports"
 BUDGETS = REPO_ROOT / "documentation/performance/budgets.json"
 RUN_TIMEOUT_SECONDS = 300
 LANES = ("unlimited", "presented")
+BASELINE_EXPORTS = ["A", "B", "C"]
 
 
 def host_readings() -> dict:
@@ -90,10 +91,10 @@ def validity(out: Path, result: dict, protocol: dict, reference_hash: str | None
     return ""
 
 
-def parity(output: str) -> int:
+def parity(output: str, exports: list[str]) -> int:
     directory = OUTPUT / "parity"
     runs = {}
-    for export in ("A", "B", "C"):
+    for export in exports:
         result = run_game(export, "presented", directory / export, output, parity=True)
         if result["exitCode"] != 0:
             print(f"Parity run {export} failed with exit code {result['exitCode']}; see {directory / export / 'output.log'}")
@@ -103,26 +104,27 @@ def parity(output: str) -> int:
     hashes = {export: run["stateHash"] for export, run in runs.items()}
     if len(set(hashes.values())) != 1:
         failures.append(f"the world's state differs between arms: {hashes}")
-    for export in ("B", "C"):
+    with_hud = [export for export in exports if runs[export]["arm"] != "A"]
+    for export in with_hud:
         for checkpoint in runs[export]["checkpoints"]:
             if not checkpoint["matched"]:
                 failures.append(f"{export} at frame {checkpoint['frame']} showed {checkpoint['shown']}, not {checkpoint['expected']}")
-    states = {export: [checkpoint["stateHash"] for checkpoint in runs[export]["checkpoints"]] for export in ("A", "B", "C")}
+    states = {export: [checkpoint["stateHash"] for checkpoint in runs[export]["checkpoints"]] for export in exports}
     if len({tuple(value) for value in states.values()}) != 1:
         failures.append("the world's state differs between arms at a checkpoint")
-    shown = {export: [checkpoint["shown"] for checkpoint in runs[export]["checkpoints"]] for export in ("B", "C")}
-    if shown["B"] != shown["C"]:
-        failures.append("B and C showed different content at the checkpoints")
-    (directory / "parity.json").write_text(json.dumps({"stateHash": hashes["A"], "failures": failures}, indent=2) + "\n", encoding="utf-8")
+    shown = {export: [checkpoint["shown"] for checkpoint in runs[export]["checkpoints"]] for export in with_hud}
+    if len({json.dumps(value, sort_keys=True) for value in shown.values()}) > 1:
+        failures.append(f"{', '.join(with_hud)} showed different content at the checkpoints")
+    (directory / "parity.json").write_text(json.dumps({"stateHash": hashes[exports[0]], "failures": failures}, indent=2) + "\n", encoding="utf-8")
     for failure in failures:
         print("Parity failure: " + failure)
     print("Parity passed" if not failures else "Parity failed")
     return 1 if failures else 0
 
 
-def self_check(output: str) -> int:
-    out = OUTPUT / "self-check"
-    result = run_game("check", "unlimited", out, output)
+def self_check(output: str, export: str) -> int:
+    out = OUTPUT / ("self-check" if export == "check" else f"self-check-{export}")
+    result = run_game(export, "unlimited", out, output)
     if result["exitCode"] != 0:
         print(f"The self-check failed with exit code {result['exitCode']}")
         return 1
@@ -149,10 +151,11 @@ def run_slots(campaign: Path, lanes: tuple[str, ...], slots: list[int], protocol
     attempts = json.loads(attempts_file.read_text(encoding="utf-8")) if resume and attempts_file.is_file() else []
     done = {(attempt["lane"], attempt["slot"], attempt["export"]) for attempt in attempts if attempt["valid"] or attempt["attempt"] > protocol["redoPerRun"]}
     expected_hash = reference_hash()
+    exports = protocol.get("exports", BASELINE_EXPORTS)
     for lane in lanes:
-        if not any((lane, slot, export) not in done for slot in slots for export in ("A", "B", "C")):
+        if not any((lane, slot, export) not in done for slot in slots for export in exports):
             continue
-        for export in ("A", "B", "C") + (("A-control",) if control else ()):
+        for export in exports + (["A-control"] if control else []):
             for warmup in range(protocol["warmupRunsPerArm"]):
                 run_game(export, lane, campaign / lane / "warmup" / f"{export}-{warmup}", output)
         for slot in slots:
@@ -212,7 +215,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--protocol", type=Path, default=analyze.PROTOCOL)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("parity", help="run every arm once with --parity in the presented lane")
-    commands.add_parser("self-check", help="check that the probe measures main-thread work")
+    self_check_command = commands.add_parser("self-check", help="check that the probe measures main-thread work")
+    self_check_command.add_argument("--export", default="check", help="the self-check export to run")
     campaign = commands.add_parser("campaign", help="run the protocol's slots")
     campaign.add_argument("name")
     campaign.add_argument("--lane", choices=LANES + ("both",), default="both")
@@ -223,9 +227,9 @@ def main(argv: list[str]) -> int:
     arguments = parser.parse_args(argv)
     protocol = json.loads(arguments.protocol.read_text(encoding="utf-8"))
     if arguments.command == "parity":
-        return parity(arguments.output)
+        return parity(arguments.output, protocol.get("exports", BASELINE_EXPORTS))
     if arguments.command == "self-check":
-        return self_check(arguments.output)
+        return self_check(arguments.output, arguments.export)
     if arguments.command == "campaign":
         return campaign_command(arguments, protocol)
     return check_budgets(arguments, protocol)

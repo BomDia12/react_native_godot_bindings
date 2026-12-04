@@ -14,8 +14,11 @@ import statistics
 import sys
 from pathlib import Path
 
+import report_page
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROTOCOL = REPO_ROOT / "samples/hud-comparison/protocol.json"
+EXPORTS = REPO_ROOT / "artifacts/hud-comparison/exports.json"
 CLOCK_TICKS_PER_SECOND = 100
 MEASURES = {
     "M1": "p95 frame time (ms)",
@@ -178,8 +181,11 @@ def holm(p_values: dict[str, float]) -> dict[str, float]:
     return adjusted
 
 
+LOG_RATIO_MEASURES = ("M1", "M2", "M3", "M5", "M6")
+
+
 def paired_value(measure: str, c_value: float, other: float) -> float:
-    return math.log(c_value / other) if measure in ("M1", "M2", "M3", "M5", "M6") else c_value - other
+    return math.log(c_value / other) if measure in LOG_RATIO_MEASURES else c_value - other
 
 
 def margin_for(measure: str, protocol: dict, b_values: list[float], refresh_period_ms: float) -> float:
@@ -285,6 +291,48 @@ def describe(campaign: dict) -> dict:
     return description
 
 
+# Descriptive comparisons
+
+
+DRAW_CALLS = "median draw calls per frame"
+
+
+def comparison_value(measure: str, runs: dict, comparison: dict) -> float:
+    """One slot's paired value of the pair, less the minus pair's, so that a
+    template's own effect on both cancels."""
+    def paired(pair: list[str]) -> float:
+        return paired_value(measure, runs[pair[0]][measure], runs[pair[1]][measure])
+    value = paired(comparison["pair"])
+    return value - paired(comparison["minus"]) if "minus" in comparison else value
+
+
+def describe_comparisons(campaign: dict, protocol: dict) -> dict:
+    """Each comparison's estimate and interval per measure, over the slots
+    where every export it names measured it. Arm A has no latency, so a
+    comparison with an A export has no M7."""
+    results: dict = {}
+    for comparison in protocol["comparisons"]:
+        named = comparison["pair"] + comparison.get("minus", [])
+        rows = results[comparison["name"]] = {}
+        for measure in protocol["measures"]:
+            lane = campaign["measures"]["unlimited" if measure == "M13" else LANE_OF[measure]]
+            slots = [slot for slot in complete_slots(lane, tuple(named)) if all(measure in lane[slot][export] for export in named)]
+            if len(slots) < 2:
+                continue
+            values = [comparison_value(measure, lane[slot], comparison) for slot in slots]
+            estimate, lower, upper = hodges_lehmann(values, protocol["level"])
+            rows[measure] = {
+                "name": MEASURES.get(measure, DRAW_CALLS),
+                "scale": "log ratio" if measure in LOG_RATIO_MEASURES else "difference",
+                "slots": slots,
+                "values": values,
+                "estimate": estimate,
+                "interval": [lower, upper],
+                "medians": {export: statistics.median(lane[slot][export][measure] for slot in slots) for export in dict.fromkeys(named)},
+            }
+    return {"level": protocol["level"], "results": results}
+
+
 # Budgets
 
 
@@ -372,11 +420,35 @@ def self_check(result: dict) -> list[str]:
 # Report
 
 
+def comparisons_markdown(comparisons: dict) -> list[str]:
+    lines = ["## Comparisons", "", f"| Comparison | Measure | Name | Scale | Estimate | {comparisons['level']:.0%} interval | Slots | Medians |", "|---|---|---|---|---|---|---|---|"]
+    for name, rows in comparisons["results"].items():
+        for measure, row in rows.items():
+            medians = ", ".join(f"{export} {value:.4g}" for export, value in row["medians"].items())
+            lines.append(
+                f"| {name} | {measure} | {row['name']} | {row['scale']} | {row['estimate']:.4g} | "
+                f"[{row['interval'][0]:.4g}, {row['interval'][1]:.4g}] | {len(row['slots'])} | {medians} |"
+            )
+    return lines + ["", "A minus comparison subtracts the second pair's value from the first's in each slot.", ""]
+
+
 def report_markdown(summary: dict) -> str:
     lines = ["# HUD comparison report", ""]
     if summary.get("rehearsal"):
         lines += ["Rehearsal: no verdicts.", ""]
-    lines += ["## Verdicts (C against B)", "", "| Measure | Name | Margin | Estimate | 95% interval | p | Holm p | Verdict |", "|---|---|---|---|---|---|---|---|"]
+    if "comparisons" in summary:
+        lines += comparisons_markdown(summary["comparisons"])
+    else:
+        lines += verdicts_markdown(summary)
+    lines += ["## Descriptive measures", "", "```json", json.dumps(summary.get("description", {}), indent=2), "```", ""]
+    if "budgets" in summary:
+        lines += ["## Budgets", "", "```json", json.dumps(summary["budgets"], indent=2), "```", ""]
+    lines += runs_markdown(summary)
+    return "\n".join(lines) + "\n"
+
+
+def verdicts_markdown(summary: dict) -> list[str]:
+    lines = ["## Verdicts (C against B)", "", "| Measure | Name | Margin | Estimate | 95% interval | p | Holm p | Verdict |", "|---|---|---|---|---|---|---|---|"]
     for measure, result in summary.get("comparison", {}).items():
         lines.append(
             f"| {measure} | {result['name']} | {result['margin']:.4g} | {result['estimate']:.4g} | "
@@ -388,10 +460,11 @@ def report_markdown(summary: dict) -> str:
     for measure, result in summary.get("comparison", {}).items():
         medians = ", ".join(f"{arm} {value:.4g}" for arm, value in result["medians"].items())
         lines.append(f"- {measure} ({result['name']}): {medians}")
-    lines += ["", "## Descriptive measures", "", "```json", json.dumps(summary.get("description", {}), indent=2), "```", ""]
-    if "budgets" in summary:
-        lines += ["## Budgets", "", "```json", json.dumps(summary["budgets"], indent=2), "```", ""]
-    lines += ["## Runs", "", "| Lane | Slot | Export | " + " | ".join(MEASURES) + " | M13 |", "|---|---|---|" + "---|" * (len(MEASURES) + 1)]
+    return lines + [""]
+
+
+def runs_markdown(summary: dict) -> list[str]:
+    lines = ["## Runs", "", "| Lane | Slot | Export | " + " | ".join(MEASURES) + " | M13 |", "|---|---|---|" + "---|" * (len(MEASURES) + 1)]
     for lane, slots in summary["runs"].items():
         for slot, runs in sorted(slots.items()):
             for export, run in runs.items():
@@ -405,18 +478,19 @@ def report_markdown(summary: dict) -> str:
             f"| {attempt['lane']} | {attempt['slot']} | {attempt['export']} | {attempt['attempt']} | {attempt['valid']} | "
             f"{attempt.get('reason', '')} | {host.get('load', '')} | {host.get('governor', '')} | {host.get('temperatureC', '')} |"
         )
-    return "\n".join(lines) + "\n"
+    return lines
 
 
-def analyze(campaign_dir: Path, protocol: dict, rehearsal: bool) -> dict:
+def analyze(campaign_dir: Path, protocol: dict, rehearsal: bool, exports: Path = EXPORTS) -> dict:
     campaign = load_campaign(campaign_dir, protocol)
     summary: dict = {"campaign": campaign_dir.name, "rehearsal": rehearsal, "attempts": campaign["attempts"], "runs": campaign["measures"]}
-    if not rehearsal:
+    if not rehearsal and "comparisons" in protocol:
+        summary["comparisons"] = describe_comparisons(campaign, protocol)
+    elif not rehearsal:
         summary["comparison"] = compare(campaign, protocol)
         summary["description"] = describe(campaign)
         quantities = budget_quantities(campaign["measures"]["unlimited"], campaign["measures"]["presented"])
         summary["budgets"] = budgets(quantities, protocol)
-    exports = campaign_dir.parent / "exports.json"
     if exports.is_file():
         summary.setdefault("description", {})["M12"] = json.loads(exports.read_text(encoding="utf-8"))["exports"]
     return summary
@@ -427,12 +501,14 @@ def main(argv: list[str]) -> int:
     parser.add_argument("campaign", type=Path)
     parser.add_argument("--protocol", type=Path, default=PROTOCOL)
     parser.add_argument("--rehearsal", action="store_true", help="write the report without verdicts")
+    parser.add_argument("--exports", type=Path, default=EXPORTS, help="the export.py manifest whose sizes the report lists")
     arguments = parser.parse_args(argv)
     protocol = json.loads(arguments.protocol.read_text(encoding="utf-8"))
-    summary = analyze(arguments.campaign, protocol, arguments.rehearsal)
+    summary = analyze(arguments.campaign, protocol, arguments.rehearsal, arguments.exports)
     (arguments.campaign / "report.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     (arguments.campaign / "report.md").write_text(report_markdown(summary), encoding="utf-8")
-    print(f"Wrote {arguments.campaign / 'report.md'}")
+    page = report_page.write(arguments.campaign, summary, protocol)
+    print(f"Wrote {arguments.campaign / 'report.md'} and {page}")
     return 0
 
 

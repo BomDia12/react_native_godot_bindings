@@ -30,3 +30,5 @@ __pycache__/
 /samples/hud-comparison/.godot/
 /samples/hud-comparison/game/
 /samples/hud-comparison/**/*.uid
+/samples/hud-comparison/react_ui/node_modules/
+/samples/hud-comparison/addons/

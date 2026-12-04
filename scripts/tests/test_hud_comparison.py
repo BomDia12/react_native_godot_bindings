@@ -2,6 +2,7 @@ import json
 import math
 import shutil
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,9 +12,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "hud_comparison"))
 
 import analyze  # noqa: E402
 import export  # noqa: E402
+import report_page  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROTOCOL = json.loads((REPO_ROOT / "samples/hud-comparison/protocol.json").read_text(encoding="utf-8"))
+REACT_UI_PROTOCOL = json.loads((REPO_ROOT / "samples/hud-comparison/protocol-react-ui.json").read_text(encoding="utf-8"))
+BASELINE = REPO_ROOT / "documentation/performance/hud-comparison"
 SLOTS = range(12)
 
 
@@ -173,6 +177,55 @@ class RunMeasureTests(unittest.TestCase):
             self.assertEqual(presented["M7"], 16.0)
 
 
+def react_ui_campaign(scale: dict) -> dict:
+    """A campaign of the godot-react-ui protocol whose exports' values are
+    scale[export](slot)."""
+    measures = {"unlimited": {}, "presented": {}}
+    for lane in measures:
+        for slot in SLOTS:
+            measures[lane][slot] = {name: run(name[0], lane, value(slot)) for name, value in scale.items()}
+            for name in ("A", "A-js"):
+                measures[lane][slot][name].pop("M7", None)
+    return {"attempts": [], "measures": measures}
+
+
+class ReactUiProtocolTests(unittest.TestCase):
+    def test_slots_balance_positions_and_first_order_carryover(self):
+        exports = REACT_UI_PROTOCOL["exports"]
+        slots = REACT_UI_PROTOCOL["slots"]
+        repeats = len(slots) // len(exports)
+        for order in slots:
+            self.assertEqual(sorted(order), sorted(exports))
+        for position in range(len(exports)):
+            column = [order[position] for order in slots]
+            self.assertEqual({column.count(name) for name in exports}, {repeats})
+        followers = [(order[i], order[i + 1]) for order in slots for i in range(len(order) - 1)]
+        for first in exports:
+            for second in exports:
+                if first != second:
+                    self.assertEqual(followers.count((first, second)), repeats, (first, second))
+
+    def test_describes_a_pair_and_a_minus_comparison(self):
+        scale = {"A": lambda slot: 0.9, "B": lambda slot: 1.0, "C": lambda slot: 1.2, "A-js": lambda slot: 1.0,
+                 "B-js": lambda slot: 1.1 + 0.01 * slot, "D": lambda slot: 1.5 * (1.1 + 0.01 * slot)}
+        results = analyze.describe_comparisons(react_ui_campaign(scale), REACT_UI_PROTOCOL)["results"]
+        self.assertAlmostEqual(results["D − B"]["M1"]["estimate"], math.log(1.5))
+        self.assertAlmostEqual(results["D − C, each over its own B"]["M1"]["estimate"], math.log(1.5) - math.log(1.2))
+        # The latency difference is 20 * 0.5 * B-js's value, whose median is 1.155.
+        self.assertAlmostEqual(results["D − B"]["M7"]["estimate"], 10 * 1.155)
+        self.assertAlmostEqual(results["D − B"]["M13"]["medians"]["D"], 40 * 1.5 * 1.155)
+        self.assertNotIn("M7", results["D − A"])
+        self.assertEqual(len(results["C − A"]["M1"]["slots"]), 12)
+
+    def test_the_baseline_report_is_regenerated_unchanged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            campaign_dir = Path(directory) / "baseline"
+            with tarfile.open(BASELINE / "campaign.tar.gz") as archive:
+                archive.extractall(campaign_dir, filter="data")
+            summary = analyze.analyze(campaign_dir, PROTOCOL, False, BASELINE / "exports.json")
+            self.assertEqual(analyze.report_markdown(summary), (BASELINE / "report.md").read_text(encoding="utf-8"))
+
+
 class ModuleFreeTests(unittest.TestCase):
     def test_the_arms_without_react_native_name_no_module_class(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -191,6 +244,38 @@ class ModuleFreeTests(unittest.TestCase):
             script = Path(directory) / "probe.gd"
             script.write_text('# ReactNativeRootView\nvar host = Engine.get_singleton("ReactNativeHost")\n', encoding="utf-8")
             self.assertEqual(export.script_identifiers(script) & export.module_identifiers(), set())
+
+
+class ReportPageTests(unittest.TestCase):
+    def write_run(self, run_dir: Path, frame_ms: float, latency_ms: float) -> None:
+        run_dir.mkdir(parents=True)
+        rows = ["frame,scenario_frame,usec,frame_usec,draw_calls"]
+        rows += [f"{n},{n},0,{int(frame_ms * 1000) if n % 2 else 1000},30" for n in range(PROTOCOL["warmupFrames"] + PROTOCOL["windowFrames"])]
+        (run_dir / "frames.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        latencies = [{"frame": 10, "ms": 999.0}, {"frame": 400, "ms": latency_ms}]
+        (run_dir / "run.json").write_text(json.dumps({"latencies": latencies, "vsync": 0}), encoding="utf-8")
+
+    def test_charts_every_valid_run_and_no_nan(self):
+        with tempfile.TemporaryDirectory() as directory:
+            campaign_dir = Path(directory)
+            attempts = []
+            for slot, (frame_ms, valid) in enumerate([(3.0, True), (5.0, True), (90.0, False)]):
+                run_dir = f"presented/slot{slot:02d}/C-attempt1"
+                self.write_run(campaign_dir / run_dir, frame_ms, 10.0 * (slot + 1))
+                attempts.append({"lane": "presented", "slot": slot, "export": "C", "attempt": 1, "dir": run_dir, "valid": valid})
+            summary = {"campaign": "test", "rehearsal": True, "attempts": attempts, "runs": {"presented": {}},
+                       "comparison": {"M1": {"estimate": float("nan"), "interval": [float("nan"), float("nan")]}}}
+            data = report_page.page_data(summary, campaign_dir, PROTOCOL)
+            self.assertEqual(data["frameTrace"]["presented"]["C"][:2], [1.0, 4.0])
+            self.assertEqual(len(data["frameTrace"]["presented"]["C"]), PROTOCOL["windowFrames"])
+            self.assertEqual(data["frameQuantiles"]["presented"]["C"][-1], 5.0)
+            self.assertEqual(data["latencyQuantiles"]["C"][0], 10.0)
+            self.assertEqual(data["latencyQuantiles"]["C"][-1], 20.0)
+            self.assertIsNone(data["comparison"]["M1"]["estimate"])
+            self.assertFalse(data["presentedVsync"])
+            page = report_page.render({"campaign": "</script>"})
+            self.assertNotIn("</script>\"", page)
+            self.assertNotIn(report_page.DATA_MARKER, page)
 
 
 if __name__ == "__main__":

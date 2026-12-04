@@ -1,0 +1,66 @@
+diff --git a/bridge/jsb_object_bindings.cpp b/bridge/jsb_object_bindings.cpp
+index 50f2612..2bf3523 100644
+--- a/bridge/jsb_object_bindings.cpp
++++ b/bridge/jsb_object_bindings.cpp
+@@ -8,6 +8,20 @@
+ 
+ namespace jsb
+ {
++    // Godot fills in a GDExtension method's argument types only when DEBUG_ENABLED, so a release
++    // build reads them from the method's PropertyInfo instead.
++    struct MethodBindTypes : MethodBind
++    {
++        static Variant::Type get(const MethodBind* p_method, int p_argument)
++        {
++            if (p_method->*(&MethodBindTypes::argument_types))
++            {
++                return p_method->get_argument_type(p_argument);
++            }
++            return p_argument < 0 ? p_method->get_return_info().type : p_method->get_argument_info(p_argument).type;
++        }
++    };
++
+     static Variant::Type sanitize_return_type(const Variant::Type p_metadata_type, const Variant& p_return_value)
+     {
+         const int type_index = static_cast<int>(p_metadata_type);
+@@ -380,7 +394,7 @@ namespace jsb
+             argv[index] = &args[index];
+             const Variant::Type type = index >= method_argc
+                 ? Variant::Type::NIL
+-                : method_bind->get_argument_type(index);
++                : MethodBindTypes::get(method_bind, index);
+ 
+             const v8::Local<v8::Value>& argument = info[index];
+ 
+@@ -415,7 +429,7 @@ namespace jsb
+             return;
+         }
+         v8::Local<v8::Value> jrval;
+-        const Variant::Type return_type = sanitize_return_type(method_bind->get_argument_type(-1), crval);
++        const Variant::Type return_type = sanitize_return_type(MethodBindTypes::get(method_bind, -1), crval);
+         jsb_check(return_type == method_bind->get_return_info().type);
+         if (TypeConvert::gd_var_to_js(isolate, context, crval, return_type, jrval))
+         {
+@@ -468,7 +482,7 @@ namespace jsb
+             return;
+         }
+         v8::Local<v8::Value> jrval;
+-        const Variant::Type return_type = sanitize_return_type(property_info.getter_func->get_argument_type(-1), crval);
++        const Variant::Type return_type = sanitize_return_type(MethodBindTypes::get(property_info.getter_func, -1), crval);
+         jsb_check(return_type == property_info.getter_func->get_return_info().type);
+         if (TypeConvert::gd_var_to_js(isolate, context, crval, return_type, jrval))
+         {
+@@ -505,11 +519,11 @@ namespace jsb
+         }
+ 
+         Variant cvar;
+-        if (!TypeConvert::js_to_gd_var(isolate, context, info[0], property_info.setter_func->get_argument_type(1), cvar))
++        if (!TypeConvert::js_to_gd_var(isolate, context, info[0], MethodBindTypes::get(property_info.setter_func, 1), cvar))
+         {
+             const String error_message = jsb_errorf("Failed to set property: %s. Unable to convert provided JS %s to Godot %s",
+                 property_info.setter_func->get_name(), TypeConvert::js_debug_typeof(isolate, info[0]),
+-                Variant::get_type_name(property_info.setter_func->get_argument_type(1)));
++                Variant::get_type_name(MethodBindTypes::get(property_info.setter_func, 1)));
+             impl::Helper::throw_error(isolate, error_message);
+             return;
+         }

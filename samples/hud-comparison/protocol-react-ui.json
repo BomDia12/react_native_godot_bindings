@@ -1,0 +1,25 @@
+{
+  "seed": 20261203,
+  "exports": ["A", "B", "C", "A-js", "B-js", "D"],
+  "slots": [
+    ["A", "B", "D", "C", "B-js", "A-js"], ["B", "C", "A", "A-js", "D", "B-js"], ["C", "A-js", "B", "B-js", "A", "D"],
+    ["A-js", "B-js", "C", "D", "B", "A"], ["B-js", "D", "A-js", "A", "C", "B"], ["D", "A", "B-js", "B", "A-js", "C"],
+    ["A-js", "B-js", "C", "D", "B", "A"], ["B-js", "D", "A-js", "A", "C", "B"], ["D", "A", "B-js", "B", "A-js", "C"],
+    ["A", "B", "D", "C", "B-js", "A-js"], ["B", "C", "A", "A-js", "D", "B-js"], ["C", "A-js", "B", "B-js", "A", "D"]
+  ],
+  "warmupFrames": 300,
+  "windowFrames": 3600,
+  "comparisons": [
+    {"name": "D − B", "pair": ["D", "B-js"]},
+    {"name": "C − B", "pair": ["C", "B"]},
+    {"name": "D − C, each over its own B", "pair": ["D", "B-js"], "minus": ["C", "B"]},
+    {"name": "D − A", "pair": ["D", "A-js"]},
+    {"name": "C − A", "pair": ["C", "A"]},
+    {"name": "GodotJS template against the module template, A", "pair": ["A-js", "A"]}
+  ],
+  "measures": ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M13"],
+  "level": 0.95,
+  "warmupRunsPerArm": 1,
+  "invalidRun": ["exit code != 0", "parity hash mismatch", "fewer than windowFrames samples", "more than 5% latency timeouts"],
+  "redoPerRun": 3
+}

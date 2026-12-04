@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HUD comparison report</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --ring: rgba(11, 11, 11, 0.10);
+  --arm-A: #00b894;
+  --arm-B: #f47230;
+  --arm-C: #257de0;
+  --arm-D: #6a4ce2;
+  --arm-A-control: #8f8f8f;
+  --good: #006c10;
+  --warning: #9a6700;
+  --critical: #c42b2c;
+  --good-wash: rgba(10, 172, 35, 0.12);
+  --warning-wash: rgba(251, 179, 21, 0.18);
+  --critical-wash: rgba(220, 60, 61, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --ring: rgba(255, 255, 255, 0.10);
+    --arm-A: #00a888;
+    --arm-B: #e76624;
+    --arm-C: #338ced;
+    --arm-D: #9887ef;
+    --arm-A-control: #7a7a7a;
+    --good: #53c556;
+    --warning: #fbb315;
+    --critical: #eb6263;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --ring: rgba(255, 255, 255, 0.10);
+  --arm-A: #00a888;
+  --arm-B: #e76624;
+  --arm-C: #338ced;
+  --arm-D: #9887ef;
+  --arm-A-control: #7a7a7a;
+  --good: #53c556;
+  --warning: #fbb315;
+  --critical: #eb6263;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 1120px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 17px; margin: 40px 0 4px; }
+h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
+p.lead, p.note { color: var(--ink-2); margin: 0 0 16px; max-width: 72ch; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 20px; }
+.tile .label { color: var(--ink-2); font-size: 13px; }
+.tile .value { font-size: 22px; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--ink-2); font-size: 13px; margin: 8px 0 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.key-dot { width: 10px; height: 10px; border-radius: 50%; }
+.key-line { width: 16px; height: 2px; border-radius: 1px; }
+.key-dot.hollow { background: transparent !important; border: 2px solid currentColor; }
+.key-line.dashed { height: 0; border-radius: 0; background: transparent !important; border-top: 2px dashed currentColor; }
+.group-title { font-weight: 600; margin: 16px 0 0; }
+.group-title:first-child { margin-top: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.forest-row { display: grid; grid-template-columns: minmax(150px, 220px) 1fr minmax(150px, 210px); gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--grid); }
+.forest-row:first-child { border-top: 0; }
+.forest-row .name { font-weight: 500; }
+.forest-row .sub { color: var(--ink-2); font-size: 12px; }
+.forest-row .value { font-variant-numeric: tabular-nums; font-size: 13px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 4px; margin-top: 2px; }
+.badge.non-inferior { color: var(--good); background: var(--good-wash); }
+.badge.worse { color: var(--critical); background: var(--critical-wash); }
+.badge.inconclusive { color: var(--warning); background: var(--warning-wash); }
+.toggle { display: inline-flex; border: 1px solid var(--ring); border-radius: 6px; overflow: hidden; margin-bottom: 12px; }
+.toggle button { font: inherit; font-size: 13px; color: var(--ink-2); background: var(--surface); border: 0; padding: 4px 12px; cursor: pointer; }
+.toggle button[aria-pressed="true"] { color: var(--ink); background: var(--grid); font-weight: 600; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+svg { display: block; overflow: visible; }
+svg text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.hit { fill: transparent; cursor: default; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--ring); border-radius: 6px; padding: 6px 10px; font-size: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); display: none; z-index: 10; max-width: 280px; }
+#tip .title { color: var(--ink-2); margin-bottom: 2px; }
+#tip .row { display: flex; align-items: center; gap: 6px; }
+#tip .row b { font-variant-numeric: tabular-nums; }
+details { margin-top: 12px; }
+summary { cursor: pointer; font-weight: 600; }
+.table-wrap { overflow-x: auto; margin-top: 8px; }
+table { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; width: 100%; }
+th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child, th.text, td.text { text-align: left; }
+th { color: var(--ink-2); font-weight: 600; }
+.banner { background: var(--warning-wash); border-radius: 8px; padding: 8px 12px; margin-top: 16px; }
+.caption { color: var(--ink-2); font-size: 12px; margin: -6px 0 4px; }
+.empty { color: var(--ink-2); font-style: italic; }
+@media (max-width: 640px) {
+  .forest-row { grid-template-columns: 1fr; gap: 2px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>HUD comparison</h1>
+  <p class="lead" id="lead"></p>
+  <div id="banner"></div>
+  <div class="tiles" id="tiles"></div>
+
+  <h2 id="verdicts-title">Verdicts: C against B</h2>
+  <p class="note" id="verdicts-note">Each row is one measure, paired by slot: the dot is the Hodges–Lehmann estimate of C − B, the bar its 95% interval, and the vertical line the pre-registered non-inferiority margin. Ratio measures are shown as a percentage change. Lower is better everywhere.</p>
+  <div class="card" id="verdicts"></div>
+
+  <h2>Every run, by arm</h2>
+  <p class="note" id="strips-note">One dot per slot, the line is the median. A on the control template is the game without the module compiled in.</p>
+  <div class="legend" id="arm-legend"></div>
+  <div class="grid" id="strips"></div>
+
+  <h2>Frame times</h2>
+  <p class="note">All window frames of every valid run, pooled by arm. The percentile axis stretches the tail. Below, each window frame's median across slots: the scenario is the same in every run, so the spikes are its scripted actions.</p>
+  <div class="toggle" id="lane-toggle" role="group" aria-label="Lane"></div>
+  <div class="legend" id="frame-legend"></div>
+  <div class="two">
+    <div class="card"><h3>Frame-time percentiles</h3><div id="frame-quantiles"></div></div>
+    <div class="card"><h3>Frame time across the measured window</h3><div id="frame-trace"></div></div>
+  </div>
+
+  <h2>Input latency</h2>
+  <p class="note">Presented lane: from a damage key's injection to the first drawn frame that shows the new health, every sample of every valid run. A has no HUD to measure.</p>
+  <div class="card" id="latency"></div>
+
+  <section id="durations-section">
+  <h2>React Native's own work</h2>
+  <p class="note">Arm C, unlimited lane: commit, layout and mount durations from the runtime's telemetry, as the median over slots of the p95 per-second mean, and the longest single duration in any slot.</p>
+  <div class="card" id="durations"></div>
+  </section>
+
+  <section id="descriptive-section">
+  <h2>What the HUD costs over no HUD, and what the module costs idle</h2>
+  <p class="note">Descriptive, no hypothesis. C − A is the React Native HUD's total cost. The idle cost is A on the module template against A on the control template.</p>
+  <div class="two">
+    <div class="card"><h3>C − A</h3><div id="c-minus-a"></div></div>
+    <div class="card"><h3>Module idle cost (A − A on control)</h3><div id="idle"></div></div>
+  </div>
+  </section>
+
+  <h2>Export size</h2>
+  <div class="two">
+    <div class="card"><h3>Binary</h3><div id="binary-size"></div></div>
+    <div class="card"><h3>Pack (.pck)</h3><div id="pck-size"></div></div>
+  </div>
+
+  <section id="budgets-section">
+  <h2>Budgets</h2>
+  <p class="note">Ceilings that <code>run.py check-budgets</code> compares the median of four new slots against.</p>
+  <div class="card" id="budgets"></div>
+  </section>
+
+  <h2>Data</h2>
+  <details><summary>Every run's measures</summary><div class="table-wrap" id="runs-table"></div></details>
+  <details><summary>Every attempt and its host readings</summary><div class="table-wrap" id="attempts-table"></div></details>
+</main>
+<div id="tip" role="tooltip"></div>
+<script id="report-data" type="application/json">__REPORT_DATA__</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("report-data").textContent);
+const SVG = "http://www.w3.org/2000/svg";
+const ARMS = [
+  { key: "A", label: "A · no HUD" },
+  { key: "B", label: "B · GDScript HUD" },
+  { key: "C", label: "C · React Native HUD" },
+  { key: "A-js", label: "A · GodotJS template" },
+  { key: "B-js", label: "B · GodotJS template" },
+  { key: "D", label: "D · godot-react-ui HUD" },
+  { key: "A-control", label: "A · control template" },
+];
+// An arm on the GodotJS template keeps its arm's hue and draws hollow or dashed.
+const onGodotJs = key => key.endsWith("-js");
+const armColor = key => `var(--arm-${key.replace(/-js$/, "")})`;
+const armLabel = key => (ARMS.find(arm => arm.key === key) || { label: key }).label;
+
+const ms = (value, digits = 2) => `${value.toFixed(digits)} ms`;
+const signed = text => (text.startsWith("-") ? `−${text.slice(1)}` : `+${text}`);
+const megabytes = bytes => `${(bytes / 1e6).toFixed(1)} MB`;
+const MEASURES = {
+  M1: { name: "p95 frame time", lane: "unlimited", format: v => ms(v, 3) },
+  M2: { name: "Median frame time", lane: "unlimited", format: v => ms(v, 3) },
+  M3: { name: "p99 frame time", lane: "unlimited", format: v => ms(v, 3) },
+  M4: { name: "Share of long frames", lane: "presented", format: v => `${(v * 100).toFixed(3)}%` },
+  M5: { name: "Process CPU", lane: "presented", format: v => `${v.toFixed(1)} ms/s` },
+  M6: { name: "Main-thread CPU", lane: "presented", format: v => `${v.toFixed(1)} ms/s` },
+  M7: { name: "Median input latency", lane: "presented", format: v => ms(v) },
+  M8: { name: "Peak RSS", lane: "unlimited", format: megabytes },
+  M9: { name: "Startup", lane: "unlimited", format: v => ms(v, 0) },
+  M13: { name: "Draw calls per frame", lane: "unlimited", format: v => v.toFixed(0) },
+};
+const RATIO_MEASURES = new Set(["M1", "M2", "M3", "M5", "M6"]);
+
+// How a paired value of each measure reads: ratios as a percentage change,
+// the rest as a signed difference in the measure's own unit.
+function pairedScale(measure) {
+  if (RATIO_MEASURES.has(measure)) {
+    return { map: x => (Math.exp(x) - 1) * 100, format: v => signed(`${v.toFixed(1)}%`) };
+  }
+  const scales = {
+    M4: { map: x => x * 100, format: v => signed(`${v.toFixed(3)} pp`) },
+    M7: { map: x => x, format: v => signed(ms(v, 1)) },
+    M8: { map: x => x / 1e6, format: v => signed(`${v.toFixed(1)} MB`) },
+    M9: { map: x => x, format: v => signed(ms(v, 0)) },
+    M13: { map: x => x, format: v => signed(v.toFixed(1)) },
+  };
+  return scales[measure];
+}
+
+// DOM helpers. Every text from the data goes in through textContent.
+function el(tag, attributes = {}, text) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function svgEl(tag, attributes = {}, style = {}) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  Object.assign(node.style, style);
+  return node;
+}
+function svgText(x, y, text, anchor = "start", baseline = "auto") {
+  const node = svgEl("text", { x, y, "text-anchor": anchor, "dominant-baseline": baseline });
+  node.textContent = text;
+  return node;
+}
+function emptyNote(container, text) {
+  container.replaceChildren(el("p", { class: "empty" }, text));
+}
+
+// Draws a chart at its container's width, again whenever that width changes,
+// and with the latest draw function when the chart is redrawn with new data.
+const charts = new WeakMap();
+function responsive(container, draw) {
+  const known = charts.get(container);
+  if (known) {
+    known.draw = draw;
+    if (known.width) container.replaceChildren(draw(known.width));
+    return;
+  }
+  const chart = { draw, width: 0 };
+  charts.set(container, chart);
+  new ResizeObserver(entries => {
+    const width = Math.floor(entries[0].contentRect.width);
+    if (width > 0 && width !== chart.width) {
+      chart.width = width;
+      container.replaceChildren(chart.draw(width));
+    }
+  }).observe(container);
+}
+
+function niceTicks(low, high, count = 5) {
+  const span = high - low || Math.abs(high) || 1;
+  const raw = span / count;
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(f => f * magnitude).find(s => s >= raw);
+  const ticks = [];
+  const last = Math.ceil(high / step - 1e-9) * step;
+  for (let t = Math.floor(low / step + 1e-9) * step; t <= last + step * 1e-9; t += step) ticks.push(+t.toPrecision(12));
+  return ticks;
+}
+function compactTick(value) {
+  if (Math.abs(value) >= 1e6) return `${+(value / 1e6).toPrecision(3)}M`;
+  if (Math.abs(value) >= 1e4) return `${+(value / 1e3).toPrecision(3)}K`;
+  return `${+value.toPrecision(4)}`;
+}
+
+const tip = document.getElementById("tip");
+function showTip(event, title, rows) {
+  tip.replaceChildren(el("div", { class: "title" }, title));
+  for (const row of rows) {
+    const line = el("div", { class: "row" });
+    if (row.color) line.append(el("span", { class: "key-line", style: `background:${row.color}` }));
+    line.append(el("b", {}, row.value), el("span", {}, row.label || ""));
+    tip.append(line);
+  }
+  tip.style.display = "block";
+  const box = tip.getBoundingClientRect();
+  const x = Math.min(event.clientX + 14, window.innerWidth - box.width - 8);
+  const y = event.clientY + 14 + box.height > window.innerHeight ? event.clientY - box.height - 10 : event.clientY + 14;
+  tip.style.left = `${Math.max(8, x)}px`;
+  tip.style.top = `${y}px`;
+}
+function hideTip() { tip.style.display = "none"; }
+
+function legend(container, keys, kind = "dot") {
+  container.replaceChildren(...keys.map(key => {
+    const item = el("span");
+    const shape = kind === "dot" ? `key-dot${onGodotJs(key) ? " hollow" : ""}` : `key-line${onGodotJs(key) ? " dashed" : ""}`;
+    item.append(el("span", { class: shape, style: `background:${armColor(key)};color:${armColor(key)}` }), document.createTextNode(armLabel(key)));
+    return item;
+  }));
+}
+
+// Interval rows: one horizontal scale per row, with zero and an optional margin.
+function intervalRow(width, row) {
+  const height = 36;
+  const values = [0, row.estimate, row.low, row.high].concat(row.margin === undefined ? [] : [row.margin]).filter(Number.isFinite);
+  let low = Math.min(...values);
+  let high = Math.max(...values);
+  const pad = (high - low || 1) * 0.12;
+  low -= pad;
+  high += pad;
+  const x = v => ((v - low) / (high - low)) * (width - 8) + 4;
+  const svg = svgEl("svg", { width, height, role: "img", "aria-label": `${row.name}: ${row.text}` });
+  svg.append(svgEl("line", { x1: x(0), x2: x(0), y1: 4, y2: height - 4 }, { stroke: "var(--axis)", strokeWidth: 1 }));
+  if (row.margin !== undefined) {
+    svg.append(svgEl("line", { x1: x(row.margin), x2: x(row.margin), y1: 2, y2: height - 2 }, { stroke: "var(--critical)", strokeWidth: 2 }));
+    svg.append(svgText(x(row.margin) + 4, 10, "margin"));
+  }
+  if (Number.isFinite(row.low) && Number.isFinite(row.high)) {
+    svg.append(svgEl("line", { x1: x(row.low), x2: x(row.high), y1: height / 2, y2: height / 2 }, { stroke: armColor("C"), strokeWidth: 2, strokeLinecap: "round" }));
+  }
+  if (Number.isFinite(row.estimate)) {
+    svg.append(svgEl("circle", { cx: x(row.estimate), cy: height / 2, r: 5 }, { fill: armColor("C"), stroke: "var(--surface)", strokeWidth: 2 }));
+  }
+  const hit = svgEl("rect", { class: "hit", x: 0, y: 0, width, height });
+  hit.addEventListener("pointermove", event => showTip(event, row.name, row.tip));
+  hit.addEventListener("pointerleave", hideTip);
+  svg.append(hit);
+  return svg;
+}
+
+function intervalRows(container, rows) {
+  if (!rows.length) return emptyNote(container, "Not in this report.");
+  container.replaceChildren(...rows.map(row => {
+    const line = el("div", { class: "forest-row" });
+    const label = el("div");
+    label.append(el("div", { class: "name" }, row.name), el("div", { class: "sub" }, row.sub));
+    if (row.verdict) {
+      const icons = { "non-inferior": "✓", worse: "✕", inconclusive: "?" };
+      label.append(el("div", { class: `badge ${row.verdict}` }, `${icons[row.verdict]} ${row.verdict}`));
+    }
+    const plot = el("div");
+    responsive(plot, width => intervalRow(width, row));
+    line.append(label, plot, el("div", { class: "value" }, row.text));
+    return line;
+  }));
+}
+
+function pairedRow(measure, result, scale, extra = {}, level = 0.95) {
+  const [estimate, low, high] = [result.estimate, ...result.interval].map(v => (v === null ? NaN : scale.map(v)));
+  const text = Number.isFinite(estimate) ? `${scale.format(estimate)}  [${scale.format(low)}, ${scale.format(high)}]` : "no estimate";
+  const tip = [{ label: "estimate", value: Number.isFinite(estimate) ? scale.format(estimate) : "—" },
+               { label: `${Math.round(level * 100)}% interval`, value: Number.isFinite(low) ? `${scale.format(low)} to ${scale.format(high)}` : "—" }];
+  return { name: MEASURES[measure].name, estimate, low, high, text, tip, ...extra };
+}
+
+function drawVerdicts() {
+  const container = document.getElementById("verdicts");
+  const comparison = data.comparison || {};
+  intervalRows(container, Object.entries(comparison).map(([measure, result]) => {
+    const scale = pairedScale(measure);
+    const margin = scale.map(result.margin);
+    const row = pairedRow(measure, result, scale, {
+      margin,
+      verdict: result.verdict,
+      sub: `${measure} · B ${MEASURES[measure].format(result.medians.B)} → C ${MEASURES[measure].format(result.medians.C)}`,
+    });
+    row.tip.push({ label: "margin", value: scale.format(margin) },
+                 { label: "p", value: result.p === null ? "—" : result.p.toPrecision(3) });
+    if (result.adjustedP !== undefined && result.adjustedP !== null) row.tip.push({ label: "Holm p", value: result.adjustedP.toPrecision(3) });
+    return row;
+  }));
+}
+
+// Descriptive campaigns: each comparison's rows, without margins or verdicts.
+function drawComparisons() {
+  const { level, results } = data.comparisons;
+  document.getElementById("verdicts-title").textContent = "Comparisons";
+  document.getElementById("verdicts-note").textContent =
+    `Each row is one measure, paired by slot: the dot is the Hodges–Lehmann estimate, the bar its ${Math.round(level * 100)}% interval. ` +
+    "Ratio measures are shown as a percentage change; “each over its own B” compares the two HUDs' changes from the GDScript HUD on their own templates. Lower is better everywhere.";
+  const container = document.getElementById("verdicts");
+  container.replaceChildren(...Object.entries(results).flatMap(([name, rows]) => {
+    const group = el("div");
+    intervalRows(group, Object.entries(rows).map(([measure, result]) => pairedRow(measure, result, pairedScale(measure), {
+      sub: `${measure} · ${Object.entries(result.medians).map(([key, value]) => `${key} ${MEASURES[measure].format(value)}`).join(" · ")}`,
+    }, level)));
+    return [el("div", { class: "group-title" }, name), group];
+  }));
+}
+
+function drawDescriptiveIntervals() {
+  const description = data.description || {};
+  intervalRows(document.getElementById("c-minus-a"), Object.entries(description["C-A"] || {}).map(([measure, result]) =>
+    pairedRow(measure, result, pairedScale(measure), { sub: measure })));
+  const idleScales = {
+    M2: { map: x => x, format: v => signed(ms(v, 3)) },
+    M5: { map: x => x, format: v => signed(`${v.toFixed(2)} ms/s`) },
+    M8: { map: x => x / 1e6, format: v => signed(`${v.toFixed(1)} MB`) },
+  };
+  intervalRows(document.getElementById("idle"), Object.entries(description.M11 || {}).map(([measure, result]) =>
+    pairedRow(measure, result, idleScales[measure], { sub: measure })));
+}
+
+// One small chart per measure: every slot's value for every arm.
+function strip(width, measure) {
+  const lane = data.runs[MEASURES[measure].lane] || {};
+  const arms = ARMS.map(arm => arm.key).filter(key => Object.values(lane).some(runs => runs[key] && runs[key][measure] !== undefined));
+  const points = arms.flatMap((key, column) => Object.entries(lane)
+    .filter(([, runs]) => runs[key] && runs[key][measure] !== undefined)
+    .map(([slot, runs]) => ({ key, column, slot: +slot, value: runs[key][measure] })));
+  const height = 180;
+  const left = 44;
+  const top = 8;
+  const bottom = 22;
+  const max = Math.max(...points.map(p => p.value), 0);
+  const ticks = niceTicks(0, max * 1.05 || 1, 4);
+  const yMax = ticks[ticks.length - 1];
+  const y = v => top + (1 - v / yMax) * (height - top - bottom);
+  const band = (width - left) / Math.max(arms.length, 1);
+  const svg = svgEl("svg", { width, height, role: "img", "aria-label": MEASURES[measure].name });
+  for (const tick of ticks) {
+    svg.append(svgEl("line", { x1: left, x2: width, y1: y(tick), y2: y(tick) }, { stroke: tick === 0 ? "var(--axis)" : "var(--grid)", strokeWidth: 1 }));
+    svg.append(svgText(left - 6, y(tick), compactTick(tick), "end", "middle"));
+  }
+  arms.forEach((key, column) => {
+    const center = left + band * (column + 0.5);
+    svg.append(svgText(center, height - 6, key, "middle"));
+    const values = points.filter(p => p.key === key).map(p => p.value).sort((a, b) => a - b);
+    const median = values.length % 2 ? values[(values.length - 1) / 2] : (values[values.length / 2 - 1] + values[values.length / 2]) / 2;
+    svg.append(svgEl("line", { x1: center - band * 0.3, x2: center + band * 0.3, y1: y(median), y2: y(median) }, { stroke: "var(--ink)", strokeWidth: 2, strokeLinecap: "round" }));
+  });
+  for (const point of points) {
+    const cx = left + band * (point.column + 0.5) + ((point.slot - 5.5) / 11) * band * 0.5;
+    const dot = onGodotJs(point.key)
+      ? svgEl("circle", { cx, cy: y(point.value), r: 3.5 }, { fill: "var(--surface)", stroke: armColor(point.key), strokeWidth: 2 })
+      : svgEl("circle", { cx, cy: y(point.value), r: 4 }, { fill: armColor(point.key), stroke: "var(--surface)", strokeWidth: 2 });
+    const hit = svgEl("circle", { class: "hit", cx, cy: y(point.value), r: 10 });
+    hit.addEventListener("pointermove", event => showTip(event, `${armLabel(point.key)} · slot ${point.slot}`,
+      [{ color: armColor(point.key), value: MEASURES[measure].format(point.value), label: MEASURES[measure].name }]));
+    hit.addEventListener("pointerleave", hideTip);
+    svg.append(dot, hit);
+  }
+  return svg;
+}
+
+function drawStrips() {
+  const ran = new Set(Object.values(data.runs).flatMap(lane => Object.values(lane).flatMap(Object.keys)));
+  legend(document.getElementById("arm-legend"), ARMS.map(arm => arm.key).filter(key => ran.has(key)));
+  const container = document.getElementById("strips");
+  container.replaceChildren(...Object.keys(MEASURES).map(measure => {
+    const card = el("div", { class: "card" });
+    card.append(el("h3", {}, MEASURES[measure].name), el("div", { class: "caption" }, `${measure} · ${MEASURES[measure].lane} lane`));
+    const plot = el("div");
+    responsive(plot, width => strip(width, measure));
+    card.append(plot);
+    return card;
+  }));
+}
+
+// Lines sharing one x array, with a crosshair that reads every series.
+function lineChart(width, { xs, series, xMap, xTicks, xFormat, yFormat, yTickFormat = compactTick, height = 240, yMax: fixedMax, yTickCount = 5 }) {
+  const left = 48;
+  const right = 8;
+  const top = 8;
+  const bottom = 26;
+  const positions = xs.map(xMap);
+  const x0 = positions[0];
+  const x1 = positions[positions.length - 1];
+  const x = p => left + ((p - x0) / (x1 - x0 || 1)) * (width - left - right);
+  const ticks = niceTicks(0, fixedMax || Math.max(...series.flatMap(s => s.values)) || 1, yTickCount);
+  const yMax = ticks[ticks.length - 1];
+  const y = v => top + (1 - v / yMax) * (height - top - bottom);
+  const svg = svgEl("svg", { width, height, role: "img" });
+  for (const tick of ticks) {
+    svg.append(svgEl("line", { x1: left, x2: width - right, y1: y(tick), y2: y(tick) }, { stroke: tick === 0 ? "var(--axis)" : "var(--grid)", strokeWidth: 1 }));
+    svg.append(svgText(left - 6, y(tick), yTickFormat(tick), "end", "middle"));
+  }
+  for (const tick of xTicks.filter(t => xMap(t) >= x0 && xMap(t) <= x1)) svg.append(svgText(x(xMap(tick)), height - 6, xFormat(tick), "middle"));
+  for (const line of series) {
+    const d = line.values.map((v, i) => `${i ? "L" : "M"}${x(positions[i]).toFixed(1)},${y(v).toFixed(1)}`).join("");
+    svg.append(svgEl("path", { d }, {
+      fill: "none", stroke: armColor(line.key), strokeWidth: line.thin ? 1 : 2, strokeLinejoin: "round", strokeLinecap: "round",
+      strokeDasharray: onGodotJs(line.key) && !line.thin ? "6 4" : "",
+    }));
+    if (series.length === 1) svg.append(svgText(width - right, top + 4, armLabel(line.key), "end", "hanging"));
+  }
+  const cross = svgEl("line", { y1: top, y2: height - bottom }, { stroke: "var(--axis)", strokeWidth: 1, display: "none" });
+  const hit = svgEl("rect", { class: "hit", x: left, y: top, width: width - left - right, height: height - top - bottom });
+  hit.addEventListener("pointermove", event => {
+    const px = event.clientX - svg.getBoundingClientRect().left;
+    let index = 0;
+    for (let i = 1; i < positions.length; i++) if (Math.abs(x(positions[i]) - px) < Math.abs(x(positions[index]) - px)) index = i;
+    cross.setAttribute("x1", x(positions[index]));
+    cross.setAttribute("x2", x(positions[index]));
+    cross.style.display = "";
+    showTip(event, xFormat(xs[index], true), series.map(line => ({ color: armColor(line.key), value: yFormat(line.values[index]), label: armLabel(line.key) })));
+  });
+  hit.addEventListener("pointerleave", () => { cross.style.display = "none"; hideTip(); });
+  svg.append(cross, hit);
+  return svg;
+}
+
+// Percentile axis that gives 90, 99 and 99.9 equal room.
+const tail = p => -Math.log10(1 - p);
+const percentileTicks = [0.5, 0.9, 0.99, 0.999];
+const percentileFormat = (p, long) => `${+(p * 100).toFixed(1)}${long ? "th percentile" : ""}`;
+
+function quantileSeries(byExport) {
+  return ARMS.map(arm => arm.key).filter(key => byExport[key]).map(key => ({ key, values: byExport[key] }));
+}
+
+let lane = "unlimited";
+function drawFrames() {
+  const toggle = document.getElementById("lane-toggle");
+  const lanes = Object.keys(data.frameQuantiles || {});
+  if (!lanes.includes(lane)) lane = lanes[0];
+  toggle.replaceChildren(...lanes.map(name => {
+    const button = el("button", { type: "button", "aria-pressed": String(name === lane) }, name === "unlimited" ? "Unlimited (no V-Sync)" : data.presentedVsync ? "Presented (V-Sync)" : "Presented (60 fps)");
+    button.addEventListener("click", () => { lane = name; drawFrames(); });
+    return button;
+  }));
+  const quantileContainer = document.getElementById("frame-quantiles");
+  const traceContainer = document.getElementById("frame-trace");
+  if (!lane) {
+    emptyNote(quantileContainer, "No frames in this campaign.");
+    emptyNote(traceContainer, "No frames in this campaign.");
+    return;
+  }
+  const quantiles = quantileSeries(data.frameQuantiles[lane]);
+  legend(document.getElementById("frame-legend"), quantiles.map(s => s.key), "line");
+  responsive(quantileContainer, width => lineChart(width, {
+    xs: data.probabilities, series: quantiles, xMap: tail, xTicks: percentileTicks, xFormat: percentileFormat,
+    yFormat: v => ms(v, 3), yTickFormat: v => `${+v.toPrecision(3)} ms`,
+  }));
+  // One row per arm on a shared scale: overlaid, the arms' spikes hide each other.
+  const trace = quantileSeries(data.frameTrace[lane]).map(line => ({ ...line, thin: true }));
+  const frames = trace[0].values.map((_, i) => data.warmupFrames + i);
+  const yMax = Math.max(...trace.flatMap(line => line.values));
+  responsive(traceContainer, width => {
+    const rows = el("div");
+    rows.append(...trace.map(line => lineChart(width, {
+      xs: frames, series: [line], xMap: f => f, xTicks: niceTicks(frames[0], frames[frames.length - 1], 5),
+      xFormat: (f, long) => (long ? `Frame ${f}` : `${f}`), yFormat: v => ms(v, 3), yTickFormat: v => `${+v.toPrecision(3)} ms`,
+      height: 96, yMax, yTickCount: 2,
+    })));
+    return rows;
+  });
+}
+
+function drawLatency() {
+  const container = document.getElementById("latency");
+  const series = quantileSeries(data.latencyQuantiles || {});
+  if (!series.length) return emptyNote(container, "No latency samples in this campaign.");
+  const legendRow = el("div", { class: "legend" });
+  legend(legendRow, series.map(s => s.key), "line");
+  const plot = el("div");
+  container.replaceChildren(legendRow, plot);
+  responsive(plot, width => lineChart(width, {
+    xs: data.probabilities.filter(p => p <= 0.99), series: series.map(s => ({ ...s, values: s.values.slice(0, 99) })),
+    xMap: tail, xTicks: [0.5, 0.9, 0.99], xFormat: percentileFormat, yFormat: v => ms(v), yTickFormat: v => `${+v.toPrecision(3)} ms`, height: 220,
+  }));
+}
+
+// Horizontal bars, each with its value at the tip.
+function barChart(width, items, format) {
+  const labelWidth = Math.min(170, width * 0.4);
+  const valueRoom = 76;
+  const row = 32;
+  const thickness = 18;
+  const total = item => item.value + (item.extra || 0);
+  const max = Math.max(...items.map(total)) || 1;
+  const length = v => (v / max) * (width - labelWidth - valueRoom);
+  const svg = svgEl("svg", { width, height: items.length * row, role: "img" });
+  items.forEach((item, i) => {
+    const top = i * row + (row - thickness) / 2;
+    const start = labelWidth + length(item.value);
+    const end = labelWidth + length(total(item));
+    const radius = Math.min(4, length(total(item)));
+    svg.append(svgText(0, top + thickness / 2, item.label, "start", "middle"));
+    svg.append(svgEl("path", {
+      d: `M${labelWidth},${top}H${end - radius}Q${end},${top} ${end},${top + radius}V${top + thickness - radius}Q${end},${top + thickness} ${end - radius},${top + thickness}H${labelWidth}Z`,
+    }, { fill: item.color }));
+    if (item.extra) svg.append(svgEl("rect", { x: start, y: top, width: Math.max(0, end - start - radius), height: thickness }, { fill: "var(--surface)", opacity: 0.45 }));
+    svg.append(svgText(end + 6, top + thickness / 2, format(total(item)), "start", "middle"));
+    const hit = svgEl("rect", { class: "hit", x: 0, y: i * row, width, height: row });
+    const rows = [{ color: item.color, value: format(item.value), label: item.tip || "" }];
+    if (item.extra) rows.push({ value: format(item.extra), label: item.extraLabel });
+    hit.addEventListener("pointermove", event => showTip(event, item.label, rows));
+    hit.addEventListener("pointerleave", hideTip);
+    svg.append(hit);
+  });
+  return svg;
+}
+
+function drawDurations() {
+  const container = document.getElementById("durations");
+  const durations = (data.description || {}).M10 || {};
+  const kinds = Object.keys(durations);
+  if (!kinds.length) return emptyNote(container, "Not in this report.");
+  const groups = el("div", { class: "two" });
+  for (const [field, title] of [["p95MeanMs", "p95 of the per-second mean"], ["maxMs", "Longest single duration"]]) {
+    const card = el("div");
+    const plot = el("div");
+    card.append(el("h3", {}, title), plot);
+    responsive(plot, width => barChart(width, kinds.map(kind => ({ label: kind, value: durations[kind][field], color: armColor("C") })), v => ms(v, 3)));
+    groups.append(card);
+  }
+  container.replaceChildren(groups);
+}
+
+function drawExports() {
+  const exports = (data.description || {}).M12 || {};
+  const keys = ARMS.map(arm => arm.key).filter(key => exports[key]);
+  for (const [id, field, format] of [["binary-size", "binary", megabytes], ["pck-size", "pck", v => `${(v / 1e3).toFixed(0)} kB`]]) {
+    const container = document.getElementById(id);
+    if (!keys.length) { emptyNote(container, "No exports.json for this campaign."); continue; }
+    // godot-react-ui's native library ships beside the binary, so it counts with it.
+    responsive(container, width => barChart(width, keys.map(key => ({
+      label: armLabel(key), value: exports[key][field].bytes, color: armColor(key), tip: exports[key].template.file,
+      extra: field === "binary" && exports[key].library ? exports[key].library.bytes : 0, extraLabel: "godot-react-ui library",
+    })), format));
+  }
+}
+
+function table(container, headers, rows) {
+  const element = el("table");
+  const head = el("tr");
+  headers.forEach(header => head.append(el("th", header.text ? { class: "text" } : {}, header.label)));
+  element.append(el("thead"));
+  element.firstChild.append(head);
+  const body = el("tbody");
+  for (const row of rows) {
+    const line = el("tr");
+    row.forEach((cell, i) => line.append(el("td", headers[i].text ? { class: "text" } : {}, cell)));
+    body.append(line);
+  }
+  element.append(body);
+  container.replaceChildren(element);
+}
+
+function drawBudgets() {
+  const container = document.getElementById("budgets");
+  if (!data.budgets) return emptyNote(container, "Not in this report.");
+  const names = {
+    M1: ["p95 frame time of C over A", v => `log ratio ${v.toFixed(3)} (×${Math.exp(v).toFixed(2)})`],
+    M4: ["Share of long frames, C − A", v => `${(v * 100).toFixed(3)} pp`],
+    M7: ["Median input latency of C", v => ms(v)],
+    M8: ["Peak RSS, C − A", megabytes],
+    M9: ["Startup, C − A", v => ms(v, 0)],
+    "M10.commit": ["p95 commit duration of C", v => ms(v, 4)],
+    "M10.layout": ["p95 layout duration of C", v => ms(v, 4)],
+    "M10.mount": ["p95 mount duration of C", v => ms(v, 4)],
+    M13: ["Draw calls, C − B", v => v.toFixed(0)],
+  };
+  const rows = Object.entries(data.budgets.budgets).map(([key, value]) => {
+    const [name, format] = names[key] || [key, v => `${v}`];
+    return [key, name, format(value)];
+  });
+  const wrap = el("div", { class: "table-wrap" });
+  table(wrap, [{ label: "Quantity", text: true }, { label: "Meaning", text: true }, { label: "Budget" }], rows);
+  container.replaceChildren(wrap, el("p", { class: "note" },
+    `Level ${data.budgets.level.toFixed(4)} over ${data.budgets.slotsPerCheck}-slot medians.`));
+}
+
+function drawTables() {
+  const keys = Object.keys(MEASURES);
+  const runRows = [];
+  for (const [laneName, slots] of Object.entries(data.runs)) {
+    for (const [slot, runs] of Object.entries(slots)) {
+      for (const [name, run] of Object.entries(runs)) {
+        runRows.push([laneName, slot, name, ...keys.map(key => (run[key] === undefined ? "" : MEASURES[key].format(run[key])))]);
+      }
+    }
+  }
+  table(document.getElementById("runs-table"),
+    [{ label: "Lane", text: true }, { label: "Slot" }, { label: "Export", text: true }, ...keys.map(key => ({ label: `${key} ${MEASURES[key].name}` }))], runRows);
+  table(document.getElementById("attempts-table"),
+    ["Lane", "Slot", "Export", "Attempt", "Valid", "Reason", "Load", "Governor", "Temperature °C", "Seconds"].map((label, i) => ({ label, text: [0, 2, 5, 7].includes(i) })),
+    data.attempts.map(a => [a.lane, `${a.slot}`, a.export, `${a.attempt}`, a.valid ? "yes" : "no", a.reason || "", `${(a.host || {}).load ?? ""}`,
+      `${(a.host || {}).governor ?? ""}`, `${(a.host || {}).temperatureC ?? ""}`, a.seconds === undefined ? "" : a.seconds.toFixed(1)]));
+}
+
+function drawHeader() {
+  const valid = data.attempts.filter(a => a.valid).length;
+  document.getElementById("lead").textContent = data.comparisons
+    ? `Campaign “${data.campaign}”. The same game and scripted input with no HUD (A), a GDScript HUD (B) and a React Native HUD (C) on this project's release template, and A, B and a godot-react-ui HUD (D) on a GodotJS release template.`
+    : `Campaign “${data.campaign}”. The same game and scripted input with no HUD (A), a GDScript HUD (B) and a React Native HUD (C), on the same release template.`;
+  if (data.rehearsal) document.getElementById("banner").replaceChildren(el("div", { class: "banner" }, "Rehearsal: no verdicts."));
+  const tiles = [
+    ["Valid runs", `${valid} of ${data.attempts.length} attempts`],
+    ["Slots per lane", `${Math.max(0, ...Object.values(data.runs).map(slots => Object.keys(slots).length))}`],
+  ];
+  const [primary, ...secondary] = Object.entries(data.comparison || {});
+  if (primary) {
+    const count = verdict => secondary.filter(([, result]) => result.verdict === verdict).length;
+    tiles.unshift([`Primary: ${MEASURES[primary[0]].name}`, primary[1].verdict],
+                  ["Secondary measures", `${count("non-inferior")} non-inferior · ${count("worse")} worse · ${count("inconclusive")} inconclusive`]);
+  }
+  document.getElementById("tiles").replaceChildren(...tiles.map(([label, value]) => {
+    const tile = el("div", { class: "card tile" });
+    tile.append(el("div", { class: "label" }, label), el("div", { class: "value" }, value));
+    return tile;
+  }));
+}
+
+drawHeader();
+if (data.comparisons) {
+  drawComparisons();
+  document.getElementById("strips-note").textContent = "One dot per slot, the line is the median. Hollow dots are arms on the GodotJS template.";
+  for (const id of ["durations-section", "descriptive-section", "budgets-section"]) document.getElementById(id).hidden = true;
+} else {
+  drawVerdicts();
+}
+drawStrips();
+drawFrames();
+drawLatency();
+drawDurations();
+drawDescriptiveIntervals();
+drawExports();
+drawBudgets();
+drawTables();
+</script>
+</body>
+</html>
