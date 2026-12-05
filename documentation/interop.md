@@ -106,11 +106,10 @@ Every hook and `onChanged` callback in a runtime shares one subscription to thes
 so each change is converted for JavaScript once and routed to its root or module. A scope
 is watched once however many hooks follow it, and a hook that starts watching a scope
 another hook already follows gets its latest snapshot in a microtask, after subscribing
-returns. Signal events reach
-JavaScript only while something listens to their scope with `onChanged` or
-`onModuleChanged`, which post `listen(rootTag)` or `listenModule(name)` to the main thread.
-They arrive as they are emitted from the frame in which the main thread handles that call,
-and a watched scope's next snapshot carries any change made before.
+returns. Signal events reach JavaScript only while something listens to their scope with
+`onChanged` or `onModuleChanged`, which post `listen(rootTag)` or `listenModule(name)` to
+the main thread. They arrive as they are emitted from the frame in which the main thread
+handles that call, and a watched scope's next snapshot carries any change made before.
 
 ## Errors
 

@@ -95,7 +95,7 @@ func _run() -> void:
 		await get_tree().process_frame
 		idle_timers = int(ReactNativeHost.get_service_stats().get("timers", 0))
 	for cycle in CYCLES:
-		await ReactNativeHost.evaluate("globalThis.__godotStress&&(__godotStress.lifecycle.fixture=%s);undefined" % JSON.stringify(network))
+		await ReactNativeHost.evaluate("globalThis.__godotStress&&(__godotStress.lifecycle.fixture=%s,__godotStress.lifecycle.changes=0);undefined" % JSON.stringify(network))
 		roots = [add_root("GodotStressLifecycleApp", Vector2.ZERO), add_root("GodotStressLifecycleApp", Vector2(220, 0)), add_root("GodotBrokenApp", Vector2(440, 0))]
 		var error := roots[0].attach_scene_binding(counter, counter_binding())
 		if not error.is_empty():
@@ -105,6 +105,9 @@ func _run() -> void:
 		if not await wait_mounted("cycle %d" % cycle):
 			return
 		await frames(30)
+		if not await ReactNativeHost.evaluate("__godotStress.lifecycle.changes > 0"):
+			fail("the bound root's listener received no change besides snapshots in cycle %d" % cycle)
+			return
 		ReactNativeHost.reload()
 		await frames(2)
 		await ReactNativeHost.evaluate("globalThis.__godotStress&&(__godotStress.lifecycle.fixture=%s);undefined" % JSON.stringify(network))

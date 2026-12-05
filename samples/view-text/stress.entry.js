@@ -17,7 +17,7 @@ import {onChanged, useGodotScene} from 'react-native-godot/scene';
 const ROWS = Array.from({length: 5000}, (_, index) => ({id: `row-${index}`, title: `Row ${index}`}));
 const ROW_HEIGHT = 20;
 
-global.__godotStress = {lists: {}, updates: {}, lifecycle: {mounted: 0}};
+global.__godotStress = {lists: {}, updates: {}, lifecycle: {mounted: 0, changes: 0}};
 
 // A long FlatList the smoke scrolls, beside a SectionList, a VirtualizedList
 // and a ScrollView with 2,000 children that it mounts and unmounts.
@@ -136,7 +136,9 @@ function StressLifecycleApp({rootTag}) {
   const scene = useGodotScene(rootTag);
   useEffect(() => {
     const changes = onChanged(rootTag, change => {
-      global.__godotStress.lifecycle.lastChange = change.event;
+      if (change.event !== 'snapshot') {
+        global.__godotStress.lifecycle.changes += 1;
+      }
     });
     return () => changes.remove();
   }, [rootTag]);
