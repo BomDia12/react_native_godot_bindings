@@ -35,6 +35,9 @@ LANE_OF = {"M1": "unlimited", "M2": "unlimited", "M3": "unlimited", "M4": "prese
            "M6": "presented", "M7": "presented", "M8": "unlimited", "M9": "unlimited"}
 DURATIONS = ("commit", "layout", "mount")
 BUDGETED = ["M1", "M4", "M7", "M8", "M9"] + [f"M10.{kind}" for kind in DURATIONS]
+# Printed by budget checks without a budget: M16, the share of presented frames
+# over 1.2 periods, C − A, and M17, C's share of damage updates over one period.
+REPORTED = ["M16", "M17"]
 
 
 def percentile(values: list[float], fraction: float) -> float:
@@ -106,12 +109,14 @@ def run_measures(run_dir: Path, lane: str, protocol: dict) -> dict:
         period_ms = 1000.0 / run["refreshRate"]
         measures["refreshPeriodMs"] = period_ms
         measures["M4"] = sum(1 for value in frame_ms if value > 1.5 * period_ms) / len(frame_ms)
+        measures["M16"] = sum(1 for value in frame_ms if value > 1.2 * period_ms) / len(frame_ms)
         measures["M5"] = cpu_ms_per_second(seconds, "processTicks")
         measures["M6"] = cpu_ms_per_second(seconds, "mainThreadTicks")
         start = protocol["warmupFrames"]
         latencies = [sample["ms"] for sample in run["latencies"] if start <= sample["frame"] < start + protocol["windowFrames"]]
         if latencies:
             measures["M7"] = statistics.median(latencies)
+            measures["M17"] = sum(1 for value in latencies if value > period_ms) / len(latencies)
     return measures
 
 
@@ -338,7 +343,7 @@ def describe_comparisons(campaign: dict, protocol: dict) -> dict:
 
 def budget_quantities(unlimited: dict, presented: dict) -> dict[str, dict[int, float]]:
     """The budgeted quantity of each slot: C against A, or C's own value."""
-    quantities: dict[str, dict[int, float]] = {name: {} for name in BUDGETED + ["M13"]}
+    quantities: dict[str, dict[int, float]] = {name: {} for name in BUDGETED + ["M13"] + REPORTED}
     for slot in complete_slots(unlimited, ("A", "C")):
         a, c = unlimited[slot]["A"], unlimited[slot]["C"]
         quantities["M1"][slot] = math.log(c["M1"] / a["M1"])
@@ -350,8 +355,10 @@ def budget_quantities(unlimited: dict, presented: dict) -> dict[str, dict[int, f
     for slot in complete_slots(presented, ("A", "C")):
         a, c = presented[slot]["A"], presented[slot]["C"]
         quantities["M4"][slot] = c["M4"] - a["M4"]
+        quantities["M16"][slot] = c["M16"] - a["M16"]
         if "M7" in c:
             quantities["M7"][slot] = c["M7"]
+            quantities["M17"][slot] = c["M17"]
     for slot in complete_slots(unlimited, ("B", "C")):
         quantities["M13"][slot] = unlimited[slot]["C"]["M13"] - unlimited[slot]["B"]["M13"]
     return quantities

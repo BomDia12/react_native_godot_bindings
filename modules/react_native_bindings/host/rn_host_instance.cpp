@@ -704,6 +704,7 @@ Dictionary RNHostInstance::stats() const {
 	stats["images_decoding_most"] = int64_t(images->most_decoding());
 	stats["fonts"] = int64_t(shaper->font_count());
 	stats["frame_wait_budget_usec"] = int64_t(frame_wait_budget_usec);
+	stats["frame_answer_usec"] = int64_t(answers.answer_usec());
 	telemetry->pointer_events = RNInputRouter::get_pointer_events_sent() - pointer_events_at_start;
 	stats["telemetry"] = telemetry->take_stats();
 	{
@@ -894,19 +895,36 @@ void RNHostInstance::process_frame() {
 // Applies what JavaScript mounted while the game processed its frame before the
 // frame renders, instead of at the next frame. When a frame period paces the
 // loop, the frame keeps applying mounts and answering synchronous calls until
-// JavaScript is idle or the deadline passes. The queue runs in order, so a call
-// never overtakes what JavaScript posted before it, and Godot's message queue
-// flushes again so the frame draws any views that mounted whole.
+// JavaScript is idle or the deadline passes. Unless V-Sync paces the loop, a
+// frame presents as soon as it draws, so the deadline also stops at how long
+// JavaScript has recently needed to answer a frame, and slow work shows a frame
+// later instead of delaying this one. The queue runs in order, so a call never
+// overtakes what JavaScript posted before it, and Godot's message queue flushes
+// again so the frame draws any views that mounted whole.
 void RNHostInstance::drain_before_draw(double p_max_frame_wait, uint64_t p_render_usec) {
 	const uint64_t started = OS::get_singleton()->get_ticks_usec();
+	const uint64_t frame_start = Engine::get_singleton()->get_frame_ticks();
 	uint64_t waited_usec = 0;
+	const RNJSActivity activity = js_thread->get_activity();
+	answers.resolve(activity);
 	frame_wait_budget_usec = _frame_wait_budget_usec(p_max_frame_wait, p_render_usec);
 	if (frame_wait_budget_usec > 0) {
+		const bool owns = RNJavaScriptAnswers::owns(activity, frame_start);
+		const bool vsync_paces = RNFrameClock::vsync_paces(display, Engine::get_singleton()->get_max_fps());
+		const uint64_t limit = answers.wait_limit_usec(frame_wait_budget_usec, vsync_paces);
 		// Godot's tick clock and steady_clock differ, so only the time left carries over.
-		const uint64_t ends = Engine::get_singleton()->get_frame_ticks() + frame_wait_budget_usec;
+		const uint64_t ends = frame_start + limit;
 		const uint64_t now = OS::get_singleton()->get_ticks_usec();
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(ends > now ? ends - now : 0);
 		const bool settled = _wait_for_javascript(deadline, waited_usec);
+		const uint64_t ended = OS::get_singleton()->get_ticks_usec();
+		if (owns && settled) {
+			answers.settled(ended - frame_start, frame_wait_budget_usec);
+		} else if (owns) {
+			const uint64_t sync_queued = main_thread->sync_queued_usec();
+			js_thread->mark();
+			answers.stopped_at_limit(frame_start, ended, frame_wait_budget_usec, sync_queued);
+		}
 		telemetry->record_frame_wait(waited_usec, settled);
 		frame_wait_usec += waited_usec;
 	} else {

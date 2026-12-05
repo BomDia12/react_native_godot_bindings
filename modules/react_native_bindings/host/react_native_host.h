@@ -79,7 +79,7 @@ class ReactNativeHost : public Object {
 	// or from input must not have React's views mounted under it, so the drain
 	// before a draw waits for this.
 	bool scene_processed = false;
-	RNRenderTimes render_times;
+	RNRecentTimes<8> render_times;
 	bool measuring_render = false;
 	std::deque<std::function<void()>> deferred;
 	HashMap<uint64_t, Ref<RNEvaluation>> evaluations;
