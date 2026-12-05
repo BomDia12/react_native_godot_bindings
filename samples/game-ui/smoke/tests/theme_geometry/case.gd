@@ -15,6 +15,21 @@ func lifecycle() -> Node:
 			return child
 	return null
 
+func display_reads() -> int:
+	return int(ReactNativeHost.get_service_stats().display_reads)
+
+# The host's frame handler runs before this case resumes from a frame, and the
+# frame clock and Application services share one reading per frame.
+func check_display_change_reads_once() -> void:
+	await frames(1)
+	var before := display_reads()
+	get_tree().root.propagate_notification(NOTIFICATION_WM_DPI_CHANGE)
+	await frames(1)
+	var after := display_reads()
+	check(after == before + 1, "A DPI change did not read the display again exactly once")
+	await frames(10)
+	check(display_reads() == after, "Frames without a window change read the display again")
+
 func run() -> void:
 	var original_locale := TranslationServer.get_locale()
 	var original_scheme := await color_scheme()
@@ -75,3 +90,4 @@ func run() -> void:
 	if not await wait_until(func(): return await js("nativeModuleProxy.I18nManager.getConstants().isRTL") == true and target("inventory-editor").get_child(0).is_layout_rtl(), "locale RTL to reach React and the native editor"):
 		return
 	TranslationServer.set_locale(original_locale)
+	await check_display_change_reads_once()

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "rn_display_readings.h"
 #include "rn_js_activity.h"
 
 #include "core/typedefs.h"
@@ -21,7 +22,7 @@ public:
 		bool presented = false;
 		double refresh_rate = 0;
 
-		static Display current();
+		static Display from(const RNDisplayReadings::Values &p_readings, DisplayServerEnums::VSyncMode p_mode);
 	};
 
 	// What a frame keeps for rendering after the frame wait, beyond its measured render time.

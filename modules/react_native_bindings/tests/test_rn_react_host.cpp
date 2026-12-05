@@ -138,7 +138,7 @@ TEST_CASE("[ReactNativeBindings][ReactHost] Godot TurboModules serve JavaScript 
 	int focused_tag = 0;
 	react::RNTurboModuleContext modules;
 	modules.host = { main_thread, nullptr, [&reloads] { ++reloads; }, [&debugger_requests] { ++debugger_requests; }, [&focused_tag](int p_tag) { focused_tag = p_tag; } };
-	modules.application = { std::make_shared<RNGodotApplication>(), main_thread };
+	modules.application = { std::make_shared<RNGodotApplication>(std::make_shared<RNDisplayReadings>()), main_thread };
 	modules.network = { blobs, nullptr, nullptr, main_thread };
 	auto context = std::make_shared<react::ContextContainer>();
 	context->insert(react::HttpClientFactoryKey, react::HttpClientFactory([] { return std::unique_ptr<react::IHttpClient>(); }));

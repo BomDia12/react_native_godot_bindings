@@ -32,6 +32,9 @@ void RNHostLifecycle::_notification(int p_what) {
 	if (!host) {
 		return;
 	}
+	if (RNDisplayReadings::invalidated_by(p_what)) {
+		host->display_changed();
+	}
 	if (p_what == NOTIFICATION_APPLICATION_PAUSED || p_what == NOTIFICATION_APPLICATION_RESUMED) {
 		host->set_application_paused(p_what == NOTIFICATION_APPLICATION_PAUSED);
 	} else if (p_what == NOTIFICATION_OS_MEMORY_WARNING) {
@@ -746,6 +749,12 @@ Signal ReactNativeHost::stop_js_profiler(const String &p_path) {
 void ReactNativeHost::notify_memory_pressure() {
 	if (instance) {
 		instance->notify_memory_pressure();
+	}
+}
+
+void ReactNativeHost::display_changed() {
+	if (instance) {
+		instance->display_changed();
 	}
 }
 

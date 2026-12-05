@@ -1,8 +1,11 @@
 #pragma once
 
+#include "../host/rn_display_readings.h"
+
 #include <folly/dynamic.h>
 
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 
@@ -32,6 +35,7 @@ struct RNApplicationSnapshot {
 // main thread refreshes it every frame and reports changes as device events.
 class RNGodotApplication {
 	mutable std::mutex mutex;
+	std::shared_ptr<RNDisplayReadings> display_readings;
 	RNApplicationSnapshot snapshot;
 	std::string scheme_override;
 	bool paused = false;
@@ -41,13 +45,13 @@ class RNGodotApplication {
 	bool polled = false;
 	std::function<void(const std::string &, folly::dynamic)> emit_event;
 
-	RNApplicationSnapshot _capture() const;
+	RNApplicationSnapshot _capture(const RNDisplayReadings::Values &p_display) const;
 	void _emit(const std::string &p_name, folly::dynamic p_payload) const;
 
 public:
 	static constexpr const char *DIRECTION_PREFERENCES = "user://react_native_direction.cfg";
 
-	RNGodotApplication();
+	explicit RNGodotApplication(std::shared_ptr<RNDisplayReadings> p_display_readings);
 	void set_event_emitter(std::function<void(const std::string &, folly::dynamic)> p_emit) { emit_event = std::move(p_emit); }
 	RNApplicationSnapshot get_snapshot() const;
 	// I18nManager.forceRTL from the previous run, which lays every surface out right to left.

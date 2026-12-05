@@ -2,6 +2,7 @@
 
 #include "core/config/project_settings.h"
 #include "core/io/config_file.h"
+#include "core/os/os.h"
 #include "core/string/translation_server.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
@@ -23,7 +24,8 @@ double finite_scale(double p_scale) {
 } // namespace
 
 // Direction preferences apply from the next start, as React Native documents.
-RNGodotApplication::RNGodotApplication() {
+RNGodotApplication::RNGodotApplication(std::shared_ptr<RNDisplayReadings> p_display_readings) :
+		display_readings(std::move(p_display_readings)) {
 	ProjectSettings *settings = ProjectSettings::get_singleton();
 	Ref<ConfigFile> direction;
 	direction.instantiate();
@@ -37,7 +39,7 @@ folly::dynamic RNGodotApplication::dimensions(const RNApplicationSnapshot &p_sna
 	return folly::dynamic::object("window", metrics(p_snapshot.window))("screen", metrics(p_snapshot.screen));
 }
 
-RNApplicationSnapshot RNGodotApplication::_capture() const {
+RNApplicationSnapshot RNGodotApplication::_capture(const RNDisplayReadings::Values &p_display) const {
 	std::string color_scheme;
 	bool active;
 	{
@@ -58,13 +60,13 @@ RNApplicationSnapshot RNGodotApplication::_capture() const {
 	const bool headless = !display || display->get_name() == "headless";
 	if (!headless) {
 		const double screen_scale = finite_scale(display->screen_get_scale());
-		const Size2 screen = Size2(display->screen_get_size()) / screen_scale;
+		const Size2 screen = p_display.screen_size / screen_scale;
 		captured.screen = { screen.x, screen.y, screen_scale, font_scale };
 	}
 	if (!color_scheme.empty()) {
 		captured.color_scheme = color_scheme;
-	} else if (bool(settings->get_setting("react_native/appearance/follow_system", false)) && display && display->is_dark_mode_supported()) {
-		captured.color_scheme = display->is_dark_mode() ? "dark" : "light";
+	} else if (bool(settings->get_setting("react_native/appearance/follow_system", false)) && p_display.dark_mode.has_value()) {
+		captured.color_scheme = *p_display.dark_mode ? "dark" : "light";
 	} else {
 		captured.color_scheme = String(settings->get_setting("react_native/appearance/color_scheme", "light")).utf8().get_data();
 	}
@@ -91,7 +93,7 @@ RNApplicationSnapshot RNGodotApplication::get_snapshot() const {
 }
 
 void RNGodotApplication::poll() {
-	const RNApplicationSnapshot current = _capture();
+	const RNApplicationSnapshot current = _capture(display_readings->get(OS::get_singleton()->get_ticks_usec()));
 	RNApplicationSnapshot previous;
 	bool first;
 	{

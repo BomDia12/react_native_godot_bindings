@@ -752,6 +752,10 @@ Native sizes round once after scaling; explicit lineHeight uses the same multipl
 Appearance is application-controlled (`light`/`dark`); `unspecified` clears the override
 and restores the configured default or enabled host preference. `follow_system=false`
 by default.
+Screen size, refresh rate, whether the window can draw and the system dark mode are read
+again when the window moves, changes DPI or focus, or the application pauses or resumes, and
+at least once a second otherwise, since some display servers answer each with a round trip.
+`ReactNativeHost.get_service_stats()` counts these reads as `display_reads`.
 AppState tracks application pause/resume and focus independently of SceneTree pause.
 I18nManager direction preferences persist in `user://react_native_direction.cfg` and
 apply on restart/bundle generation. Native authored layout direction remains available.
