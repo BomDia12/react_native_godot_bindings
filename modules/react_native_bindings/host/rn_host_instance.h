@@ -96,6 +96,7 @@ private:
 	std::shared_ptr<RNGameServicesHandle> game_services;
 	std::shared_ptr<RNAsyncStorageState> async_storage;
 	std::shared_ptr<RNTextShaper> shaper;
+	std::shared_ptr<RNDisplayReadings> display_readings;
 	std::shared_ptr<RNGodotApplication> application;
 	std::shared_ptr<RNBlobService> blobs;
 	std::shared_ptr<RNHTTPService> http;
@@ -200,6 +201,7 @@ public:
 	void start_js_profiler(double p_frequency_hz);
 	void stop_js_profiler(const String &p_path, std::function<void(const String &p_error)> p_done);
 	void notify_memory_pressure();
+	void display_changed() { display_readings->invalidate(); }
 	void open_debugger();
 	void process_frame();
 	void induce_events();

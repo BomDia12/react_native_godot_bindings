@@ -2,6 +2,7 @@
 
 #include "../host/rn_frame_clock.h"
 
+#include "scene/main/node.h"
 #include "tests/test_macros.h"
 
 namespace TestRNFrameClock {
@@ -192,6 +193,46 @@ TEST_CASE("[ReactNativeBindings][FrameClock] a stopped frame records nothing whe
 		waiting_on_godot.resolve(idle_after_mark(13000, 11000));
 	}
 	CHECK(waiting_on_godot.answer_usec() == 2000);
+}
+
+TEST_CASE("[ReactNativeBindings][FrameClock] display readings are read again only when invalidated or a second later") {
+	int reads = 0;
+	RNDisplayReadings readings([&reads] {
+		RNDisplayReadings::Values values;
+		values.refresh_rate = ++reads;
+		return values;
+	});
+	CHECK(readings.get(5000).refresh_rate == 1);
+	for (uint64_t now = 5000; now < 5000 + RNDisplayReadings::REFRESH_USEC; now += 16667) {
+		readings.get(now);
+	}
+	CHECK(reads == 1);
+	CHECK(readings.get(5000 + RNDisplayReadings::REFRESH_USEC).refresh_rate == 2);
+	readings.invalidate();
+	CHECK(readings.get(5000 + RNDisplayReadings::REFRESH_USEC + 1).refresh_rate == 3);
+	CHECK(readings.get(5000 + RNDisplayReadings::REFRESH_USEC + 2).refresh_rate == 3);
+	CHECK(readings.get(5000 + RNDisplayReadings::REFRESH_USEC).refresh_rate == 3);
+	CHECK(readings.reads() == 3);
+}
+
+TEST_CASE("[ReactNativeBindings][FrameClock] window, focus and pause notifications invalidate display readings") {
+	for (int notification : { Node::NOTIFICATION_WM_POSITION_CHANGED, Node::NOTIFICATION_WM_DPI_CHANGE, Node::NOTIFICATION_WM_WINDOW_FOCUS_IN, Node::NOTIFICATION_WM_WINDOW_FOCUS_OUT,
+				 Node::NOTIFICATION_APPLICATION_FOCUS_IN, Node::NOTIFICATION_APPLICATION_FOCUS_OUT, Node::NOTIFICATION_APPLICATION_PAUSED, Node::NOTIFICATION_APPLICATION_RESUMED }) {
+		CHECK(RNDisplayReadings::invalidated_by(notification));
+	}
+	CHECK_FALSE(RNDisplayReadings::invalidated_by(Node::NOTIFICATION_PROCESS));
+	CHECK_FALSE(RNDisplayReadings::invalidated_by(Node::NOTIFICATION_WM_CLOSE_REQUEST));
+}
+
+TEST_CASE("[ReactNativeBindings][FrameClock] a display presents from its readings only when it can draw with V-Sync") {
+	RNDisplayReadings::Values readings;
+	readings.refresh_rate = 144;
+	CHECK(RNFrameClock::Display::from(readings, DisplayServerEnums::VSYNC_ENABLED).presented);
+	CHECK(RNFrameClock::Display::from(readings, DisplayServerEnums::VSYNC_ADAPTIVE).presented);
+	CHECK_FALSE(RNFrameClock::Display::from(readings, DisplayServerEnums::VSYNC_DISABLED).presented);
+	CHECK(RNFrameClock::Display::from(readings, DisplayServerEnums::VSYNC_ENABLED).refresh_rate == 144);
+	readings.can_draw = false;
+	CHECK_FALSE(RNFrameClock::Display::from(readings, DisplayServerEnums::VSYNC_ENABLED).presented);
 }
 
 } // namespace TestRNFrameClock

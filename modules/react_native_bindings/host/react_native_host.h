@@ -148,6 +148,7 @@ public:
 	void start_js_profiler(double p_frequency_hz);
 	Signal stop_js_profiler(const String &p_path);
 	void notify_memory_pressure();
+	void display_changed();
 
 	void register_root(ReactNativeRootView *p_root);
 	void unregister_root(ReactNativeRootView *p_root);

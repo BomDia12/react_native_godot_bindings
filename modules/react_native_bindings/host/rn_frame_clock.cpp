@@ -1,10 +1,7 @@
 #include "rn_frame_clock.h"
 
-#include "servers/display/display_server.h"
-
-RNFrameClock::Display RNFrameClock::Display::current() {
-	const DisplayServer *display = DisplayServer::get_singleton();
-	return { presents(display->window_can_draw(), display->window_get_vsync_mode(DisplayServerEnums::MAIN_WINDOW_ID)), display->screen_get_refresh_rate() };
+RNFrameClock::Display RNFrameClock::Display::from(const RNDisplayReadings::Values &p_readings, DisplayServerEnums::VSyncMode p_mode) {
+	return { presents(p_readings.can_draw, p_mode), p_readings.refresh_rate };
 }
 
 // Mailbox replaces frames the display has not shown yet, so it does not pace the loop.

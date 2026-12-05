@@ -48,6 +48,7 @@
 #include "core/profiling/profiling.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
+#include "servers/display/display_server.h"
 
 #include <hermes/hermes.h>
 #include <jsi/hermes-interfaces.h>
@@ -279,7 +280,8 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	pointer_events_at_start = RNInputRouter::get_pointer_events_sent();
 	main_thread = std::make_shared<RNMainThreadQueue>();
 	main_thread->set_telemetry(telemetry);
-	application = std::make_shared<RNGodotApplication>();
+	display_readings = std::make_shared<RNDisplayReadings>();
+	application = std::make_shared<RNGodotApplication>(display_readings);
 	// JavaScript reads dimensions, appearance and locale while the bundle loads.
 	application->poll();
 	blobs = std::make_shared<RNBlobService>(p_setup.settings.limit("binary/max_blob_bytes"));
@@ -705,6 +707,7 @@ Dictionary RNHostInstance::stats() const {
 	stats["fonts"] = int64_t(shaper->font_count());
 	stats["frame_wait_budget_usec"] = int64_t(frame_wait_budget_usec);
 	stats["frame_answer_usec"] = int64_t(answers.answer_usec());
+	stats["display_reads"] = int64_t(display_readings->reads());
 	telemetry->pointer_events = RNInputRouter::get_pointer_events_sent() - pointer_events_at_start;
 	stats["telemetry"] = telemetry->take_stats();
 	{
@@ -876,7 +879,7 @@ void RNHostInstance::process_frame() {
 		mounting->tick_layout_animations();
 	}
 	main_thread->drain();
-	display = RNFrameClock::Display::current();
+	display = RNFrameClock::Display::from(display_readings->get(started), DisplayServer::get_singleton()->window_get_vsync_mode(DisplayServerEnums::MAIN_WINDOW_ID));
 	if (!suspended) {
 		_run_animation_frame();
 		frames->process_frame(OS::get_singleton()->get_ticks_usec(), display);
