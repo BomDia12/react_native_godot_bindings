@@ -81,3 +81,6 @@ bool rn_validate_method_schema(const RNMethodSchema &p_schema, RNError &r_error,
 bool rn_validate_native_value(const Variant &p_value, const RNValueSchema &p_schema, RNError &r_error, const String &p_path);
 
 Variant rn_apply_native_defaults(const Variant &p_value, const RNValueSchema &p_schema);
+// Whether exporting a value of this schema changes it: it holds an Object or an
+// int64, or a record field has a default.
+bool rn_schema_converts(const RNValueSchema &p_schema);

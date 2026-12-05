@@ -68,6 +68,8 @@ enum class SceneValueMode {
 	TO_SCRIPT,
 	TO_TOKEN,
 	TO_WRAPPER,
+	// Walks the value against the structural limits and builds nothing.
+	CHECK,
 };
 
 struct SceneValueContext {
@@ -128,39 +130,60 @@ bool convert_scene_value(const Variant &p_value, const RNValueSchema &p_schema, 
 			r_error = RNError::make(RNErrorCode::LIMIT, "scene array exceeds entry limit", "GodotScene", "value");
 			return false;
 		}
+		const bool builds = p_mode != SceneValueMode::CHECK;
 		Array converted;
 		for (const Variant &element : source) {
 			Variant value;
 			if (!convert_scene_value(element, *p_schema.element, r_context, p_mode, value, r_error, p_depth + 1)) {
 				return false;
 			}
-			converted.push_back(value);
+			if (builds) {
+				converted.push_back(value);
+			}
 		}
-		r_value = converted;
+		if (builds) {
+			r_value = converted;
+		}
 	} else if (p_schema.type == RNValueType::RECORD && p_value.get_type() == Variant::DICTIONARY) {
-		Dictionary converted = Dictionary(p_value).duplicate();
-		if (converted.size() > 4096) {
+		const Dictionary source = p_value;
+		if (source.size() > 4096) {
 			r_error = RNError::make(RNErrorCode::LIMIT, "scene record exceeds entry limit", "GodotScene", "value");
 			return false;
 		}
+		const bool builds = p_mode != SceneValueMode::CHECK;
+		Dictionary converted = builds ? source.duplicate() : Dictionary();
 		for (const RNRecordFieldSchema &field : p_schema.fields) {
-			if (converted.has(field.name)) {
+			if (source.has(field.name)) {
 				Variant value;
-				if (!convert_scene_value(converted[field.name], *field.value, r_context, p_mode, value, r_error, p_depth + 1)) {
+				if (!convert_scene_value(source[field.name], *field.value, r_context, p_mode, value, r_error, p_depth + 1)) {
 					return false;
 				}
-				converted[field.name] = value;
+				if (builds) {
+					converted[field.name] = value;
+				}
 			}
 		}
-		r_value = converted;
+		if (builds) {
+			r_value = converted;
+		}
 	}
 	return true;
 }
 
 // Turns a script value into what JavaScript receives: Objects become handles,
-// then the value is checked against its schema and wrapped.
+// then the value is checked against its schema and wrapped. A value whose
+// schema converts nothing is checked in place and copied once, since the JS
+// thread reads the export while the script keeps changing its own value.
 bool export_scene_value(const Variant &p_value, const RNValueSchema &p_schema, RNObjectRegistry &p_objects, const RNBindingScope &p_scope, Variant &r_value, RNError &r_error) {
 	SceneValueContext context{ p_objects, p_scope };
+	if (!rn_schema_converts(p_schema)) {
+		Variant checked;
+		if (!convert_scene_value(p_value, p_schema, context, SceneValueMode::CHECK, checked, r_error) || !rn_validate_native_value(p_value, p_schema, r_error, "value")) {
+			return false;
+		}
+		r_value = p_value.duplicate(true);
+		return true;
+	}
 	Variant tokens;
 	if (!convert_scene_value(p_value, p_schema, context, SceneValueMode::TO_TOKEN, tokens, r_error) || !rn_validate_native_value(tokens, p_schema, r_error, "value")) {
 		return false;
