@@ -123,42 +123,6 @@ A minus comparison subtracts the second pair's value from the first's in each sl
         "sha256": "ddd88f96cc61273c50b8cd3024c7de581e0f53b41529bdcd34aa3cf01d7d5ffa"
       }
     },
-    "A-control": {
-      "arm": "A",
-      "editor": {
-        "sha256": "5785ade524aa573e3e97a75d77553921d91c53bc170f7a922f98ea316fa682fb"
-      },
-      "template": {
-        "file": "control_template_release.x86_64",
-        "sha256": "dd4eebcd46bc684bcd655cc9c57f021e7c25d8b6d379b7350dfe85e24f7f4bac"
-      },
-      "binary": {
-        "bytes": 86201688,
-        "sha256": "dd4eebcd46bc684bcd655cc9c57f021e7c25d8b6d379b7350dfe85e24f7f4bac"
-      },
-      "pck": {
-        "bytes": 34456,
-        "sha256": "688f8edd1b050f0229f5dfc965f72eaa138d99cbc76741976abe97af2bfca9d6"
-      }
-    },
-    "check": {
-      "arm": "check",
-      "editor": {
-        "sha256": "5785ade524aa573e3e97a75d77553921d91c53bc170f7a922f98ea316fa682fb"
-      },
-      "template": {
-        "file": "module_template_release.x86_64",
-        "sha256": "fc5d546ac772fc48d652edf7951f9616f1d2074abb6437ba17814415421e0028"
-      },
-      "binary": {
-        "bytes": 135589528,
-        "sha256": "fc5d546ac772fc48d652edf7951f9616f1d2074abb6437ba17814415421e0028"
-      },
-      "pck": {
-        "bytes": 34456,
-        "sha256": "f7b932c11c13f601ae3a9181d5e75b6484b5a08c757cbe9d54370316dc370b73"
-      }
-    },
     "A-js": {
       "arm": "A",
       "editor": {
@@ -215,6 +179,24 @@ A minus comparison subtracts the second pair's value from the first's in each sl
       "library": {
         "bytes": 15830584,
         "sha256": "a14ab31c2fcb3e025f849859e1cbbd5027c9295f2eecc9112a7c52cf6cfcc25f"
+      }
+    },
+    "check": {
+      "arm": "check",
+      "editor": {
+        "sha256": "5785ade524aa573e3e97a75d77553921d91c53bc170f7a922f98ea316fa682fb"
+      },
+      "template": {
+        "file": "module_template_release.x86_64",
+        "sha256": "fc5d546ac772fc48d652edf7951f9616f1d2074abb6437ba17814415421e0028"
+      },
+      "binary": {
+        "bytes": 135589528,
+        "sha256": "fc5d546ac772fc48d652edf7951f9616f1d2074abb6437ba17814415421e0028"
+      },
+      "pck": {
+        "bytes": 34456,
+        "sha256": "f7b932c11c13f601ae3a9181d5e75b6484b5a08c757cbe9d54370316dc370b73"
       }
     },
     "check-js": {
