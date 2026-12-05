@@ -18,7 +18,7 @@ export function createSceneScopes(native) {
     if (scope === undefined) {
       return;
     }
-    if (change.event === 'snapshot') {
+    if (change.event === 'snapshot' && scope.watchers.size > 0) {
       scope.latest = change;
       [...scope.watchers].forEach(callback => callback(change));
     }
@@ -40,7 +40,7 @@ export function createSceneScopes(native) {
     if (callbacks.size === 1) {
       native[start](id);
     } else if (role === 'watchers' && scope.latest !== null) {
-      callback(scope.latest);
+      queueMicrotask(() => callbacks.has(entry) && callback(scope.latest));
     }
     return {
       remove() {

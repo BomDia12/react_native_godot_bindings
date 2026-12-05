@@ -526,6 +526,44 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a watched binding sends one snaps
 	CHECK(snapshots().size() == 2);
 	CHECK(fixture.scenes->watch_count() == 0);
 }
+Ref<RNSceneBinding> resource_signal_binding() {
+	Ref<RNSceneBinding> resource;
+	resource.instantiate();
+	resource->set_capability("ResourceProbe");
+	resource->set_snapshot_method("get_path");
+	resource->set_snapshot_schema(schema("string"));
+	Dictionary payload_schema = schema("record");
+	payload_schema["fields"] = Dictionary();
+	Dictionary signal;
+	signal["event"] = "updated";
+	signal["arguments"] = Array();
+	signal["payload"] = payload_schema;
+	Dictionary signals;
+	signals["changed"] = signal;
+	resource->set_signals(signals);
+	return resource;
+}
+TEST_CASE("[ReactNativeBindings][SceneBinding] listening alone connects a root's or a module's signals") {
+	ReactNativeRootView *root = memnew(ReactNativeRootView);
+	Ref<Resource> target;
+	target.instantiate();
+	REQUIRE(root->attach_scene_binding(target.ptr(), resource_signal_binding()).is_empty());
+	auto scenes = std::make_shared<RNSceneBindings>([root](int p_root_tag) { return p_root_tag == 11 ? root : nullptr; }, [root](const String &p_module) { return p_module == "Probe" ? root->get_scene_attachment() : nullptr; });
+	Vector<String> events;
+	scenes->add_emitter([&events](const Variant &p_change) {
+		events.push_back(Dictionary(p_change)["event"]);
+		return true;
+	});
+	for (const RNBindingScope &scope : { RNBindingScope(11), RNBindingScope::of_module("Probe") }) {
+		events.clear();
+		scenes->listen(scope);
+		target->emit_changed();
+		CHECK(events == Vector<String>({ "ready", "updated" }));
+		scenes->unlisten(scope);
+	}
+	scenes->shutdown();
+	memdelete(root);
+}
 TEST_CASE("[ReactNativeBindings][SceneBinding] signal events reach JavaScript only while their scope is listened to") {
 	SceneFixture fixture;
 	Ref<Resource> target;

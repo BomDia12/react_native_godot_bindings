@@ -76,6 +76,8 @@ test('a late watcher receives the latest snapshot, which is gone once the last w
   native.emit({rootTag: 11, event: 'snapshot', sequence: 5});
   const late = [];
   const second = scopes.watchRoot(11, change => late.push(change.sequence));
+  assert.deepEqual(late, []);
+  await Promise.resolve();
   assert.deepEqual(late, [5]);
   first.remove();
   second.remove();
@@ -84,6 +86,30 @@ test('a late watcher receives the latest snapshot, which is gone once the last w
   assert.deepEqual(after, []);
   assert.deepEqual(native.calls, ['subscribe', 'watch 11', 'listen 11', 'unwatch 11', 'watch 11']);
   listener.remove();
+});
+
+test('a snapshot that arrives while nobody watches is not replayed', async () => {
+  const native = recordingNative();
+  const scopes = await scopesOver(native);
+  scopes.listenRoot(11, () => {});
+  scopes.watchRoot(11, () => {}).remove();
+  native.emit({rootTag: 11, event: 'snapshot', sequence: 5});
+  scopes.watchRoot(11, () => {});
+  const late = [];
+  scopes.watchRoot(11, change => late.push(change.sequence));
+  await Promise.resolve();
+  assert.deepEqual(late, []);
+});
+
+test('a watcher removed before its replay receives nothing', async () => {
+  const native = recordingNative();
+  const scopes = await scopesOver(native);
+  scopes.watchRoot(11, () => {});
+  native.emit({rootTag: 11, event: 'snapshot', sequence: 5});
+  const late = [];
+  scopes.watchRoot(11, change => late.push(change.sequence)).remove();
+  await Promise.resolve();
+  assert.deepEqual(late, []);
 });
 
 test('a callback removed during a change still lets the others run', async () => {
