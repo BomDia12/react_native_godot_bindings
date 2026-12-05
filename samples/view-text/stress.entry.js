@@ -136,7 +136,7 @@ function StressLifecycleApp({rootTag}) {
   const scene = useGodotScene(rootTag);
   useEffect(() => {
     const changes = onChanged(rootTag, change => {
-      if (change.event !== 'snapshot') {
+      if (change.event === 'changed') {
         global.__godotStress.lifecycle.changes += 1;
       }
     });

@@ -46,6 +46,13 @@ func counter_binding() -> RNSceneBinding:
 	binding.signals = {"changed": {"event": "changed", "arguments": ["state"], "payload": {"type": "record", "fields": {"state": state}}}}
 	return binding
 
+func listener_received_change() -> bool:
+	for i in SETTLE_FRAMES:
+		if await ReactNativeHost.evaluate("__godotStress.lifecycle.changes > 0"):
+			return true
+		await get_tree().process_frame
+	return false
+
 func frames(count: int) -> void:
 	for i in count:
 		await get_tree().process_frame
@@ -105,8 +112,9 @@ func _run() -> void:
 		if not await wait_mounted("cycle %d" % cycle):
 			return
 		await frames(30)
-		if not await ReactNativeHost.evaluate("__godotStress.lifecycle.changes > 0"):
-			fail("the bound root's listener received no change besides snapshots in cycle %d" % cycle)
+		counter.changed.emit({"value": 2})
+		if not await listener_received_change():
+			fail("the bound root's listener received no signal event in cycle %d" % cycle)
 			return
 		ReactNativeHost.reload()
 		await frames(2)
