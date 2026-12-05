@@ -15,6 +15,7 @@
 #include "core/config/project_settings.h"
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"
+#include "core/io/json.h"
 #include "core/io/tcp_server.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
@@ -525,6 +526,125 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a watched binding sends one snaps
 	MessageQueue::get_singleton()->flush();
 	CHECK(snapshots().size() == 2);
 	CHECK(fixture.scenes->watch_count() == 0);
+}
+TEST_CASE("[ReactNativeBindings][SceneBinding] a snapshot without Objects, int64 or defaults exports one copy of the script's value") {
+	SceneFixture fixture;
+	Ref<JSON> target;
+	target.instantiate();
+	Dictionary item_fields;
+	item_fields["id"] = schema("string");
+	item_fields["quantity"] = schema("integer");
+	Dictionary item = schema("record");
+	item["fields"] = item_fields;
+	Dictionary items = schema("array");
+	items["element"] = item;
+	Dictionary fields;
+	fields["title"] = schema("string");
+	fields["items"] = items;
+	Dictionary state = schema("record");
+	state["fields"] = fields;
+	Ref<RNSceneBinding> resource;
+	resource.instantiate();
+	resource->set_capability("JsonProbe");
+	resource->set_snapshot_method("get_data");
+	resource->set_snapshot_schema(state);
+	Dictionary potion;
+	potion["id"] = "potion";
+	potion["quantity"] = 3;
+	Array list;
+	list.push_back(potion);
+	Dictionary data;
+	data["title"] = "Bag";
+	data["items"] = list;
+	target->set_data(data);
+	REQUIRE(fixture.root->attach_scene_binding(target.ptr(), resource).is_empty());
+	const auto last_snapshot = [&fixture] {
+		for (int i = fixture.changes.size() - 1; i >= 0; --i) {
+			const Dictionary change = fixture.changes[i];
+			if (change["event"] == Variant("snapshot")) {
+				return change;
+			}
+		}
+		return Dictionary();
+	};
+	fixture.scenes->watch(11);
+	MessageQueue::get_singleton()->flush();
+	const Dictionary exported = Dictionary(last_snapshot()["snapshot"])["payload"];
+	Dictionary expected_potion;
+	expected_potion["id"] = "potion";
+	expected_potion["quantity"] = 3;
+	Dictionary expected;
+	expected["title"] = "Bag";
+	expected["items"] = Array({ expected_potion });
+	CHECK(exported.recursive_equal(expected, 0));
+
+	potion["quantity"] = 2;
+	list.push_back(potion.duplicate());
+	data["title"] = "Empty bag";
+	CHECK(exported.recursive_equal(expected, 0));
+
+	Array crowded;
+	for (int i = 0; i < 4097; ++i) {
+		crowded.push_back(expected_potion);
+	}
+	Dictionary over;
+	over["title"] = "Crowded bag";
+	over["items"] = crowded;
+	fixture.scenes->unwatch(11);
+	target->set_data(over);
+	fixture.scenes->watch(11);
+	MessageQueue::get_singleton()->flush();
+	CHECK(Dictionary(last_snapshot()["error"])["code"] == Variant(String(RNErrorCode::LIMIT)));
+}
+Dictionary exported_snapshot(const Dictionary &p_schema, const Variant &p_data) {
+	SceneFixture fixture;
+	Ref<JSON> target;
+	target.instantiate();
+	target->set_data(p_data);
+	Ref<RNSceneBinding> resource;
+	resource.instantiate();
+	resource->set_capability("JsonProbe");
+	resource->set_snapshot_method("get_data");
+	resource->set_snapshot_schema(p_schema);
+	REQUIRE(fixture.root->attach_scene_binding(target.ptr(), resource).is_empty());
+	fixture.scenes->watch(11);
+	MessageQueue::get_singleton()->flush();
+	REQUIRE(fixture.changes.size() == 1);
+	return Dictionary(Dictionary(Dictionary(fixture.changes[0])["snapshot"])["payload"]);
+}
+TEST_CASE("[ReactNativeBindings][SceneBinding] a snapshot with only a nested int64 or only a nested default still exports wrapped or filled in") {
+	Dictionary counts = schema("array");
+	counts["element"] = schema("int64");
+	Dictionary counted_fields;
+	counted_fields["counts"] = counts;
+	Dictionary counted = schema("record");
+	counted["fields"] = counted_fields;
+	Dictionary count_data;
+	count_data["counts"] = Array({ 7 });
+	Dictionary wrapped;
+	wrapped["$godot"] = "int64";
+	wrapped["value"] = "7";
+	Dictionary expected_counts;
+	expected_counts["counts"] = Array({ wrapped });
+	CHECK(exported_snapshot(counted, count_data).recursive_equal(expected_counts, 0));
+
+	Dictionary label = schema("string");
+	label["default"] = "none";
+	Dictionary detail_fields;
+	detail_fields["label"] = label;
+	Dictionary detail = schema("record");
+	detail["fields"] = detail_fields;
+	Dictionary detailed_fields;
+	detailed_fields["detail"] = detail;
+	Dictionary detailed = schema("record");
+	detailed["fields"] = detailed_fields;
+	Dictionary detail_data;
+	detail_data["detail"] = Dictionary();
+	Dictionary filled;
+	filled["label"] = "none";
+	Dictionary expected_detail;
+	expected_detail["detail"] = filled;
+	CHECK(exported_snapshot(detailed, detail_data).recursive_equal(expected_detail, 0));
 }
 Ref<RNSceneBinding> resource_signal_binding() {
 	Ref<RNSceneBinding> resource;
