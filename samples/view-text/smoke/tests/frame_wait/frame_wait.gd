@@ -6,6 +6,9 @@ const ROUNDS := 5
 # whose changes are slower than the ones before it shows from its fourth.
 const WAITED_ROUNDS := 8
 const LEARNING_ROUNDS := 3
+# The limit leaves out only the two longest recent answers, so a round slower
+# than those before it by more than the margin draws late.
+const LEARNED_MISSES := 2
 const MAX_FRAME_WAIT := "react_native/rendering/max_frame_wait"
 
 # A node whose values change while the game processes its frame.
@@ -141,15 +144,14 @@ func press_at(position: Vector2, pressed: bool) -> void:
 	event.pressed = pressed
 	get_viewport().push_input(event)
 
-# Most rounds of a stage after its first p_learning drew their change p_late
-# frames after the frame that made it. The frame wait's limit leaves out the
-# two longest recent answers, so a round slower than those before it by more
-# than the margin draws late, and a shared machine's timing varies.
-func check_rounds(late: int, rounds := ROUNDS, learning := 0) -> bool:
+# Every round of a stage after its first p_learning drew its change p_late
+# frames after the frame that made it, but p_misses, since a shared machine's
+# timing varies.
+func check_rounds(late: int, rounds := ROUNDS, learning := 0, misses := 1) -> bool:
 	if late_draws.size() < rounds:
 		return false
 	var missed := late_draws.slice(learning).filter(func(draws): return draws != late).size()
-	if timed and missed * 2 >= rounds - learning:
+	if timed and missed > misses:
 		fail("stage %s drew its changes after %s frames instead of %d" % [stage, late_draws, late])
 		return false
 	late_draws.clear()
@@ -183,7 +185,7 @@ func _process(_delta: float) -> void:
 			pause_frames = 2
 			stage = "process"
 		"process":
-			if check_rounds(0, WAITED_ROUNDS, LEARNING_ROUNDS):
+			if check_rounds(0, WAITED_ROUNDS, LEARNING_ROUNDS, LEARNED_MISSES):
 				if drawn and int(ReactNativeHost.get_service_stats().frame_render_usec) != render_usec.max():
 					fail("the frame wait left %s us for rendering instead of the root and SubViewport's %d" % [ReactNativeHost.get_service_stats().frame_render_usec, render_usec.max()])
 					return
@@ -192,12 +194,12 @@ func _process(_delta: float) -> void:
 			probe.process_change()
 			expect("process %d" % probe.processed)
 		"physics":
-			if check_rounds(0, WAITED_ROUNDS, LEARNING_ROUNDS):
+			if check_rounds(0, WAITED_ROUNDS, LEARNING_ROUNDS, LEARNED_MISSES):
 				stage = "press"
 				return
 			physics_change_requested = true
 		"press":
-			if check_rounds(0, WAITED_ROUNDS, LEARNING_ROUNDS):
+			if check_rounds(0, WAITED_ROUNDS, LEARNING_ROUNDS, LEARNED_MISSES):
 				if probe.presses != WAITED_ROUNDS:
 					fail("the press handler called the game %d times" % probe.presses)
 					return
