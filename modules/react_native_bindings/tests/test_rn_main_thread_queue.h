@@ -98,7 +98,8 @@ TEST_CASE("[ReactNativeBindings][MainThreadQueue] wait returns on a wake, a post
 
 TEST_CASE("[ReactNativeBindings][MainThreadQueue] sync calls add how long they were queued, posts don't") {
 	RNMainThreadQueue queue;
-	queue.post([] { std::this_thread::sleep_for(std::chrono::milliseconds(5)); });
+	queue.post([] {});
+	std::this_thread::sleep_for(std::chrono::milliseconds(5));
 	queue.run_queued();
 	CHECK(queue.sync_queued_usec() == 0);
 	std::thread worker([&]() { queue.run_sync([] {}); });

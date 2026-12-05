@@ -104,7 +104,8 @@ renders grow waits less. Godot reads those times back a few frames late, and Sub
 game doesn't register aren't counted. With a separate rendering thread, the cap alone bounds
 the wait. When `max_fps` paces the loop, which sleeps to a fixed beat, a frame that draws late
 leaves the next one short, so the wait also stops at a limit it learns: the third-longest of the
-last 32 times the frame's own React work took to finish, plus 0.5 ms. Only work that began after
+last 32 times the frame's own React work took to finish, plus 0.5 ms, never past the deadline
+and only once three are known. Only work that began after
 the frame started counts, and a wait that stops at the limit still learns how long its work took.
 Work slower than most recent work, such as a rare click in a UI that mostly updates on its own,
 therefore shows a frame later until it has been seen three times in the last 32, and so does a

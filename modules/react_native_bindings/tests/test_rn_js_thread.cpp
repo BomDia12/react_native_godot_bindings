@@ -109,6 +109,29 @@ TEST_CASE("[ReactNativeBindings][JSThread] activity reports when work began and 
 	thread.quitSynchronous();
 }
 
+TEST_CASE("[ReactNativeBindings][JSThread] a mark on a busy thread takes the queue's sync time when the thread goes idle") {
+	auto queue = std::make_shared<RNMainThreadQueue>();
+	RNJSThread thread(queue);
+	std::promise<void> release;
+	std::shared_future<void> released = release.get_future().share();
+	thread.runOnQueue([&] {
+		released.wait();
+		queue->run_sync([] {});
+	});
+	thread.mark();
+	release.set_value();
+	while (queue->size() == 0) {
+		std::this_thread::yield();
+	}
+	std::this_thread::sleep_for(milliseconds(5));
+	queue->run_queued();
+	CHECK(becomes_idle(thread, *queue));
+	const RNJSActivity idle = thread.get_activity();
+	CHECK(idle.sync_queued_at_idle_usec == queue->sync_queued_usec());
+	CHECK(idle.sync_queued_at_idle_usec >= 4000);
+	thread.quitSynchronous();
+}
+
 TEST_CASE("[ReactNativeBindings][JSThread] a mark on an idle thread takes when it went idle and the queue's sync time") {
 	auto queue = std::make_shared<RNMainThreadQueue>();
 	RNJSThread thread(queue);

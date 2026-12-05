@@ -35,11 +35,9 @@ LANE_OF = {"M1": "unlimited", "M2": "unlimited", "M3": "unlimited", "M4": "prese
            "M6": "presented", "M7": "presented", "M8": "unlimited", "M9": "unlimited"}
 DURATIONS = ("commit", "layout", "mount")
 BUDGETED = ["M1", "M4", "M7", "M8", "M9"] + [f"M10.{kind}" for kind in DURATIONS]
-# Printed by budget checks without a budget.
-REPORTED = {
-    "M16": "share of presented frames over 1.2 periods, C − A",
-    "M17": "share of damage updates over one period",
-}
+# Printed by budget checks without a budget: M16, the share of presented frames
+# over 1.2 periods, C − A, and M17, C's share of damage updates over one period.
+REPORTED = ["M16", "M17"]
 
 
 def percentile(values: list[float], fraction: float) -> float:
@@ -345,7 +343,7 @@ def describe_comparisons(campaign: dict, protocol: dict) -> dict:
 
 def budget_quantities(unlimited: dict, presented: dict) -> dict[str, dict[int, float]]:
     """The budgeted quantity of each slot: C against A, or C's own value."""
-    quantities: dict[str, dict[int, float]] = {name: {} for name in BUDGETED + ["M13"] + list(REPORTED)}
+    quantities: dict[str, dict[int, float]] = {name: {} for name in BUDGETED + ["M13"] + REPORTED}
     for slot in complete_slots(unlimited, ("A", "C")):
         a, c = unlimited[slot]["A"], unlimited[slot]["C"]
         quantities["M1"][slot] = math.log(c["M1"] / a["M1"])

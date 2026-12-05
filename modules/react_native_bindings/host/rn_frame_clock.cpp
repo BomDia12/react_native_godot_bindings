@@ -66,8 +66,10 @@ bool RNJavaScriptAnswers::owns(const RNJSActivity &p_activity, uint64_t p_frame_
 	return !p_activity.idle && p_activity.busy_since_usec >= p_frame_start_usec;
 }
 
-uint64_t RNJavaScriptAnswers::wait_limit_usec(uint64_t p_budget_usec) const {
-	if (answers.size() <= IGNORED) {
+// A frame that V-Sync paces is presented at the next vblank whenever it draws
+// before it, so waiting up to the budget never makes the next frame short.
+uint64_t RNJavaScriptAnswers::wait_limit_usec(uint64_t p_budget_usec, bool p_vsync_paces) const {
+	if (p_vsync_paces || answers.size() <= IGNORED) {
 		return p_budget_usec;
 	}
 	return MIN(p_budget_usec, answers.longest_usec(IGNORED) + MARGIN_USEC);
@@ -78,7 +80,7 @@ void RNJavaScriptAnswers::settled(uint64_t p_settled_usec, uint64_t p_budget_use
 }
 
 // A frame only measures its own work, so an earlier stopped frame's work had
-// ended before this one began, and resolve() has already recorded it.
+// ended before this one began, and resolve() has already handled it.
 void RNJavaScriptAnswers::stopped_at_limit(uint64_t p_frame_start_usec, uint64_t p_stopped_usec, uint64_t p_budget_usec, uint64_t p_sync_queued_usec) {
 	stopped = Stopped{ p_frame_start_usec, p_stopped_usec, p_budget_usec, p_sync_queued_usec };
 }

@@ -2,9 +2,10 @@ import React, {memo} from 'react';
 import {AppRegistry, Pressable, Text, View} from 'react-native';
 import {call, getBinding, useGodotScene} from 'react-native-godot/scene';
 
-const PRESS_RENDER_MS = 4;
+const PRESS_RENDER_MS = 8;
 
-// Renders slower than the other changes, so the frame wait has to learn presses.
+// Renders far slower than the other changes, so the frame wait has to learn
+// presses from how long the frames that stopped waiting for them took.
 const PressCount = memo(function PressCount({presses}) {
   const end = performance.now() + PRESS_RENDER_MS;
   while (performance.now() < end) {}

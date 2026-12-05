@@ -219,8 +219,9 @@ many times roots have measured their theme for layout, `frame_wait`, the time fr
 blocked waiting for React work, and `frame_waits_expired`, how many of those waits reached
 their deadline or limit, and `frame_wait_budget_usec`, how long the last frame could wait. The
 host adds `frame_render_usec`, the render time the frame wait's deadline leaves, and
-`frame_answer_usec`, the third-longest of the last 32 times frames' React work took, which with
-0.5 ms more is how long a frame paced by `max_fps` waits. `start_js_profiler()` and `stop_js_profiler(path)`
+`frame_answer_usec`, the third-longest of the last 32 times frames' React work took, or 0 until
+three are known, which with 0.5 ms more is how long a frame paced by `max_fps` waits, up to its
+budget. `start_js_profiler()` and `stop_js_profiler(path)`
 record a `.cpuprofile` of the JavaScript thread, and `write_heap_snapshot(path)` a Chrome heap
 snapshot; both work in exported games. Godot builds with `profiler=tracy` or
 `profiler=perfetto` show React Native's main-thread work as zones next to the engine's.

@@ -120,14 +120,23 @@ TEST_CASE("[ReactNativeBindings][FrameClock] the frame wait's limit is the budge
 	RNJavaScriptAnswers answers;
 	answers.settled(1000, 8000);
 	answers.settled(3000, 8000);
-	CHECK(answers.wait_limit_usec(8000) == 8000);
+	CHECK(answers.wait_limit_usec(8000, false) == 8000);
 	CHECK(answers.answer_usec() == 0);
 	answers.settled(2000, 8000);
 	CHECK(answers.answer_usec() == 1000);
-	CHECK(answers.wait_limit_usec(8000) == 1500);
-	CHECK(answers.wait_limit_usec(1200) == 1200);
+	CHECK(answers.wait_limit_usec(8000, false) == 1500);
+	CHECK(answers.wait_limit_usec(1200, false) == 1200);
 	answers.settled(9000, 8000);
-	CHECK(answers.wait_limit_usec(8000) == 1500);
+	CHECK(answers.wait_limit_usec(8000, false) == 1500);
+}
+
+TEST_CASE("[ReactNativeBindings][FrameClock] a frame that V-Sync paces may wait its whole budget") {
+	RNJavaScriptAnswers answers;
+	for (uint64_t answer : { 1000, 2000, 3000 }) {
+		answers.settled(answer, 8000);
+	}
+	CHECK(answers.wait_limit_usec(8000, true) == 8000);
+	CHECK(answers.wait_limit_usec(8000, false) == 1500);
 }
 
 TEST_CASE("[ReactNativeBindings][FrameClock] only work that began in the frame makes an answer") {

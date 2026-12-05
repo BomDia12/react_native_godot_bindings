@@ -85,7 +85,7 @@ public:
 	// Whether a frame's wait measures an answer: JavaScript is busy with work that began in the frame.
 	static bool owns(const RNJSActivity &p_activity, uint64_t p_frame_start_usec);
 	// How long after its start a frame may wait.
-	uint64_t wait_limit_usec(uint64_t p_budget_usec) const;
+	uint64_t wait_limit_usec(uint64_t p_budget_usec, bool p_vsync_paces) const;
 	// A wait that settled p_settled_usec after its frame's start.
 	void settled(uint64_t p_settled_usec, uint64_t p_budget_usec);
 	// A wait that stopped at its limit, after which the frame marked the JS thread.

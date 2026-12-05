@@ -905,12 +905,13 @@ void RNHostInstance::drain_before_draw(double p_max_frame_wait, uint64_t p_rende
 	const uint64_t started = OS::get_singleton()->get_ticks_usec();
 	const uint64_t frame_start = Engine::get_singleton()->get_frame_ticks();
 	uint64_t waited_usec = 0;
-	answers.resolve(js_thread->get_activity());
+	const RNJSActivity activity = js_thread->get_activity();
+	answers.resolve(activity);
 	frame_wait_budget_usec = _frame_wait_budget_usec(p_max_frame_wait, p_render_usec);
 	if (frame_wait_budget_usec > 0) {
-		const bool owns = RNJavaScriptAnswers::owns(js_thread->get_activity(), frame_start);
+		const bool owns = RNJavaScriptAnswers::owns(activity, frame_start);
 		const bool vsync_paces = RNFrameClock::vsync_paces(display, Engine::get_singleton()->get_max_fps());
-		const uint64_t limit = vsync_paces ? frame_wait_budget_usec : answers.wait_limit_usec(frame_wait_budget_usec);
+		const uint64_t limit = answers.wait_limit_usec(frame_wait_budget_usec, vsync_paces);
 		// Godot's tick clock and steady_clock differ, so only the time left carries over.
 		const uint64_t ends = frame_start + limit;
 		const uint64_t now = OS::get_singleton()->get_ticks_usec();
