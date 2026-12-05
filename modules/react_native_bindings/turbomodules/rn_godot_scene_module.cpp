@@ -77,9 +77,24 @@ struct SceneValueContext {
 	RNConversionLimits limits = RNConversionLimits::configured();
 };
 
-bool convert_scene_value(const Variant &p_value, const RNValueSchema &p_schema, SceneValueContext &r_context, SceneValueMode p_mode, Variant &r_value, RNError &r_error, uint32_t p_depth = 0) {
+bool within_visit_limits(SceneValueContext &r_context, uint32_t p_depth, RNError &r_error) {
 	if (++r_context.visited > r_context.limits.max_visited_values || p_depth > r_context.limits.max_depth) {
 		r_error = RNError::make(RNErrorCode::LIMIT, "scene value exceeds structural limits", "GodotScene", "value");
+		return false;
+	}
+	return true;
+}
+
+bool within_entry_limit(int p_size, const char *p_message, RNError &r_error) {
+	if (p_size > 4096) {
+		r_error = RNError::make(RNErrorCode::LIMIT, p_message, "GodotScene", "value");
+		return false;
+	}
+	return true;
+}
+
+bool convert_scene_value(const Variant &p_value, const RNValueSchema &p_schema, SceneValueContext &r_context, SceneValueMode p_mode, Variant &r_value, RNError &r_error, uint32_t p_depth = 0) {
+	if (!within_visit_limits(r_context, p_depth, r_error)) {
 		return false;
 	}
 	r_value = p_value;
@@ -124,8 +139,7 @@ bool convert_scene_value(const Variant &p_value, const RNValueSchema &p_schema, 
 		r_value = wrapper;
 	} else if (p_schema.type == RNValueType::ARRAY && p_value.get_type() == Variant::ARRAY) {
 		const Array source = p_value;
-		if (source.size() > 4096) {
-			r_error = RNError::make(RNErrorCode::LIMIT, "scene array exceeds entry limit", "GodotScene", "value");
+		if (!within_entry_limit(source.size(), "scene array exceeds entry limit", r_error)) {
 			return false;
 		}
 		Array converted;
@@ -139,8 +153,7 @@ bool convert_scene_value(const Variant &p_value, const RNValueSchema &p_schema, 
 		r_value = converted;
 	} else if (p_schema.type == RNValueType::RECORD && p_value.get_type() == Variant::DICTIONARY) {
 		Dictionary converted = Dictionary(p_value).duplicate();
-		if (converted.size() > 4096) {
-			r_error = RNError::make(RNErrorCode::LIMIT, "scene record exceeds entry limit", "GodotScene", "value");
+		if (!within_entry_limit(converted.size(), "scene record exceeds entry limit", r_error)) {
 			return false;
 		}
 		for (const RNRecordFieldSchema &field : p_schema.fields) {
@@ -177,14 +190,12 @@ bool schema_converts(const RNValueSchema &p_schema) {
 
 // Applies convert_scene_value's structural limits without building anything.
 bool check_scene_limits(const Variant &p_value, const RNValueSchema &p_schema, SceneValueContext &r_context, RNError &r_error, uint32_t p_depth = 0) {
-	if (++r_context.visited > r_context.limits.max_visited_values || p_depth > r_context.limits.max_depth) {
-		r_error = RNError::make(RNErrorCode::LIMIT, "scene value exceeds structural limits", "GodotScene", "value");
+	if (!within_visit_limits(r_context, p_depth, r_error)) {
 		return false;
 	}
 	if (p_schema.type == RNValueType::ARRAY && p_value.get_type() == Variant::ARRAY) {
 		const Array source = p_value;
-		if (source.size() > 4096) {
-			r_error = RNError::make(RNErrorCode::LIMIT, "scene array exceeds entry limit", "GodotScene", "value");
+		if (!within_entry_limit(source.size(), "scene array exceeds entry limit", r_error)) {
 			return false;
 		}
 		for (const Variant &element : source) {
@@ -194,8 +205,7 @@ bool check_scene_limits(const Variant &p_value, const RNValueSchema &p_schema, S
 		}
 	} else if (p_schema.type == RNValueType::RECORD && p_value.get_type() == Variant::DICTIONARY) {
 		const Dictionary source = p_value;
-		if (source.size() > 4096) {
-			r_error = RNError::make(RNErrorCode::LIMIT, "scene record exceeds entry limit", "GodotScene", "value");
+		if (!within_entry_limit(source.size(), "scene record exceeds entry limit", r_error)) {
 			return false;
 		}
 		for (const RNRecordFieldSchema &field : p_schema.fields) {

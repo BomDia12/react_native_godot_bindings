@@ -606,12 +606,11 @@ Dictionary exported_snapshot(const Dictionary &p_schema, const Variant &p_data) 
 	resource->set_capability("JsonProbe");
 	resource->set_snapshot_method("get_data");
 	resource->set_snapshot_schema(p_schema);
-	if (!fixture.root->attach_scene_binding(target.ptr(), resource).is_empty()) {
-		return Dictionary();
-	}
+	REQUIRE(fixture.root->attach_scene_binding(target.ptr(), resource).is_empty());
 	fixture.scenes->watch(11);
 	MessageQueue::get_singleton()->flush();
-	return fixture.changes.size() == 1 ? Dictionary(Dictionary(Dictionary(fixture.changes[0])["snapshot"])["payload"]) : Dictionary();
+	REQUIRE(fixture.changes.size() == 1);
+	return Dictionary(Dictionary(Dictionary(fixture.changes[0])["snapshot"])["payload"]);
 }
 TEST_CASE("[ReactNativeBindings][SceneBinding] a snapshot with only a nested int64 or only a nested default still exports wrapped or filled in") {
 	Dictionary counts = schema("array");
