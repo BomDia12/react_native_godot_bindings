@@ -8,7 +8,7 @@
   "output": "gamescope",
   "builds": {
     "godotjs_template_release.x86_64": "6c6241fcdd2330df351b7a021637106f92ba982fab58d589ea1c18a356103656",
-    "godotjs_editor.x86_64": "1dda6b8e4bf84a3cac3dc502dccdfe72bea7df1f0e346e45fd0504cc07d05770",
+    "godotjs_editor.x86_64": "826f79e00869a86dfa54c15da6b7ff57df1ab7dba411cb87ca8970bf7ba77542",
     "libgodot_react_ui.linux.x86_64.so": "a14ab31c2fcb3e025f849859e1cbbd5027c9295f2eecc9112a7c52cf6cfcc25f"
   }
 }
