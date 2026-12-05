@@ -1,8 +1,13 @@
 #pragma once
 
+#include "rn_js_activity.h"
+
+#include "core/typedefs.h"
 #include "servers/display/display_server_enums.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <optional>
 
 // Decides on the main thread, once per Godot frame, whether the frame is a
 // display frame for requestAnimationFrame. A loop that V-Sync paces presents
@@ -28,16 +33,64 @@ public:
 	static uint64_t target_period_usec(const Display &p_display, int p_max_fps);
 	// How long after the frame's start the frame wait may last, or 0 when it may not wait.
 	static uint64_t wait_budget_usec(uint64_t p_period_usec, double p_max_frame_wait, uint64_t p_render_usec);
+	// Whether V-Sync sets the period: a frame that finishes before the vblank is presented on time.
+	static bool vsync_paces(const Display &p_display, int p_max_fps);
 	bool tick(uint64_t p_now_usec, const Display &p_display);
 };
 
-// The longest of the last frames' render times.
-class RNRenderTimes {
-	static constexpr int FRAMES = 8;
-	uint64_t frames_usec[FRAMES] = {};
+// The last SIZE recorded times.
+template <int SIZE>
+class RNRecentTimes {
+	uint64_t times_usec[SIZE] = {};
 	int next = 0;
+	int count = 0;
 
 public:
-	void record(uint64_t p_usec);
-	uint64_t longest_usec() const;
+	void record(uint64_t p_usec) {
+		times_usec[next] = p_usec;
+		next = (next + 1) % SIZE;
+		count = MIN(count + 1, SIZE);
+	}
+	int size() const { return count; }
+	// The p_rank-th longest, from 0, of those recorded, or 0 when fewer are.
+	uint64_t longest_usec(int p_rank = 0) const {
+		if (p_rank >= count) {
+			return 0;
+		}
+		uint64_t sorted[SIZE];
+		std::copy(times_usec, times_usec + count, sorted);
+		std::nth_element(sorted, sorted + p_rank, sorted + count, [](uint64_t a, uint64_t b) { return a > b; });
+		return sorted[p_rank];
+	}
+};
+
+// How long after a frame's start JavaScript finished the work the frame handed it.
+class RNJavaScriptAnswers {
+	static constexpr uint64_t MARGIN_USEC = 500;
+	// The slowest recent answers the limit ignores.
+	static constexpr int IGNORED = 2;
+
+	struct Stopped {
+		uint64_t frame_start_usec = 0;
+		uint64_t stopped_usec = 0;
+		uint64_t budget_usec = 0;
+		uint64_t sync_queued_usec = 0;
+	};
+	RNRecentTimes<32> answers;
+	std::optional<Stopped> stopped;
+
+	void _record(uint64_t p_answer_usec, uint64_t p_budget_usec);
+
+public:
+	// Whether a frame's wait measures an answer: JavaScript is busy with work that began in the frame.
+	static bool owns(const RNJSActivity &p_activity, uint64_t p_frame_start_usec);
+	// How long after its start a frame may wait.
+	uint64_t wait_limit_usec(uint64_t p_budget_usec) const;
+	// A wait that settled p_settled_usec after its frame's start.
+	void settled(uint64_t p_settled_usec, uint64_t p_budget_usec);
+	// A wait that stopped at its limit, after which the frame marked the JS thread.
+	void stopped_at_limit(uint64_t p_frame_start_usec, uint64_t p_stopped_usec, uint64_t p_budget_usec, uint64_t p_sync_queued_usec);
+	// Records a stopped frame's answer once JavaScript has gone idle.
+	void resolve(const RNJSActivity &p_now);
+	uint64_t answer_usec() const { return answers.longest_usec(IGNORED); }
 };

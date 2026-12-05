@@ -69,16 +69,120 @@ TEST_CASE("[ReactNativeBindings][FrameClock] the wait budget is capped by max_fr
 	CHECK(RNFrameClock::wait_budget_usec(0, 0.5, 0) == 0);
 }
 
-TEST_CASE("[ReactNativeBindings][FrameClock] render times keep the longest of the last eight frames") {
-	RNRenderTimes times;
+TEST_CASE("[ReactNativeBindings][FrameClock] V-Sync paces the loop unless max_fps is slower than the refresh") {
+	CHECK(RNFrameClock::vsync_paces({ true, 60 }, 0));
+	CHECK(RNFrameClock::vsync_paces({ true, 60 }, 240));
+	CHECK_FALSE(RNFrameClock::vsync_paces({ true, 60 }, 20));
+	CHECK_FALSE(RNFrameClock::vsync_paces({ false, 60 }, 60));
+	CHECK_FALSE(RNFrameClock::vsync_paces({ false, 60 }, 0));
+}
+
+TEST_CASE("[ReactNativeBindings][FrameClock] recent times keep the last ones and rank them") {
+	RNRecentTimes<8> times;
+	CHECK(times.size() == 0);
 	CHECK(times.longest_usec() == 0);
 	times.record(5000);
-	for (int i = 0; i < 7; ++i) {
+	times.record(3000);
+	CHECK(times.size() == 2);
+	CHECK(times.longest_usec() == 5000);
+	CHECK(times.longest_usec(1) == 3000);
+	CHECK(times.longest_usec(2) == 0);
+	for (int i = 0; i < 6; ++i) {
 		times.record(1000);
 	}
 	CHECK(times.longest_usec() == 5000);
 	times.record(1000);
+	CHECK(times.size() == 8);
+	CHECK(times.longest_usec() == 3000);
+	times.record(1000);
 	CHECK(times.longest_usec() == 1000);
+}
+
+// An activity busy with work that began p_since µs after the start of a frame
+// at 100000 µs.
+RNJSActivity busy(uint64_t p_since) {
+	RNJSActivity activity;
+	activity.idle = false;
+	activity.busy_since_usec = 100000 + p_since;
+	return activity;
+}
+
+// What the JS thread reports once it went idle p_idle µs into the frame, with
+// p_queued µs of sync-call queueing in total.
+RNJSActivity idle_after_mark(uint64_t p_idle, uint64_t p_queued = 0) {
+	RNJSActivity activity;
+	activity.idle_after_mark_usec = 100000 + p_idle;
+	activity.sync_queued_at_idle_usec = p_queued;
+	return activity;
+}
+
+TEST_CASE("[ReactNativeBindings][FrameClock] the frame wait's limit is the budget until three answers, then the third-longest plus a margin") {
+	RNJavaScriptAnswers answers;
+	answers.settled(1000, 8000);
+	answers.settled(3000, 8000);
+	CHECK(answers.wait_limit_usec(8000) == 8000);
+	CHECK(answers.answer_usec() == 0);
+	answers.settled(2000, 8000);
+	CHECK(answers.answer_usec() == 1000);
+	CHECK(answers.wait_limit_usec(8000) == 1500);
+	CHECK(answers.wait_limit_usec(1200) == 1200);
+	answers.settled(9000, 8000);
+	CHECK(answers.wait_limit_usec(8000) == 1500);
+}
+
+TEST_CASE("[ReactNativeBindings][FrameClock] only work that began in the frame makes an answer") {
+	CHECK(RNJavaScriptAnswers::owns(busy(0), 100000));
+	CHECK(RNJavaScriptAnswers::owns(busy(500), 100000));
+	CHECK_FALSE(RNJavaScriptAnswers::owns(RNJSActivity(), 100000));
+	RNJSActivity carried_over;
+	carried_over.idle = false;
+	carried_over.busy_since_usec = 99000;
+	CHECK_FALSE(RNJavaScriptAnswers::owns(carried_over, 100000));
+}
+
+TEST_CASE("[ReactNativeBindings][FrameClock] a frame that stopped waiting records when JavaScript went idle, without sync-call queueing") {
+	RNJavaScriptAnswers answers;
+	for (int i = 0; i < 3; ++i) {
+		answers.stopped_at_limit(100000, 101000, 8000, 0);
+		answers.resolve(RNJSActivity());
+		answers.resolve(idle_after_mark(3000 + i, 0));
+	}
+	CHECK(answers.answer_usec() == 3000);
+
+	RNJavaScriptAnswers queued;
+	for (int i = 0; i < 3; ++i) {
+		queued.stopped_at_limit(100000, 101000, 8000, 500);
+		// Blocked from 1.5 ms until the next frame's drain at 16.7 ms, then idle at 18 ms.
+		queued.resolve(idle_after_mark(18000, 500 + 15200));
+	}
+	CHECK(queued.answer_usec() == 2800);
+}
+
+TEST_CASE("[ReactNativeBindings][FrameClock] a stopped frame's answer is never below the time it stopped") {
+	RNJavaScriptAnswers answers;
+	for (int i = 0; i < 3; ++i) {
+		answers.stopped_at_limit(100000, 102000, 8000, 0);
+		answers.resolve(idle_after_mark(1500));
+	}
+	CHECK(answers.answer_usec() == 2000);
+}
+
+TEST_CASE("[ReactNativeBindings][FrameClock] a stopped frame records nothing when JavaScript went idle past the budget") {
+	RNJavaScriptAnswers late;
+	for (int i = 0; i < 3; ++i) {
+		late.stopped_at_limit(100000, 101000, 8000, 0);
+		late.resolve(idle_after_mark(9000));
+	}
+	CHECK(late.answer_usec() == 0);
+
+	RNJavaScriptAnswers waiting_on_godot;
+	for (int i = 0; i < 3; ++i) {
+		waiting_on_godot.stopped_at_limit(100000, 101000, 8000, 0);
+		// Blocked on a sync call queued for 11 ms, then idle 13 ms into the frame.
+		waiting_on_godot.resolve(RNJSActivity());
+		waiting_on_godot.resolve(idle_after_mark(13000, 11000));
+	}
+	CHECK(waiting_on_godot.answer_usec() == 2000);
 }
 
 } // namespace TestRNFrameClock

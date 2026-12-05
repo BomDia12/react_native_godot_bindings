@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <deque>
@@ -15,6 +16,7 @@ class RNMainThreadQueue {
 	struct Task {
 		std::function<void()> work;
 		std::shared_ptr<std::promise<bool>> completion;
+		std::chrono::steady_clock::time_point queued;
 	};
 
 	mutable std::mutex mutex;
@@ -23,6 +25,8 @@ class RNMainThreadQueue {
 	std::thread::id main_thread;
 	bool closed = false;
 	bool woken = false;
+	// Only the JS thread makes sync calls, so this is how long JavaScript waited for its turn.
+	std::atomic<uint64_t> sync_queued = 0;
 	std::shared_ptr<RNRuntimeTelemetry> telemetry;
 
 public:
@@ -41,6 +45,8 @@ public:
 	void close();
 	bool is_closed() const;
 	size_t size() const;
+	// The total time sync calls have spent queued before the main thread ran them.
+	uint64_t sync_queued_usec() const { return sync_queued.load(); }
 	// Set before any other thread uses the queue.
 	void set_telemetry(std::shared_ptr<RNRuntimeTelemetry> p_telemetry) { telemetry = std::move(p_telemetry); }
 };

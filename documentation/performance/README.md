@@ -154,6 +154,13 @@ python3 scripts/hud_comparison/export.py            # stage and export the arms
 python3 scripts/hud_comparison/run.py check-budgets
 ```
 
+A check also prints two quantities that have no budget yet. M16 is the share of presented-lane
+frame intervals longer than 1.2 periods, C − A: at 60 frames per second, times the 3,600 measured
+frames, it counts the intervals over 20 ms, which the long-frame share's 1.5 periods misses when a
+frame draws late and the next is short. M17 is the share of C's damage updates whose latency is
+over one period, the updates that missed their frame. Until M16 has a budget, those pull requests
+also record M16 and C's presented-lane intervals over 20 ms.
+
 The exports need `artifacts/hud-comparison/templates/module_template_release.x86_64`, a
 `scripts/build_godot.sh --release template_release` build of the change, and
 `control_template_release.x86_64` from `--release template_release --no-module` for arm A on
@@ -181,7 +188,9 @@ Time limits apply only at normal speed: the sanitizer jobs scale timeouts with
 
 When V-Sync that waits for the display or `Engine.max_fps` paces the loop, each frame waits before it draws for the React
 work it started, for at most `react_native/rendering/max_frame_wait` of the frame period
-(default 0.5) and never into the time its recent renders took plus 1 ms (see
+(default 0.5) and never into the time its recent renders took plus 1 ms. Under `max_fps` it
+also stops at the third-longest of the last 32 times its React work took plus 0.5 ms, so rare
+slow work shows a frame later instead of making the next frame short (see
 [Godot platform](../godot-platform.md#threads-and-surfaces)). A change the game makes while it
 processes, and the views React mounts for it, then draw in the same frame. Setting it to 0
 brings back a frame of latency in exchange for never blocking the main thread.
@@ -208,8 +217,10 @@ longest duration since the previous call, the pointer events this runtime's root
 `images_decoding_most`, the most image decodes in flight at once, `theme_captures`, how
 many times roots have measured their theme for layout, `frame_wait`, the time frames spent
 blocked waiting for React work, and `frame_waits_expired`, how many of those waits reached
-their deadline, and `frame_wait_budget_usec`, how long the last frame could wait. The host adds
-`frame_render_usec`, the render time the frame wait's deadline leaves. `start_js_profiler()` and `stop_js_profiler(path)`
+their deadline or limit, and `frame_wait_budget_usec`, how long the last frame could wait. The
+host adds `frame_render_usec`, the render time the frame wait's deadline leaves, and
+`frame_answer_usec`, the third-longest of the last 32 times frames' React work took, which with
+0.5 ms more is how long a frame paced by `max_fps` waits. `start_js_profiler()` and `stop_js_profiler(path)`
 record a `.cpuprofile` of the JavaScript thread, and `write_heap_snapshot(path)` a Chrome heap
 snapshot; both work in exported games. Godot builds with `profiler=tracy` or
 `profiler=perfetto` show React Native's main-thread work as zones next to the engine's.

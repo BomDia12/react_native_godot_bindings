@@ -96,6 +96,22 @@ TEST_CASE("[ReactNativeBindings][MainThreadQueue] wait returns on a wake, a post
 	CHECK(waited < seconds(1));
 }
 
+TEST_CASE("[ReactNativeBindings][MainThreadQueue] sync calls add how long they were queued, posts don't") {
+	RNMainThreadQueue queue;
+	queue.post([] { std::this_thread::sleep_for(std::chrono::milliseconds(5)); });
+	queue.run_queued();
+	CHECK(queue.sync_queued_usec() == 0);
+	std::thread worker([&]() { queue.run_sync([] {}); });
+	while (queue.size() == 0) {
+		std::this_thread::yield();
+	}
+	std::this_thread::sleep_for(std::chrono::milliseconds(5));
+	queue.run_queued();
+	worker.join();
+	CHECK(queue.sync_queued_usec() >= 5000);
+	CHECK(queue.sync_queued_usec() < 1000000);
+}
+
 TEST_CASE("[ReactNativeBindings][MainThreadQueue] one drain answers a loop of sync calls") {
 	RNMainThreadQueue queue;
 	std::atomic<int> answered = 0;

@@ -44,7 +44,7 @@ void RNMainThreadQueue::post(std::function<void()> p_work) {
 	if (closed) {
 		return;
 	}
-	tasks.push_back({ std::move(p_work), nullptr });
+	tasks.push_back({ std::move(p_work), nullptr, {} });
 	task_added.notify_one();
 }
 
@@ -60,7 +60,7 @@ bool RNMainThreadQueue::run_sync(std::function<void()> p_work) {
 		if (closed) {
 			return false;
 		}
-		tasks.push_back({ std::move(p_work), completion });
+		tasks.push_back({ std::move(p_work), completion, queued });
 		task_added.notify_one();
 	}
 	const bool ran = completed.get();
@@ -78,6 +78,9 @@ bool RNMainThreadQueue::run_queued() {
 	}
 	bool answered_sync_call = false;
 	for (Task &task : pending) {
+		if (task.completion) {
+			sync_queued.fetch_add(microseconds_since(task.queued));
+		}
 		const bool ran = !is_closed() && run_task(task.work);
 		if (task.completion) {
 			task.completion->set_value(ran);

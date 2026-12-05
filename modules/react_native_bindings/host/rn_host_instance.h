@@ -153,6 +153,7 @@ private:
 	uint64_t pre_draw_usec = 0;
 	uint64_t frame_wait_usec = 0;
 	uint64_t frame_wait_budget_usec = 0;
+	RNJavaScriptAnswers answers;
 	RNFrameClock::Display display;
 	RNFrameReading frame_reading;
 	static std::atomic<int64_t> live_instances;

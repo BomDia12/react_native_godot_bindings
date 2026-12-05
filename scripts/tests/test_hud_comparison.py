@@ -28,7 +28,8 @@ def run(arm: str, lane: str, value: float, refresh_ms: float = 1000 / 60) -> dic
         measures.update({"M1": 2.0 * value, "M2": 1.5 * value, "M3": 3.0 * value, "M8": 300e6 * value, "M9": 900 * value, "M13": 40 * value,
                          "M10": {kind: {"p95MeanMs": 1.0 * value, "maxMs": 2.0 * value} for kind in analyze.DURATIONS}})
     else:
-        measures.update({"refreshPeriodMs": refresh_ms, "M4": 0.002 * value, "M5": 400 * value, "M6": 250 * value, "M7": 20 * value})
+        measures.update({"refreshPeriodMs": refresh_ms, "M4": 0.002 * value, "M5": 400 * value, "M6": 250 * value, "M7": 20 * value,
+                         "M16": 0.003 * value, "M17": 0.01 * value})
     return measures
 
 
@@ -126,6 +127,15 @@ class BudgetTests(unittest.TestCase):
         quantities = analyze.budget_quantities(measures["unlimited"], measures["presented"])
         self.assertAlmostEqual(analyze.budgets(quantities, PROTOCOL)["budgets"]["M13"], 40 * 1.11 - 40)
 
+    def test_reported_quantities_are_printed_without_a_budget(self):
+        measures = campaign(lambda slot: 2.0)["measures"]
+        quantities = analyze.budget_quantities(measures["unlimited"], measures["presented"])
+        self.assertAlmostEqual(quantities["M16"][0], 0.003 * 2.0 - 0.003 * 0.9)
+        self.assertAlmostEqual(quantities["M17"][0], 0.01 * 2.0)
+        self.assertNotIn("M16", analyze.budgets(quantities, PROTOCOL)["budgets"])
+        budget = {"budgets": {"M9": 2000.0}}
+        self.assertEqual(analyze.check_round(quantities, budget, None), ("passed", set()))
+
     def test_a_check_fails_only_the_quantities_over_budget(self):
         budget = {"budgets": {"M9": 100.0, "M13": 5.0}}
         exceeded = analyze.check_against({"M9": {0: 90.0, 1: 120.0, 2: 95.0}, "M13": {0: 4.0, 1: 6.0}}, budget)
@@ -162,17 +172,20 @@ class RunMeasureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             run_dir = Path(directory)
             rows = ["frame,scenario_frame,usec,frame_usec,draw_calls"]
-            rows += [f"{n},{n},{n * 2000},{2000 if n % 10 else 30000},{30}" for n in range(PROTOCOL["warmupFrames"] + PROTOCOL["windowFrames"])]
+            rows += [f"{n},{n},{n * 2000},{30000 if n % 10 == 0 else 22000 if n % 20 == 5 else 2000},{30}" for n in range(PROTOCOL["warmupFrames"] + PROTOCOL["windowFrames"])]
             (run_dir / "frames.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
             seconds = [{"usec": second * 1_000_000, "scenarioFrame": 300 + second * 500, "processTicks": second * 50, "mainThreadTicks": second * 30, "VmRSS": 1, "VmHWM": 500 + second} for second in range(8)]
             (run_dir / "run.json").write_text(json.dumps({"arm": "B", "seconds": seconds, "startupMs": 800, "refreshRate": 60.0,
-                                                          "latencies": [{"frame": 400, "ms": 16.0}, {"frame": 10, "ms": 99.0}]}), encoding="utf-8")
+                                                          "latencies": [{"frame": 400, "ms": 16.0}, {"frame": 500, "ms": 20.0}, {"frame": 600, "ms": 12.0}, {"frame": 10, "ms": 99.0}]}),
+                                                          encoding="utf-8")
             unlimited = analyze.run_measures(run_dir, "unlimited", PROTOCOL)
             self.assertEqual(unlimited["M2"], 2.0)
             self.assertEqual(unlimited["M3"], 30.0)
             self.assertEqual(unlimited["M8"], 507)
             presented = analyze.run_measures(run_dir, "presented", PROTOCOL)
             self.assertAlmostEqual(presented["M4"], 0.1)
+            self.assertAlmostEqual(presented["M16"], 0.15)
+            self.assertAlmostEqual(presented["M17"], 1 / 3)
             self.assertAlmostEqual(presented["M5"], 500.0)
             self.assertEqual(presented["M7"], 16.0)
 

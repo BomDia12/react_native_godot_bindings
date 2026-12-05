@@ -2,6 +2,10 @@ extends ReactNativeRootView
 
 const TIMEOUT_MSEC := 50000
 const ROUNDS := 5
+# The frame wait's limit follows the third-longest recent answer, so a stage
+# whose changes are slower than the ones before it shows from its fourth.
+const WAITED_ROUNDS := 8
+const LEARNING_ROUNDS := 3
 const MAX_FRAME_WAIT := "react_native/rendering/max_frame_wait"
 
 # A node whose values change while the game processes its frame.
@@ -137,11 +141,15 @@ func press_at(position: Vector2, pressed: bool) -> void:
 	event.pressed = pressed
 	get_viewport().push_input(event)
 
-# Every round of a stage drew its change the frame it made it, or the next.
-func check_rounds(late: int) -> bool:
-	if late_draws.size() < ROUNDS:
+# Every round of a stage after its first p_learning drew its change p_late
+# frames after the frame that made it, but one. The frame wait's limit leaves
+# out the two longest recent answers, so a round slower than those before it
+# by more than the margin draws late, and a shared machine's timing varies.
+func check_rounds(late: int, rounds := ROUNDS, learning := 0) -> bool:
+	if late_draws.size() < rounds:
 		return false
-	if timed and late_draws.any(func(draws): return draws != late):
+	var missed := late_draws.slice(learning).filter(func(draws): return draws != late).size()
+	if timed and missed > 1:
 		fail("stage %s drew its changes after %s frames instead of %d" % [stage, late_draws, late])
 		return false
 	late_draws.clear()
@@ -167,7 +175,7 @@ func _process(_delta: float) -> void:
 		return
 	match stage:
 		"mount":
-			if not shows("process 0") or not shows("physics 0") or get_native_node("press") == null:
+			if not shows("process 0") or not shows("physics 0") or not shows("presses 0") or get_native_node("press") == null:
 				return
 			# Godot paces frames from the second frame after max_fps changes.
 			if timed:
@@ -175,7 +183,7 @@ func _process(_delta: float) -> void:
 			pause_frames = 2
 			stage = "process"
 		"process":
-			if check_rounds(0):
+			if check_rounds(0, WAITED_ROUNDS, LEARNING_ROUNDS):
 				if drawn and int(ReactNativeHost.get_service_stats().frame_render_usec) != render_usec.max():
 					fail("the frame wait left %s us for rendering instead of the root and SubViewport's %d" % [ReactNativeHost.get_service_stats().frame_render_usec, render_usec.max()])
 					return
@@ -184,13 +192,13 @@ func _process(_delta: float) -> void:
 			probe.process_change()
 			expect("process %d" % probe.processed)
 		"physics":
-			if check_rounds(0):
+			if check_rounds(0, WAITED_ROUNDS, LEARNING_ROUNDS):
 				stage = "press"
 				return
 			physics_change_requested = true
 		"press":
-			if check_rounds(0):
-				if probe.presses != ROUNDS:
+			if check_rounds(0, WAITED_ROUNDS, LEARNING_ROUNDS):
+				if probe.presses != WAITED_ROUNDS:
 					fail("the press handler called the game %d times" % probe.presses)
 					return
 				# Without V-Sync, a 2 ms period leaves less than the cap once the
@@ -235,21 +243,29 @@ func _process(_delta: float) -> void:
 			check_busy_javascript()
 
 # Frames keep coming while JavaScript stays busy, each waiting no longer than
-# its deadline: 90% of the 50 ms period.
+# the limit learned from the earlier stages, instead of 90% of the 50 ms period.
+# The earlier stages' changes take a few milliseconds, so the answer they leave
+# is well under the 45 ms a frame could wait.
 func check_busy_javascript() -> void:
 	ReactNativeHost.get_service_stats()
 	var start_frame := Engine.get_process_frames()
 	var result = await ReactNativeHost.evaluate("(()=>{const end=Date.now()+250;while(Date.now()<end){}return 'done';})()")
 	var frames := Engine.get_process_frames() - start_frame
-	var longest_wait := int(ReactNativeHost.get_service_stats().telemetry.frame_wait.max_usec)
+	var stats: Dictionary = ReactNativeHost.get_service_stats()
+	var longest_wait := int(stats.telemetry.frame_wait.max_usec)
+	var answer := int(stats.frame_answer_usec)
 	if result != "done":
 		fail("the busy JavaScript did not finish")
 		return
 	if timed and frames < 3:
 		fail("only %d frames drew while JavaScript was busy for 250 ms" % frames)
 		return
-	if timed and longest_wait > 50000:
-		fail("a frame waited %d us, more than 5 ms past its 45 ms deadline" % longest_wait)
+	if timed and (answer <= 0 or answer >= 20000):
+		fail("the frame wait learned an answer of %d us from the earlier stages" % answer)
+		return
+	# The limit is the answer plus 0.5 ms, and waking up may take 2 ms more.
+	if timed and longest_wait > answer + 2500:
+		fail("a frame waited %d us for busy JavaScript, past the %d us answer" % [longest_wait, answer])
 		return
 	Engine.max_fps = 0
 	print("RN_SMOKE_OK: frame-wait")
