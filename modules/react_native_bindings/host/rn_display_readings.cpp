@@ -40,7 +40,7 @@ RNDisplayReadings::RNDisplayReadings(std::function<Values()> p_read) :
 		read(std::move(p_read)) {}
 
 const RNDisplayReadings::Values &RNDisplayReadings::get(uint64_t p_now_usec) {
-	if (stale || p_now_usec - read_usec >= REFRESH_USEC) {
+	if (stale || p_now_usec >= read_usec + REFRESH_USEC) {
 		values = read();
 		read_usec = p_now_usec;
 		++read_count;

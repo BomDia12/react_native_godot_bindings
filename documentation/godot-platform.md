@@ -112,6 +112,9 @@ therefore shows a frame later until it has been seen three times in the last 32,
 handler that makes its synchronous call only after the wait stopped. When V-Sync sets the period,
 the frame waits up to the deadline, as the display paces it. JavaScript that stays busy past the
 deadline draws a frame late, and with V-Sync off and no `max_fps`, frames don't wait at all.
+Whether the window can draw and the refresh rate are display readings, which follow window,
+focus and pause changes at once and any other change within a second (see
+[Application services](#application-services)).
 `get_service_stats()` reports the render time the deadline leaves as `frame_render_usec`, the
 last frame's budget as `frame_wait_budget_usec`, and the third-longest recent time as
 `frame_answer_usec`.
@@ -752,9 +755,10 @@ Native sizes round once after scaling; explicit lineHeight uses the same multipl
 Appearance is application-controlled (`light`/`dark`); `unspecified` clears the override
 and restores the configured default or enabled host preference. `follow_system=false`
 by default.
-Screen size, refresh rate, whether the window can draw and the system dark mode are read
-again when the window moves, changes DPI or focus, or the application pauses or resumes, and
-at least once a second otherwise, since some display servers answer each with a round trip.
+Screen size, refresh rate, whether the window can draw and the system dark mode are display
+readings. They are read again when the window moves, changes DPI or focus, or the application
+pauses or resumes, and at least once a second otherwise, since on some platforms each is a
+round trip to the display server or a system settings service.
 `ReactNativeHost.get_service_stats()` counts these reads as `display_reads`.
 AppState tracks application pause/resume and focus independently of SceneTree pause.
 I18nManager direction preferences persist in `user://react_native_direction.cfg` and

@@ -211,6 +211,7 @@ TEST_CASE("[ReactNativeBindings][FrameClock] display readings are read again onl
 	readings.invalidate();
 	CHECK(readings.get(5000 + RNDisplayReadings::REFRESH_USEC + 1).refresh_rate == 3);
 	CHECK(readings.get(5000 + RNDisplayReadings::REFRESH_USEC + 2).refresh_rate == 3);
+	CHECK(readings.get(5000 + RNDisplayReadings::REFRESH_USEC).refresh_rate == 3);
 	CHECK(readings.reads() == 3);
 }
 
