@@ -451,21 +451,6 @@ bool rn_parse_value_schema(const Dictionary &p_definition, RNValueSchema &r_sche
 	return true;
 }
 
-bool rn_schema_converts(const RNValueSchema &p_schema) {
-	if (p_schema.type == RNValueType::OBJECT || p_schema.type == RNValueType::INT64) {
-		return true;
-	}
-	if (p_schema.element && rn_schema_converts(*p_schema.element)) {
-		return true;
-	}
-	for (const RNRecordFieldSchema &field : p_schema.fields) {
-		if (field.has_default || (field.value && rn_schema_converts(*field.value))) {
-			return true;
-		}
-	}
-	return false;
-}
-
 Variant rn_apply_native_defaults(const Variant &p_value, const RNValueSchema &p_schema) {
 	if (p_schema.type == RNValueType::ARRAY && p_value.get_type() == Variant::ARRAY && p_schema.element) {
 		Array result;
