@@ -458,6 +458,7 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] signals publish ordered changes a
 	signals["changed"] = signal;
 	resource->set_signals(signals);
 	REQUIRE(fixture.root->attach_scene_binding(target.ptr(), resource).is_empty());
+	fixture.scenes->listen(11);
 	Dictionary before;
 	RNError error;
 	REQUIRE(fixture.scenes->get_binding(11, before, error));
@@ -524,6 +525,65 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a watched binding sends one snaps
 	MessageQueue::get_singleton()->flush();
 	CHECK(snapshots().size() == 2);
 	CHECK(fixture.scenes->watch_count() == 0);
+}
+TEST_CASE("[ReactNativeBindings][SceneBinding] signal events reach JavaScript only while their scope is listened to") {
+	SceneFixture fixture;
+	Ref<Resource> target;
+	target.instantiate();
+	target->set_path_cache("res://listened.tres");
+	Ref<RNSceneBinding> resource;
+	resource.instantiate();
+	resource->set_capability("ResourceProbe");
+	resource->set_snapshot_method("get_path");
+	resource->set_snapshot_schema(schema("string"));
+	Dictionary payload_schema = schema("record");
+	payload_schema["fields"] = Dictionary();
+	Dictionary signal;
+	signal["event"] = "updated";
+	signal["arguments"] = Array();
+	signal["payload"] = payload_schema;
+	Dictionary signals;
+	signals["changed"] = signal;
+	resource->set_signals(signals);
+	REQUIRE(fixture.root->attach_scene_binding(target.ptr(), resource).is_empty());
+	const auto events = [&fixture] {
+		Vector<String> result;
+		for (const Variant &change : fixture.changes) {
+			result.push_back(Dictionary(change)["event"]);
+		}
+		fixture.changes.clear();
+		return result;
+	};
+	fixture.scenes->watch(11);
+	MessageQueue::get_singleton()->flush();
+	CHECK(events() == Vector<String>({ "snapshot" }));
+
+	target->emit_changed();
+	MessageQueue::get_singleton()->flush();
+	CHECK(events() == Vector<String>({ "snapshot" }));
+
+	fixture.scenes->listen(11);
+	fixture.scenes->listen(11);
+	CHECK(fixture.scenes->listen_count() == 1);
+	target->emit_changed();
+	MessageQueue::get_singleton()->flush();
+	CHECK(events() == Vector<String>({ "updated", "snapshot" }));
+
+	fixture.scenes->unlisten(11);
+	target->emit_changed();
+	MessageQueue::get_singleton()->flush();
+	CHECK(events() == Vector<String>({ "updated", "snapshot" }));
+	fixture.scenes->unlisten(11);
+	CHECK(fixture.scenes->listen_count() == 0);
+	target->emit_changed();
+	MessageQueue::get_singleton()->flush();
+	CHECK(events() == Vector<String>({ "snapshot" }));
+
+	fixture.scenes->listen(11);
+	fixture.scenes->close_scope(11);
+	CHECK(fixture.scenes->listen_count() == 0);
+	fixture.scenes->unlisten(11);
+	CHECK(fixture.scenes->listen_count() == 0);
 }
 void record_alert(const String &p_request, const Variant &, const Dictionary &, Array p_requests) {
 	p_requests.push_back(p_request);

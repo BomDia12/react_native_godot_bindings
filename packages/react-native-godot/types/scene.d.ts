@@ -17,7 +17,8 @@ export type GodotSceneChange = {
 // Null until the first snapshot arrives, the render after mounting, and while
 // the root has no binding. Reading it makes no synchronous call into Godot.
 export function useGodotScene<T = unknown>(rootTag: number): GodotSceneSnapshot<T> | null;
-// Calls back with every "snapshot" change of the root while subscribed.
+// Calls back with the root's latest "snapshot" change, if another subscriber already
+// has one, and every later one while subscribed.
 export function watchSnapshots(rootTag: number, callback: (change: GodotSceneChange) => void): {remove(): void};
 // getBinding, read and call wait for Godot's main thread, which answers at its
 // next drain point, up to a frame later, and at once while a frame waits for

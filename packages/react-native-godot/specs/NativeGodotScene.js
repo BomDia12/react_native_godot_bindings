@@ -54,6 +54,10 @@ export interface Spec extends TurboModule {
   +unwatch: (rootTag: RootTag) => void;
   +watchModule: (name: string) => void;
   +unwatchModule: (name: string) => void;
+  +listen: (rootTag: RootTag) => void;
+  +unlisten: (rootTag: RootTag) => void;
+  +listenModule: (name: string) => void;
+  +unlistenModule: (name: string) => void;
   +onChanged: EventEmitter<SceneChange>;
 }
 

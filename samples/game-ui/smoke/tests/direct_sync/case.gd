@@ -39,10 +39,16 @@ func run() -> void:
 	check(await wait_until(func(): return int(ReactNativeHost.get_service_stats().scene_watches) == watches - 1, "the freed panel to stop watching its enemy"), "The freed panel kept watching its enemy")
 	check(is_instance_valid(panels[1]) and is_instance_valid(inventory_root), "Dead enemy damage changed a sibling surface")
 
+func scene_conversions() -> int:
+	return int(ReactNativeHost.get_service_stats().telemetry.scene_conversions)
+
 # Scene hooks get their snapshots with change events, so a signal a frame makes
-# no synchronous call, and the panel follows within a few frames.
+# no synchronous call, and the panel follows within a few frames. The roots
+# share one subscription and nothing listens to the enemy's signals, so each
+# frame's change converts once, as its snapshot.
 func check_snapshots_without_sync_calls() -> void:
 	var waits_before := int(ReactNativeHost.get_service_stats().telemetry.sync_call_wait.count)
+	var conversions_before := scene_conversions()
 	for i in 60:
 		enemies[2].apply_damage(1)
 		await get_tree().process_frame
@@ -50,3 +56,5 @@ func check_snapshots_without_sync_calls() -> void:
 	var last_signal := Engine.get_process_frames()
 	if await wait_until(func(): return await enemy_health(2) == enemies[2].health, "the panel to show the last health"):
 		check(Engine.get_process_frames() - last_signal <= 10, "The panel took %d frames to show the last health" % [Engine.get_process_frames() - last_signal])
+	var conversions := scene_conversions() - conversions_before
+	check(conversions <= 60, "60 enemy changes converted %d scene changes for JavaScript" % conversions)

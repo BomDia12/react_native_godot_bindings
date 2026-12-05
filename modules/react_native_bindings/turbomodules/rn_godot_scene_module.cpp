@@ -1,6 +1,7 @@
 #include "rn_godot_scene_module.h"
 
 #include "../host/rn_main_thread_queue.h"
+#include "../host/rn_runtime_telemetry.h"
 #include "../interop/rn_value_codec.h"
 #include "../root_view/react_native_root_view.h"
 #include "rn_js_promise.h"
@@ -234,11 +235,13 @@ void RNSceneBindings::_emit(const Dictionary &p_change) {
 }
 
 void RNSceneBindings::_publish(const RNBindingScope &p_scope, const Binding &p_binding, const StringName &p_event, const Variant &p_payload) {
-	Dictionary change = _change(p_scope, p_binding, p_event);
-	if (p_payload.get_type() != Variant::NIL) {
-		change["payload"] = p_payload;
+	if (listens.contains(p_scope)) {
+		Dictionary change = _change(p_scope, p_binding, p_event);
+		if (p_payload.get_type() != Variant::NIL) {
+			change["payload"] = p_payload;
+		}
+		_emit(change);
 	}
-	_emit(change);
 	_mark(p_scope);
 }
 
@@ -265,6 +268,20 @@ void RNSceneBindings::unwatch(const RNBindingScope &p_scope) {
 	if (found != watches.end() && --found->second == 0) {
 		watches.erase(found);
 		dirty.erase(p_scope);
+	}
+}
+
+// Listening resolves the binding, which connects its signals.
+void RNSceneBindings::listen(const RNBindingScope &p_scope) {
+	++listens[p_scope];
+	RNError error;
+	_binding(p_scope, error);
+}
+
+void RNSceneBindings::unlisten(const RNBindingScope &p_scope) {
+	auto found = listens.find(p_scope);
+	if (found != listens.end() && --found->second == 0) {
+		listens.erase(found);
 	}
 }
 
@@ -336,6 +353,10 @@ bool RNSceneBindings::_refresh(const RNBindingScope &p_scope, Binding &p_binding
 		Callable callback(memnew(SceneSignalCallable(attachment->target, [this, p_scope, identity, signal](const Variant **p_arguments, int p_count) {
 			auto found = bindings.find(p_scope);
 			if (found == bindings.end() || !found->second.attachment || found->second.attachment->identity != identity || p_count != signal.arguments.size()) {
+				return;
+			}
+			if (!listens.contains(p_scope)) {
+				_mark(p_scope);
 				return;
 			}
 			Dictionary payload;
@@ -477,6 +498,7 @@ void RNSceneBindings::binding_changed(const RNBindingScope &p_scope) {
 
 void RNSceneBindings::close_scope(const RNBindingScope &p_scope) {
 	watches.erase(p_scope);
+	listens.erase(p_scope);
 	dirty.erase(p_scope);
 	auto found = bindings.find(p_scope);
 	if (found != bindings.end()) {
@@ -501,6 +523,7 @@ void RNSceneBindings::shutdown() {
 	}
 	bindings.clear();
 	watches.clear();
+	listens.clear();
 	dirty.clear();
 }
 
@@ -625,8 +648,27 @@ void RNGodotSceneModule::unwatchModule(jsi::Runtime &, const std::string &name) 
 	context.main_thread->post([scenes = context.scenes, scope = module_scope(name)] { scenes->unwatch(scope); });
 }
 
+void RNGodotSceneModule::listen(jsi::Runtime &, double rootTag) {
+	context.main_thread->post([scenes = context.scenes, scope = RNBindingScope(int(rootTag))] { scenes->listen(scope); });
+}
+
+void RNGodotSceneModule::unlisten(jsi::Runtime &, double rootTag) {
+	context.main_thread->post([scenes = context.scenes, scope = RNBindingScope(int(rootTag))] { scenes->unlisten(scope); });
+}
+
+void RNGodotSceneModule::listenModule(jsi::Runtime &, const std::string &name) {
+	context.main_thread->post([scenes = context.scenes, scope = module_scope(name)] { scenes->listen(scope); });
+}
+
+void RNGodotSceneModule::unlistenModule(jsi::Runtime &, const std::string &name) {
+	context.main_thread->post([scenes = context.scenes, scope = module_scope(name)] { scenes->unlisten(scope); });
+}
+
 void RNGodotSceneModule::emit_changed(const Variant &p_change) {
-	static_cast<AsyncEventEmitter<jsi::Value> &>(*eventEmitterMap_["onChanged"]).emit([p_change](jsi::Runtime &p_runtime) -> jsi::Value {
+	static_cast<AsyncEventEmitter<jsi::Value> &>(*eventEmitterMap_["onChanged"]).emit([p_change, telemetry = context.telemetry](jsi::Runtime &p_runtime) -> jsi::Value {
+		if (telemetry) {
+			telemetry->scene_conversions.fetch_add(1, std::memory_order_relaxed);
+		}
 		jsi::Value result;
 		RNError error;
 		return RNValueCodec::to_js(p_runtime, p_change, RNValueSchema::value(RNValueType::DYNAMIC), result, error) ? std::move(result) : jsi::Value::null();

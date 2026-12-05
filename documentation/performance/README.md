@@ -214,6 +214,8 @@ and `Performance.get_custom_monitor` reads:
 
 `ReactNativeHost.get_service_stats()` reports the same counts and totals, with each kind's
 longest duration since the previous call, the pointer events this runtime's roots sent,
+`scene_conversions`, how many scene changes it converted for JavaScript, `scene_listens`, the
+scopes whose signal events JavaScript receives,
 `images_decoding_most`, the most image decodes in flight at once, `theme_captures`, how
 many times roots have measured their theme for layout, `frame_wait`, the time frames spent
 blocked waiting for React work, and `frame_waits_expired`, how many of those waits reached

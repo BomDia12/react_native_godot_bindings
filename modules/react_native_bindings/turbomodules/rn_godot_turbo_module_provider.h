@@ -44,6 +44,7 @@ struct RNTurboModuleContext {
 	RNApplicationModuleContext application;
 	RNNetworkModuleContext network;
 	std::shared_ptr<RNSceneBindings> scenes;
+	std::shared_ptr<RNRuntimeTelemetry> telemetry;
 	std::shared_ptr<RNGodotHostEvents> host_events;
 	std::shared_ptr<IImageLoader> image_loader;
 	std::shared_ptr<RNGameServicesHandle> game_services;

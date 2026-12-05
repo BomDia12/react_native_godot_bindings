@@ -2,34 +2,18 @@
 
 import {useEffect, useState} from 'react';
 import NativeGodotScene from '../specs/NativeGodotScene';
+import scopes from './shared-scene-scopes';
 
 export const getBinding = rootTag => NativeGodotScene.getBinding(rootTag);
 export const read = (rootTag, handle) => NativeGodotScene.read(rootTag, handle);
 export const call = (rootTag, handle, command, args = []) => NativeGodotScene.call(rootTag, handle, command, args);
 export const callAsync = (rootTag, handle, command, args = []) => NativeGodotScene.callAsync(rootTag, handle, command, args);
-export const onChanged = (rootTag, callback) =>
-  NativeGodotScene.onChanged(change => {
-    if (change.rootTag === rootTag) {
-      callback(change);
-    }
-  });
+export const onChanged = (rootTag, callback) => scopes.listenRoot(rootTag, callback);
 
-// Follows the root's snapshots, which arrive with "snapshot" changes: one when
-// watching starts, and one per Godot frame in which the binding changed.
-export function watchSnapshots(rootTag, callback) {
-  const subscription = onChanged(rootTag, change => {
-    if (change.event === 'snapshot') {
-      callback(change);
-    }
-  });
-  NativeGodotScene.watch(rootTag);
-  return {
-    remove() {
-      subscription.remove();
-      NativeGodotScene.unwatch(rootTag);
-    },
-  };
-}
+// Follows the root's snapshots, which arrive with "snapshot" changes: the
+// latest one when watching starts, and one per Godot frame in which the
+// binding changed.
+export const watchSnapshots = (rootTag, callback) => scopes.watchRoot(rootTag, callback);
 
 // The root's latest snapshot, or null until the first one arrives and while
 // the root has no binding.

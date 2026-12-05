@@ -6,7 +6,7 @@ extends Node
 const CYCLES := 25
 const SETTLE_FRAMES := 120
 const MOUNT_FRAMES := 600
-const ZERO_COUNTS := ["scene_bindings", "scene_watches", "images_pending", "main_queue_tasks", "websocket_peers", "blob_count"]
+const ZERO_COUNTS := ["scene_bindings", "scene_watches", "scene_listens", "images_pending", "main_queue_tasks", "websocket_peers", "blob_count"]
 # Stats come from the previous reading, which a new runtime hasn't taken yet,
 # so counts only settle once they hold for this many frames.
 const STEADY_FRAMES := 10
