@@ -46,11 +46,14 @@ func counter_binding() -> RNSceneBinding:
 	binding.signals = {"changed": {"event": "changed", "arguments": ["state"], "payload": {"type": "record", "fields": {"state": state}}}}
 	return binding
 
+# Signals emitted before the root's listen reaches the main thread are dropped,
+# so the counter emits every frame until the listener reports one.
 func listener_received_change() -> bool:
 	for i in SETTLE_FRAMES:
+		counter.changed.emit({"value": 2})
+		await get_tree().process_frame
 		if await ReactNativeHost.evaluate("__godotStress.lifecycle.changes > 0"):
 			return true
-		await get_tree().process_frame
 	return false
 
 func frames(count: int) -> void:
@@ -112,7 +115,6 @@ func _run() -> void:
 		if not await wait_mounted("cycle %d" % cycle):
 			return
 		await frames(30)
-		counter.changed.emit({"value": 2})
 		if not await listener_received_change():
 			fail("the bound root's listener received no signal event in cycle %d" % cycle)
 			return
