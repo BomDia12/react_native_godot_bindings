@@ -99,9 +99,17 @@ returns at once. Godot then reads the snapshot once per frame in which the bindi
 changed, at the end of that frame's process step, so a signal emitted in `_process`
 reaches React that frame, and a burst of signals costs one snapshot. Each such read
 arrives as a change whose `event` is `"snapshot"` and whose `snapshot` holds `sequence`
-and `payload`, or `error` when the snapshot couldn't be read. Signal events still arrive
-as they are emitted. The hooks return `null` until the first snapshot arrives, which is
-one render after mounting.
+and `payload`, or `error` when the snapshot couldn't be read. The hooks return `null` until
+the first snapshot arrives, which is one render after mounting.
+
+Every hook and `onChanged` callback in a runtime shares one subscription to these changes,
+so each change is converted for JavaScript once and routed to its root or module. A scope
+is watched once however many hooks follow it, and a hook that starts watching a scope
+another hook already follows gets its latest snapshot in a microtask, after subscribing
+returns. Signal events reach JavaScript only while something listens to their scope with
+`onChanged` or `onModuleChanged`, which post `listen(rootTag)` or `listenModule(name)` to
+the main thread. They arrive as they are emitted from the frame in which the main thread
+handles that call, and a watched scope's next snapshot carries any change made before.
 
 ## Errors
 
@@ -186,8 +194,8 @@ use them, and they are revoked when the module is replaced or unregistered.
 `onModuleChanged(name, callback)`, and `useGodotModule(name)`, which returns
 `{module, value, sequence}` or `null` while the module isn't registered. Module changes carry
 `module` instead of `rootTag`. Subscribing with `onModuleChanged` connects Godot to the
-module's signals, as asking for the module does. A module registered again needs a fresh
-`getGodotModule()`.
+module's signals once the main thread handles it, as asking for the module does. A module
+registered again needs a fresh `getGodotModule()`.
 
 ## Viewports
 

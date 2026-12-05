@@ -2,18 +2,9 @@
 
 import {useEffect, useState} from 'react';
 import NativeGodotScene from '../specs/NativeGodotScene';
+import scopes from './shared-scene-scopes';
 
-// Godot connects to a module's signals once JavaScript first asks for the
-// module, so subscribing asks for it.
-export function onModuleChanged(name, callback) {
-  const subscription = NativeGodotScene.onChanged(change => {
-    if (change.module === name) {
-      callback(change);
-    }
-  });
-  NativeGodotScene.getModule(name);
-  return subscription;
-}
+export const onModuleChanged = (name, callback) => scopes.listenModule(name, callback);
 
 function moduleFor(name, ready, binding) {
   return {
@@ -38,18 +29,14 @@ export function useGodotModule(name) {
   const [state, setState] = useState(null);
   useEffect(() => {
     let sequence = -1;
-    const subscription = NativeGodotScene.onChanged(change => {
-      if (change.module !== name || change.event !== 'snapshot' || change.sequence <= sequence) {
+    const subscription = scopes.watchModule(name, change => {
+      if (change.sequence <= sequence) {
         return;
       }
       sequence = change.sequence;
       setState(change.ready && change.snapshot ? {module: moduleFor(name, true, change.binding), value: change.snapshot.payload, sequence: change.snapshot.sequence} : null);
     });
-    NativeGodotScene.watchModule(name);
-    return () => {
-      subscription.remove();
-      NativeGodotScene.unwatchModule(name);
-    };
+    return () => subscription.remove();
   }, [name]);
   return state;
 }

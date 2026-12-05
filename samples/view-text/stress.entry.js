@@ -12,12 +12,12 @@ import {
   VirtualizedList,
 } from 'react-native';
 import GodotWindow from 'react-native-godot/GodotWindow';
-import {useGodotScene} from 'react-native-godot/scene';
+import {onChanged, useGodotScene} from 'react-native-godot/scene';
 
 const ROWS = Array.from({length: 5000}, (_, index) => ({id: `row-${index}`, title: `Row ${index}`}));
 const ROW_HEIGHT = 20;
 
-global.__godotStress = {lists: {}, updates: {}, lifecycle: {mounted: 0}};
+global.__godotStress = {lists: {}, updates: {}, lifecycle: {mounted: 0, changes: 0}};
 
 // A long FlatList the smoke scrolls, beside a SectionList, a VirtualizedList
 // and a ScrollView with 2,000 children that it mounts and unmounts.
@@ -130,10 +130,18 @@ function StressSceneApp({rootTag}) {
 
 // One cycle's worth of everything that holds resources: an HTTP request, a
 // WebSocket, a timer, a native animation, a Godot window and, on a bound root,
-// its scene snapshots.
+// its scene snapshots and changes.
 function StressLifecycleApp({rootTag}) {
   const [status, setStatus] = useState('starting');
   const scene = useGodotScene(rootTag);
+  useEffect(() => {
+    const changes = onChanged(rootTag, change => {
+      if (change.event === 'changed') {
+        global.__godotStress.lifecycle.changes += 1;
+      }
+    });
+    return () => changes.remove();
+  }, [rootTag]);
   const value = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     global.__godotStress.lifecycle.mounted += 1;

@@ -353,6 +353,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	modules.fast_refresh = p_setup.settings.dev_server.fast_refresh;
 	modules.network = { blobs, http, websockets, main_thread };
 	modules.scenes = scenes;
+	modules.telemetry = telemetry;
 	modules.host_events = host_events;
 	modules.image_loader = image_loader;
 	modules.game_services = game_services;
@@ -701,6 +702,7 @@ Dictionary RNHostInstance::stats() const {
 	stats["scene_bindings"] = int64_t(scenes->binding_count());
 	stats["scene_emitters"] = int64_t(scenes->emitter_count());
 	stats["scene_watches"] = int64_t(scenes->watch_count());
+	stats["scene_listens"] = int64_t(scenes->listen_count());
 	stats["main_queue_tasks"] = int64_t(main_thread->size());
 	stats["images_pending"] = int64_t(images->pending_count());
 	stats["images_decoding_most"] = int64_t(images->most_decoding());

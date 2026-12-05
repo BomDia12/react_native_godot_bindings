@@ -11,6 +11,7 @@
 #include <set>
 
 class RNMainThreadQueue;
+struct RNRuntimeTelemetry;
 class ReactNativeRootView;
 
 using RNRootLookup = std::function<ReactNativeRootView *(int p_root_tag)>;
@@ -42,6 +43,8 @@ class RNSceneBindings : public std::enable_shared_from_this<RNSceneBindings> {
 	// last flush.
 	std::map<RNBindingScope, int> watches;
 	std::set<RNBindingScope> dirty;
+	// Scopes whose signal events JavaScript receives.
+	std::map<RNBindingScope, int> listens;
 	bool flush_queued = false;
 
 	void _disconnect(Binding &p_binding);
@@ -69,9 +72,12 @@ public:
 	void shutdown();
 	void watch(const RNBindingScope &p_scope);
 	void unwatch(const RNBindingScope &p_scope);
+	void listen(const RNBindingScope &p_scope);
+	void unlisten(const RNBindingScope &p_scope);
 	// Publishes one snapshot of each scope that changed since the last flush.
 	void flush_snapshots();
 	size_t watch_count() const { return watches.size(); }
+	size_t listen_count() const { return listens.size(); }
 	size_t binding_count() const { return bindings.size(); }
 	size_t emitter_count();
 };
@@ -81,6 +87,7 @@ namespace facebook::react {
 struct RNSceneModuleContext {
 	std::shared_ptr<RNSceneBindings> scenes;
 	std::shared_ptr<RNMainThreadQueue> main_thread;
+	std::shared_ptr<RNRuntimeTelemetry> telemetry;
 };
 
 class RNGodotSceneModule : public NativeGodotSceneCxxSpec<RNGodotSceneModule> {
@@ -103,6 +110,10 @@ public:
 	void unwatch(jsi::Runtime &rt, double rootTag);
 	void watchModule(jsi::Runtime &rt, const std::string &name);
 	void unwatchModule(jsi::Runtime &rt, const std::string &name);
+	void listen(jsi::Runtime &rt, double rootTag);
+	void unlisten(jsi::Runtime &rt, double rootTag);
+	void listenModule(jsi::Runtime &rt, const std::string &name);
+	void unlistenModule(jsi::Runtime &rt, const std::string &name);
 	void emit_changed(const Variant &p_change);
 };
 

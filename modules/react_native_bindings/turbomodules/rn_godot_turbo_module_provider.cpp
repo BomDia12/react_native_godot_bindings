@@ -37,7 +37,7 @@ TurboModuleProvider rn_godot_turbo_module_provider(RNTurboModuleContext context)
 		factories->emplace(std::string(p_name), [p_factory](const std::shared_ptr<CallInvoker> &p_invoker, const RNHostModuleContext &) { return p_factory(p_invoker); });
 	};
 	const RNHostModuleContext host = context.host;
-	const RNSceneModuleContext scene{ context.scenes, context.host.main_thread };
+	const RNSceneModuleContext scene{ context.scenes, context.host.main_thread, context.telemetry };
 	const RNApplicationModuleContext application = context.application;
 	const RNNetworkModuleContext network = context.network;
 	add(RNPlatformConstantsModule::kModuleName, [fast_refresh = context.fast_refresh](const std::shared_ptr<CallInvoker> &p_invoker) { return std::make_shared<RNPlatformConstantsModule>(p_invoker, fast_refresh); });

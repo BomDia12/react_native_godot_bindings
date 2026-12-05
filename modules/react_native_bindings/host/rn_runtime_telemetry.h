@@ -36,6 +36,8 @@ struct RNRuntimeTelemetry {
 	std::atomic<uint64_t> text_shapes = 0;
 	std::atomic<uint64_t> rich_text_measures = 0;
 	std::atomic<uint64_t> pointer_events = 0;
+	// Scene changes converted for JavaScript.
+	std::atomic<uint64_t> scene_conversions = 0;
 
 	void record(const facebook::react::TransactionTelemetry &p_transaction);
 	void record_frame_wait(uint64_t p_usec, bool p_settled);

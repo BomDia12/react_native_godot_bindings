@@ -48,7 +48,7 @@ func run() -> void:
 		return
 	await frames(4)
 	check(not await probe_ready(), "Target outside the tree became ready")
-	await js("globalThis.probeModule=nativeModuleProxy.GodotSceneCxx;globalThis.probeTag=%d;globalThis.otherTag=%d;globalThis.probeEvents=[];probeModule.onChanged(e=>{if(e.rootTag===probeTag)probeEvents.push(e);});probeModule.getBinding(probeTag);undefined;" % [probe_root.get_root_tag(), panels[1].get_root_tag()])
+	await js("globalThis.probeModule=nativeModuleProxy.GodotSceneCxx;globalThis.probeTag=%d;globalThis.otherTag=%d;globalThis.probeEvents=[];probeModule.onChanged(e=>{if(e.rootTag===probeTag)probeEvents.push(e);});probeModule.listen(probeTag);probeModule.getBinding(probeTag);undefined;" % [probe_root.get_root_tag(), panels[1].get_root_tag()])
 	add_child(probe)
 	if not await wait_until(probe_ready, "tree entry to publish readiness"):
 		return

@@ -1180,6 +1180,10 @@ protected:
     methodMap_["unwatch"] = MethodMetadata {.argCount = 1, .invoker = __unwatch};
     methodMap_["watchModule"] = MethodMetadata {.argCount = 1, .invoker = __watchModule};
     methodMap_["unwatchModule"] = MethodMetadata {.argCount = 1, .invoker = __unwatchModule};
+    methodMap_["listen"] = MethodMetadata {.argCount = 1, .invoker = __listen};
+    methodMap_["unlisten"] = MethodMetadata {.argCount = 1, .invoker = __unlisten};
+    methodMap_["listenModule"] = MethodMetadata {.argCount = 1, .invoker = __listenModule};
+    methodMap_["unlistenModule"] = MethodMetadata {.argCount = 1, .invoker = __unlistenModule};
     eventEmitterMap_["onChanged"] = std::make_shared<AsyncEventEmitter<jsi::Value>>();
   }
   
@@ -1297,6 +1301,38 @@ private:
       bridging::getParameterCount(&T::unwatchModule) == 2,
       "Expected unwatchModule(...) to have 2 parameters");
     bridging::callFromJs<void>(rt, &T::unwatchModule,  static_cast<NativeGodotSceneCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
+      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asString(rt));return jsi::Value::undefined();
+  }
+
+  static jsi::Value __listen(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
+    static_assert(
+      bridging::getParameterCount(&T::listen) == 2,
+      "Expected listen(...) to have 2 parameters");
+    bridging::callFromJs<void>(rt, &T::listen,  static_cast<NativeGodotSceneCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
+      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asNumber());return jsi::Value::undefined();
+  }
+
+  static jsi::Value __unlisten(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
+    static_assert(
+      bridging::getParameterCount(&T::unlisten) == 2,
+      "Expected unlisten(...) to have 2 parameters");
+    bridging::callFromJs<void>(rt, &T::unlisten,  static_cast<NativeGodotSceneCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
+      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asNumber());return jsi::Value::undefined();
+  }
+
+  static jsi::Value __listenModule(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
+    static_assert(
+      bridging::getParameterCount(&T::listenModule) == 2,
+      "Expected listenModule(...) to have 2 parameters");
+    bridging::callFromJs<void>(rt, &T::listenModule,  static_cast<NativeGodotSceneCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
+      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asString(rt));return jsi::Value::undefined();
+  }
+
+  static jsi::Value __unlistenModule(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
+    static_assert(
+      bridging::getParameterCount(&T::unlistenModule) == 2,
+      "Expected unlistenModule(...) to have 2 parameters");
+    bridging::callFromJs<void>(rt, &T::unlistenModule,  static_cast<NativeGodotSceneCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
       count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asString(rt));return jsi::Value::undefined();
   }
 };

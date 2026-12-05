@@ -6,7 +6,7 @@ extends Node
 const CYCLES := 25
 const SETTLE_FRAMES := 120
 const MOUNT_FRAMES := 600
-const ZERO_COUNTS := ["scene_bindings", "scene_watches", "images_pending", "main_queue_tasks", "websocket_peers", "blob_count"]
+const ZERO_COUNTS := ["scene_bindings", "scene_watches", "scene_listens", "images_pending", "main_queue_tasks", "websocket_peers", "blob_count"]
 # Stats come from the previous reading, which a new runtime hasn't taken yet,
 # so counts only settle once they hold for this many frames.
 const STEADY_FRAMES := 10
@@ -45,6 +45,16 @@ func counter_binding() -> RNSceneBinding:
 	binding.snapshot_schema = state
 	binding.signals = {"changed": {"event": "changed", "arguments": ["state"], "payload": {"type": "record", "fields": {"state": state}}}}
 	return binding
+
+# Signals emitted before the root's listen reaches the main thread are dropped,
+# so the counter emits every frame until the listener reports one.
+func listener_received_change() -> bool:
+	for i in SETTLE_FRAMES:
+		counter.changed.emit({"value": 2})
+		await get_tree().process_frame
+		if await ReactNativeHost.evaluate("__godotStress.lifecycle.changes > 0"):
+			return true
+	return false
 
 func frames(count: int) -> void:
 	for i in count:
@@ -95,7 +105,7 @@ func _run() -> void:
 		await get_tree().process_frame
 		idle_timers = int(ReactNativeHost.get_service_stats().get("timers", 0))
 	for cycle in CYCLES:
-		await ReactNativeHost.evaluate("globalThis.__godotStress&&(__godotStress.lifecycle.fixture=%s);undefined" % JSON.stringify(network))
+		await ReactNativeHost.evaluate("globalThis.__godotStress&&(__godotStress.lifecycle.fixture=%s,__godotStress.lifecycle.changes=0);undefined" % JSON.stringify(network))
 		roots = [add_root("GodotStressLifecycleApp", Vector2.ZERO), add_root("GodotStressLifecycleApp", Vector2(220, 0)), add_root("GodotBrokenApp", Vector2(440, 0))]
 		var error := roots[0].attach_scene_binding(counter, counter_binding())
 		if not error.is_empty():
@@ -105,6 +115,9 @@ func _run() -> void:
 		if not await wait_mounted("cycle %d" % cycle):
 			return
 		await frames(30)
+		if not await listener_received_change():
+			fail("the bound root's listener received no signal event in cycle %d" % cycle)
+			return
 		ReactNativeHost.reload()
 		await frames(2)
 		await ReactNativeHost.evaluate("globalThis.__godotStress&&(__godotStress.lifecycle.fixture=%s);undefined" % JSON.stringify(network))
