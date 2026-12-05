@@ -93,7 +93,9 @@ func display(_first_row: int) -> Dictionary:
 		shown["enemy-%d" % index] = _text(enemy_roots[index], "enemy-label")
 	shown["party"] = _text(hud_root, "party-label")
 	var list := _control(inventory_root, "inventory-list") as ScrollContainer
-	shown["first-row"] = world.inventory.items[Layout.first_visible_row(list.scroll_vertical)].id if list else ""
+	var row_id: String = world.inventory.items[Layout.first_visible_row(list.scroll_vertical)].id if list else ""
+	shown["first-row"] = row_id
+	shown["first-row-quantity"] = _text(inventory_root, "quantity-%s" % row_id)
 	shown["slots"] = [0, 1, 2].map(func(index): return _text(hud_root, "slot-%d" % index))
 	return shown
 

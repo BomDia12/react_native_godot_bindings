@@ -79,7 +79,7 @@ const Row = memo(function Row({ item, onUse }: { item: ItemState; onUse: (id: st
     <Button style={styles.row} onClick={() => onUse(item.id)}>
       <Image testID={`icon-${item.id}`} source="icon" style={styles.icon} />
       <Text style={styles.title}>{item.title}</Text>
-      <Text>{`x${item.quantity}`}</Text>
+      <Text testID={`quantity-${item.id}`}>{`x${item.quantity}`}</Text>
     </Button>
   );
 }, (previous, next) => previous.item.quantity === next.item.quantity && previous.item.id === next.item.id);

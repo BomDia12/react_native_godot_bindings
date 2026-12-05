@@ -177,7 +177,9 @@ func display(_first_row: int) -> Dictionary:
 	for index in enemy_labels.size():
 		shown["enemy-%d" % index] = enemy_labels[index].text
 	shown["party"] = party_label.text
-	shown["first-row"] = world.inventory.items[Layout.first_visible_row(list.scroll_vertical)].id
+	var row := Layout.first_visible_row(list.scroll_vertical)
+	shown["first-row"] = world.inventory.items[row].id
+	shown["first-row-quantity"] = quantities[row].text
 	shown["slots"] = slots.map(func(slot): return slot.label.text)
 	return shown
 

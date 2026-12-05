@@ -71,7 +71,9 @@ func display(_first_row: int) -> Dictionary:
 		shown["enemy-%d" % index] = text.call("enemy-label-%d" % index)
 	shown["party"] = text.call("party-label")
 	var scroll: Variant = JSON.parse_string(_root().get_scroll_state(_tag("inventory-list")))
-	shown["first-row"] = world.inventory.items[Layout.first_visible_row(scroll.scrollTop)].id if scroll else ""
+	var row_id: String = world.inventory.items[Layout.first_visible_row(scroll.scrollTop)].id if scroll else ""
+	shown["first-row"] = row_id
+	shown["first-row-quantity"] = text.call("quantity-%s" % row_id)
 	shown["slots"] = [0, 1, 2].map(func(index): return text.call("slot-%d" % index))
 	return shown
 

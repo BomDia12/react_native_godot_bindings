@@ -56,7 +56,9 @@ needs GodotJS's engine module, so it runs on a GodotJS release template beside A
 template (A-js and B-js), while A, B and C run on this project's. Six exports share each slot in a
 Williams design, and the analysis is descriptive: Hodges–Lehmann estimates and intervals, with no
 margins or verdicts. D − C compares each HUD's change from the GDScript HUD on its own template,
-so the templates' own difference cancels.
+so the templates' own difference cancels. Both React HUDs memoize their inventory rows on the item's id
+and quantity, so a snapshot renders again only the rows whose quantity changed, and `run.py parity`
+checks that every HUD's first visible row shows its current quantity.
 
 The campaign ran 12 slots of both lanes on the reference machine, rendering off-screen in
 gamescope, on the build with the frame wait. All 144 runs were valid, none redone. Its presented
