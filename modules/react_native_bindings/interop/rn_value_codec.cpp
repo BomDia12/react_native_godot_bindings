@@ -1,5 +1,7 @@
 #include "rn_value_codec.h"
 
+#include "rn_value_path.h"
+
 #include "core/templates/hash_set.h"
 
 #include <jsi/jsi.h>
@@ -24,33 +26,6 @@ std::string to_utf8(const String &p_value) {
 	const CharString utf8 = p_value.utf8();
 	return std::string(utf8.get_data(), utf8.length());
 }
-
-// A value's place in what is converted, as a chain of stack frames that
-// becomes text only when a conversion fails.
-class RNPath {
-	const RNPath *parent = nullptr;
-	const String *name = nullptr;
-	int64_t index = -1;
-
-public:
-	explicit RNPath(const String &p_root) :
-			name(&p_root) {}
-	RNPath(const RNPath &p_parent, const String &p_field) :
-			parent(&p_parent), name(&p_field) {}
-	RNPath(const RNPath &p_parent, int64_t p_index) :
-			parent(&p_parent), index(p_index) {}
-
-	String text() const {
-		if (!parent) {
-			return *name;
-		}
-		const String base = parent->text();
-		if (index >= 0) {
-			return vformat("%s[%d]", base, index);
-		}
-		return base.is_empty() ? *name : base + "." + *name;
-	}
-};
 
 bool fail(RNConversionContext &r_context, RNError &r_error, const String &p_code, const String &p_message, const RNPath &p_path) {
 	r_error = RNError::make(p_code, p_message, r_context.operation, p_path.text());

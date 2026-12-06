@@ -1,11 +1,12 @@
 #include "rn_schema.h"
 
+#include "rn_value_path.h"
+
 #include "core/math/math_funcs.h"
 #include "core/templates/hash_set.h"
 
 #include <algorithm>
 #include <cmath>
-#include <string>
 #include <vector>
 
 namespace {
@@ -55,16 +56,16 @@ bool fail(RNError &r_error, const String &p_message, const String &p_path) {
 	return false;
 }
 
+bool fail(RNError &r_error, const String &p_message, const RNPath &p_path) {
+	return fail(r_error, p_message, p_path.text());
+}
+
 bool finite_number(const Variant &p_value) {
 	return (p_value.get_type() == Variant::FLOAT || p_value.get_type() == Variant::INT) && std::isfinite(double(p_value));
 }
 
 bool string_without_nul(const Variant &p_value) {
-	if (p_value.get_type() != Variant::STRING) {
-		return false;
-	}
-	const CharString utf8 = String(p_value).utf8();
-	return std::string(utf8.get_data(), utf8.length()).find('\0') == std::string::npos;
+	return p_value.get_type() == Variant::STRING && !String(p_value).contains_char('\0');
 }
 
 } // namespace
@@ -150,7 +151,20 @@ bool rn_validate_method_schema(const RNMethodSchema &p_schema, RNError &r_error,
 	return rn_validate_value_schema(p_schema.result, r_error, p_path + ".result");
 }
 
-static bool validate_native_shape(const Variant &p_value, const RNValueSchema &p_schema, RNError &r_error, const String &p_path) {
+static Variant unlisted_key(const Dictionary &p_record, const RNValueSchema &p_schema) {
+	for (const KeyValue<Variant, Variant> &entry : p_record) {
+		bool listed = false;
+		for (const RNRecordFieldSchema &field : p_schema.fields) {
+			listed = listed || StringName(entry.key) == field.name;
+		}
+		if (!listed) {
+			return entry.key;
+		}
+	}
+	return Variant();
+}
+
+static bool validate_native_shape(const Variant &p_value, const RNValueSchema &p_schema, RNError &r_error, const RNPath &p_path) {
 	if (p_value.get_type() == Variant::NIL) {
 		if (p_schema.nullable || p_schema.type == RNValueType::NULL_VALUE || p_schema.type == RNValueType::DYNAMIC || p_schema.type == RNValueType::VOID) {
 			return true;
@@ -176,15 +190,16 @@ static bool validate_native_shape(const Variant &p_value, const RNValueSchema &p
 			const int64_t value = p_value;
 			return (value >= -MAX_SAFE_INTEGER && value <= MAX_SAFE_INTEGER) || fail(r_error, "integer is outside Number.MAX_SAFE_INTEGER", p_path);
 		}
+		// The payload bounds, checked first, already reject a string with a NUL.
 		case RNValueType::STRING:
-			return string_without_nul(p_value) || fail(r_error, "expected a string without embedded NUL", p_path);
+			return p_value.get_type() == Variant::STRING || fail(r_error, "expected string", p_path);
 		case RNValueType::ARRAY: {
 			if (p_value.get_type() != Variant::ARRAY || !p_schema.element) {
 				return fail(r_error, "expected array", p_path);
 			}
 			const Array array = p_value;
 			for (int i = 0; i < array.size(); ++i) {
-				if (!validate_native_shape(array[i], *p_schema.element, r_error, vformat("%s[%d]", p_path, i))) {
+				if (!validate_native_shape(array[i], *p_schema.element, r_error, RNPath(p_path, int64_t(i)))) {
 					return false;
 				}
 			}
@@ -195,32 +210,28 @@ static bool validate_native_shape(const Variant &p_value, const RNValueSchema &p
 				return fail(r_error, "expected record", p_path);
 			}
 			const Dictionary record = p_value;
+			int present = 0;
 			for (const RNRecordFieldSchema &field : p_schema.fields) {
-				if (!record.has(field.name)) {
+				const Variant *value = record.getptr(field.name);
+				if (!value) {
 					if (!field.optional && !field.has_default) {
 						return fail(r_error, vformat("missing required field '%s'", field.name), p_path);
 					}
 					continue;
 				}
-				const Variant value = record[field.name];
-				if (value.get_type() == Variant::NIL && field.nullable) {
+				++present;
+				if (value->get_type() == Variant::NIL && field.nullable) {
 					continue;
 				}
-				if (!validate_native_shape(value, *field.value, r_error, p_path + "." + String(field.name))) {
+				const String name = field.name;
+				if (!validate_native_shape(*value, *field.value, r_error, RNPath(p_path, name))) {
 					return false;
 				}
 			}
-			if (p_schema.closed) {
-				const Array keys = record.keys();
-				for (int i = 0; i < keys.size(); ++i) {
-					bool found = false;
-					for (const RNRecordFieldSchema &field : p_schema.fields) {
-						found = found || StringName(keys[i]) == field.name;
-					}
-					if (!found) {
-						return fail(r_error, vformat("unlisted field '%s'", keys[i]), p_path);
-					}
-				}
+			// Field names are unique, so each present field matched a different key
+			// and any other key is unlisted.
+			if (p_schema.closed && present < record.size()) {
+				return fail(r_error, vformat("unlisted field '%s'", unlisted_key(record, p_schema)), p_path);
 			}
 			return true;
 		}
@@ -260,6 +271,39 @@ static bool validate_native_shape(const Variant &p_value, const RNValueSchema &p
 }
 
 namespace {
+// The bytes String::utf8() writes for one code point, including the lengths
+// it writes for invalid ones.
+int utf8_width(uint32_t p_code) {
+	if (p_code <= 0x7f) {
+		return 1;
+	}
+	if (p_code <= 0x7ff) {
+		return 2;
+	}
+	if (p_code <= 0xffff) {
+		return 3;
+	}
+	if (p_code <= 0x1fffff) {
+		return 4;
+	}
+	if (p_code <= 0x3ffffff) {
+		return 5;
+	}
+	if (p_code <= 0x7fffffff) {
+		return 6;
+	}
+	return 1;
+}
+
+// The byte count String::utf8() would produce, without encoding the string.
+uint64_t utf8_length(const String &p_value) {
+	uint64_t length = 0;
+	for (const char32_t character : p_value.span()) {
+		length += utf8_width(character);
+	}
+	return length;
+}
+
 struct NativePayloadBounds {
 	std::vector<const void *> ancestors;
 	uint64_t values = 0;
@@ -274,7 +318,7 @@ struct NativePayloadBounds {
 			if (value.contains_char('\0')) {
 				return fail(r_error, "native string contains NUL", p_path);
 			}
-			bytes += value.utf8().length();
+			bytes += utf8_length(value);
 		} else if (type == Variant::PACKED_BYTE_ARRAY) {
 			bytes += PackedByteArray(p_value).size();
 		} else if (type == Variant::ARRAY || type == Variant::DICTIONARY) {
@@ -302,11 +346,11 @@ struct NativePayloadBounds {
 				if (record.size() > 4096) {
 					return fail(r_error, "native container exceeds entry limit", p_path);
 				}
-				for (const Variant &key : record.keys()) {
-					if (key.get_type() != Variant::STRING && key.get_type() != Variant::STRING_NAME) {
+				for (const KeyValue<Variant, Variant> &entry : record) {
+					if (entry.key.get_type() != Variant::STRING && entry.key.get_type() != Variant::STRING_NAME) {
 						return fail(r_error, "record keys must be strings", p_path);
 					}
-					if (!visit(key, r_error, p_path) || !visit(record[key], r_error, p_path)) {
+					if (!visit(entry.key, r_error, p_path) || !visit(entry.value, r_error, p_path)) {
 						return false;
 					}
 				}
@@ -328,7 +372,7 @@ struct NativePayloadBounds {
 } //namespace
 bool rn_validate_native_value(const Variant &p_value, const RNValueSchema &p_schema, RNError &r_error, const String &p_path) {
 	NativePayloadBounds bounds;
-	return bounds.visit(p_value, r_error, p_path) && validate_native_shape(p_value, p_schema, r_error, p_path);
+	return bounds.visit(p_value, r_error, p_path) && validate_native_shape(p_value, p_schema, r_error, RNPath(p_path));
 }
 
 namespace {
