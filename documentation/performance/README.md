@@ -47,6 +47,35 @@ take about 0.05 ms at their 95th percentile, and React Native builds into a game
 use it cost 3 MB of memory and no measurable frame time. The React Native HUD issues 110 draw
 calls to the GDScript HUD's 182.
 
+### Under gamescope
+
+[`hud-comparison-gamescope/`](hud-comparison-gamescope/report.md) holds a later campaign of
+`protocol.json` on the reference machine, rendering off-screen in gamescope. It ran 12 slots of
+both lanes, A, B and C, on `main` at fcb066c. All 72 runs were valid, none redone. Its presented
+lane is limited to 60 frames per second instead of V-Sync, so its numbers aren't comparable with
+the display campaign above. [`report.html`](hud-comparison-gamescope/report.html) charts them,
+and [`exports.json`](hud-comparison-gamescope/exports.json) records the SHA-256 of each export
+and its template.
+
+| Measure | B (GDScript) | C (React Native) | C − B |
+|---|---|---|---|
+| p95 frame time | 0.884 ms | 0.827 ms | −6.4% (−7.4 to −5.3) |
+| median frame time | 0.725 ms | 0.635 ms | −12.6% (−13.0 to −12.2) |
+| p99 frame time | 1.12 ms | 1.24 ms | +11.0% (10.0 to 11.9) |
+| share of long frames | 0 | 0 | 0 (0 to 0) |
+| process CPU | 57.0 ms/s | 59.2 ms/s | +3.6% (2.2 to 4.2) |
+| main-thread CPU | 43.9 ms/s | 39.5 ms/s | −10.2% (−11.4 to −9.4) |
+| median input latency | 1.12 ms | 1.58 ms | +0.47 ms (0.43 to 0.50) |
+| peak RSS | 224 MB | 258 MB | +34 MB (33 to 36) |
+| startup | 700 ms | 680 ms | −30 ms (−50 to −10) |
+| draw calls | 159 | 110 | −49 in every slot |
+
+Each C − B cell is the Hodges–Lehmann estimate across slots, with its 95% interval; every verdict
+is non-inferior. React Native's HUD has shorter median and p95 frames than the GDScript HUD, uses
+less main-thread CPU and issues fewer draw calls, with intervals that exclude zero.
+Its slowest 1% of frames are 11% longer, and the process uses 3.6% more CPU: the JavaScript thread
+uses about 7 ms/s, more than the main thread saves.
+
 ### godot-react-ui
 
 [`protocol-react-ui.json`](../../samples/hud-comparison/protocol-react-ui.json) adds arm D, the
@@ -166,7 +195,8 @@ over one period, the updates that missed their frame. Until M16 has a budget, th
 also record M16 and C's presented-lane intervals over 20 ms.
 
 The exports need `artifacts/hud-comparison/templates/module_template_release.x86_64`, a
-`scripts/build_godot.sh --release template_release` build of the change, and
+`scripts/build_godot.sh --release template_release` build of the change copied from
+`godot/bin/godot.linuxbsd.template_release.x86_64.react_native`, and
 `control_template_release.x86_64` from `--release template_release --no-module` for arm A on
 the control template. `run.py parity`, `self-check` and `campaign <name>` run the rest of the
 protocol, and `analyze.py <campaign>` writes `report.json`, `report.md` and `report.html`, a
