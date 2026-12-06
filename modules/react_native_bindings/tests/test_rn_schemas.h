@@ -199,23 +199,25 @@ TEST_CASE("[ReactNativeBindings][Schema] a closed record's extra key fails even 
 	CHECK(error.message == "unlisted field 'extra'");
 }
 
-TEST_CASE("[ReactNativeBindings][Schema] native payloads count multibyte characters as UTF-8 bytes") {
+TEST_CASE("[ReactNativeBindings][Schema] native payloads count every UTF-8 width to the byte") {
 	constexpr int64_t LIMIT = 16 * 1024 * 1024;
-	// One of each multibyte width is nine UTF-8 bytes.
-	const int64_t groups = LIMIT / 9;
-	Vector<char32_t> characters;
-	characters.resize(groups * 3);
-	for (int64_t i = 0; i < groups; ++i) {
-		characters.write[i * 3] = U'é';
-		characters.write[i * 3 + 1] = U'€';
-		characters.write[i * 3 + 2] = U'\U0001f600';
-	}
+	// Code points on both sides of each width boundary: 2, 3, 3 and 4 bytes.
+	const String widths = U"\u07ff\u0800\uffff\U00010000";
+	String text = widths.repeat(LIMIT / 12) + String("a").repeat(LIMIT % 12);
 	const RNValueSchema schema = RNValueSchema::value(RNValueType::STRING);
 	RNError error;
-	CHECK(rn_validate_native_value(raw_string(characters), schema, error, "value"));
-	characters.push_back(U'é');
-	CHECK_FALSE(rn_validate_native_value(raw_string(characters), schema, error, "value"));
+	CHECK(rn_validate_native_value(text, schema, error, "value"));
+	text += "a";
+	CHECK_FALSE(rn_validate_native_value(text, schema, error, "value"));
 	CHECK(error.code == RNErrorCode::LIMIT);
+}
+
+TEST_CASE("[ReactNativeBindings][Schema] native strings can't hold a NUL") {
+	Dictionary item = inventory_item(0);
+	item["title"] = raw_string({ U'a', 0, U'b' });
+	RNError error;
+	CHECK_FALSE(rn_validate_native_value(item, inventory_item_schema(), error, "item"));
+	CHECK(error.message == "native string contains NUL");
 }
 
 TEST_CASE("[ReactNativeBindings][Schema] object capabilities can't hold a NUL") {

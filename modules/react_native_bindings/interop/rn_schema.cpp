@@ -192,7 +192,7 @@ static bool validate_native_shape(const Variant &p_value, const RNValueSchema &p
 		}
 		// The payload bounds, checked first, already reject a string with a NUL.
 		case RNValueType::STRING:
-			return p_value.get_type() == Variant::STRING || fail(r_error, "expected a string without embedded NUL", p_path);
+			return p_value.get_type() == Variant::STRING || fail(r_error, "expected string", p_path);
 		case RNValueType::ARRAY: {
 			if (p_value.get_type() != Variant::ARRAY || !p_schema.element) {
 				return fail(r_error, "expected array", p_path);
@@ -228,7 +228,8 @@ static bool validate_native_shape(const Variant &p_value, const RNValueSchema &p
 					return false;
 				}
 			}
-			// Each present field matched a different key, so any other key is unlisted.
+			// Field names are unique, so each present field matched a different key
+			// and any other key is unlisted.
 			if (p_schema.closed && present < record.size()) {
 				return fail(r_error, vformat("unlisted field '%s'", unlisted_key(record, p_schema)), p_path);
 			}
@@ -270,12 +271,35 @@ static bool validate_native_shape(const Variant &p_value, const RNValueSchema &p
 }
 
 namespace {
+// The bytes String::utf8() writes for one code point, including the lengths
+// it writes for invalid ones.
+int utf8_width(uint32_t p_code) {
+	if (p_code <= 0x7f) {
+		return 1;
+	}
+	if (p_code <= 0x7ff) {
+		return 2;
+	}
+	if (p_code <= 0xffff) {
+		return 3;
+	}
+	if (p_code <= 0x1fffff) {
+		return 4;
+	}
+	if (p_code <= 0x3ffffff) {
+		return 5;
+	}
+	if (p_code <= 0x7fffffff) {
+		return 6;
+	}
+	return 1;
+}
+
 // The byte count String::utf8() would produce, without encoding the string.
 uint64_t utf8_length(const String &p_value) {
 	uint64_t length = 0;
 	for (const char32_t character : p_value.span()) {
-		const uint32_t code = character;
-		length += code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : code <= 0x1fffff ? 4 : code <= 0x3ffffff ? 5 : code <= 0x7fffffff ? 6 : 1;
+		length += utf8_width(character);
 	}
 	return length;
 }
