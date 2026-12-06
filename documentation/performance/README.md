@@ -51,10 +51,10 @@ calls to the GDScript HUD's 182.
 
 [`hud-comparison-gamescope/`](hud-comparison-gamescope/report.md) holds a later campaign of
 `protocol.json` on the reference machine, rendering off-screen in gamescope. It ran 12 slots of
-both lanes, A, B and C, on `main` at fcb066c, before the React Native HUD rendered its rows in a
-ScrollView and used items through the world. All 72 runs were valid, none redone. Its presented
-lane is limited to 60 frames per second instead of V-Sync, so its numbers aren't comparable with
-the display campaign above. [`report.html`](hud-comparison-gamescope/report.html) charts them,
+both lanes, A, B and C, on `main` at a175d21, with the template and the exporting editor built from
+that commit. All 72 runs were valid, none redone. Its presented lane is limited to 60 frames per
+second instead of V-Sync, so its numbers aren't comparable with the display campaign above.
+[`report.html`](hud-comparison-gamescope/report.html) charts them,
 [`report.json`](hud-comparison-gamescope/report.json) and
 [`campaign.tar.gz`](hud-comparison-gamescope/campaign.tar.gz) hold the analysis and the raw
 campaign, and [`exports.json`](hud-comparison-gamescope/exports.json) records the SHA-256 of each
@@ -62,23 +62,23 @@ export and its template.
 
 | Measure | B (GDScript) | C (React Native) | C − B |
 |---|---|---|---|
-| p95 frame time (primary) | 0.884 ms | 0.827 ms | −6.4% (−7.4 to −5.3) |
-| median frame time | 0.725 ms | 0.635 ms | −12.6% (−13.0 to −12.2) |
-| p99 frame time | 1.12 ms | 1.24 ms | +11.0% (10.0 to 11.9) |
+| p95 frame time (primary) | 0.881 ms | 0.800 ms | −9.0% (−9.4 to −8.5) |
+| median frame time | 0.722 ms | 0.633 ms | −12.5% (−12.9 to −12.1) |
+| p99 frame time | 1.11 ms | 0.991 ms | −10.6% (−11.3 to −10.0) |
 | share of long frames | 0 | 0 | 0 (0 to 0) |
-| process CPU | 57.0 ms/s | 59.2 ms/s | +3.6% (2.2 to 4.2) |
-| main-thread CPU | 43.9 ms/s | 39.5 ms/s | −10.2% (−11.4 to −9.4) |
-| median input latency | 1.12 ms | 1.58 ms | +0.47 ms (0.43 to 0.50) |
-| peak RSS | 224 MB | 258 MB | +34 MB (33 to 36) |
-| startup | 700 ms | 680 ms | −30 ms (−50 to −10) |
+| process CPU | 57.1 ms/s | 55.2 ms/s | −3.0% (−3.8 to −0.5) |
+| main-thread CPU | 44.0 ms/s | 38.9 ms/s | −11.1% (−11.9 to −9.5) |
+| median input latency | 1.12 ms | 1.57 ms | +0.46 ms (0.43 to 0.50) |
+| peak RSS | 224 MB | 249 MB | +24 MB (23 to 25) |
+| startup | 700 ms | 720 ms | +15 ms (5 to 35) |
 | draw calls | 159 | 110 | −49 in every slot |
 
 Each C − B cell is the Hodges–Lehmann estimate across slots, with its 95% interval; every verdict
-is non-inferior. React Native's HUD has shorter median and p95 frames than the GDScript HUD, uses
-less main-thread CPU and issues fewer draw calls, with intervals that exclude zero. Its slowest
-1% of frames are 11% longer, it answers a press 0.47 ms later, and it uses 34 MB more memory and
-3.6% more CPU: by the medians, its threads other than the main thread use 19.6 ms/s against the
-GDScript HUD's 13.2, more than its main thread saves.
+is non-inferior. React Native's HUD has shorter median, p95 and p99 frames than the GDScript HUD,
+uses less CPU in all and on its main thread, and issues fewer draw calls, with intervals that
+exclude zero. Its threads other than the main thread use 16.4 ms/s against the GDScript HUD's
+13.2, by the medians, less than its main thread saves. It answers a press 0.46 ms later, uses
+24 MB more memory and starts 15 ms later, all well within the margins.
 
 ### godot-react-ui
 
@@ -185,7 +185,10 @@ valid slots of that build's three checks, archived in
 tighter budget, because those checks kept only eight of their presented slots. A failing
 quantity is checked once more with four new slots and fails only if it exceeds its budget
 again. Draw calls fail at once when any slot exceeds theirs, and so does a check in which no
-valid slot measured a budgeted quantity, as when a hidden window stops drawing.
+valid slot measured a budgeted quantity, as when a hidden window stops drawing. The draw-call
+budget comes from the display, where the GDScript HUD issues 182 calls. Under gamescope it issues
+159, so `run.py --output gamescope check-budgets` always fails on draw calls, and it still reports
+each other quantity against its budget.
 
 Pull requests that change the JS-thread split, layout, value conversion or mounting record the
 output of a check in their description, as they record negative controls:

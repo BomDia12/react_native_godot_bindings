@@ -3,91 +3,73 @@
     "A": {
       "arm": "A",
       "editor": {
-        "sha256": "900a6f9e28faa81e89dd5ef25d54438ca9ddffb5efa5a96d4f6e0eaf31fbc78d"
+        "sha256": "a1aed766394908c11bcdcc631bd86ddec97b9074c2079e1349f2e8829882400e"
       },
       "template": {
         "file": "module_template_release.x86_64",
-        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+        "sha256": "8af39ef5c12c73c8aa0270a2190d4928c05ada76d58152ac5d2d97e7374adf1d"
       },
       "binary": {
         "bytes": 135659064,
-        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+        "sha256": "8af39ef5c12c73c8aa0270a2190d4928c05ada76d58152ac5d2d97e7374adf1d"
       },
       "pck": {
-        "bytes": 34952,
-        "sha256": "c66de001f14c71a7ce959d9a88e947feafb995be69dc872865ea1dca20fe7817"
+        "bytes": 35032,
+        "sha256": "b24a7cd8664bdaca3c8f8cc3f986fcffba8d8e29e0fbdc143af8361d04769512"
       }
     },
     "B": {
       "arm": "B",
       "editor": {
-        "sha256": "900a6f9e28faa81e89dd5ef25d54438ca9ddffb5efa5a96d4f6e0eaf31fbc78d"
+        "sha256": "a1aed766394908c11bcdcc631bd86ddec97b9074c2079e1349f2e8829882400e"
       },
       "template": {
         "file": "module_template_release.x86_64",
-        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+        "sha256": "8af39ef5c12c73c8aa0270a2190d4928c05ada76d58152ac5d2d97e7374adf1d"
       },
       "binary": {
         "bytes": 135659064,
-        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+        "sha256": "8af39ef5c12c73c8aa0270a2190d4928c05ada76d58152ac5d2d97e7374adf1d"
       },
       "pck": {
-        "bytes": 34952,
-        "sha256": "3711c2dec8ac91e27a56dceb5c0e964c456cf80b0ad6f701eb60784b16bb98e0"
+        "bytes": 35032,
+        "sha256": "8c8c5bd3631ae9a8799d4ff6c2edc70d0de69e930517f10a62536cc4442c3ada"
       }
     },
     "C": {
       "arm": "C",
       "editor": {
-        "sha256": "900a6f9e28faa81e89dd5ef25d54438ca9ddffb5efa5a96d4f6e0eaf31fbc78d"
+        "sha256": "a1aed766394908c11bcdcc631bd86ddec97b9074c2079e1349f2e8829882400e"
       },
       "template": {
         "file": "module_template_release.x86_64",
-        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+        "sha256": "8af39ef5c12c73c8aa0270a2190d4928c05ada76d58152ac5d2d97e7374adf1d"
       },
       "binary": {
         "bytes": 135659064,
-        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+        "sha256": "8af39ef5c12c73c8aa0270a2190d4928c05ada76d58152ac5d2d97e7374adf1d"
       },
       "pck": {
-        "bytes": 1009112,
-        "sha256": "317cdf02f550a727c6f9b0207b8ca91c23c69ad5b68dc1797455f197adf2697a"
-      }
-    },
-    "A-control": {
-      "arm": "A",
-      "editor": {
-        "sha256": "900a6f9e28faa81e89dd5ef25d54438ca9ddffb5efa5a96d4f6e0eaf31fbc78d"
-      },
-      "template": {
-        "file": "control_template_release.x86_64",
-        "sha256": "dd4eebcd46bc684bcd655cc9c57f021e7c25d8b6d379b7350dfe85e24f7f4bac"
-      },
-      "binary": {
-        "bytes": 86201688,
-        "sha256": "dd4eebcd46bc684bcd655cc9c57f021e7c25d8b6d379b7350dfe85e24f7f4bac"
-      },
-      "pck": {
-        "bytes": 34952,
-        "sha256": "05a0ad4bb4a65575464ddec700c27e882c4b77476a6fa69a5f8aea33c838a899"
+        "bytes": 1009448,
+        "sha256": "228086561166038aca234d52831fef07c99e08fe5a6a3f94ead54c3bdc0b6f5d"
       }
     },
     "check": {
       "arm": "check",
       "editor": {
-        "sha256": "900a6f9e28faa81e89dd5ef25d54438ca9ddffb5efa5a96d4f6e0eaf31fbc78d"
+        "sha256": "a1aed766394908c11bcdcc631bd86ddec97b9074c2079e1349f2e8829882400e"
       },
       "template": {
         "file": "module_template_release.x86_64",
-        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+        "sha256": "8af39ef5c12c73c8aa0270a2190d4928c05ada76d58152ac5d2d97e7374adf1d"
       },
       "binary": {
         "bytes": 135659064,
-        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+        "sha256": "8af39ef5c12c73c8aa0270a2190d4928c05ada76d58152ac5d2d97e7374adf1d"
       },
       "pck": {
-        "bytes": 34952,
-        "sha256": "2c0a7ecec8e577afb91c5e28d03b95c62a307161bdea50ba9a8ece807a6fbd5f"
+        "bytes": 35032,
+        "sha256": "ffbc4f568b6a49573830aa03d7303af8a99e564338015c0a170fff0bdfb0321a"
       }
     }
   }
