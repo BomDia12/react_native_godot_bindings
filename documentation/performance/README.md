@@ -185,7 +185,10 @@ valid slots of that build's three checks, archived in
 tighter budget, because those checks kept only eight of their presented slots. A failing
 quantity is checked once more with four new slots and fails only if it exceeds its budget
 again. Draw calls fail at once when any slot exceeds theirs, and so does a check in which no
-valid slot measured a budgeted quantity, as when a hidden window stops drawing.
+valid slot measured a budgeted quantity, as when a hidden window stops drawing. The draw-call
+budget comes from the display, where the GDScript HUD issues 182 calls. Under gamescope it issues
+159, so `run.py --output gamescope check-budgets` always fails on draw calls, and it still reports
+each other quantity against its budget.
 
 Pull requests that change the JS-thread split, layout, value conversion or mounting record the
 output of a check in their description, as they record negative controls:

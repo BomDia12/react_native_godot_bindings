@@ -189,24 +189,6 @@ Ratio measures are compared as log ratios; the margin column is on the same scal
         "sha256": "228086561166038aca234d52831fef07c99e08fe5a6a3f94ead54c3bdc0b6f5d"
       }
     },
-    "A-control": {
-      "arm": "A",
-      "editor": {
-        "sha256": "900a6f9e28faa81e89dd5ef25d54438ca9ddffb5efa5a96d4f6e0eaf31fbc78d"
-      },
-      "template": {
-        "file": "control_template_release.x86_64",
-        "sha256": "dd4eebcd46bc684bcd655cc9c57f021e7c25d8b6d379b7350dfe85e24f7f4bac"
-      },
-      "binary": {
-        "bytes": 86201688,
-        "sha256": "dd4eebcd46bc684bcd655cc9c57f021e7c25d8b6d379b7350dfe85e24f7f4bac"
-      },
-      "pck": {
-        "bytes": 34952,
-        "sha256": "05a0ad4bb4a65575464ddec700c27e882c4b77476a6fa69a5f8aea33c838a899"
-      }
-    },
     "check": {
       "arm": "check",
       "editor": {
@@ -223,82 +205,6 @@ Ratio measures are compared as log ratios; the margin column is on the same scal
       "pck": {
         "bytes": 35032,
         "sha256": "ffbc4f568b6a49573830aa03d7303af8a99e564338015c0a170fff0bdfb0321a"
-      }
-    },
-    "A-js": {
-      "arm": "A",
-      "editor": {
-        "sha256": "826f79e00869a86dfa54c15da6b7ff57df1ab7dba411cb87ca8970bf7ba77542"
-      },
-      "template": {
-        "file": "godotjs_template_release.x86_64",
-        "sha256": "6c6241fcdd2330df351b7a021637106f92ba982fab58d589ea1c18a356103656"
-      },
-      "binary": {
-        "bytes": 106572104,
-        "sha256": "6c6241fcdd2330df351b7a021637106f92ba982fab58d589ea1c18a356103656"
-      },
-      "pck": {
-        "bytes": 34952,
-        "sha256": "27dc11ec2d20cd7fd3c50dde0c5ca5276a3f0adaeef649db150da5250a41bc83"
-      }
-    },
-    "B-js": {
-      "arm": "B",
-      "editor": {
-        "sha256": "826f79e00869a86dfa54c15da6b7ff57df1ab7dba411cb87ca8970bf7ba77542"
-      },
-      "template": {
-        "file": "godotjs_template_release.x86_64",
-        "sha256": "6c6241fcdd2330df351b7a021637106f92ba982fab58d589ea1c18a356103656"
-      },
-      "binary": {
-        "bytes": 106572104,
-        "sha256": "6c6241fcdd2330df351b7a021637106f92ba982fab58d589ea1c18a356103656"
-      },
-      "pck": {
-        "bytes": 35200,
-        "sha256": "1d6f15d51ff2af905eea362399f9397f860b193d4be4fba1934bf75178427dcd"
-      }
-    },
-    "D": {
-      "arm": "D",
-      "editor": {
-        "sha256": "826f79e00869a86dfa54c15da6b7ff57df1ab7dba411cb87ca8970bf7ba77542"
-      },
-      "template": {
-        "file": "godotjs_template_release.x86_64",
-        "sha256": "6c6241fcdd2330df351b7a021637106f92ba982fab58d589ea1c18a356103656"
-      },
-      "binary": {
-        "bytes": 106572104,
-        "sha256": "6c6241fcdd2330df351b7a021637106f92ba982fab58d589ea1c18a356103656"
-      },
-      "pck": {
-        "bytes": 799632,
-        "sha256": "7205cc025abeffb6a08aeaa3a39d95b186b4b6142359f57795cb1d978988d334"
-      },
-      "library": {
-        "bytes": 15830584,
-        "sha256": "a14ab31c2fcb3e025f849859e1cbbd5027c9295f2eecc9112a7c52cf6cfcc25f"
-      }
-    },
-    "check-js": {
-      "arm": "check",
-      "editor": {
-        "sha256": "826f79e00869a86dfa54c15da6b7ff57df1ab7dba411cb87ca8970bf7ba77542"
-      },
-      "template": {
-        "file": "godotjs_template_release.x86_64",
-        "sha256": "6c6241fcdd2330df351b7a021637106f92ba982fab58d589ea1c18a356103656"
-      },
-      "binary": {
-        "bytes": 106572104,
-        "sha256": "6c6241fcdd2330df351b7a021637106f92ba982fab58d589ea1c18a356103656"
-      },
-      "pck": {
-        "bytes": 35200,
-        "sha256": "37fe0d3dce7abbdb6e6b84fba5d2d1f7f1a85a446a78a2650aea813f0dd3ab88"
       }
     }
   }
