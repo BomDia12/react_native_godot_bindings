@@ -1,0 +1,94 @@
+{
+  "exports": {
+    "A": {
+      "arm": "A",
+      "editor": {
+        "sha256": "900a6f9e28faa81e89dd5ef25d54438ca9ddffb5efa5a96d4f6e0eaf31fbc78d"
+      },
+      "template": {
+        "file": "module_template_release.x86_64",
+        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+      },
+      "binary": {
+        "bytes": 135659064,
+        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+      },
+      "pck": {
+        "bytes": 34952,
+        "sha256": "c66de001f14c71a7ce959d9a88e947feafb995be69dc872865ea1dca20fe7817"
+      }
+    },
+    "B": {
+      "arm": "B",
+      "editor": {
+        "sha256": "900a6f9e28faa81e89dd5ef25d54438ca9ddffb5efa5a96d4f6e0eaf31fbc78d"
+      },
+      "template": {
+        "file": "module_template_release.x86_64",
+        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+      },
+      "binary": {
+        "bytes": 135659064,
+        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+      },
+      "pck": {
+        "bytes": 34952,
+        "sha256": "3711c2dec8ac91e27a56dceb5c0e964c456cf80b0ad6f701eb60784b16bb98e0"
+      }
+    },
+    "C": {
+      "arm": "C",
+      "editor": {
+        "sha256": "900a6f9e28faa81e89dd5ef25d54438ca9ddffb5efa5a96d4f6e0eaf31fbc78d"
+      },
+      "template": {
+        "file": "module_template_release.x86_64",
+        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+      },
+      "binary": {
+        "bytes": 135659064,
+        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+      },
+      "pck": {
+        "bytes": 1009112,
+        "sha256": "317cdf02f550a727c6f9b0207b8ca91c23c69ad5b68dc1797455f197adf2697a"
+      }
+    },
+    "A-control": {
+      "arm": "A",
+      "editor": {
+        "sha256": "900a6f9e28faa81e89dd5ef25d54438ca9ddffb5efa5a96d4f6e0eaf31fbc78d"
+      },
+      "template": {
+        "file": "control_template_release.x86_64",
+        "sha256": "dd4eebcd46bc684bcd655cc9c57f021e7c25d8b6d379b7350dfe85e24f7f4bac"
+      },
+      "binary": {
+        "bytes": 86201688,
+        "sha256": "dd4eebcd46bc684bcd655cc9c57f021e7c25d8b6d379b7350dfe85e24f7f4bac"
+      },
+      "pck": {
+        "bytes": 34952,
+        "sha256": "05a0ad4bb4a65575464ddec700c27e882c4b77476a6fa69a5f8aea33c838a899"
+      }
+    },
+    "check": {
+      "arm": "check",
+      "editor": {
+        "sha256": "900a6f9e28faa81e89dd5ef25d54438ca9ddffb5efa5a96d4f6e0eaf31fbc78d"
+      },
+      "template": {
+        "file": "module_template_release.x86_64",
+        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+      },
+      "binary": {
+        "bytes": 135659064,
+        "sha256": "3e61c090bde35b3aba7f1ac25d0908b924dc01029b36e51275b8e2dffffdf84e"
+      },
+      "pck": {
+        "bytes": 34952,
+        "sha256": "2c0a7ecec8e577afb91c5e28d03b95c62a307161bdea50ba9a8ece807a6fbd5f"
+      }
+    }
+  }
+}
