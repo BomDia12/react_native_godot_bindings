@@ -205,14 +205,12 @@ func check_virtualized_list() -> bool:
 	var at := center("virtualized")
 	var moved := "Math.max(...__godotUpstream.mounted) >= 200 && !__godotUpstream.mounted.has(15)"
 	# The list grows only as it renders, and the wheel can't scroll past what
-	# has rendered. At normal speed 400 turns must move the window; under
-	# sanitizers, whose JavaScript thread renders slowly, the wheel turns until
-	# it moves, within the scaled timeout.
+	# has rendered, so how many turns move the window depends on how fast
+	# JavaScript renders against how fast frames run. The wheel turns until the
+	# window moves, within the scaled timeout.
 	var scale := maxf(1.0, OS.get_environment("RN_SMOKE_TIMEOUT_SCALE").to_float())
 	var deadline := Time.get_ticks_msec() + int(WAIT_MSEC * scale)
-	var turns := 0
-	while (turns < 400) if scale == 1.0 else (Time.get_ticks_msec() < deadline):
-		turns += 1
+	while Time.get_ticks_msec() < deadline:
 		wheel_down(at)
 		await get_tree().process_frame
 		if await js(moved):
