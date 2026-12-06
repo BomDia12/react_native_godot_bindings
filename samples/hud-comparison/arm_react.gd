@@ -96,7 +96,7 @@ func display(_first_row: int) -> Dictionary:
 	var row := Layout.first_visible_row(list.scroll_vertical) if list else 0
 	shown["first-row"] = world.inventory.items[row].id if list else ""
 	var quantities := {}
-	for checked in Layout.checked_rows(row):
+	for checked in world.checked_rows(row):
 		var item_id: String = world.inventory.items[checked].id
 		quantities[item_id] = _text(inventory_root, "quantity-%s" % item_id)
 	shown["quantities"] = quantities
