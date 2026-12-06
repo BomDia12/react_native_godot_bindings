@@ -1,5 +1,5 @@
 import React, {memo, useCallback} from 'react';
-import {AppRegistry, FlatList, Image, Pressable, StyleSheet, Text, View} from 'react-native';
+import {AppRegistry, Image, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import GodotRichText from 'react-native-godot/GodotRichText';
 import GodotViewportView from 'react-native-godot/GodotViewportView';
 import {call, useGodotScene} from 'react-native-godot/scene';
@@ -47,9 +47,6 @@ const InventoryRow = memo(function InventoryRow({item, onUse}) {
   );
 }, sameRow);
 
-const keyExtractor = item => item.id;
-const getItemLayout = (_data, index) => ({length: ROW_HEIGHT, offset: ROW_HEIGHT * index, index});
-
 function ComparisonInventory({rootTag}) {
   const scene = useGodotScene(rootTag);
   const handle = scene?.handle;
@@ -58,13 +55,9 @@ function ComparisonInventory({rootTag}) {
     return null;
   }
   return (
-    <FlatList
-      testID="inventory-list"
-      data={scene.value.items}
-      keyExtractor={keyExtractor}
-      getItemLayout={getItemLayout}
-      renderItem={({item}) => <InventoryRow item={item} onUse={use} />}
-    />
+    <ScrollView testID="inventory-list">
+      {scene.value.items.map(item => <InventoryRow key={item.id} item={item} onUse={use} />)}
+    </ScrollView>
   );
 }
 

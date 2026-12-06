@@ -51,7 +51,8 @@ calls to the GDScript HUD's 182.
 
 [`hud-comparison-gamescope/`](hud-comparison-gamescope/report.md) holds a later campaign of
 `protocol.json` on the reference machine, rendering off-screen in gamescope. It ran 12 slots of
-both lanes, A, B and C, on `main` at fcb066c. All 72 runs were valid, none redone. Its presented
+both lanes, A, B and C, on `main` at fcb066c, before the React Native HUD rendered its rows in a
+ScrollView and used items through the world. All 72 runs were valid, none redone. Its presented
 lane is limited to 60 frames per second instead of V-Sync, so its numbers aren't comparable with
 the display campaign above. [`report.html`](hud-comparison-gamescope/report.html) charts them,
 [`report.json`](hud-comparison-gamescope/report.json) and
@@ -91,10 +92,12 @@ margins or verdicts. D − C compares each HUD's change from the GDScript HUD on
 so the templates' own difference cancels. Both React HUDs memoize their inventory rows on the
 item's id and quantity and their `onUse` callback, so on a snapshot only the rows whose quantity
 changed render their contents again, and `run.py parity` checks that every HUD's visible rows and
-potion row show their current quantities. The campaign below ran before the React Native HUD
-memoized its rows, and before React Native read the display once a second, shared one scene
-subscription and exported scene values with one copy; [Under gamescope](#under-gamescope) has the
-current C − B.
+potion row show their current quantities. Both render all 100 rows in a ScrollView, as the
+GDScript HUD's ScrollContainer holds them, and use an item through `world.use_item`, which returns
+nothing, so a click ships no state back. The campaign below ran before the React Native HUD
+memoized its rows, rendered them in a ScrollView instead of a FlatList and used items through the
+world, and before React Native read the display once a second, shared one scene subscription and
+exported scene values with one copy; [Under gamescope](#under-gamescope) has a later C − B.
 
 The campaign ran 12 slots of both lanes on the reference machine, rendering off-screen in
 gamescope, on the build with the frame wait. All 144 runs were valid, none redone. Its presented

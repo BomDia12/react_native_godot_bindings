@@ -22,7 +22,8 @@ func _ready() -> void:
 		_attach(root, world.enemies[index], Bindings.enemy())
 		enemy_roots.append(root)
 	inventory_root = _add_root("ComparisonInventory", Layout.INVENTORY)
-	_attach(inventory_root, world.inventory, Bindings.inventory())
+	world.inventory.changed.connect(world.inventory_changed.emit)
+	_attach(inventory_root, world, _inventory_binding())
 	hud_root = _add_root("ComparisonHud", Layout.HUD)
 	_attach(hud_root, world, _hud_binding())
 
@@ -50,6 +51,17 @@ func _hud_binding() -> RNSceneBinding:
 	binding.snapshot_schema = state
 	binding.commands = {"move": Schema.command("move_slot", [Schema.argument("from", Schema.value("integer")), Schema.argument("to", Schema.value("integer"))], state)}
 	binding.signals = {"hud_changed": {"event": "changed", "arguments": ["state"], "payload": Schema.record({"state": state})}}
+	return binding
+
+# Uses items through the world, as the other HUDs do, so a use returns nothing.
+func _inventory_binding() -> RNSceneBinding:
+	var state := Bindings.inventory_state()
+	var binding := RNSceneBinding.new()
+	binding.capability = "ComparisonInventory"
+	binding.snapshot_method = &"inventory_snapshot"
+	binding.snapshot_schema = state
+	binding.commands = {"use": Schema.command("use_item", [Schema.argument("id", Schema.value("string"))], Schema.value("void"))}
+	binding.signals = {"inventory_changed": {"event": "changed", "arguments": ["state"], "payload": Schema.record({"state": state})}}
 	return binding
 
 # The mounted control with this testID under p_root, cached once found.
