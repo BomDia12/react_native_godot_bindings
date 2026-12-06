@@ -11,8 +11,13 @@
 #include "scene/resources/shader.h"
 #include "scene/resources/style_box_flat.h"
 
+#include <hermes/hermes.h>
+#include <react/renderer/components/scrollview/ScrollViewComponentDescriptor.h>
 #include <react/renderer/components/scrollview/ScrollViewProps.h>
+#include <react/renderer/core/EventBeat.h>
+#include <react/renderer/core/EventDispatcher.h>
 #include <react/renderer/graphics/Color.h>
+#include <react/renderer/runtimescheduler/RuntimeScheduler.h>
 
 #include <atomic>
 #include <thread>
@@ -407,6 +412,62 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a malformed command 
 	CHECK_FALSE(succeeded);
 	CHECK_FALSE(queue.run_sync(malformed));
 	ERR_PRINT_ON;
+}
+
+struct InducedEventBeat : EventBeat {
+	using EventBeat::EventBeat;
+	using EventBeat::induce;
+};
+
+// A real event dispatcher whose event beat hands over each state update, as
+// the UIManager would receive it, and drops events before they reach React.
+struct DispatchedStateUpdates {
+	std::unique_ptr<facebook::jsi::Runtime> runtime = facebook::hermes::makeHermesRuntime();
+	RuntimeScheduler scheduler{ [this](std::function<void(facebook::jsi::Runtime &)> &&p_work) { p_work(*runtime); } };
+	std::shared_ptr<EventBeat::OwnerBox> owner = std::make_shared<EventBeat::OwnerBox>();
+	InducedEventBeat *beat = nullptr;
+	std::shared_ptr<EventDispatcher> dispatcher;
+	std::shared_ptr<const EventListener> drop_events = std::make_shared<const EventListener>([](const RawEvent &) { return true; });
+	std::vector<StateUpdate> updates;
+
+	DispatchedStateUpdates() {
+		EventQueueProcessor processor([](facebook::jsi::Runtime &, EventTarget *, const std::string &, ReactEventPriority, const EventPayload &, HighResTimeStamp) {}, [](facebook::jsi::Runtime &) {}, [this](const StateUpdate &p_update) { updates.push_back(p_update); }, {});
+		auto event_beat = std::make_unique<InducedEventBeat>(owner, scheduler);
+		beat = event_beat.get();
+		dispatcher = std::make_shared<EventDispatcher>(processor, std::move(event_beat), [](const StateUpdate &) {}, std::weak_ptr<EventLogger>());
+		owner->owner = dispatcher;
+		dispatcher->addListener(drop_events);
+	}
+	void flush() const { beat->induce(); }
+};
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a scroll keeps the content size of a commit that is not mounted yet") {
+	DispatchedStateUpdates dispatched;
+	ScrollViewComponentDescriptor descriptor({ dispatched.dispatcher, std::make_shared<const ContextContainer>(), nullptr });
+	auto family = descriptor.createFamily({ 2, 1, nullptr });
+	RNScrollComponentView scroll(2);
+	scroll.update_props(nullptr, std::make_shared<ScrollViewProps>());
+	LayoutMetrics metrics;
+	metrics.frame.size = { .width = 300, .height = 300 };
+	scroll.update_layout(metrics);
+	scroll.update_event_emitter(std::make_shared<ScrollViewEventEmitter>(nullptr, dispatched.dispatcher));
+	const ScrollViewState mounted({ 0, 0 }, { { 0, 0 }, { 300, 2520 } }, 0);
+	scroll.update_state(std::make_shared<const ConcreteState<ScrollViewState>>(std::make_shared<const ScrollViewState>(mounted), family));
+	SceneTree::get_singleton()->get_root()->add_child(scroll.get_control());
+
+	scroll.get_scroll_control()->set_v_scroll(2220);
+	dispatched.flush();
+	REQUIRE(dispatched.updates.size() == 1);
+
+	ScrollViewState committed({ 0, 0 }, { { 0, 0 }, { 300, 2820 } }, 12);
+	committed.disableViewCulling = true;
+	const auto applied = std::static_pointer_cast<const ScrollViewState>(dispatched.updates[0].callback(std::make_shared<const ScrollViewState>(committed)));
+	REQUIRE(applied);
+	CHECK(applied->contentOffset == Point{ 0, 2220 });
+	CHECK(applied->getContentSize() == Size{ 300, 2820 });
+	CHECK(applied->scrollAwayPaddingTop == 12);
+	CHECK(applied->disableViewCulling);
+	CHECK(dispatched.updates[0].callback(applied) == nullptr);
 }
 
 TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] removing and deleting a long list examines no pending removals") {

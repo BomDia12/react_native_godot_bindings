@@ -7,6 +7,17 @@
 
 using namespace facebook::react;
 
+namespace {
+std::shared_ptr<const ScrollViewState> scrolled_state(const ScrollViewState &p_current, Point p_offset) {
+	if (p_current.contentOffset == p_offset) {
+		return nullptr;
+	}
+	auto scrolled = std::make_shared<ScrollViewState>(p_current);
+	scrolled->contentOffset = p_offset;
+	return scrolled;
+}
+} //namespace
+
 RNScrollComponentView::RNScrollComponentView(Tag p_tag) :
 		RNComponentView(p_tag, memnew(RNScrollControl)), scroll(Object::cast_to<RNScrollControl>(get_control())) {
 }
@@ -61,8 +72,9 @@ void RNScrollComponentView::_emit(const StringName &p_event) {
 	event.zoomScale = 1;
 	if (p_event == StringName("topScroll")) {
 		if (auto concrete = std::static_pointer_cast<const ConcreteState<ScrollViewState>>(state)) {
-			const ScrollViewState &data = concrete->getData();
-			concrete->updateState(ScrollViewState(event.contentOffset, data.contentBoundingRect, data.scrollAwayPaddingTop));
+			// The mounted state can be older than the latest commit, so a scroll moves
+			// only the offset of whichever state is current when the update applies.
+			concrete->updateState([offset = event.contentOffset](const ScrollViewState &p_current) { return scrolled_state(p_current, offset); });
 		}
 		emitter->onScroll(event);
 	} else if (p_event == StringName("topScrollBeginDrag")) {

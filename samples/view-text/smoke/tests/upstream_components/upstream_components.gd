@@ -218,7 +218,8 @@ func check_virtualized_list() -> bool:
 		if await js(moved):
 			break
 	if not await js(moved):
-		return fail("wheel scrolling did not move the VirtualizedList window: %s" % [await js("[...__godotUpstream.mounted]")])
+		var bar := (node("virtualized") as ScrollContainer).get_v_scroll_bar()
+		return fail("wheel scrolling did not move the VirtualizedList window after %d turns, scrolled to %d of %d: %s" % [turns, bar.value, bar.max_value - bar.page, await js("[...__godotUpstream.mounted]")])
 	var most := int(await js("__godotUpstream.maxMounted"))
 	if most >= 100:
 		return fail("VirtualizedList mounted %d of 1000 cells at once" % most)
