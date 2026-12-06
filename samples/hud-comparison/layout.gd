@@ -27,6 +27,11 @@ static func max_scroll() -> float:
 static func first_visible_row(scroll: float) -> int:
 	return int(floor(scroll / ROW_HEIGHT))
 
+# The rows whose quantities parity compares: the visible ones and the potion's,
+# the only quantity that keeps changing once the clicks have used up the rest.
+static func checked_rows(first_row: int) -> Array:
+	return [0] + range(first_row, mini(first_row + int(INVENTORY.size.y / ROW_HEIGHT), ROW_COUNT))
+
 static func row_center(scroll: float) -> Vector2:
 	var row := first_visible_row(scroll)
 	return INVENTORY.position + Vector2(INVENTORY.size.x / 2, row * ROW_HEIGHT - scroll + ROW_HEIGHT / 2)

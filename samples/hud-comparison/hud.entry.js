@@ -34,18 +34,18 @@ function ComparisonEnemy({rootTag}) {
   );
 }
 
-const InventoryRow = memo(
-  function InventoryRow({item, onUse}) {
-    return (
-      <Pressable testID={`row-${item.id}`} onPress={() => onUse(item.id)} style={styles.row}>
-        <Image testID={`icon-${item.id}`} source={{uri: 'res://assets/icon.png'}} style={styles.icon} />
-        <Text style={[styles.text, styles.title]}>{item.title}</Text>
-        <Text testID={`quantity-${item.id}`} style={styles.text}>{`x${item.quantity}`}</Text>
-      </Pressable>
-    );
-  },
-  (previous, next) => previous.item.id === next.item.id && previous.item.quantity === next.item.quantity && previous.onUse === next.onUse,
-);
+const sameRow = (previous, next) =>
+  previous.item.id === next.item.id && previous.item.quantity === next.item.quantity && previous.onUse === next.onUse;
+
+const InventoryRow = memo(function InventoryRow({item, onUse}) {
+  return (
+    <Pressable testID={`row-${item.id}`} onPress={() => onUse(item.id)} style={styles.row}>
+      <Image testID={`icon-${item.id}`} source={{uri: 'res://assets/icon.png'}} style={styles.icon} />
+      <Text style={[styles.text, styles.title]}>{item.title}</Text>
+      <Text testID={`quantity-${item.id}`} style={styles.text}>{`x${item.quantity}`}</Text>
+    </Pressable>
+  );
+}, sameRow);
 
 const keyExtractor = item => item.id;
 const getItemLayout = (_data, index) => ({length: ROW_HEIGHT, offset: ROW_HEIGHT * index, index});
@@ -54,7 +54,6 @@ function ComparisonInventory({rootTag}) {
   const scene = useGodotScene(rootTag);
   const handle = scene?.handle;
   const use = useCallback(id => call(rootTag, handle, 'use', [id]), [rootTag, handle]);
-  const renderItem = useCallback(({item}) => <InventoryRow item={item} onUse={use} />, [use]);
   if (scene == null) {
     return null;
   }
@@ -64,7 +63,7 @@ function ComparisonInventory({rootTag}) {
       data={scene.value.items}
       keyExtractor={keyExtractor}
       getItemLayout={getItemLayout}
-      renderItem={renderItem}
+      renderItem={({item}) => <InventoryRow item={item} onUse={use} />}
     />
   );
 }

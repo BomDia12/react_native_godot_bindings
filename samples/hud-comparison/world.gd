@@ -96,7 +96,10 @@ func expected_display(first_visible_row: int) -> Dictionary:
 	var totals := party()
 	display["party"] = "%d/%d" % [totals.health, totals.maximum]
 	display["first-row"] = inventory.items[first_visible_row].id
-	display["first-row-quantity"] = "x%d" % inventory.items[first_visible_row].quantity
+	var quantities := {}
+	for row in Layout.checked_rows(first_visible_row):
+		quantities[inventory.items[row].id] = "x%d" % inventory.items[row].quantity
+	display["quantities"] = quantities
 	display["slots"] = hud_snapshot().slots
 	return display
 

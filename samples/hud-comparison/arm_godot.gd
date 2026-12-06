@@ -179,7 +179,10 @@ func display(_first_row: int) -> Dictionary:
 	shown["party"] = party_label.text
 	var row := Layout.first_visible_row(list.scroll_vertical)
 	shown["first-row"] = world.inventory.items[row].id
-	shown["first-row-quantity"] = quantities[row].text
+	var quantity_texts := {}
+	for checked in Layout.checked_rows(row):
+		quantity_texts[world.inventory.items[checked].id] = quantities[checked].text
+	shown["quantities"] = quantity_texts
 	shown["slots"] = slots.map(func(slot): return slot.label.text)
 	return shown
 
