@@ -59,7 +59,7 @@ and its template.
 
 | Measure | B (GDScript) | C (React Native) | C − B |
 |---|---|---|---|
-| p95 frame time | 0.884 ms | 0.827 ms | −6.4% (−7.4 to −5.3) |
+| p95 frame time (primary) | 0.884 ms | 0.827 ms | −6.4% (−7.4 to −5.3) |
 | median frame time | 0.725 ms | 0.635 ms | −12.6% (−13.0 to −12.2) |
 | p99 frame time | 1.12 ms | 1.24 ms | +11.0% (10.0 to 11.9) |
 | share of long frames | 0 | 0 | 0 (0 to 0) |
@@ -72,9 +72,10 @@ and its template.
 
 Each C − B cell is the Hodges–Lehmann estimate across slots, with its 95% interval; every verdict
 is non-inferior. React Native's HUD has shorter median and p95 frames than the GDScript HUD, uses
-less main-thread CPU and issues fewer draw calls, with intervals that exclude zero.
-Its slowest 1% of frames are 11% longer, and the process uses 3.6% more CPU: the JavaScript thread
-uses about 7 ms/s, more than the main thread saves.
+less main-thread CPU and issues fewer draw calls, with intervals that exclude zero. Its slowest
+1% of frames are 11% longer, it answers a press 0.47 ms later, and it uses 34 MB more memory and
+3.6% more CPU: its threads other than the main thread use 19.6 ms/s against the GDScript HUD's
+13.2, more than its main thread saves.
 
 ### godot-react-ui
 
@@ -89,7 +90,8 @@ so the templates' own difference cancels. Both React HUDs memoize their inventor
 item's id and quantity and their `onUse` callback, so on a snapshot only the rows whose quantity
 changed render their contents again, and `run.py parity` checks that every HUD's visible rows and
 potion row show their current quantities. The campaign below ran before the React Native HUD
-memoized its rows.
+memoized its rows, and on its native code before #46–#48; [Under gamescope](#under-gamescope) has
+the current C − B.
 
 The campaign ran 12 slots of both lanes on the reference machine, rendering off-screen in
 gamescope, on the build with the frame wait. All 144 runs were valid, none redone. Its presented
@@ -197,8 +199,8 @@ also record M16 and C's presented-lane intervals over 20 ms.
 The exports need `artifacts/hud-comparison/templates/module_template_release.x86_64`, a
 `scripts/build_godot.sh --release template_release` build of the change copied from
 `godot/bin/godot.linuxbsd.template_release.x86_64.react_native`, and
-`control_template_release.x86_64` from `--release template_release --no-module` for arm A on
-the control template. `run.py parity`, `self-check` and `campaign <name>` run the rest of the
+`control_template_release.x86_64` from `--release template_release --no-module`, copied from
+`godot/bin/godot.linuxbsd.template_release.x86_64`, for arm A on the control template. `run.py parity`, `self-check` and `campaign <name>` run the rest of the
 protocol, and `analyze.py <campaign>` writes `report.json`, `report.md` and `report.html`, a
 self-contained page of charts, into the campaign, with the export sizes from `export.py`'s
 `exports.json` (`--exports` names another). Runs appear on the display by default;
