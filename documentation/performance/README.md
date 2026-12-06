@@ -57,9 +57,10 @@ template (A-js and B-js), while A, B and C run on this project's. Six exports sh
 Williams design, and the analysis is descriptive: Hodges–Lehmann estimates and intervals, with no
 margins or verdicts. D − C compares each HUD's change from the GDScript HUD on its own template,
 so the templates' own difference cancels. Both React HUDs memoize their inventory rows on the
-item's id and quantity and their `onUse` callback, so a snapshot renders again only the rows whose
-quantity changed, and `run.py parity` checks that every HUD's visible rows and potion row show their
-current quantities. The campaign below ran before the React Native HUD memoized its rows.
+item's id and quantity and their `onUse` callback, so on a snapshot only the rows whose quantity
+changed render their contents again, and `run.py parity` checks that every HUD's visible rows and
+potion row show their current quantities. The campaign below ran before the React Native HUD
+memoized its rows.
 
 The campaign ran 12 slots of both lanes on the reference machine, rendering off-screen in
 gamescope, on the build with the frame wait. All 144 runs were valid, none redone. Its presented
