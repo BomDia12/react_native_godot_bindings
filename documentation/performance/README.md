@@ -92,9 +92,9 @@ so the templates' own difference cancels. Both React HUDs memoize their inventor
 item's id and quantity and their `onUse` callback, so on a snapshot only the rows whose quantity
 changed render their contents again, and `run.py parity` checks that every HUD's visible rows and
 potion row show their current quantities. The campaign below ran before the React Native HUD
-memoized its rows, and before it read the display once a second, shared one scene subscription
-and exported scene values with one copy; [Under gamescope](#under-gamescope) has the current
-C − B.
+memoized its rows, and before React Native read the display once a second, shared one scene
+subscription and exported scene values with one copy; [Under gamescope](#under-gamescope) has the
+current C − B.
 
 The campaign ran 12 slots of both lanes on the reference machine, rendering off-screen in
 gamescope, on the build with the frame wait. All 144 runs were valid, none redone. Its presented
@@ -204,11 +204,12 @@ The exports need `artifacts/hud-comparison/templates/module_template_release.x86
 `godot/bin/godot.linuxbsd.template_release.x86_64.react_native`, and
 `control_template_release.x86_64` from `--release template_release --no-module`, copied from
 `godot/bin/godot.linuxbsd.template_release.x86_64`, for arm A on the control template.
-`run.py parity`, `self-check` and `campaign <name>` run the rest of the protocol, and `analyze.py <campaign>` writes `report.json`, `report.md` and `report.html`, a
-self-contained page of charts, into the campaign, with the export sizes from `export.py`'s
-`exports.json` (`--exports` names another). Runs appear on the display by default;
-`--output gamescope` renders them off-screen on the GPU, and `--output xvfb` in Xvfb, both with
-the presented lane limited to 60 frames per second instead of V-Sync.
+`run.py parity`, `self-check` and `campaign <name>` run the rest of the protocol, and
+`analyze.py <campaign>` writes `report.json`, `report.md` and `report.html`, a self-contained
+page of charts, into the campaign, with the export sizes from `export.py`'s `exports.json`
+(`--exports` names another). Runs appear on the display by default; `--output gamescope` renders
+them off-screen on the GPU, and `--output xvfb` in Xvfb, both with the presented lane limited to
+60 frames per second instead of V-Sync.
 
 ### Stress budgets
 
