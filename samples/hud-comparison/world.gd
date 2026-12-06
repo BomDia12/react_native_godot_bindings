@@ -88,6 +88,12 @@ func state() -> Dictionary:
 func state_hash() -> String:
 	return JSON.stringify(state()).sha256_text()
 
+# The rows whose quantities parity compares: the visible ones and the potion's,
+# the only quantity that keeps changing once the clicks have used up the rest.
+func checked_rows(first_visible_row: int) -> Array:
+	var visible_rows := int(Layout.INVENTORY.size.y / Layout.ROW_HEIGHT)
+	return [0] + range(first_visible_row, mini(first_visible_row + visible_rows, Layout.ROW_COUNT))
+
 # What a HUD that is up to date shows, for the parity checkpoints.
 func expected_display(first_visible_row: int) -> Dictionary:
 	var display := {}
@@ -96,6 +102,10 @@ func expected_display(first_visible_row: int) -> Dictionary:
 	var totals := party()
 	display["party"] = "%d/%d" % [totals.health, totals.maximum]
 	display["first-row"] = inventory.items[first_visible_row].id
+	var quantities := {}
+	for row in checked_rows(first_visible_row):
+		quantities[inventory.items[row].id] = "x%d" % inventory.items[row].quantity
+	display["quantities"] = quantities
 	display["slots"] = hud_snapshot().slots
 	return display
 

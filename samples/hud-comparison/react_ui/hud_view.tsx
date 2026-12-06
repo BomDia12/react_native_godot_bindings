@@ -74,15 +74,20 @@ function EnemyPanel({ enemy, index }: { enemy: Node; index: number }) {
   );
 }
 
-const Row = memo(function Row({ item, onUse }: { item: ItemState; onUse: (id: string) => void }) {
+interface RowProps { item: ItemState; onUse: (id: string) => void }
+
+const sameRow = (previous: RowProps, next: RowProps) =>
+  previous.item.id === next.item.id && previous.item.quantity === next.item.quantity && previous.onUse === next.onUse;
+
+const Row = memo(function Row({ item, onUse }: RowProps) {
   return (
     <Button style={styles.row} onClick={() => onUse(item.id)}>
       <Image testID={`icon-${item.id}`} source="icon" style={styles.icon} />
       <Text style={styles.title}>{item.title}</Text>
-      <Text>{`x${item.quantity}`}</Text>
+      <Text testID={`quantity-${item.id}`}>{`x${item.quantity}`}</Text>
     </Button>
   );
-}, (previous, next) => previous.item.quantity === next.item.quantity && previous.item.id === next.item.id);
+}, sameRow);
 
 function Inventory({ world }: { world: Node }) {
   const inventory: Node = world.get('inventory');

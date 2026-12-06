@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {memo, useCallback} from 'react';
 import {AppRegistry, FlatList, Image, Pressable, StyleSheet, Text, View} from 'react-native';
 import GodotRichText from 'react-native-godot/GodotRichText';
 import GodotViewportView from 'react-native-godot/GodotViewportView';
@@ -34,25 +34,36 @@ function ComparisonEnemy({rootTag}) {
   );
 }
 
+const sameRow = (previous, next) =>
+  previous.item.id === next.item.id && previous.item.quantity === next.item.quantity && previous.onUse === next.onUse;
+
+const InventoryRow = memo(function InventoryRow({item, onUse}) {
+  return (
+    <Pressable testID={`row-${item.id}`} onPress={() => onUse(item.id)} style={styles.row}>
+      <Image testID={`icon-${item.id}`} source={{uri: 'res://assets/icon.png'}} style={styles.icon} />
+      <Text style={[styles.text, styles.title]}>{item.title}</Text>
+      <Text testID={`quantity-${item.id}`} style={styles.text}>{`x${item.quantity}`}</Text>
+    </Pressable>
+  );
+}, sameRow);
+
+const keyExtractor = item => item.id;
+const getItemLayout = (_data, index) => ({length: ROW_HEIGHT, offset: ROW_HEIGHT * index, index});
+
 function ComparisonInventory({rootTag}) {
   const scene = useGodotScene(rootTag);
+  const handle = scene?.handle;
+  const use = useCallback(id => call(rootTag, handle, 'use', [id]), [rootTag, handle]);
   if (scene == null) {
     return null;
   }
-  const use = id => call(rootTag, scene.handle, 'use', [id]);
   return (
     <FlatList
       testID="inventory-list"
       data={scene.value.items}
-      keyExtractor={item => item.id}
-      getItemLayout={(_data, index) => ({length: ROW_HEIGHT, offset: ROW_HEIGHT * index, index})}
-      renderItem={({item}) => (
-        <Pressable testID={`row-${item.id}`} onPress={() => use(item.id)} style={styles.row}>
-          <Image testID={`icon-${item.id}`} source={{uri: 'res://assets/icon.png'}} style={styles.icon} />
-          <Text style={[styles.text, styles.title]}>{item.title}</Text>
-          <Text style={styles.text}>{`x${item.quantity}`}</Text>
-        </Pressable>
-      )}
+      keyExtractor={keyExtractor}
+      getItemLayout={getItemLayout}
+      renderItem={({item}) => <InventoryRow item={item} onUse={use} />}
     />
   );
 }
