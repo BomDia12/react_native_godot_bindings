@@ -10,6 +10,8 @@ const POTION_ACTION := "comparison_potion"
 signal slots_changed
 # The HUD column's state changed: the party's health or the slots.
 signal hud_changed(state: Dictionary)
+# The inventory changed; only the React Native HUD forwards it.
+signal inventory_changed(state: Dictionary)
 
 var enemies: Array[Node2D] = []
 var inventory: Node
@@ -58,6 +60,9 @@ func damage(index: int) -> void:
 
 func pick_potion() -> void:
 	inventory.set_quantity("potion", inventory.items[0].quantity + 1)
+
+func inventory_snapshot() -> Dictionary:
+	return inventory.snapshot()
 
 func use_item(item_id: String) -> void:
 	inventory.use_item(item_id)
