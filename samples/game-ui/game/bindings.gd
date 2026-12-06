@@ -12,10 +12,13 @@ static func enemy() -> RNSceneBinding:
 		"damage": Schema.command("apply_damage", [Schema.argument("amount", Schema.value("integer"))], state),
 		"heal": Schema.command("heal", [Schema.argument("amount", Schema.value("integer"))], state)})
 
-static func inventory() -> RNSceneBinding:
+static func inventory_state() -> Dictionary:
 	var item := Schema.record({"id": Schema.value("string"), "title": Schema.value("string"),
 		"quantity": Schema.value("integer"), "equipped": Schema.value("boolean")})
-	var state := Schema.record({"items": Schema.array(item), "revision": Schema.value("integer"), "title": Schema.value("string")})
+	return Schema.record({"items": Schema.array(item), "revision": Schema.value("integer"), "title": Schema.value("string")})
+
+static func inventory() -> RNSceneBinding:
+	var state := inventory_state()
 	return binding("Inventory", state, {
 		"use": Schema.command("use_item", [Schema.argument("id", Schema.value("string"))], state),
 		"equip": Schema.command("equip", [Schema.argument("id", Schema.value("string"))], state),

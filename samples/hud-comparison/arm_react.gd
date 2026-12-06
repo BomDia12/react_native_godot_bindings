@@ -55,7 +55,7 @@ func _hud_binding() -> RNSceneBinding:
 
 # Uses items through the world, as the other HUDs do, so a use returns nothing.
 func _inventory_binding() -> RNSceneBinding:
-	var state: Dictionary = Bindings.inventory().snapshot_schema
+	var state := Bindings.inventory_state()
 	var binding := RNSceneBinding.new()
 	binding.capability = "ComparisonInventory"
 	binding.snapshot_method = &"inventory_snapshot"
