@@ -218,6 +218,7 @@ TEST_CASE("[ReactNativeBindings][Schema] native strings can't hold a NUL") {
 	RNError error;
 	CHECK_FALSE(rn_validate_native_value(item, inventory_item_schema(), error, "item"));
 	CHECK(error.message == "native string contains NUL");
+	CHECK(error.path == "item");
 }
 
 TEST_CASE("[ReactNativeBindings][Schema] object capabilities can't hold a NUL") {
