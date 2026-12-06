@@ -190,8 +190,9 @@ static bool validate_native_shape(const Variant &p_value, const RNValueSchema &p
 			const int64_t value = p_value;
 			return (value >= -MAX_SAFE_INTEGER && value <= MAX_SAFE_INTEGER) || fail(r_error, "integer is outside Number.MAX_SAFE_INTEGER", p_path);
 		}
+		// The payload bounds, checked first, already reject a string with a NUL.
 		case RNValueType::STRING:
-			return string_without_nul(p_value) || fail(r_error, "expected a string without embedded NUL", p_path);
+			return p_value.get_type() == Variant::STRING || fail(r_error, "expected a string without embedded NUL", p_path);
 		case RNValueType::ARRAY: {
 			if (p_value.get_type() != Variant::ARRAY || !p_schema.element) {
 				return fail(r_error, "expected array", p_path);

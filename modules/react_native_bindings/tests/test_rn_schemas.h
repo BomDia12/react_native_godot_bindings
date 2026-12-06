@@ -95,4 +95,139 @@ TEST_CASE("[ReactNativeBindings][Schema] null defaults honor argument and record
 	}
 }
 
+RNRecordFieldSchema inventory_field(const StringName &p_name, RNValueType p_type, bool p_optional = false) {
+	RNRecordFieldSchema field;
+	field.name = p_name;
+	field.value = std::make_shared<RNValueSchema>(RNValueSchema::value(p_type));
+	field.optional = p_optional;
+	return field;
+}
+
+RNValueSchema inventory_item_schema(bool p_closed = true, bool p_optional_equipped = false) {
+	return RNValueSchema::record({ inventory_field("id", RNValueType::STRING), inventory_field("title", RNValueType::STRING),
+										 inventory_field("quantity", RNValueType::INTEGER), inventory_field("equipped", RNValueType::BOOL, p_optional_equipped) },
+			p_closed);
+}
+
+RNValueSchema inventory_schema() {
+	RNRecordFieldSchema items;
+	items.name = "items";
+	items.value = std::make_shared<RNValueSchema>(RNValueSchema::array(inventory_item_schema()));
+	return RNValueSchema::record({ items, inventory_field("revision", RNValueType::INTEGER), inventory_field("title", RNValueType::STRING) });
+}
+
+Dictionary inventory_item(int p_index) {
+	Dictionary item;
+	item["id"] = vformat("item-%d", p_index);
+	item["title"] = vformat("Item %d", p_index);
+	item["quantity"] = 1;
+	item["equipped"] = false;
+	return item;
+}
+
+Dictionary inventory_state() {
+	Array items;
+	for (int i = 0; i < 100; ++i) {
+		items.push_back(inventory_item(i));
+	}
+	Dictionary state;
+	state["items"] = items;
+	state["revision"] = 1;
+	state["title"] = "Inventory";
+	return state;
+}
+
+// Checked String constructors turn NUL and invalid code points into U+FFFD.
+String raw_string(const Vector<char32_t> &p_characters) {
+	String text;
+	text.resize_uninitialized(p_characters.size() + 1);
+	char32_t *characters = text.ptrw();
+	for (int i = 0; i < p_characters.size(); ++i) {
+		characters[i] = p_characters[i];
+	}
+	characters[p_characters.size()] = 0;
+	return text;
+}
+
+TEST_CASE("[ReactNativeBindings][Schema] native values report the path and field that fail") {
+	const RNValueSchema schema = inventory_schema();
+	RNError error;
+	CHECK(rn_validate_native_value(inventory_state(), schema, error, "value"));
+
+	Dictionary state_name_keys = inventory_state();
+	Dictionary item;
+	item[StringName("id")] = "potion";
+	item[StringName("title")] = "Health potion";
+	item[StringName("quantity")] = 3;
+	item[StringName("equipped")] = false;
+	Array name_key_items = state_name_keys["items"];
+	name_key_items[0] = item;
+	CHECK(rn_validate_native_value(state_name_keys, schema, error, "value"));
+
+	Dictionary wrong_type = inventory_state();
+	Array wrong_items = wrong_type["items"];
+	Dictionary wrong_item = wrong_items[3];
+	wrong_item["quantity"] = "1";
+	CHECK_FALSE(rn_validate_native_value(wrong_type, schema, error, "value"));
+	CHECK(error.code == RNErrorCode::VALIDATION);
+	CHECK(error.path == "value.items[3].quantity");
+
+	Dictionary unlisted = inventory_state();
+	Array unlisted_items = unlisted["items"];
+	Dictionary unlisted_item = unlisted_items[0];
+	unlisted_item["extra"] = true;
+	error = RNError();
+	CHECK_FALSE(rn_validate_native_value(unlisted, schema, error, "value"));
+	CHECK(error.message == "unlisted field 'extra'");
+	CHECK(error.path == "value.items[0]");
+	CHECK(rn_validate_native_value(unlisted_item, inventory_item_schema(false), error, "item"));
+
+	Dictionary missing = inventory_item(0);
+	missing.erase("title");
+	error = RNError();
+	CHECK_FALSE(rn_validate_native_value(missing, inventory_item_schema(), error, "item"));
+	CHECK(error.message == "missing required field 'title'");
+}
+
+TEST_CASE("[ReactNativeBindings][Schema] a closed record's extra key fails even when an optional field is left out") {
+	Dictionary item = inventory_item(0);
+	item.erase("equipped");
+	RNError error;
+	CHECK(rn_validate_native_value(item, inventory_item_schema(true, true), error, "item"));
+	item["extra"] = true;
+	CHECK_FALSE(rn_validate_native_value(item, inventory_item_schema(true, true), error, "item"));
+	CHECK(error.message == "unlisted field 'extra'");
+}
+
+TEST_CASE("[ReactNativeBindings][Schema] native payloads count multibyte characters as UTF-8 bytes") {
+	constexpr int64_t LIMIT = 16 * 1024 * 1024;
+	// One of each multibyte width is nine UTF-8 bytes.
+	const int64_t groups = LIMIT / 9;
+	Vector<char32_t> characters;
+	characters.resize(groups * 3);
+	for (int64_t i = 0; i < groups; ++i) {
+		characters.write[i * 3] = U'é';
+		characters.write[i * 3 + 1] = U'€';
+		characters.write[i * 3 + 2] = U'\U0001f600';
+	}
+	const RNValueSchema schema = RNValueSchema::value(RNValueType::STRING);
+	RNError error;
+	CHECK(rn_validate_native_value(raw_string(characters), schema, error, "value"));
+	characters.push_back(U'é');
+	CHECK_FALSE(rn_validate_native_value(raw_string(characters), schema, error, "value"));
+	CHECK(error.code == RNErrorCode::LIMIT);
+}
+
+TEST_CASE("[ReactNativeBindings][Schema] object capabilities can't hold a NUL") {
+	Dictionary definition;
+	definition["type"] = "Object";
+	definition["capability"] = raw_string({ U'E', 0, U'x' });
+	RNValueSchema schema;
+	RNError error;
+	CHECK_FALSE(rn_parse_value_schema(definition, schema, error));
+	CHECK(error.message == "capability must be a nonempty string");
+	definition["capability"] = "Enemy";
+	CHECK(rn_parse_value_schema(definition, schema, error));
+}
+
 } // namespace TestRNSchemas
