@@ -47,6 +47,15 @@ void RNScrollComponentView::update_state(const State::Shared &p_state) {
 	scroll->restore_visible_anchor();
 }
 
+std::shared_ptr<const ScrollViewState> RNScrollComponentView::scrolled_state(const ScrollViewState &p_current, Point p_offset) {
+	if (p_current.contentOffset == p_offset) {
+		return nullptr;
+	}
+	auto scrolled = std::make_shared<ScrollViewState>(p_current);
+	scrolled->contentOffset = p_offset;
+	return scrolled;
+}
+
 void RNScrollComponentView::_emit(const StringName &p_event) {
 	auto emitter = std::static_pointer_cast<const ScrollViewEventEmitter>(event_emitter);
 	if (!emitter) {
@@ -61,8 +70,7 @@ void RNScrollComponentView::_emit(const StringName &p_event) {
 	event.zoomScale = 1;
 	if (p_event == StringName("topScroll")) {
 		if (auto concrete = std::static_pointer_cast<const ConcreteState<ScrollViewState>>(state)) {
-			const ScrollViewState &data = concrete->getData();
-			concrete->updateState(ScrollViewState(event.contentOffset, data.contentBoundingRect, data.scrollAwayPaddingTop));
+			concrete->updateState([offset = event.contentOffset](const ScrollViewState &p_current) { return scrolled_state(p_current, offset); });
 		}
 		emitter->onScroll(event);
 	} else if (p_event == StringName("topScrollBeginDrag")) {

@@ -409,6 +409,18 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a malformed command 
 	ERR_PRINT_ON;
 }
 
+TEST_CASE("[ReactNativeBindings][ComponentViews] a scroll keeps the content size of a commit that is not mounted yet") {
+	ScrollViewState committed({ 0, 0 }, { { 0, 0 }, { 300, 2820 } }, 12);
+	committed.disableViewCulling = true;
+	const auto scrolled = RNScrollComponentView::scrolled_state(committed, { 0, 2220 });
+	REQUIRE(scrolled);
+	CHECK(scrolled->contentOffset == Point{ 0, 2220 });
+	CHECK(scrolled->getContentSize() == Size{ 300, 2820 });
+	CHECK(scrolled->scrollAwayPaddingTop == 12);
+	CHECK(scrolled->disableViewCulling);
+	CHECK(RNScrollComponentView::scrolled_state(*scrolled, { 0, 2220 }) == nullptr);
+}
+
 TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] removing and deleting a long list examines no pending removals") {
 	Surface surface;
 	const ShadowView list = view(2, { .size = { .width = 100, .height = 100 } });
