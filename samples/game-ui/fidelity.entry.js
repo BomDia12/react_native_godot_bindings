@@ -112,6 +112,9 @@ function RTLGallery() {
 }
 
 const line = {width: 220, color: ink, fontSize: 14};
+const shadow = {textShadowColor: 'rgba(209, 73, 91, 0.8)', textShadowOffset: {width: 2, height: 2}, textShadowRadius: 1};
+// An unassigned code point, which no font has, draws as Godot's hex code box.
+const missing = '\u0378';
 const long = 'The quick brown fox jumps over the lazy dog';
 
 function TextGallery() {
@@ -121,7 +124,8 @@ function TextGallery() {
       <Text style={{...line, textDecorationLine: 'underline', textDecorationStyle: 'double', textDecorationColor: '#d1495b'}}>Double underline</Text>
       <Text style={{...line, textDecorationLine: 'underline line-through', textDecorationStyle: 'dashed'}}>Dashed both lines</Text>
       <Text style={{...line, textDecorationLine: 'underline', textDecorationStyle: 'dotted', textDecorationColor: '#00798c'}}>Dotted underline</Text>
-      <Text style={{...line, textShadowColor: 'rgba(209, 73, 91, 0.8)', textShadowOffset: {width: 2, height: 2}, textShadowRadius: 1}}>Text shadow</Text>
+      <Text style={{...line, ...shadow}}>Text shadow {missing}</Text>
+      <Text style={{...line, ...shadow}}>Shadow <Text style={{color: '#00798c'}}>across</Text> fragments {missing}</Text>
       <Text style={line}><Text style={{textTransform: 'uppercase'}}>upper</Text> <Text style={{textTransform: 'capitalize'}}>capital letters</Text> <Text style={{textTransform: 'lowercase'}}>LOWER</Text></Text>
       <Text style={{...line, fontVariant: ['tabular-nums']}}>1111 | 8888</Text>
       <Text style={{...line, lineHeight: 28, backgroundColor: '#ffffff'}}>Line height 28{'\n'}second line</Text>

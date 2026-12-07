@@ -98,6 +98,16 @@ TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] hit testing and ran
 	CHECK(layout.character_at(Point2(line.bounds.size.x + 10, line.baseline)) == -1);
 }
 
+TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] the character under a point follows each new shaping") {
+	RNParagraphLayout layout;
+	layout.shape(fragments({ "first ", "second" }), width(-1));
+	const RNParagraphLayout::Line &mixed = layout.get_lines()[0];
+	CHECK(layout.character_at(Point2(mixed.bounds.size.x - 1, mixed.baseline)) == 11);
+	layout.shape(fragments({ "one fragment, longer than both" }), width(-1));
+	const RNParagraphLayout::Line &line = layout.get_lines()[0];
+	CHECK(layout.character_at(Point2(line.bounds.size.x - 1, line.baseline)) == 29);
+}
+
 TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] shaping on a worker thread matches the main thread") {
 	struct Work {
 		Vector<RNParagraphLayout::Fragment> parts;

@@ -624,7 +624,10 @@ menu, hands the release to the popup, so the root cancels that mouse pointer
 Text inherits the root's Godot RichTextLabel theme font, size and color. The Text host
 shapes, wraps and draws through TextServer itself, with per-span colors, decorations in
 their own color and style, shadows and line heights, over the Text view's own painted
-box, inside the Text view's padding and borders. The tallest span line height sets each line box. `numberOfLines` trims the last
+box, inside the Text view's padding and borders. A line in one span draws as Godot's
+`TextLine` does, through `TextServer.shaped_text_draw()`; a line that mixes spans draws its
+glyphs one by one in the same order, shadow outlines before shadow fills. A character that no
+font has draws as Godot's hex code box. The tallest span line height sets each line box. `numberOfLines` trims the last
 visible line with a tail ellipsis; a single line can also take a head or middle ellipsis,
 cut at grapheme boundaries, and hit testing maps back across the hidden text.
 `adjustsFontSizeToFit` searches hundredths of the font scale down to `minimumFontScale`.
