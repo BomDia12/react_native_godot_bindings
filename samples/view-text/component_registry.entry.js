@@ -11,6 +11,8 @@ const MissingFixture = NativeComponentRegistry.get('RNMissingFixture', () => ({
 function ComponentRegistryApp() {
   const meter = useRef(null);
   const [eventValue, setEventValue] = useState(-1);
+  const [missingCount, setMissingCount] = useState(1);
+  global.__godotAddMissingFixture = () => setMissingCount(count => count + 1);
   useEffect(() => {
     const timer = setTimeout(() => {
       Commands.advance(meter.current, 0.25);
@@ -35,7 +37,9 @@ function ComponentRegistryApp() {
         tint="#33cc66"
         onValueChanged={event => setEventValue(event.nativeEvent.value)}
       />
-      <MissingFixture style={styles.missing} />
+      {Array.from({length: missingCount}, (_, index) => (
+        <MissingFixture key={index} nativeID={`missing-${index}`} style={styles.missing} />
+      ))}
       <Text>{`Meter ${eventValue}`}</Text>
     </View>
   );

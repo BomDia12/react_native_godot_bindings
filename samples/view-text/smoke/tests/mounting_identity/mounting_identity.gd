@@ -70,6 +70,10 @@ func identity_matches(texts: Array) -> bool:
 			return false
 	return true
 
+func is_deleted(id: int) -> bool:
+	var node := instance_from_id(id) as Node
+	return node == null or not node.is_inside_tree()
+
 func _ready() -> void:
 	_run.call_deferred()
 
@@ -93,8 +97,11 @@ func _run() -> void:
 		fail("sibling reorder replaced a retained host")
 		return
 
+	var removed_ids: Array = original_ids["beta"]
 	await action("remove")
 	if not await wait_until(func(): return item_order() == ["gamma", "alpha*"], "the removal"):
+		return
+	if not await wait_until(func(): return removed_ids.all(is_deleted), "the removed host to leave the tree"):
 		return
 	if not identity_matches(["alpha*", "gamma"]):
 		fail("sibling removal replaced a survivor")
@@ -113,6 +120,20 @@ func _run() -> void:
 		return
 	if not identity_matches(["alpha*", "gamma"]) or get_viewport().gui_get_focus_owner() != item_panel("alpha*"):
 		fail("style update replaced the focused host: identity=%s focus=%s panel=%s" % [identity_matches(["alpha*", "gamma"]), get_viewport().gui_get_focus_owner(), item_panel("alpha*")])
+		return
+	var background: Color = item_panel("alpha*").get_theme_stylebox("panel").get_bg_color()
+	if not background.is_equal_approx(Color(1, 0, 0)):
+		fail("the background update painted %s" % background)
+		return
+
+	var moved: Control = get_native_node("moved")
+	var wrapper_id := moved.get_parent().get_instance_id()
+	var row := moved.get_parent().get_parent()
+	await action("unwrap")
+	if not await wait_until(func(): return is_deleted(wrapper_id) and is_instance_valid(moved) and moved.get_parent() == row, "the flattened wrapper to give its child to the row"):
+		return
+	if get_native_node("moved") != moved:
+		fail("a child moved out of a deleted parent was replaced")
 		return
 
 	await ReactNativeHost.evaluate("__godotTransactionSetNativeProps()")
