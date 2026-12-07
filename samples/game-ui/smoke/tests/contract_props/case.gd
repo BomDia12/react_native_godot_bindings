@@ -138,3 +138,90 @@ func run() -> void:
 		return
 	roster.set("marked", "e1")
 	await wait_until(func(): return (await props("EnemyRoster")).get("marked") == "e1", "the restored contract")
+	if failed:
+		return
+	await check_typed_properties(bar, roster)
+	if not failed:
+		await check_one_change_per_frame(bar)
+	if not failed:
+		await check_contract_edits(roster)
+
+func listed_properties(root: ReactNativeRootView) -> Dictionary:
+	var listed := {}
+	for property in root.get_property_list():
+		listed[property.name] = property
+	return listed
+
+func check_typed_properties(bar: ReactNativeRootView, roster: ReactNativeRootView) -> void:
+	var listed := listed_properties(bar)
+	for expected in [["display_name", TYPE_STRING], ["health", TYPE_INT], ["max_health", TYPE_INT], ["marked", TYPE_BOOL], ["tint", TYPE_COLOR]]:
+		if not listed.has(expected[0]) or listed[expected[0]].type != expected[1]:
+			fail("the contract property %s is listed as %s" % [expected[0], listed.get(expected[0])])
+			return
+	var marked: Dictionary = listed_properties(roster).get("marked", {})
+	if listed_properties(roster).get("enemies", {}).get("type") != TYPE_ARRAY or marked.get("type") != TYPE_NIL or not (marked.get("usage", 0) & PROPERTY_USAGE_NIL_IS_VARIANT):
+		fail("the roster's array and nullable properties are listed as %s and %s" % [listed_properties(roster).get("enemies"), marked])
+		return
+
+	bar.set("health", "full")
+	if bar.get("health") != 2:
+		fail("a mistyped write changed the property to %s" % bar.get("health"))
+		return
+
+	var stored := ReactNativeRootView.new()
+	stored.contract_values = {"tint": Color(1, 0, 0), "health": "wrong"}
+	stored.application_key = "EnemyHealthBar"
+	var fitted := [stored.get("tint"), stored.get("health"), stored.get("max_health")]
+	stored.application_key = "EnemyRoster"
+	var roster_signal := stored.has_signal("mark") and stored.get("tint") == null
+	stored.application_key = "GameHud"
+	var dropped := not stored.has_signal("mark") and stored.get("enemies") == null
+	stored.free()
+	if fitted != [Color(1, 0, 0), 0, 1]:
+		fail("stored values did not keep the fitting value and default the rest: %s" % [fitted])
+	elif not roster_signal or not dropped:
+		fail("changing the application key did not swap the contract's properties and signals")
+
+func check_one_change_per_frame(bar: ReactNativeRootView) -> void:
+	var changes: Array[Dictionary] = []
+	bar.contract_changed.connect(func(values): changes.append(values))
+	bar.set("health", 4)
+	bar.set("tint", Color(0, 0, 1))
+	if not await wait_until(func(): return changes.size() > 0, "contract_changed"):
+		return
+	for i in 3:
+		await get_tree().process_frame
+	if changes.size() != 1 or changes[0].get("health") != 4 or changes[0].get("tint") != Color(0, 0, 1):
+		fail("one frame of writes emitted %s" % [changes])
+		return
+	var keys := changes[0].keys().map(func(key): return String(key))
+	keys.sort()
+	if keys != ["display_name", "health", "marked", "max_health", "tint"]:
+		fail("contract_changed carried other values than the contract's: %s" % [keys])
+
+# A contract edited in the editor applies to the roots that use it.
+func check_contract_edits(roster: ReactNativeRootView) -> void:
+	var contract: RNComponentContract = load("res://contracts/EnemyRoster.tres")
+	var original_types := contract.types.duplicate(true)
+	var original_events := contract.events.duplicate(true)
+
+	var types := contract.types.duplicate(true)
+	types.RosterEnemy.fields.max_health["default"] = 10
+	contract.types = types
+	roster.set("enemies", [{"id": "e3", "name": "Imp", "health": 1}])
+	var defaulted = roster.get("enemies")[0].get("max_health")
+
+	var events := contract.events.duplicate(true)
+	events[0].arguments = [{"name": "amount", "value": {"type": "integer"}}]
+	contract.events = events
+	var mark_arguments := []
+	for signal_info in roster.get_signal_list():
+		if signal_info.name == "mark":
+			mark_arguments = signal_info.args.map(func(argument): return argument.name)
+
+	contract.types = original_types
+	contract.events = original_events
+	if defaulted != 10:
+		fail("a record field left out did not take its default: %s" % defaulted)
+	elif mark_arguments != ["amount"]:
+		fail("the mark signal did not follow its contract: %s" % [mark_arguments])
