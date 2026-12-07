@@ -32,6 +32,7 @@ class RNSceneBindings : public std::enable_shared_from_this<RNSceneBindings> {
 		Vector<Connection> connections;
 	};
 
+	std::function<void(std::function<void()>)> post;
 	RNRootLookup find_root;
 	RNModuleLookup find_module;
 	RNObjectRegistry objects;
@@ -58,8 +59,10 @@ class RNSceneBindings : public std::enable_shared_from_this<RNSceneBindings> {
 	Dictionary _envelope(const Binding &p_binding) const;
 
 public:
-	explicit RNSceneBindings(RNRootLookup p_find_root, RNModuleLookup p_find_module = nullptr) :
-			find_root(std::move(p_find_root)), find_module(std::move(p_find_module)) {}
+	// p_post runs a task on the main thread after the current one, as the host's
+	// main-thread queue does.
+	RNSceneBindings(std::function<void(std::function<void()>)> p_post, RNRootLookup p_find_root, RNModuleLookup p_find_module = nullptr) :
+			post(std::move(p_post)), find_root(std::move(p_find_root)), find_module(std::move(p_find_module)) {}
 	~RNSceneBindings() { shutdown(); }
 
 	// Each module instance listens until its emitter reports that it is gone.

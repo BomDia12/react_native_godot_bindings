@@ -40,7 +40,7 @@ void RNHostLifecycle::_notification(int p_what) {
 	} else if (p_what == NOTIFICATION_OS_MEMORY_WARNING) {
 		host->notify_memory_pressure();
 	} else if (p_what == NOTIFICATION_PROCESS) {
-		host->finish_scene_process();
+		host->drain_after_process();
 	} else if (p_what == NOTIFICATION_WM_GO_BACK_REQUEST && host->handles_back_press()) {
 		host->back_pressed(true);
 	}
@@ -138,9 +138,6 @@ bool ReactNativeHost::_start() {
 		// Godot routes input and runs game code at several points of a frame, so
 		// the host hands JavaScript its events at each of them.
 		tree->connect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
-		// Emitted on the main thread before rendering, unlike frame_post_draw,
-		// which a threaded renderer emits from its own thread.
-		RenderingServer::get_singleton()->connect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_drain_before_draw));
 		if (!OS::get_singleton()->is_separate_thread_rendering_enabled()) {
 			RenderingServer::get_singleton()->connect("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time));
 		}
@@ -548,21 +545,19 @@ void ReactNativeHost::set_application_paused(bool p_paused) {
 }
 
 void ReactNativeHost::_physics_frame() {
-	scene_processed = false;
 	if (instance) {
 		instance->induce_events();
 	}
 }
 
-void ReactNativeHost::_drain_before_draw() {
+// Runs from the node that processes last, so what React mounts here is in place
+// before Godot flushes its message queue and draws the frame.
+void ReactNativeHost::drain_after_process() {
 	if (instance) {
 		instance->induce_events();
-		if (scene_processed) {
-			instance->drain_before_draw(settings.max_frame_wait, render_times.longest_usec());
-		}
+		instance->drain_after_process(settings.max_frame_wait, render_times.longest_usec());
 		_measure_render_times();
 	}
-	scene_processed = false;
 }
 
 // The frame wait leaves the frame its render time, which only follows the wait
@@ -599,7 +594,6 @@ void ReactNativeHost::_record_render_time() {
 }
 
 void ReactNativeHost::_process_frame() {
-	scene_processed = false;
 	std::deque<std::function<void()>> pending;
 	pending.swap(deferred);
 	for (const std::function<void()> &task : pending) {
@@ -789,7 +783,6 @@ void ReactNativeHost::shutdown() {
 			tree->disconnect("process_frame", callable_mp(this, &ReactNativeHost::_process_frame));
 			tree->disconnect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
 		}
-		RenderingServer::get_singleton()->disconnect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_drain_before_draw));
 		if (RenderingServer::get_singleton()->is_connected("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time))) {
 			RenderingServer::get_singleton()->disconnect("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time));
 		}

@@ -43,7 +43,6 @@
 #include "core/config/project_settings.h"
 #include "core/debugger/engine_debugger.h"
 #include "core/io/file_access.h"
-#include "core/object/message_queue.h"
 #include "core/os/os.h"
 #include "core/profiling/profiling.h"
 #include "scene/main/scene_tree.h"
@@ -307,7 +306,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	RNConversionLimits::configure(limits);
 	shaper = std::make_shared<RNTextShaper>(p_setup.theme, size_t(p_setup.settings.limit("text/max_font_variations")));
 	shaper->set_telemetry(telemetry);
-	scenes = std::make_shared<RNSceneBindings>(p_setup.find_root, p_setup.find_module);
+	scenes = std::make_shared<RNSceneBindings>([queue = main_thread](std::function<void()> p_task) { queue->post(std::move(p_task)); }, p_setup.find_root, p_setup.find_module);
 	host_events = std::make_shared<RNGodotHostEvents>();
 	auto image_loader = std::make_shared<RNImageLoader>(images, main_thread);
 	mounting = std::make_shared<RNMountingManager>(main_thread, component_view_factories(shaper, images, main_thread), component_registry_factory(), image_loader);
@@ -893,20 +892,20 @@ void RNHostInstance::process_frame() {
 	blobs->drain_releases();
 	scenes->process_frame();
 	induce_events();
-	_update_frame_reading(OS::get_singleton()->get_ticks_usec() - started + pre_draw_usec);
-	pre_draw_usec = 0;
+	_update_frame_reading(OS::get_singleton()->get_ticks_usec() - started + drain_usec);
+	drain_usec = 0;
 }
 
-// Applies what JavaScript mounted while the game processed its frame before the
-// frame renders, instead of at the next frame. When a frame period paces the
-// loop, the frame keeps applying mounts and answering synchronous calls until
-// JavaScript is idle or the deadline passes. Unless V-Sync paces the loop, a
-// frame presents as soon as it draws, so the deadline also stops at how long
-// JavaScript has recently needed to answer a frame, and slow work shows a frame
-// later instead of delaying this one. The queue runs in order, so a call never
-// overtakes what JavaScript posted before it, and Godot's message queue flushes
-// again so the frame draws any views that mounted whole.
-void RNHostInstance::drain_before_draw(double p_max_frame_wait, uint64_t p_render_usec) {
+// Applies what JavaScript mounted while the game processed its frame once every
+// node has processed, instead of at the next frame. Godot's message queue
+// flushes right after, so the frame draws any views that mounted whole. When a
+// frame period paces the loop, the frame keeps applying mounts and answering
+// synchronous calls until JavaScript is idle or the deadline passes. Unless
+// V-Sync paces the loop, a frame presents as soon as it draws, so the deadline
+// also stops at how long JavaScript has recently needed to answer a frame, and
+// slow work shows a frame later instead of delaying this one. The queue runs in
+// order, so a call never overtakes what JavaScript posted before it.
+void RNHostInstance::drain_after_process(double p_max_frame_wait, uint64_t p_render_usec) {
 	const uint64_t started = OS::get_singleton()->get_ticks_usec();
 	const uint64_t frame_start = Engine::get_singleton()->get_frame_ticks();
 	uint64_t waited_usec = 0;
@@ -934,9 +933,8 @@ void RNHostInstance::drain_before_draw(double p_max_frame_wait, uint64_t p_rende
 		frame_wait_usec += waited_usec;
 	} else {
 		main_thread->drain();
-		MessageQueue::get_singleton()->flush();
 	}
-	pre_draw_usec += OS::get_singleton()->get_ticks_usec() - started - waited_usec;
+	drain_usec += OS::get_singleton()->get_ticks_usec() - started - waited_usec;
 }
 
 uint64_t RNHostInstance::_frame_wait_budget_usec(double p_max_frame_wait, uint64_t p_render_usec) const {
@@ -948,12 +946,11 @@ uint64_t RNHostInstance::_frame_wait_budget_usec(double p_max_frame_wait, uint64
 }
 
 // A task can queue more JavaScript work, such as a snapshot that a synchronous
-// call's signal queued on Godot's message queue, so the frame waits for that too.
+// call's signal posted to the main-thread queue, so the frame waits for that too.
 // A task can also reload, which retires this runtime and leaves nothing to wait for.
 bool RNHostInstance::_wait_for_javascript(std::chrono::steady_clock::time_point p_deadline, uint64_t &r_waited_usec) {
 	while (true) {
 		main_thread->run_queued();
-		MessageQueue::get_singleton()->flush();
 		if (retired || (js_thread->is_idle() && main_thread->size() == 0)) {
 			return true;
 		}

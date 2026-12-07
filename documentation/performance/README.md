@@ -172,7 +172,7 @@ python3 scripts/hud_comparison/analyze.py artifacts/hud-comparison/campaigns/rea
 | draw calls of C over B | −72 | −72 |
 
 [`budgets.json`](budgets.json) holds the exact values that `run.py check-budgets` reads. The
-budgets come from the build that answers synchronous calls before each frame draws, decodes
+budgets come from the build that answers synchronous calls within the frame, decodes
 fonts and images off the main thread and runs bytecode: it answers a press within a frame and
 starts as fast as the game without a HUD. The current column is the median over that build's
 valid slots.

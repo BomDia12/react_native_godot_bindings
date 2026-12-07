@@ -83,16 +83,16 @@ types and the `react-native` prop augmentations, and `types/` declares each subp
 `ReactNativeHost` is an engine singleton that runs one upstream `ReactHost`. JavaScript,
 React rendering, layout and text measurement run on its JS thread. Godot nodes and
 scene-owned resources are touched only on the main thread, which drains a task queue
-from `SceneTree.process_frame`, and again right before a frame draws (see
+from `SceneTree.process_frame`, and again once every node has processed (see
 [interop](interop.md#threads-and-synchronous-calls)). Fabric hands JavaScript the
 events and native state updates queued since its last event beat. The host beats at the start
-of each physics step, at the end of its `process_frame` work, and before each frame draws, so
-input that Godot routes while the game processes reaches JavaScript before that frame draws
-instead of a frame later.
+of each physics step, at the end of its `process_frame` work, and once every node has
+processed, so input that Godot routes while the game processes reaches JavaScript before that
+frame draws instead of a frame later.
 
 When V-Sync that waits for the display (`enabled` or `adaptive`, on a window that can draw)
-or `Engine.max_fps` paces the loop, a frame also waits before it draws for the
-React work it started: JavaScript's handlers, renders and timers, and the mounts they post.
+or `Engine.max_fps` paces the loop, a frame also waits, once every node has processed, for
+the React work it started: JavaScript's handlers, renders and timers, and the mounts they post.
 Meanwhile it answers synchronous calls and applies mounts as they arrive, and it draws once
 JavaScript is idle or a deadline passes. A change the game makes in `_process` or
 `_physics_process`, or a press it routes then, therefore shows in the frame that made it.

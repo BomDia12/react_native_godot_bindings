@@ -19,22 +19,22 @@ synchronous calls fail with `E_CANCELLED`, and its queued Godot work is discarde
 JS thread uses only `FileAccess`, `ResourceLoader`, `TextServer` and fonts, which it
 loads and varies itself.
 
-The main thread answers synchronous calls at two points of a frame: when the scene tree
-processes (`SceneTree.process_frame`), and before the frame renders
-(`RenderingServer.frame_pre_draw`) once every node has processed. A call made while the game
-processes its frame is answered before the frame draws; a call made while Godot renders or
-waits for the display is answered when the next frame starts. When a frame period paces the
-loop, a frame waits before it draws for the React work it started (see
+The main thread answers synchronous calls at two points of each frame: when the scene tree
+processes (`SceneTree.process_frame`), and once every node has processed, from an internal
+node that processes last (priority 2147483647, at the back of the root). A call made while
+the game processes its frame is answered in that frame. Godot flushes its message queue
+right after, so the redraws, size updates and container sorts that mounting queued run
+before the frame draws. Work that Godot runs after nodes process, such as timers, tweens and
+deferred calls, and a call made while Godot renders or waits for the display, are answered
+when the next frame starts. When a frame period paces the loop, a frame waits for the React
+work it started before Godot draws it (see
 [Godot platform](godot-platform.md#threads-and-surfaces)), and a call made during that wait is
-answered at once. A call made after the wait stopped waits for the next frame's drain, as one
-made while Godot renders does. A draw that game code forces
-with `RenderingServer.force_draw()` from a node's `_process` or `_physics_process`, or from
-input handling, answers nothing, so React Native mounts no views in the middle of those
-callbacks. One forced from a timer, a tween or a deferred call, which Godot runs after the
-nodes process, does answer. Frames that don't draw, such as in headless runs,
-behind a hidden window, or in low-processor mode with nothing changed, have only the first
-point. Answering before a frame draws also flushes Godot's message queue, so deferred
-calls the game queued since its process step run a little earlier on those frames.
+answered at once. During the wait, Godot's own deferred calls don't run, so a synchronous
+call sees each control's position, size and properties as set but not its queued redraws or
+sorts. A call made after the wait stopped waits for the next frame's drain. A draw that game
+code forces with `RenderingServer.force_draw()` answers nothing, so React Native mounts no
+views in the middle of it. Frames that don't draw, such as in headless runs, behind a hidden
+window, or in low-processor mode with nothing changed, have both points.
 
 React Native makes no synchronous call into Godot on its own: text measurement builds its
 fonts on the JS thread, and `useGodotScene`, `withGodotContract` and `useGodotModule`

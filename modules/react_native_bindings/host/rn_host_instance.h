@@ -151,7 +151,7 @@ private:
 	Totals frame_totals;
 	Totals second_totals;
 	uint64_t second_started_usec = 0;
-	uint64_t pre_draw_usec = 0;
+	uint64_t drain_usec = 0;
 	uint64_t frame_wait_usec = 0;
 	uint64_t frame_wait_budget_usec = 0;
 	RNJavaScriptAnswers answers;
@@ -205,7 +205,7 @@ public:
 	void open_debugger();
 	void process_frame();
 	void induce_events();
-	void drain_before_draw(double p_max_frame_wait, uint64_t p_render_usec);
+	void drain_after_process(double p_max_frame_wait, uint64_t p_render_usec);
 
 	void retire(std::vector<facebook::react::SurfaceId> p_surfaces);
 	bool is_finished() const;

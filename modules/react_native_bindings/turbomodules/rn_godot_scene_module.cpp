@@ -6,7 +6,6 @@
 #include "../root_view/react_native_root_view.h"
 #include "rn_js_promise.h"
 
-#include "core/object/message_queue.h"
 #include "core/os/thread.h"
 
 namespace {
@@ -29,32 +28,6 @@ public:
 		r_error.error = Callable::CallError::CALL_OK;
 		ERR_FAIL_COND_MSG(!Thread::is_main_thread(), "Scene capability signals must be emitted on the main thread.");
 		callback(p_arguments, p_count);
-	}
-};
-
-// Flushes the snapshots a frame's changes marked, once Godot's message queue
-// reaches it at the end of the process step. A runtime that retired since then
-// is gone, so the flush does nothing.
-class SnapshotFlushCallable : public CallableCustom {
-	std::weak_ptr<RNSceneBindings> bindings;
-	static bool equal(const CallableCustom *p_a, const CallableCustom *p_b) { return p_a == p_b; }
-	static bool less(const CallableCustom *p_a, const CallableCustom *p_b) { return std::less<const CallableCustom *>()(p_a, p_b); }
-
-public:
-	explicit SnapshotFlushCallable(std::weak_ptr<RNSceneBindings> p_bindings) :
-			bindings(std::move(p_bindings)) {}
-	uint32_t hash() const override { return uint32_t(reinterpret_cast<uintptr_t>(this)); }
-	String get_as_text() const override { return "RNSceneSnapshotFlush"; }
-	// Godot's message queue skips callables without an object unless they are valid.
-	bool is_valid() const override { return true; }
-	CompareEqualFunc get_compare_equal_func() const override { return equal; }
-	CompareLessFunc get_compare_less_func() const override { return less; }
-	ObjectID get_object() const override { return ObjectID(); }
-	void call(const Variant **, int, Variant &, Callable::CallError &r_error) const override {
-		r_error.error = Callable::CallError::CALL_OK;
-		if (std::shared_ptr<RNSceneBindings> alive = bindings.lock()) {
-			alive->flush_snapshots();
-		}
 	}
 };
 
@@ -314,8 +287,9 @@ void RNSceneBindings::_publish(const RNBindingScope &p_scope, const Binding &p_b
 	_mark(p_scope);
 }
 
-// The first change of a frame queues one flush, so a burst of signals costs one
-// snapshot.
+// The first change queues one flush on the main-thread queue, which runs after
+// the scene has processed, so a burst of signals costs one snapshot. A runtime
+// that retired since then is gone, so the flush does nothing.
 void RNSceneBindings::_mark(const RNBindingScope &p_scope) {
 	if (!watches.contains(p_scope)) {
 		return;
@@ -323,7 +297,11 @@ void RNSceneBindings::_mark(const RNBindingScope &p_scope) {
 	dirty.insert(p_scope);
 	if (!flush_queued) {
 		flush_queued = true;
-		MessageQueue::get_singleton()->push_callable(Callable(memnew(SnapshotFlushCallable(weak_from_this()))));
+		post([weak = weak_from_this()] {
+			if (std::shared_ptr<RNSceneBindings> alive = weak.lock()) {
+				alive->flush_snapshots();
+			}
+		});
 	}
 }
 
