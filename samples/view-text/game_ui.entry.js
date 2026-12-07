@@ -31,7 +31,12 @@ function GameStylingApp() {
         <Text nativeID="tooltip_child">Potion</Text>
       </Pressable>
       <Text nativeID="title" godotThemeType="TitleText">Colored</Text>
-      <Text onLayout={record('plain')}>Plain</Text>
+      <Text nativeID="explicit" godotThemeType="TitleText" style={styles.explicitText}>
+        Explicit
+      </Text>
+      <Text nativeID="plain" onLayout={record('plain')}>
+        Plain
+      </Text>
       <Text godotThemeType="TitleText" onLayout={record('title')}>
         Title <Text>nested</Text>
       </Text>
@@ -61,6 +66,7 @@ const styles = StyleSheet.create({
   inner: {width: 10, height: 10, backgroundColor: '#ffffff'},
   outline: {outlineWidth: 2, outlineColor: '#00ff00', outlineStyle: 'solid'},
   explicitSize: {fontSize: 15},
+  explicitText: {fontSize: 20, color: '#0000ff'},
   input: {width: 200, height: 30},
   filtered: {filter: [{brightness: 0.5}]},
   dropBox: {width: 60, height: 60, margin: 20},
