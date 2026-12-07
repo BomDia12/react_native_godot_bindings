@@ -1,5 +1,6 @@
-"""Source and include lists for the upstream React Native and third-party code the module compiles."""
+"""What the module and the extension build share: React Native's sources, include paths, flags and link inputs."""
 
+import glob
 import hashlib
 import os
 import shutil
@@ -13,6 +14,7 @@ REACT_CXX_PLATFORM_DIR = os.path.join(REACT_NATIVE_DIR, "ReactCxxPlatform")
 REACT_PLATFORM_DIR = os.path.join(MODULE_DIR, "react_platform")
 GENERATED_DIR = os.path.join(MODULE_DIR, "generated")
 HERMES_DIR = os.path.join(MODULE_DIR, "engines", "hermes")
+ENGINE_BUILD_DIR = os.path.join(MODULE_DIR, "engines", "build")
 
 REACT_COMMON_SOURCE_DIRS = [
     "react/renderer",
@@ -109,6 +111,96 @@ FOLLY_DEFINES = [
 def react_native_defines(debugger):
     defines = FOLLY_DEFINES + ["HERMES_V1_ENABLED=1", 'LOG_TAG=\\"ReactNative\\"']
     return defines + ["HERMES_ENABLE_DEBUGGER=1"] if debugger else defines
+
+
+LANGUAGE_FLAGS = ["-std=c++20", "-fexceptions", "-frtti"]
+
+
+def _isystem(paths):
+    return ["-isystem%s" % path for path in paths]
+
+
+def hermes_variant(platform, arch, debugger, sanitizer=""):
+    """Names the Hermes build that scripts/build_hermes.sh writes for a platform ("linux" or "android")."""
+    return "%s-%s%s%s" % (platform, arch, "-debugger" if debugger else "", "-" + sanitizer if sanitizer else "")
+
+
+def link_archives(platform, arch, debugger, sanitizer=""):
+    """The static archives React Native links: Hermes, JSI, boost.context and, on Linux, ICU."""
+    variant = hermes_variant(platform, arch, debugger, sanitizer)
+    build_dir = os.path.join(ENGINE_BUILD_DIR, variant)
+    archives = [
+        os.path.join(build_dir, "lib", "libhermesvm_a.a"),
+        os.path.join(build_dir, "jsi", "libjsi.a"),
+    ] + glob.glob(os.path.join(build_dir, "external", "boost", "*", "libs", "context", "libboost_context.a"))
+    if platform == "linux":
+        icu_lib_dir = os.path.join(ENGINE_BUILD_DIR, "icu-linux-x86_64", "lib")
+        archives += [os.path.join(icu_lib_dir, name) for name in ("libicui18n.a", "libicuuc.a", "libicudata.a")]
+    for required_path in [os.path.join(HERMES_DIR, "API"), os.path.join(HERMES_DIR, "include")] + archives:
+        if not os.path.exists(required_path):
+            raise RuntimeError(
+                "Hermes dependency not found at %s. Run scripts/build_hermes.sh %s from the binding repository root."
+                % (required_path, variant)
+            )
+    return archives
+
+
+def add_link_inputs(env, platform, archives):
+    """Links the archives as one group, since Hermes, JSI and ICU refer to each other."""
+    env.Append(LIBS=[env.File(path) for path in archives])
+    # Upstream feature flags keep std::atomic<std::optional<double>>, whose 16-byte
+    # operations GCC lowers to libatomic calls.
+    if platform == "linux":
+        env.Append(LIBS=[":libatomic.a"])
+    for command in ("LINKCOM", "SHLINKCOM"):
+        env[command] = env[command].replace("$_LIBFLAGS", "-Wl,--start-group $_LIBFLAGS -Wl,--end-group")
+
+
+def configure_module_environment(env, debugger, codegen_dirs):
+    """Flags for the module's own sources, which see React Native's headers as system headers."""
+    env.Append(CXXFLAGS=_isystem(hermes_include_dirs() + include_dirs()[1:]))
+    env.Prepend(CPPPATH=[REACT_PLATFORM_DIR])
+    # Godot platform headers under react_platform/ include module headers by module-relative path.
+    env.Append(CPPPATH=[MODULE_DIR])
+    env.Append(CPPDEFINES=react_native_defines(debugger))
+    env.Append(CXXFLAGS=LANGUAGE_FLAGS, CCFLAGS=["-fexceptions"])
+    env.Append(CXXFLAGS=_isystem(codegen_dirs))
+    # These objects reach the platform's props through -isystem headers, which SCons
+    # doesn't scan. A props change has to rebuild them, or they read the old layout.
+    env.Append(CPPDEFINES=[("RN_PLATFORM_HEADERS_HASH", platform_headers_hash(codegen_dirs))])
+
+
+def configure_upstream_environment(env, debugger, codegen_dirs):
+    """Flags for upstream React Native, its third-party libraries and react_platform/."""
+    env.Prepend(CPPPATH=include_dirs() + [MODULE_DIR])
+    env.Append(CXXFLAGS=_isystem(hermes_include_dirs()))
+    env.Append(CPPDEFINES=react_native_defines(debugger))
+    env.Append(CXXFLAGS=LANGUAGE_FLAGS, CCFLAGS=["-fexceptions"])
+    # Several React Native sources use standard headers they don't include, which
+    # upstream's toolchains happen to pull in: the fixed-width integer types of
+    # <cstdint>, and the <mutex> that libc++ before NDK r29 included transitively.
+    env.Append(CXXFLAGS=["-include", "cstdint", "-include", "mutex"])
+    env.Append(CXXFLAGS=_isystem(codegen_dirs))
+
+
+def glog_environment(env_upstream):
+    env = env_upstream.Clone()
+    env.Prepend(CPPPATH=glog_private_include_dirs())
+    env.Append(CPPDEFINES=["HAVE_PREAD=1"])
+    return env
+
+
+def upstream_sources():
+    """Upstream and react_platform/ sources, except glog's and autolinked codegen."""
+    third_party = third_party_sources()
+    return (
+        react_native_sources()
+        + generated_sources()
+        + react_platform_sources()
+        + third_party["folly"]
+        + third_party["fmt"]
+        + third_party["double-conversion"]
+    )
 
 
 # Tokens that the upstream Android build substitutes into glog's configure templates.
