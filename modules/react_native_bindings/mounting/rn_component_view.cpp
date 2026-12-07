@@ -1,6 +1,7 @@
 #include "rn_component_view.h"
 
 #include "../components/rn_clip.h"
+#include "../components/rn_exact_rect.h"
 #include "../interop/rn_dynamic.h"
 
 #include <react/renderer/graphics/Color.h>
@@ -219,8 +220,13 @@ void RNComponentView::update_layout(const LayoutMetrics &p_metrics) {
 	if (control->get_layout_direction() != Control::LAYOUT_DIRECTION_LTR) {
 		control->set_layout_direction(Control::LAYOUT_DIRECTION_LTR);
 	}
-	control->set_position(Point2(p_metrics.frame.origin.x, p_metrics.frame.origin.y));
-	control->set_size(Size2(p_metrics.frame.size.width, p_metrics.frame.size.height));
+	const Rect2 frame(p_metrics.frame.origin.x, p_metrics.frame.origin.y, p_metrics.frame.size.width, p_metrics.frame.size.height);
+	if (has_native_minimum()) {
+		rn_set_exact_rect(control, frame);
+	} else {
+		control->set_position(frame.position);
+		control->set_size(frame.size);
+	}
 	apply_transform();
 }
 

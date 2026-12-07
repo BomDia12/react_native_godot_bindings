@@ -36,8 +36,6 @@ protected:
 	void gui_input(const Ref<InputEvent> &p_event) override;
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 	void set_callbacks(std::function<void()> p_loaded, std::function<void(const String &)> p_failed);
 	void set_viewport_name(const String &p_name);
 	void set_match_size(bool p_match);
@@ -48,6 +46,7 @@ class RNViewportViewComponentView : public RNComponentView {
 	RNViewportViewControl *view;
 
 public:
+	bool has_native_minimum() const override { return true; }
 	explicit RNViewportViewComponentView(facebook::react::Tag p_tag);
 	~RNViewportViewComponentView() override;
 	void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) override;

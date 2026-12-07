@@ -59,8 +59,17 @@ children authored in a scene survive every mutation. Override `get_child_contain
 when children belong inside an internal control, `handle_command()` for commands,
 `get_input_controls()` and `owns_input_control()` when internal controls receive input,
 `get_focus_control()` when another control takes focus, and `owns_activation()` when the
-Godot control handles presses itself. Controls return an empty combined minimum size and
-an unbounded combined maximum size, so React Native's layout sizes them exactly.
+Godot control handles presses itself.
+
+React Native's layout sizes each control exactly. Godot keeps a control at least as large as
+its own minimum size, which stock controls such as `ProgressBar` compute themselves. Return
+`true` from `has_native_minimum()` when the control's Godot base computes one: the layout
+then also sets the control's `custom_maximum_size`, which wins over that minimum. The example
+meter, a `ProgressBar`, does:
+
+```cpp
+bool has_native_minimum() const override { return true; }
+```
 
 [Registration](#registration) adds the descriptor and the view together. A name without
 a view factory reports `E_UNKNOWN_COMPONENT` and mounts a plain View.

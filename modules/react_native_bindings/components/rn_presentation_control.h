@@ -14,8 +14,6 @@ protected:
 	void _notification(int p_what);
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 };
 class RNWindowContent : public Control {
 	GDCLASS(RNWindowContent, Control);
@@ -24,8 +22,6 @@ protected:
 	static void _bind_methods() {}
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 };
 struct RNModalDomain {
 	Vector<ObjectID> stack;
@@ -60,8 +56,6 @@ protected:
 	void _notification(int p_what);
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 	RNModalControl();
 	~RNModalControl();
 	RNModalOverlay *get_overlay() const { return overlay; }
@@ -90,8 +84,6 @@ protected:
 	void _notification(int p_what);
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 	RNWindowControl();
 	Window *get_native_window() const { return window; }
 	RNWindowContent *get_content() const { return content; }

@@ -11,6 +11,7 @@ protected:
 	Control *get_child_container() override { return scroll->get_content(); }
 
 public:
+	bool has_native_minimum() const override { return true; }
 	explicit RNScrollComponentView(facebook::react::Tag p_tag);
 	~RNScrollComponentView() override;
 	void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) override;

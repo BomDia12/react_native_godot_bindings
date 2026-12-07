@@ -1,5 +1,7 @@
 #include "rn_slider_component_view.h"
 
+#include "rn_exact_rect.h"
+
 #include "core/object/callable_mp.h"
 #include "scene/resources/image_texture.h"
 #include "scene/resources/style_box_flat.h"
@@ -79,6 +81,13 @@ void RNSliderHost::_value_changed(double p_value) {
 	}
 }
 
+// Before the slider enters the tree and lays itself out against this control.
+void RNSliderHost::_notification(int p_what) {
+	if ((p_what == NOTIFICATION_ENTER_TREE || p_what == NOTIFICATION_RESIZED) && slider) {
+		rn_fill_exactly(slider, this);
+	}
+}
+
 void RNSliderHost::set_vertical(bool p_vertical) {
 	const bool current = Object::cast_to<VSlider>(slider) != nullptr;
 	if (slider && current == p_vertical) {
@@ -91,6 +100,7 @@ void RNSliderHost::set_vertical(bool p_vertical) {
 	slider = p_vertical ? static_cast<Slider *>(memnew(RNVSliderControl)) : static_cast<Slider *>(memnew(RNHSliderControl));
 	add_child(slider, false, INTERNAL_MODE_FRONT);
 	slider->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
+	rn_fill_exactly(slider, this);
 	slider->set_mouse_filter(MOUSE_FILTER_PASS);
 	slider->connect("drag_started", callable_mp(this, &RNSliderHost::_drag_started));
 	slider->connect("drag_ended", callable_mp(this, &RNSliderHost::_drag_ended));

@@ -1,5 +1,7 @@
 #include "rn_text_input_control.h"
 
+#include "rn_exact_rect.h"
+
 #include "core/math/math_funcs.h"
 #include "core/object/callable_mp.h"
 #include "scene/main/viewport.h"
@@ -73,6 +75,7 @@ Control *RNTextInputControl::_create_editor(bool p_multiline) {
 	// Anchored, because Godot reports no resize to a control outside the tree,
 	// where the wrapper takes its first layout.
 	result->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
+	rn_fill_exactly(result, this);
 	result->connect("focus_entered", callable_mp(this, &RNTextInputControl::_focus_entered));
 	result->connect("focus_exited", callable_mp(this, &RNTextInputControl::_focus_exited));
 	result->connect("gui_input", callable_mp(this, &RNTextInputControl::_editor_input));
@@ -371,6 +374,13 @@ void RNTextInputControl::_font_changed() {
 	}
 }
 void RNTextInputControl::_notification(int p_what) {
+	// Before the editors enter the tree and lay themselves out against this control.
+	if (p_what == NOTIFICATION_ENTER_TREE || p_what == NOTIFICATION_RESIZED) {
+		rn_fill_exactly(editor, this);
+		if (staged_editor) {
+			rn_fill_exactly(staged_editor, this);
+		}
+	}
 	if (p_what == NOTIFICATION_ENTER_TREE && auto_focus_pending) {
 		callable_mp(this, &RNTextInputControl::_auto_focus).call_deferred();
 	}

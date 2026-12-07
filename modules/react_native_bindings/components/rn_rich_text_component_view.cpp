@@ -1,5 +1,6 @@
 #include "rn_rich_text_component_view.h"
 
+#include "rn_exact_rect.h"
 #include "rn_resource_requests.h"
 
 #include "core/object/callable_mp.h"
@@ -25,9 +26,17 @@ RNRichTextControl::RNRichTextControl() {
 	label->set_mouse_filter(MOUSE_FILTER_PASS);
 	add_child(label, false, INTERNAL_MODE_FRONT);
 	label->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
+	rn_fill_exactly(label, this);
 	label->connect("meta_clicked", callable_mp(this, &RNRichTextControl::_meta_clicked));
 	label->connect("meta_hover_started", callable_mp(this, &RNRichTextControl::_meta_hover_started));
 	label->connect("meta_hover_ended", callable_mp(this, &RNRichTextControl::_meta_hover_ended));
+}
+
+// Before the label enters the tree and lays itself out against this control.
+void RNRichTextControl::_notification(int p_what) {
+	if (p_what == NOTIFICATION_ENTER_TREE || p_what == NOTIFICATION_RESIZED) {
+		rn_fill_exactly(label, this);
+	}
 }
 
 void RNRichTextControl::set_callbacks(std::function<void(const std::string &)> p_clicked, std::function<void(const std::string &)> p_started, std::function<void(const std::string &)> p_ended, std::function<void()> p_finished) {

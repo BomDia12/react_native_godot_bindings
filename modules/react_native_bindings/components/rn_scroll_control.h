@@ -71,8 +71,6 @@ protected:
 	void gui_input(const Ref<InputEvent> &p_event) override;
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 	RNScrollControl();
 	Control *get_content() const { return content; }
 	Rect2 usable_viewport() const;
@@ -93,6 +91,4 @@ protected:
 	static void _bind_methods() {}
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 };

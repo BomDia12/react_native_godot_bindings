@@ -12,8 +12,6 @@
 template <typename SliderType>
 class RNSliderControlBase : public SliderType {
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 };
 
 class RNHSliderControl : public RNSliderControlBase<HSlider> {
@@ -46,10 +44,9 @@ class RNSliderHost : public Control {
 
 protected:
 	static void _bind_methods() {}
+	void _notification(int p_what);
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 	void set_vertical(bool p_vertical);
 	Slider *get_slider() const { return slider; }
 	void set_callbacks(std::function<void()> p_started, std::function<void()> p_ended, std::function<void(double)> p_changed);

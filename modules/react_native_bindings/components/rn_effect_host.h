@@ -59,7 +59,6 @@ protected:
 
 public:
 	RNEffectHost();
-	Size2 get_combined_minimum_size() const override { return Size2(); }
 
 	RNViewControl *get_painter() const { return painter; }
 	// The viewport the painter and the view's children render in.

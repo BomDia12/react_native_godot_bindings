@@ -53,8 +53,6 @@ protected:
 
 public:
 	RNViewControl();
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 	bool has_point(const Point2 &p_point) const override;
 	void set_hit_slop(const Vector4 &p_hit_slop) { hit_slop = p_hit_slop; }
 	void set_menu_entries(const Array &p_entries);

@@ -222,7 +222,7 @@ The bindings are a Godot engine module. `build_godot.sh` attaches them through S
 `custom_modules` option, so they build into the unmodified pinned engine without patching
 it. A module compiles against the engine's own headers, so it subclasses scene classes with
 access to engine internals: shaping and drawing through `TextServer`, `Control` virtuals
-such as combined minimum sizes and accessibility hierarchies, and the `StyleBox` and `Theme`
+such as accessibility hierarchies, and the `StyleBox` and `Theme`
 internals that `rn_theme_metrics.h` reads. Upstream React Native's C++ and Hermes link into
 the same binary, which ships as one executable per target.
 
