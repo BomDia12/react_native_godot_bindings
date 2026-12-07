@@ -5,6 +5,10 @@ __pycache__/
 /.phase6a/
 /artifacts/
 /modules/react_native_bindings/engines/build*/
+/extension/godot-cpp/
+/extension/build/
+/extension/bin/
+/extension/.sconsign*.dblite
 /samples/view-text/node_modules/
 /samples/view-text/dist/
 /samples/view-text/.godot/
