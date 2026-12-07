@@ -85,17 +85,29 @@ global.__godotListenForBack = listening => {
   backSubscription = listening ? BackHandler.addEventListener('hardwareBackPress', backListener) : null;
 };
 
-// The first button skips the second when focus moves down.
+// The first button skips the second when focus moves down or forward.
 function GamepadApp() {
   const lastRef = useRef(null);
   const [lastTag, setLastTag] = useState(null);
+  const [late, setLate] = useState(null);
   useEffect(() => setLastTag(findNodeHandle(lastRef.current)), []);
+  global.__godotGamepadClearNextFocus = () => setLastTag(null);
+  global.__godotGamepadShowLate = setLate;
   const press = name => () => global.__godotGamepad.presses.push(name);
   return (
     <View style={styles.fill}>
-      <Pressable nativeID="first" focusable hasTVPreferredFocus nextFocusDown={lastTag ?? undefined} onPress={press('first')} style={styles.button} />
+      <Pressable
+        nativeID="first"
+        focusable
+        hasTVPreferredFocus
+        nextFocusDown={lastTag ?? undefined}
+        nextFocusForward={lastTag ?? undefined}
+        onPress={press('first')}
+        style={styles.button}
+      />
       <Pressable nativeID="middle" focusable onPress={press('middle')} style={styles.button} />
       <Pressable nativeID="last" ref={lastRef} focusable onPress={press('last')} style={styles.button} />
+      {late && <View nativeID="late" focusable={late === 'focusable'} hasTVPreferredFocus style={styles.button} />}
     </View>
   );
 }

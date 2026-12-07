@@ -41,6 +41,12 @@ func _run() -> void:
 	if below.position.y < 48.0:
 		fail("the container placed the next control at %s, inside the fitted root" % below.position.y)
 		return
+	if fitted.get_minimum_size() != Vector2(0, 48):
+		fail("a root fitting its height reported a minimum size of %s" % fitted.get_minimum_size())
+		return
+	fitted.fit_content = ReactNativeRootView.FIT_CONTENT_BOTH
+	if not await wait_until(func(): return fitted.get_minimum_size() == Vector2(300, 48), "a root fitting both axes to report React's width and height"):
+		return
 	var measured := await layouts()
 	var normal_width: float = measured["normal"]["textWidth"]
 	var wide_width: float = measured["wide"]["textWidth"]
