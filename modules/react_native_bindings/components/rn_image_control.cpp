@@ -1,5 +1,6 @@
 #include "rn_image_control.h"
 
+#include "rn_accessibility.h"
 #include "rn_clip.h"
 #include "rn_shader_cache.h"
 
@@ -65,6 +66,7 @@ void RNImageControl::_notification(int p_what) {
 			const RID element = get_accessibility_element();
 			ERR_FAIL_COND(element.is_null());
 			AccessibilityServer::get_singleton()->update_set_role(element, AccessibilityServerEnums::ROLE_IMAGE);
+			rn_hide_inside_grouped_view(this);
 		} break;
 		case NOTIFICATION_ENTER_TREE:
 		case NOTIFICATION_TRANSFORM_CHANGED:

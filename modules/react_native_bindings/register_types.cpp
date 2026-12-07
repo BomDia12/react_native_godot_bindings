@@ -88,6 +88,8 @@ void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) 
 		ClassDB::register_internal_class<RNScrollIndicators>();
 		ClassDB::register_internal_class<RNModalOverlay>();
 		ClassDB::register_internal_class<RNGodotSceneHost>();
+		ClassDB::register_internal_class<RNProgressBarControl>();
+		ClassDB::register_internal_class<RNTextureProgressBarControl>();
 		ClassDB::register_internal_class<RNRichTextControl>();
 		ClassDB::register_internal_class<RNViewportViewControl>();
 		ClassDB::register_internal_class<RNVideoControl>();

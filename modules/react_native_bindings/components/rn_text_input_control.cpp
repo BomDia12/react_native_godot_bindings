@@ -1,5 +1,6 @@
 #include "rn_text_input_control.h"
 
+#include "rn_accessibility.h"
 #include "rn_exact_rect.h"
 
 #include "core/math/math_funcs.h"
@@ -374,6 +375,9 @@ void RNTextInputControl::_font_changed() {
 	}
 }
 void RNTextInputControl::_notification(int p_what) {
+	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+		rn_hide_inside_grouped_view(this);
+	}
 	// Before the editors enter the tree and lay themselves out against this control.
 	if (p_what == NOTIFICATION_ENTER_TREE || p_what == NOTIFICATION_RESIZED) {
 		rn_fill_exactly(editor, this);

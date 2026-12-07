@@ -1,5 +1,7 @@
 #include "rn_scroll_control.h"
 
+#include "rn_accessibility.h"
+
 #include "core/math/math_funcs.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
@@ -102,6 +104,9 @@ void RNScrollControl::set_content_extent(const Size2 &p_extent) {
 	}
 }
 void RNScrollControl::_notification(int p_what) {
+	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+		rn_hide_inside_grouped_view(this);
+	}
 	if ((p_what == NOTIFICATION_TRANSFORM_CHANGED || p_what == NOTIFICATION_RESIZED || p_what == NOTIFICATION_VISIBILITY_CHANGED) && indicators) {
 		indicators->follow_scroll();
 	}

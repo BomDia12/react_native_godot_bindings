@@ -93,13 +93,14 @@ void RNViewControl::set_paint(const RNStyleBox::Paint &p_paint, bool p_visible) 
 }
 
 void RNViewControl::set_accessibility(const RNAccessibility &p_accessibility) {
-	// Elements can't be freed during an accessibility update, so this happens here.
-	if (!p_accessibility.grouped && hidden_children.is_valid()) {
-		AccessibilityServer::get_singleton()->free_element(hidden_children);
-		hidden_children = RID();
-	}
+	const bool regrouped = p_accessibility.grouped != accessibility.grouped;
 	accessibility = p_accessibility;
 	queue_accessibility_update();
+	if (regrouped) {
+		for (int i = 0; i < get_child_count(); ++i) {
+			get_child(i)->queue_accessibility_update();
+		}
+	}
 }
 
 void RNViewControl::set_accessibility_callbacks(std::function<void()> p_click, std::function<void(const String &)> p_action) {
@@ -215,24 +216,10 @@ void RNViewControl::_notification(int p_what) {
 			const RID element = get_accessibility_element();
 			ERR_FAIL_COND(element.is_null());
 			rn_publish_accessibility(accessibility, element);
+			rn_hide_inside_grouped_view(this);
 			AccessibilityServer *server = AccessibilityServer::get_singleton();
 			if (accessibility.grouped && get_accessibility_name().is_empty()) {
 				server->update_set_name(element, _descendant_text());
-			}
-			if (accessibility.grouped) {
-				if (hidden_children.is_null()) {
-					hidden_children = server->create_sub_element(element, AccessibilityServerEnums::ROLE_CONTAINER);
-				}
-				server->update_set_flag(hidden_children, AccessibilityServerEnums::FLAG_HIDDEN, true);
-				for (int i = 0; i < get_child_count(); ++i) {
-					// The windows Node itself leaves out, such as a hidden context menu.
-					const Window *child_window = Object::cast_to<Window>(get_child(i));
-					if (child_window && !(child_window->is_visible() && (child_window->is_embedded() || child_window->is_popup()))) {
-						continue;
-					}
-					// An open popup, such as the context menu, stays readable.
-					server->update_add_child(child_window ? element : hidden_children, get_child(i)->get_accessibility_element());
-				}
 			}
 			if (accessibility.clickable) {
 				server->update_add_action(element, AccessibilityServerEnums::ACTION_CLICK, callable_mp(this, &RNViewControl::_accessibility_activate));
@@ -249,11 +236,6 @@ void RNViewControl::_notification(int p_what) {
 			if (!accessibility.custom_names.is_empty()) {
 				server->update_add_action(element, AccessibilityServerEnums::ACTION_CUSTOM, callable_mp(this, &RNViewControl::_accessibility_custom));
 			}
-		} break;
-		case NOTIFICATION_EXIT_TREE:
-		case NOTIFICATION_ACCESSIBILITY_INVALIDATE: {
-			// Freed with the view's own element.
-			hidden_children = RID();
 		} break;
 		case NOTIFICATION_ENTER_TREE:
 		case NOTIFICATION_TRANSFORM_CHANGED:

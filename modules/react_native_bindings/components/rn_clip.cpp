@@ -1,6 +1,7 @@
 #include "rn_clip.h"
 
 #include "../mounting/rn_component_view.h"
+#include "rn_accessibility.h"
 #include "rn_shader_cache.h"
 
 #include "scene/main/viewport.h"
@@ -172,6 +173,9 @@ void RNClipControl::_update_uniforms() {
 
 void RNClipControl::_notification(int p_what) {
 	switch (p_what) {
+		case NOTIFICATION_ACCESSIBILITY_UPDATE: {
+			rn_hide_inside_grouped_view(this);
+		} break;
 		case NOTIFICATION_DRAW: {
 			// Rectangle clipping uses the canvas item's rectangle, which Control
 			// sets to the whole host as it draws, so square clips narrow it to

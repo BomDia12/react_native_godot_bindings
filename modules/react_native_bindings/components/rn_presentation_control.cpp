@@ -1,6 +1,7 @@
 #include "rn_presentation_control.h"
 
 #include "../root_view/react_native_root_view.h"
+#include "rn_accessibility.h"
 
 #include "core/math/math_funcs.h"
 #include "core/object/callable_mp.h"
@@ -160,6 +161,9 @@ void RNModalOverlay::_notification(int p_what) {
 // Presenting reparents the overlay, which the parent forbids while it is
 // still adding this modal.
 void RNModalControl::_notification(int p_what) {
+	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+		rn_hide_inside_grouped_view(this);
+	}
 	if (p_what == NOTIFICATION_ENTER_TREE && requested_visible) {
 		callable_mp(this, &RNModalControl::_apply_request).call_deferred();
 	}
@@ -268,6 +272,9 @@ void RNWindowControl::present(const String &p_title, const Size2 &p_size, const 
 }
 // The window's input bypasses the root's viewport, so the root sees it here.
 void RNWindowControl::_notification(int p_what) {
+	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+		rn_hide_inside_grouped_view(this);
+	}
 	if (p_what != NOTIFICATION_ENTER_TREE) {
 		return;
 	}

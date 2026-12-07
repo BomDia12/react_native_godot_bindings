@@ -1,5 +1,6 @@
 #include "rn_text_control.h"
 
+#include "rn_accessibility.h"
 #include "rn_view_control.h"
 
 #include "core/object/class_db.h"
@@ -64,6 +65,7 @@ void RNTextControl::_notification(int p_what) {
 			ERR_FAIL_COND(element.is_null());
 			AccessibilityServer *server = AccessibilityServer::get_singleton();
 			server->update_set_role(element, accessibility_role);
+			rn_hide_inside_grouped_view(this);
 			if (!accessibility_role_description.is_empty()) {
 				server->update_set_role_description(element, accessibility_role_description);
 			}

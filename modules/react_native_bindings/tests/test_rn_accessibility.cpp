@@ -1,9 +1,18 @@
+#include "../components/rn_clip.h"
+#include "../components/rn_effect_host.h"
+#include "../components/rn_godot_scene_component_view.h"
 #include "../components/rn_image_control.h"
 #include "../components/rn_presentation_control.h"
+#include "../components/rn_progress_component_views.h"
+#include "../components/rn_rich_text_component_view.h"
+#include "../components/rn_scroll_control.h"
+#include "../components/rn_slider_component_view.h"
 #include "../components/rn_small_controls.h"
 #include "../components/rn_text_control.h"
 #include "../components/rn_text_input_control.h"
+#include "../components/rn_video_component_view.h"
 #include "../components/rn_view_component_view.h"
+#include "../components/rn_viewport_component_view.h"
 #include "support/rn_test_accessibility_server.h"
 #include "support/rn_test_display_server.h"
 #include "support/rn_upstream_test_macros.h"
@@ -274,24 +283,24 @@ TEST_CASE("[ReactNativeBindings][Accessibility][SceneTree] accessible groups are
 	group.control()->add_child(text);
 	reader.flush();
 	CHECK(reader.element(group.control()).name == "80%");
-	// The children stay in the tree under one hidden element.
-	CHECK(reader.element(group.control()).children.is_empty());
-	REQUIRE(reader.element(group.control()).sub_elements.size() == 1);
-	const RID hidden = reader.element(group.control()).sub_elements[0];
-	CHECK(reader.element(hidden).flags.has(AccessibilityServerEnums::FLAG_HIDDEN));
-	CHECK(reader.element(hidden).children.has(text->get_accessibility_element()));
+	// The children stay in the tree, hidden.
+	CHECK(reader.element(group.control()).children.has(text->get_accessibility_element()));
+	CHECK(reader.has_flag(text, AccessibilityServerEnums::FLAG_HIDDEN));
+	// A child's own update rebuilds its element, which stays hidden.
 	text->set_content("75%", nullptr, false);
 	reader.flush();
 	CHECK(reader.element(group.control()).name == "75%");
+	CHECK(reader.has_flag(text, AccessibilityServerEnums::FLAG_HIDDEN));
 
 	// Godot only tells the direct parent when a nested Text leaves.
-	Control *row = memnew(Control);
+	RNViewControl *row = memnew(RNViewControl);
 	group.control()->add_child(row);
 	RNTextControl *nested = memnew(RNTextControl);
 	nested->set_content("ready", nullptr, false);
 	row->add_child(nested);
 	reader.flush();
 	CHECK(reader.element(group.control()).name == "75% ready");
+	CHECK(reader.has_flag(row, AccessibilityServerEnums::FLAG_HIDDEN));
 	memdelete(nested);
 	reader.flush();
 	CHECK(reader.element(group.control()).name == "75%");
@@ -311,7 +320,7 @@ TEST_CASE("[ReactNativeBindings][Accessibility][SceneTree] accessible groups are
 	CHECK(reader.focus() == focusable->get_accessibility_element());
 	memdelete(focusable);
 
-	// An open context menu stays readable outside the hidden children.
+	// An open context menu stays readable.
 	PopupMenu *menu = nullptr;
 	for (int i = 0; i < group.control()->get_child_count() && !menu; ++i) {
 		menu = Object::cast_to<PopupMenu>(group.control()->get_child(i));
@@ -320,13 +329,54 @@ TEST_CASE("[ReactNativeBindings][Accessibility][SceneTree] accessible groups are
 	menu->popup();
 	reader.flush();
 	CHECK(reader.element(group.control()).children.has(menu->get_accessibility_element()));
-	CHECK_FALSE(reader.element(hidden).children.has(menu->get_accessibility_element()));
+	CHECK_FALSE(reader.has_flag(menu, AccessibilityServerEnums::FLAG_HIDDEN));
 	menu->hide();
+
+	// A Godot control the scene authored inside stays readable on its own.
+	Control *authored = memnew(Control);
+	group.control()->add_child(authored);
+	reader.flush();
+	CHECK_FALSE(reader.has_flag(authored, AccessibilityServerEnums::FLAG_HIDDEN));
+	memdelete(authored);
 
 	group.view.update_props(nullptr, std::make_shared<ViewProps>());
 	reader.flush();
-	CHECK(reader.element(group.control()).sub_elements.is_empty());
 	CHECK(reader.element(group.control()).children.has(text->get_accessibility_element()));
+	CHECK_FALSE(reader.has_flag(text, AccessibilityServerEnums::FLAG_HIDDEN));
+	CHECK_FALSE(reader.has_flag(row, AccessibilityServerEnums::FLAG_HIDDEN));
+}
+
+TEST_CASE("[ReactNativeBindings][Accessibility][SceneTree] every React Native control hides inside an accessible group") {
+	ScreenReader reader;
+	MountedView group([](ViewProps &p_props) { p_props.accessible = true; });
+	const Vector<Control *> controls = {
+		memnew(RNViewControl),
+		memnew(RNTextControl),
+		memnew(RNRichTextControl),
+		memnew(RNImageControl),
+		memnew(RNSwitchControl),
+		memnew(RNActivityIndicatorControl),
+		memnew(RNProgressBarControl),
+		memnew(RNTextureProgressBarControl),
+		memnew(RNSliderHost),
+		memnew(RNTextInputControl),
+		memnew(RNScrollControl),
+		memnew(RNVideoControl),
+		memnew(RNViewportViewControl),
+		memnew(RNGodotSceneHost),
+		memnew(RNModalControl),
+		memnew(RNWindowControl),
+		memnew(RNClipControl),
+		memnew(RNEffectHost),
+	};
+	for (Control *control : controls) {
+		group.control()->add_child(control);
+	}
+	reader.flush();
+	for (const Control *control : controls) {
+		INFO(control->get_class());
+		CHECK(reader.has_flag(control, AccessibilityServerEnums::FLAG_HIDDEN));
+	}
 }
 
 TEST_CASE("[ReactNativeBindings][Accessibility][SceneTree] images and modal overlays publish their roles") {

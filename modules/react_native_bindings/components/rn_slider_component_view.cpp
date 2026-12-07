@@ -1,5 +1,6 @@
 #include "rn_slider_component_view.h"
 
+#include "rn_accessibility.h"
 #include "rn_exact_rect.h"
 
 #include "core/object/callable_mp.h"
@@ -83,6 +84,9 @@ void RNSliderHost::_value_changed(double p_value) {
 
 // Before the slider enters the tree and lays itself out against this control.
 void RNSliderHost::_notification(int p_what) {
+	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+		rn_hide_inside_grouped_view(this);
+	}
 	if ((p_what == NOTIFICATION_ENTER_TREE || p_what == NOTIFICATION_RESIZED) && slider) {
 		rn_fill_exactly(slider, this);
 	}

@@ -1,5 +1,6 @@
 #include "rn_rich_text_component_view.h"
 
+#include "rn_accessibility.h"
 #include "rn_exact_rect.h"
 #include "rn_resource_requests.h"
 
@@ -34,6 +35,9 @@ RNRichTextControl::RNRichTextControl() {
 
 // Before the label enters the tree and lays itself out against this control.
 void RNRichTextControl::_notification(int p_what) {
+	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+		rn_hide_inside_grouped_view(this);
+	}
 	if (p_what == NOTIFICATION_ENTER_TREE || p_what == NOTIFICATION_RESIZED) {
 		rn_fill_exactly(label, this);
 	}
