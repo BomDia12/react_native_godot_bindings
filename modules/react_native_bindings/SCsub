@@ -32,26 +32,9 @@ react_native_sources.configure_module_environment(env_rn, env.debug_features, au
 env_react_native = env_rn.Clone()
 Export("env_react_native")
 
-# Module sources. Listed explicitly: SCons' Glob has no recursive "**", so the old
-# "**/*.cpp" only ever matched one directory deep. An explicit list is what keeps
-# engines/hermes out of the build and lets nested sources in. Add new folders here.
 module_objects = []
 env_rn.add_source_files(module_objects, "*.cpp")
-
-module_source_dirs = [
-	"components",
-	"editor",
-	"host",
-	"input",
-	"interop",
-	"mounting",
-	"native_modules",
-	"root_view",
-	"singletons",
-	"turbomodules",
-]
-
-for subdir in module_source_dirs:
+for subdir in react_native_sources.MODULE_SOURCE_DIRS:
 	env_rn.add_source_files(module_objects, "%s/*.cpp" % subdir)
 
 if env["tests"]:

@@ -16,6 +16,21 @@ GENERATED_DIR = os.path.join(MODULE_DIR, "generated")
 HERMES_DIR = os.path.join(MODULE_DIR, "engines", "hermes")
 ENGINE_BUILD_DIR = os.path.join(MODULE_DIR, "engines", "build")
 
+# Listed explicitly so engines/ and thirdparty/ stay out of the build. A new
+# folder of module sources has to be added here.
+MODULE_SOURCE_DIRS = [
+    "components",
+    "editor",
+    "host",
+    "input",
+    "interop",
+    "mounting",
+    "native_modules",
+    "root_view",
+    "singletons",
+    "turbomodules",
+]
+
 REACT_COMMON_SOURCE_DIRS = [
     "react/renderer",
     "react/runtime",
@@ -246,6 +261,13 @@ def _collect(root, relative_dirs, label):
 
 # libjsi from the Hermes build carries only jsi.cpp; these JSI helpers link into the module.
 JSI_SOURCES = ["jsi/JSIDynamic.cpp", "jsi/jsilib-posix.cpp"]
+
+
+def module_sources():
+    """The module's own sources: its root and each of MODULE_SOURCE_DIRS, one level deep."""
+    return sorted(glob.glob(os.path.join(MODULE_DIR, "*.cpp"))) + [
+        path for name in MODULE_SOURCE_DIRS for path in sorted(glob.glob(os.path.join(MODULE_DIR, name, "*.cpp")))
+    ]
 
 
 def react_native_sources():
