@@ -21,6 +21,10 @@ function Screen({name, children, ready = true}) {
 }
 
 const tile = {width: 72, height: 72, backgroundColor: '#ffffff'};
+const line = {width: 220, color: ink, fontSize: 14};
+const shadow = {textShadowColor: 'rgba(209, 73, 91, 0.8)', textShadowOffset: {width: 2, height: 2}, textShadowRadius: 1};
+const teal = {color: '#00798c'};
+const greeting = 'مرحبا بالعالم من محرك جودو';
 
 function StyleGallery() {
   return <Screen name="StyleGallery">
@@ -48,6 +52,10 @@ function StyleGallery() {
       <View style={{position: 'absolute', left: 32, top: 32, width: 40, height: 40, backgroundColor: '#d1495b', zIndex: -1}} />
     </View>
     <View style={{...tile, justifyContent: 'center', alignItems: 'center'}}><Text style={{color: '#003d5b', fontSize: 14}}>Text</Text></View>
+    <Text numberOfLines={1} style={{...line, ...shadow}}>Shadow <Text style={teal}>across</Text> fragments trimmed with an ellipsis</Text>
+    <Text style={{...line, ...shadow, fontFamily: arabic, writingDirection: 'rtl'}}>مرحبا <Text style={teal}>بالعالم</Text></Text>
+    <Text numberOfLines={1} style={{...line, ...shadow, fontFamily: arabic}}>{greeting} {greeting}</Text>
+    <Text numberOfLines={1} style={{...line, ...shadow, fontFamily: arabic}}>مرحبا <Text style={teal}>بالعالم</Text> من محرك جودو {greeting}</Text>
   </Screen>;
 }
 
@@ -111,8 +119,6 @@ function RTLGallery() {
   </Screen>;
 }
 
-const line = {width: 220, color: ink, fontSize: 14};
-const shadow = {textShadowColor: 'rgba(209, 73, 91, 0.8)', textShadowOffset: {width: 2, height: 2}, textShadowRadius: 1};
 // An unassigned code point, which no font has, draws as Godot's hex code box.
 const missing = '\u0378';
 const long = 'The quick brown fox jumps over the lazy dog';
@@ -142,7 +148,7 @@ function TextGallery() {
       <Text style={{...line, textAlign: 'center'}}>Centered</Text>
       <Text style={{...line, textAlign: 'right'}}>Right</Text>
       <Text style={{...line, textAlign: 'justify'}}>Justified text spreads its words over the whole width of the line.</Text>
-      <Text style={{...line, fontFamily: arabic, writingDirection: 'rtl'}}>مرحبا بالعالم من محرك جودو</Text>
+      <Text style={{...line, fontFamily: arabic, writingDirection: 'rtl'}}>{greeting}</Text>
     </View>
   </Screen>;
 }
