@@ -1,5 +1,7 @@
 #include "react_native_file_singleton.h"
 
+#include "../godot_compat.h"
+
 #include "core/config/project_settings.h"
 #include "core/error/error_macros.h"
 #include "core/io/file_access.h"

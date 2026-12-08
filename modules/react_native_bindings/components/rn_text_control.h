@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../godot_compat.h"
+
 #include "rn_paragraph_layout.h"
 
 #include "scene/gui/control.h"

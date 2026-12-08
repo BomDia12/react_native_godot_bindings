@@ -1,5 +1,6 @@
 #include "rn_async_storage_module.h"
 
+#include "../godot_compat.h"
 #include "../interop/rn_error.h"
 #include "rn_js_promise.h"
 

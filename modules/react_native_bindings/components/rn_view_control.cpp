@@ -1,5 +1,6 @@
 #include "rn_view_control.h"
 
+#include "../godot_compat.h"
 #include "rn_text_control.h"
 
 #include "core/object/callable_mp.h"

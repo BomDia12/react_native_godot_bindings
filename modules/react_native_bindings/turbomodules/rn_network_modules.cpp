@@ -1,5 +1,6 @@
 #include "rn_network_modules.h"
 
+#include "../godot_compat.h"
 #include "../host/rn_main_thread_queue.h"
 #include "../interop/rn_dynamic.h"
 #include "../native_modules/rn_blob_service.h"

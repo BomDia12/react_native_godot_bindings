@@ -1,5 +1,6 @@
 #include "rn_godot_scene_module.h"
 
+#include "../godot_compat.h"
 #include "../host/rn_main_thread_queue.h"
 #include "../host/rn_runtime_telemetry.h"
 #include "../interop/rn_value_codec.h"

@@ -2,6 +2,7 @@
 
 #include "../components/rn_resource_requests.h"
 #include "../components/rn_theme_metrics.h"
+#include "../godot_compat.h"
 #include "../input/rn_touch_table.h"
 #include "../root_view/react_native_root_view.h"
 #include "../singletons/react_native_file_singleton.h"

@@ -1,5 +1,6 @@
 #include "rn_http_service.h"
 
+#include "../godot_compat.h"
 #include "../interop/rn_resource_path.h"
 #include "rn_blob_service.h"
 

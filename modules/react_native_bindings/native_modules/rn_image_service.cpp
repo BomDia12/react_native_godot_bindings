@@ -1,5 +1,6 @@
 #include "rn_image_service.h"
 
+#include "../godot_compat.h"
 #include "rn_image_probe.h"
 
 #include "core/config/project_settings.h"

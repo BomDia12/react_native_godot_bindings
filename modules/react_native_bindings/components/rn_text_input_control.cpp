@@ -1,5 +1,6 @@
 #include "rn_text_input_control.h"
 
+#include "../godot_compat.h"
 #include "rn_accessibility.h"
 #include "rn_exact_rect.h"
 

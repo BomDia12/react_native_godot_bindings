@@ -1,5 +1,7 @@
 #include "rn_paragraph_layout.h"
 
+#include "../godot_compat.h"
+
 #include "servers/rendering/rendering_server.h"
 
 #include <functional>

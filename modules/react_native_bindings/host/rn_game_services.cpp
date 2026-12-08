@@ -1,5 +1,7 @@
 #include "rn_game_services.h"
 
+#include "../godot_compat.h"
+
 #include "core/config/project_settings.h"
 #include "core/input/input.h"
 #include "core/input/input_map.h"

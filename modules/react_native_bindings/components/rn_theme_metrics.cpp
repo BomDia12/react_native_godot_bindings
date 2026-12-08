@@ -1,5 +1,7 @@
 #include "rn_theme_metrics.h"
 
+#include "../godot_compat.h"
+
 #include "scene/gui/check_button.h"
 #include "scene/gui/progress_bar.h"
 #include "scene/gui/rich_text_label.h"

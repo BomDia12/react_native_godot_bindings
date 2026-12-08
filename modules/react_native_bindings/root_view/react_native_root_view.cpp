@@ -2,6 +2,7 @@
 
 #include "../components/rn_clip.h"
 #include "../editor/rn_contract_codegen.h"
+#include "../godot_compat.h"
 #include "../host/react_native_host.h"
 #include "../host/rn_service_settings.h"
 #include "../input/rn_touch_table.h"

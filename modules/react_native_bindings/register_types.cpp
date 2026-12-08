@@ -1,5 +1,6 @@
 #include "register_types.h"
 
+#include "godot_compat.h"
 #include "components/rn_clip.h"
 #include "components/rn_effect_host.h"
 #include "components/rn_godot_scene_component_view.h"
@@ -47,6 +48,7 @@ static ReactNativeHost *react_native_host = nullptr;
 
 void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_CORE) {
+		rn_capture_main_thread();
 #ifdef TESTS_ENABLED
 		rn_force_link_tests();
 #endif
@@ -61,7 +63,8 @@ void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) 
 	}
 
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
-		GLOBAL_DEF("react_native/text/font_aliases", Dictionary());
+		rn_capture_text_server();
+		rn_global_def("react_native/text/font_aliases", Dictionary());
 		rn_register_image_settings();
 		rn_register_service_settings();
 		ClassDB::register_class<GodotAlerts>();
@@ -116,6 +119,7 @@ void uninitialize_react_native_bindings_module(ModuleInitializationLevel p_level
 			memdelete(react_native_host);
 			react_native_host = nullptr;
 		}
+		rn_release_text_server();
 		if (godot_alerts) {
 			Engine::get_singleton()->remove_singleton("GodotAlerts");
 			memdelete(godot_alerts);

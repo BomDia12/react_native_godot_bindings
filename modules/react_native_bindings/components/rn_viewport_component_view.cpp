@@ -1,5 +1,6 @@
 #include "rn_viewport_component_view.h"
 
+#include "../godot_compat.h"
 #include "../host/react_native_host.h"
 #include "rn_accessibility.h"
 

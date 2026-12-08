@@ -1,5 +1,7 @@
 #include "rn_shader_cache.h"
 
+#include "../godot_compat.h"
+
 #include "core/os/thread.h"
 #include "core/templates/hash_map.h"
 

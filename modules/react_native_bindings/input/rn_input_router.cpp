@@ -1,5 +1,6 @@
 #include "rn_input_router.h"
 
+#include "../godot_compat.h"
 #include "../mounting/rn_component_view_registry.h"
 #include "rn_touch_table.h"
 

@@ -1,4 +1,5 @@
 #pragma once
+#include "../godot_compat.h"
 #include "scene/animation/tween.h"
 #include "scene/gui/control.h"
 #include "scene/gui/scroll_container.h"

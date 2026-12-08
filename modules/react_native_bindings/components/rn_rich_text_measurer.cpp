@@ -1,5 +1,6 @@
 #include "rn_rich_text_measurer.h"
 
+#include "../godot_compat.h"
 #include "../host/rn_game_services.h"
 #include "../host/rn_main_thread_queue.h"
 #include "../host/rn_runtime_telemetry.h"

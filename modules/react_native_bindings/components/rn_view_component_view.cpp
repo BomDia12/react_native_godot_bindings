@@ -1,5 +1,7 @@
 #include "rn_view_component_view.h"
 
+#include "../godot_compat.h"
+
 #include "../interop/rn_dynamic.h"
 #include "rn_resource_requests.h"
 

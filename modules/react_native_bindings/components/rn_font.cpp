@@ -1,5 +1,7 @@
 #include "rn_font.h"
 
+#include "../godot_compat.h"
+
 #include "core/config/project_settings.h"
 #include "core/io/resource_loader.h"
 

@@ -1,5 +1,7 @@
 #include "host/rn_dev_server.h"
 
+#include "godot_compat.h"
+
 #include "core/config/project_settings.h"
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../godot_compat.h"
+
 #include "rn_accessibility.h"
 #include "rn_box_shadows.h"
 #include "rn_style_box.h"

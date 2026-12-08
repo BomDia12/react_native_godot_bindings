@@ -1,5 +1,7 @@
 #include "rn_schema.h"
 
+#include "../godot_compat.h"
+
 #include "rn_value_path.h"
 
 #include "core/math/math_funcs.h"

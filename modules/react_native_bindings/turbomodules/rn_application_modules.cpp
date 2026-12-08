@@ -1,5 +1,6 @@
 #include "rn_application_modules.h"
 
+#include "../godot_compat.h"
 #include "../host/rn_main_thread_queue.h"
 #include "rn_js_promise.h"
 

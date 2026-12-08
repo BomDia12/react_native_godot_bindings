@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../godot_compat.h"
 #include "rn_rounded_rect.h"
 
 #include "scene/resources/style_box.h"

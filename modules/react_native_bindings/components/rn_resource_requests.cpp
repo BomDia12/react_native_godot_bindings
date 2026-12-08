@@ -1,5 +1,6 @@
 #include "rn_resource_requests.h"
 
+#include "../godot_compat.h"
 #include "../interop/rn_resource_path.h"
 
 #include "core/io/resource_loader.h"

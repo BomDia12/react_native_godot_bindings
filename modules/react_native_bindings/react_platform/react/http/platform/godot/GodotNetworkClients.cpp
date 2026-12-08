@@ -1,5 +1,6 @@
 #include "GodotNetworkClients.h"
 
+#include "godot_compat.h"
 #include "host/rn_main_thread_queue.h"
 #include "native_modules/rn_http_service.h"
 

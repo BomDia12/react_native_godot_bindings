@@ -1,4 +1,6 @@
 #pragma once
+
+#include "../godot_compat.h"
 #include "scene/gui/control.h"
 #include "scene/gui/panel.h"
 #include "scene/main/window.h"

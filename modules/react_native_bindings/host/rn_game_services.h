@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../godot_compat.h"
+
 #include "core/templates/hash_map.h"
 #include "core/variant/variant.h"
 #include "scene/main/node.h"

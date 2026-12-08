@@ -1,5 +1,6 @@
 #include "rn_style_box.h"
 
+#include "../godot_compat.h"
 #include "../mounting/rn_component_view.h"
 
 #include "core/math/geometry_2d.h"

@@ -1,5 +1,6 @@
 #include "rn_effect_host.h"
 
+#include "../godot_compat.h"
 #include "rn_accessibility.h"
 #include "rn_clip.h"
 #include "rn_shader_cache.h"

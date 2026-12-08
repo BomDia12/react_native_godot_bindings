@@ -1,5 +1,7 @@
 #include "rn_service_settings.h"
 
+#include "../godot_compat.h"
+
 #include "core/config/project_settings.h"
 #include "core/os/os.h"
 

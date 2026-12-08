@@ -15,6 +15,7 @@
 #include "../components/rn_video_component_view.h"
 #include "../components/rn_view_component_view.h"
 #include "../components/rn_viewport_component_view.h"
+#include "../godot_compat.h"
 #include "../input/rn_input_router.h"
 #include "../interop/rn_dynamic.h"
 #include "../interop/rn_value_codec.h"

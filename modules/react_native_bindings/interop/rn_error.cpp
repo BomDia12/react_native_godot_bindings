@@ -1,5 +1,7 @@
 #include "rn_error.h"
 
+#include "../godot_compat.h"
+
 #include "core/string/string_name.h"
 #include "core/variant/variant.h"
 

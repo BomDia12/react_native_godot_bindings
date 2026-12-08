@@ -1,5 +1,6 @@
 #include "rn_presentation_control.h"
 
+#include "../godot_compat.h"
 #include "../root_view/react_native_root_view.h"
 #include "rn_accessibility.h"
 

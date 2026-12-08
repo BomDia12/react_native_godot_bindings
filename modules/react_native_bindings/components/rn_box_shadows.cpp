@@ -1,5 +1,6 @@
 #include "rn_box_shadows.h"
 
+#include "../godot_compat.h"
 #include "../mounting/rn_component_view.h"
 #include "rn_shader_cache.h"
 

@@ -1,5 +1,6 @@
 #include "rn_scroll_control.h"
 
+#include "../godot_compat.h"
 #include "rn_accessibility.h"
 
 #include "core/math/math_funcs.h"

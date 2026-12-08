@@ -1,5 +1,6 @@
 #include "rn_godot_scene_component_view.h"
 
+#include "../godot_compat.h"
 #include "../host/react_native_host.h"
 #include "../root_view/react_native_root_view.h"
 #include "rn_accessibility.h"
