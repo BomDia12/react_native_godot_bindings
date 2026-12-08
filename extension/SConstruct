@@ -63,7 +63,7 @@ def write_shims(target, source, env):
     godot_shims.write_shims(SHIM_DIR, ENGINE_HEADERS, GODOT_CPP_DIR, api_file)
 
 
-shims = env.Command(
+env.Command(
     [os.path.join(SHIM_DIR, header) for header in [godot_shims.NAMES_HEADER] + sorted(ENGINE_HEADERS)],
     [api_file, os.path.join(EXTENSION_DIR, "engine_headers.py"), os.path.join(EXTENSION_DIR, "godot_shims.py")] + godot_cpp_headers,
     Action(write_shims, "Writing engine header shims"),
