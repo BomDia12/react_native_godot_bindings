@@ -59,7 +59,10 @@ if [[ $(git -C "$GODOT_CPP_DIR" rev-parse HEAD 2>/dev/null || true) != "$GODOT_C
 	exit 1
 fi
 
-command -v scons >/dev/null
+if ! command -v scons >/dev/null; then
+	echo "SCons is not installed. Install SCons $SCONS_VERSION, for example with pip install -r requirements-ci.txt." >&2
+	exit 1
+fi
 scons -C "$REPO_ROOT/extension" -j"${JOBS:-8}" "${BUILD_ARGS[@]}" "${SCONS_ARGS[@]}"
 
 OUTPUT="$OUTPUT_DIR/libreact_native.$PLATFORM.$TARGET.$ARCH.so"
