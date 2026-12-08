@@ -165,8 +165,9 @@ func check_typed_properties(bar: ReactNativeRootView, roster: ReactNativeRootVie
 		fail("the roster's array and nullable properties are listed as %s and %s" % [listed_properties(roster).get("enemies"), marked])
 		return
 
+	var health: int = bar.get("health")
 	bar.set("health", "full")
-	if bar.get("health") != 2:
+	if bar.get("health") != health:
 		fail("a mistyped write changed the property to %s" % bar.get("health"))
 		return
 
