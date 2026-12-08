@@ -29,11 +29,11 @@ String godot_file(const std::string &p_path) {
 } // namespace
 
 bool ResourceLoader::isResourceDirectory(const std::string &p_path) {
-	return is_godot_path(p_path) && DirAccess::exists(String::utf8(p_path.c_str()));
+	return is_godot_path(p_path) && DirAccess::dir_exists_absolute(String::utf8(p_path.c_str()));
 }
 
 bool ResourceLoader::isResourceFile(const std::string &p_path) {
-	return (is_godot_path(p_path) || is_url(p_path)) && FileAccess::exists(godot_file(p_path));
+	return (is_godot_path(p_path) || is_url(p_path)) && rn_file_exists(godot_file(p_path));
 }
 
 std::unique_ptr<const JSBigString> ResourceLoader::getResourceFileContents(const std::string &p_path) {

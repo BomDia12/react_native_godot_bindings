@@ -6,6 +6,7 @@
 
 #include "core/os/keyboard.h"
 #include "core/os/os.h"
+#include "core/os/time.h"
 #include "scene/gui/control.h"
 
 #include <react/renderer/components/view/HostPlatformViewEventEmitter.h>
@@ -84,7 +85,7 @@ std::string key_name(const Ref<InputEventKey> &p_key) {
 	if (p_key->get_unicode() != 0) {
 		return String::chr(p_key->get_unicode()).utf8().get_data();
 	}
-	const String value = keycode_get_string(p_key->get_keycode());
+	const String value = rn_keycode_string(p_key->get_keycode());
 	return value.is_empty() ? "Unidentified" : value.utf8().get_data();
 }
 
@@ -100,7 +101,7 @@ std::string code_name(const Ref<InputEventKey> &p_key) {
 	if (const KeyNames *names = special_key_names(physical)) {
 		return names->code;
 	}
-	const String value = keycode_get_string(physical);
+	const String value = rn_keycode_string(physical);
 	return value.is_empty() ? "Unidentified" : value.utf8().get_data();
 }
 
@@ -161,7 +162,7 @@ Touch RNInputRouter::touch(const Target &p_target, const Position &p_position, i
 	result.identifier = p_identifier;
 	result.target = p_target.tag;
 	result.force = p_force;
-	result.timestamp = Float(OS::get_singleton()->get_ticks_msec());
+	result.timestamp = Float(Time::get_singleton()->get_ticks_msec());
 	result.timeStamp = HighResTimeStamp::now();
 	return result;
 }

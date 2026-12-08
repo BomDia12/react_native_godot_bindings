@@ -20,7 +20,7 @@ ReactNativeFileSingleton::ReactNativeFileSingleton() {
 
 	ProjectSettings *project_settings = ProjectSettings::get_singleton();
 	if (project_settings) {
-		configured_path = GLOBAL_DEF(PropertyInfo(Variant::STRING, "react_native/bundle/path", PROPERTY_HINT_FILE, "*.js,*.txt"), "res://dist/godot.bundle.js");
+		configured_path = rn_global_def(PropertyInfo(Variant::STRING, "react_native/bundle/path", PROPERTY_HINT_FILE, "*.js,*.txt"), "res://dist/godot.bundle.js");
 	}
 
 	force_refresh();
@@ -71,17 +71,17 @@ void ReactNativeFileSingleton::force_refresh() {
 
 Error ReactNativeFileSingleton::_reload_content(bool p_force_emit) {
 	const bool path_valid = !configured_path.is_empty();
-	if (!path_valid || !FileAccess::exists(configured_path)) {
+	if (!path_valid || !rn_file_exists(configured_path)) {
 		_forget_file(p_force_emit);
 		return path_valid ? ERR_FILE_NOT_FOUND : ERR_INVALID_PARAMETER;
 	}
 
-	Error err = OK;
-	const PackedByteArray new_content = FileAccess::get_file_as_bytes(configured_path, &err);
-	if (err != OK) {
+	const Ref<FileAccess> file = FileAccess::open(configured_path, FileAccess::READ);
+	if (file.is_null()) {
 		_forget_file(p_force_emit);
-		return err;
+		return ERR_FILE_CANT_OPEN;
 	}
+	const PackedByteArray new_content = file->get_buffer(file->get_length());
 
 	const uint64_t modified_time = FileAccess::get_modified_time(configured_path);
 	const bool changed = p_force_emit || !file_exists || cached_content != new_content || last_modified_time != modified_time;

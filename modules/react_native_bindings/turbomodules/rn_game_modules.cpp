@@ -229,10 +229,6 @@ void RNGodotInputModule::resetAction(jsi::Runtime &rt, jsi::String name) {
 			for (const Ref<InputEvent> event : defaults) {
 				map->action_add_event(action, event);
 			}
-		} else if (const List<Ref<InputEvent>> *builtin = map->get_builtins().getptr(action)) {
-			for (const Ref<InputEvent> &event : *builtin) {
-				map->action_add_event(action, event);
-			}
 		}
 	});
 }

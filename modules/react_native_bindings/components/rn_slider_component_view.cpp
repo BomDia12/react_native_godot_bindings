@@ -43,9 +43,9 @@ Ref<StyleBox> track_style(const Ref<Texture2D> &p_texture, const SharedColor &p_
 
 void override_style(Control *p_control, const StringName &p_name, const Ref<StyleBox> &p_style) {
 	if (p_style.is_valid()) {
-		p_control->add_theme_style_override(p_name, p_style);
+		rn_add_stylebox_override(p_control, p_name, p_style);
 	} else {
-		p_control->remove_theme_style_override(p_name);
+		rn_remove_stylebox_override(p_control, p_name);
 	}
 }
 

@@ -51,7 +51,7 @@ bool header_valid(const String &p_header) {
 }
 } //namespace
 double RNHTTPService::now() {
-	return double(OS::get_singleton()->get_ticks_usec()) / 1000;
+	return double(Time::get_singleton()->get_ticks_usec()) / 1000;
 }
 RNHTTPService::RNHTTPService(const RNServiceSettings &p_settings) :
 		settings(p_settings), cookies(p_settings.limit("network/cookies/max_entries"), p_settings.limit("network/cookies/max_bytes")) {

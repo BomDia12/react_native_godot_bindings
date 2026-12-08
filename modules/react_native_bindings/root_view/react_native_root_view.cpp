@@ -369,6 +369,18 @@ PropertyInfo contract_property_info(const RNContractProperty &p_property) {
 	return PropertyInfo(type, p_property.name, PROPERTY_HINT_NONE, "", PROPERTY_USAGE_EDITOR | (type == Variant::NIL ? PROPERTY_USAGE_NIL_IS_VARIANT : 0));
 }
 
+// The first viewport above an embedded window that embeds subwindows, as
+// Window::get_embedder() finds it.
+Viewport *embedder_of(const Window *p_window) {
+	Node *parent = p_window->get_parent();
+	Viewport *viewport = parent ? parent->get_viewport() : nullptr;
+	while (viewport && !viewport->is_embedding_subwindows()) {
+		parent = viewport->get_parent();
+		viewport = parent ? parent->get_viewport() : nullptr;
+	}
+	return viewport;
+}
+
 } // namespace
 
 // The contract named after the application key, from the project's contracts
@@ -753,7 +765,7 @@ void ReactNativeRootView::_cancel_mouse_taken_by_popup(uint64_t p_viewport_id) {
 	Viewport *viewport = Object::cast_to<Viewport>(ObjectDB::get_instance(ObjectID(p_viewport_id)));
 	while (viewport && !viewport->is_embedding_subwindows()) {
 		Window *embedded = Object::cast_to<Window>(viewport);
-		viewport = embedded ? embedded->get_embedder() : nullptr;
+		viewport = embedded && embedded->is_embedded() ? embedder_of(embedded) : nullptr;
 	}
 	if (!viewport || !input_router.is_mouse_pressed()) {
 		return;

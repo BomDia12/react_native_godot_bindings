@@ -168,7 +168,6 @@ GradientMapping linear_gradient(const LinearGradient &p_gradient, const Size2 &p
 	texture.instantiate();
 	texture->set_width(GRADIENT_RESOLUTION);
 	texture->set_gradient(gradient_resource(offsets, colors));
-	texture->update_now();
 	const Vector2 start = p_tile / 2 - direction * length / 2;
 	// u is the distance along the gradient line, as a fraction of its length.
 	const Vector2 u_axis = length > 0 ? direction / length : Vector2();
@@ -223,7 +222,6 @@ GradientMapping radial_gradient(const RadialGradient &p_gradient, const Size2 &p
 	texture->set_fill_from(Vector2(0.5, 0.5));
 	texture->set_fill_to(Vector2(1, 0.5));
 	texture->set_gradient(gradient_resource(offsets, colors));
-	texture->update_now();
 	// The texture's circle of radius 0.5 is the gradient's ending shape.
 	const Vector2 scale = Vector2(0.5f, 0.5f) / radius;
 	return { texture, Transform2D(Vector2(scale.x, 0), Vector2(0, scale.y), Vector2(0.5f, 0.5f) - center * scale) };
@@ -317,7 +315,7 @@ void background_image(RNStyleBox::Batch &r_batch, const RNStyleBox::Paint &p_pai
 		for (real_t x : xs) {
 			const Rect2 rect(x, y, tile.x, tile.y);
 			const ::Vector<Point2> tile_polygon = { rect.position, Point2(rect.get_end().x, rect.position.y), rect.get_end(), Point2(rect.position.x, rect.get_end().y) };
-			for (const ::Vector<Point2> &polygon : Geometry2D::intersect_polygons(tile_polygon, p_clip)) {
+			for (const ::Vector<Point2> &polygon : rn_intersect_polygons(tile_polygon, p_clip)) {
 				const int first = r_batch.points.size();
 				for (const Point2 &point : polygon) {
 					r_batch.add(point, ::Color(1, 1, 1), mapping.tile_to_uv.xform(point - rect.position));

@@ -22,7 +22,7 @@ Ref<Font> rn_load_font_family(const String &p_family, Dictionary &r_variation) {
 	if (!path.begins_with("res://") || path.simplify_path() != path) {
 		return Ref<Font>();
 	}
-	Ref<Font> font = ResourceLoader::load(path, "Font");
+	Ref<Font> font = rn_load(path, "Font");
 	if (font.is_null() && (path.get_extension() == "ttf" || path.get_extension() == "otf")) {
 		Ref<FontFile> file;
 		file.instantiate();
@@ -78,7 +78,7 @@ Ref<Font> styled_font(const Ref<Font> &p_base, const RNFontStyle &p_style, bool 
 	// with; fonts in a fallback chain contribute their own fallbacks alone.
 	TypedArray<Font> source = p_base->get_fallbacks();
 	if (p_top_level && authored.is_valid() && source.is_empty()) {
-		if (const Ref<Font> base = authored->_get_base_font_or_default(); base.is_valid()) {
+		if (const Ref<Font> base = rn_base_font_or_default(authored); base.is_valid()) {
 			source = base->get_fallbacks();
 		}
 	}

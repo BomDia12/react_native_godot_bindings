@@ -121,7 +121,7 @@ void RNSceneBinding::_bind_methods() {
 }
 
 bool RNSceneBinding::compile(Object *p_target, RNSceneAttachment &r_attachment, RNError &r_error) const {
-	if (!Thread::is_main_thread() || !p_target || capability.is_empty() || schema_version <= 0) {
+	if (!rn_is_main_thread() || !p_target || capability.is_empty() || schema_version <= 0) {
 		return invalid(r_error, "live target, capability and positive version required on main thread", "binding");
 	}
 	RNSceneAttachment compiled;

@@ -9,6 +9,7 @@
 
 #include "core/crypto/crypto_core.h"
 #include "core/os/os.h"
+#include "core/os/time.h"
 
 #include <jsi/JSIDynamic.h>
 
@@ -260,7 +261,7 @@ void RNWebSocketHub::close(int p_id, int p_code, const String &p_reason) {
 	}
 	Socket &socket = found->second;
 	socket.closing = true;
-	socket.close_deadline = double(OS::get_singleton()->get_ticks_usec()) / 1000 + settings.limit("network/websocket/close_timeout_ms");
+	socket.close_deadline = double(Time::get_singleton()->get_ticks_usec()) / 1000 + settings.limit("network/websocket/close_timeout_ms");
 	socket.peer->close(p_code, p_reason);
 }
 
@@ -316,7 +317,7 @@ void RNWebSocketHub::process_frame() {
 		if (!socket.failure.is_empty()) {
 			continue;
 		}
-		if (socket.closing && state != WebSocketPeer::STATE_CLOSED && double(OS::get_singleton()->get_ticks_usec()) / 1000 >= socket.close_deadline) {
+		if (socket.closing && state != WebSocketPeer::STATE_CLOSED && double(Time::get_singleton()->get_ticks_usec()) / 1000 >= socket.close_deadline) {
 			socket.forced = true;
 			socket.peer->close(-1);
 			state = WebSocketPeer::STATE_CLOSED;

@@ -288,7 +288,7 @@ Variant rn_contract_value_with_defaults(const Variant &p_value, const RNValueSch
 }
 
 bool rn_is_generating_contracts() {
-	return OS::get_singleton()->get_cmdline_args().find("--react-native-generate-contracts") != nullptr;
+	return rn_has_cmdline_arg("--react-native-generate-contracts");
 }
 
 String rn_contracts_directory() {
@@ -297,10 +297,10 @@ String rn_contracts_directory() {
 
 Ref<RNComponentContract> rn_load_contract(const String &p_component) {
 	const String path = rn_contracts_directory().path_join(p_component + ".tres");
-	if (p_component.is_empty() || !ResourceLoader::exists(path)) {
+	if (p_component.is_empty() || !rn_resource_exists(path)) {
 		return Ref<RNComponentContract>();
 	}
-	Ref<RNComponentContract> contract = ResourceLoader::load(path, "RNComponentContract");
+	Ref<RNComponentContract> contract = rn_load(path, "RNComponentContract");
 	if (contract.is_valid() && contract->get_component() != p_component) {
 		ERR_PRINT(vformat("%s declares the component '%s'; a contract file is named after its component.", path, contract->get_component()));
 		return Ref<RNComponentContract>();

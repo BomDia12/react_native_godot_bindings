@@ -10,7 +10,7 @@
 
 RNViewControl::RNViewControl() {
 	style.instantiate();
-	add_theme_style_override(SNAME("panel"), style);
+	rn_add_stylebox_override(this, SNAME("panel"), style);
 }
 
 void RNViewControl::set_skin(const Ref<StyleBox> &p_skin, const StringName &p_theme_type) {
@@ -21,9 +21,9 @@ void RNViewControl::set_skin(const Ref<StyleBox> &p_skin, const StringName &p_th
 	set_theme_type_variation(p_theme_type);
 	skinned = p_skin.is_valid() || p_theme_type != StringName();
 	if (skinned && p_skin.is_null()) {
-		remove_theme_style_override(SNAME("panel"));
+		rn_remove_stylebox_override(this, SNAME("panel"));
 	} else {
-		add_theme_style_override(SNAME("panel"), skinned ? p_skin : Ref<StyleBox>(style));
+		rn_add_stylebox_override(this, SNAME("panel"), skinned ? p_skin : Ref<StyleBox>(style));
 	}
 	if (skinned && outline.is_null()) {
 		outline.instantiate();

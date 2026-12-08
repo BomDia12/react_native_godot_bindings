@@ -67,7 +67,7 @@ RNImageService::~RNImageService() {
 		WorkerThreadPool::get_singleton()->wait_for_task_completion(decode->task);
 	}
 	for (const ImportedLoad &load : imported_loads) {
-		ResourceLoader::load_threaded_get(load.path);
+		rn_load_threaded_get(load.path);
 	}
 }
 std::shared_ptr<RNImageService> RNImageService::for_generation(uint64_t p_generation) {
@@ -326,7 +326,7 @@ RNImageResult RNImageService::finish_decode(const Decode &p_decode) {
 }
 
 RNImageResult RNImageService::finish_imported(const String &p_path) {
-	Ref<Texture2D> texture = ResourceLoader::load_threaded_get(p_path);
+	Ref<Texture2D> texture = rn_load_threaded_get(p_path);
 	if (texture.is_null()) {
 		return failure(RNErrorCode::NATIVE, "Native imported texture load failed");
 	}
@@ -374,7 +374,7 @@ RNError RNImageService::load_local(uint64_t p_pending, const RNImageSource &p_so
 	} else {
 		const String path = ResourceLoader::import_remap(p_source.uri);
 		if (path != p_source.uri) {
-			if (ResourceLoader::load_threaded_request(p_source.uri, "Texture2D", false, ResourceLoader::CACHE_MODE_IGNORE) != OK) {
+			if (rn_load_threaded_request(p_source.uri, "Texture2D", ResourceLoader::CACHE_MODE_IGNORE) != OK) {
 				return failure(RNErrorCode::NATIVE, "Native imported texture load failed").error;
 			}
 			imported_loads.push_back({ p_pending, p_source.uri });
@@ -501,7 +501,7 @@ void RNImageService::process() {
 	}
 	for (size_t i = 0; i < imported_loads.size();) {
 		const ImportedLoad load = imported_loads[i];
-		const ResourceLoader::ThreadLoadStatus status = ResourceLoader::load_threaded_get_status(load.path);
+		const ResourceLoader::ThreadLoadStatus status = rn_load_threaded_get_status(load.path);
 		if (status == ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
 			++i;
 			continue;
@@ -558,6 +558,6 @@ bool rn_normalize_image_source(const facebook::react::ImageSource &p_source, RNI
 
 void rn_register_image_settings() {
 	for (const auto &entry : { std::pair<const char *, int64_t>("cache_bytes", 64 * 1024 * 1024), { "max_encoded_bytes", 8 * 1024 * 1024 }, { "max_decoded_bytes", 64 * 1024 * 1024 }, { "total_bytes", 256 * 1024 * 1024 }, { "max_concurrent_decodes", 2 } }) {
-		GLOBAL_DEF(PropertyInfo(Variant::INT, String("react_native/images/") + entry.first, PROPERTY_HINT_RANGE, String(entry.first) == "max_concurrent_decodes" ? "1,32,1" : "0,2147483647,1"), entry.second);
+		rn_global_def(PropertyInfo(Variant::INT, String("react_native/images/") + entry.first, PROPERTY_HINT_RANGE, String(entry.first) == "max_concurrent_decodes" ? "1,32,1" : "0,2147483647,1"), entry.second);
 	}
 }

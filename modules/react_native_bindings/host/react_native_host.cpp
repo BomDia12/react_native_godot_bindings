@@ -15,6 +15,7 @@
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/os/os.h"
+#include "core/os/time.h"
 #include "main/performance.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
@@ -141,7 +142,7 @@ bool ReactNativeHost::_start() {
 		// the host hands JavaScript its events at each of them.
 		tree->connect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
 		RenderingServer::get_singleton()->connect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_record_after_drain));
-		if (!OS::get_singleton()->is_separate_thread_rendering_enabled()) {
+		if (RenderingServer::get_singleton()->is_on_render_thread()) {
 			RenderingServer::get_singleton()->connect("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time));
 		}
 		frame_connected = true;
@@ -589,7 +590,7 @@ void ReactNativeHost::_flush_roots() {
 // when the main thread renders. Measuring turns on again at each frame, so a
 // game that turns it off can't leave the reading stale.
 void ReactNativeHost::_measure_render_times() {
-	measuring_render = settings.max_frame_wait > 0 && !OS::get_singleton()->is_separate_thread_rendering_enabled();
+	measuring_render = settings.max_frame_wait > 0 && RenderingServer::get_singleton()->is_on_render_thread();
 	if (!measuring_render) {
 		return;
 	}
@@ -634,8 +635,8 @@ void ReactNativeHost::_process_frame() {
 	_sync_back_press();
 	RNResourceRequests::poll();
 	for (int i = scene_loads.size() - 1; i >= 0; --i) {
-		if (ResourceLoader::load_threaded_get_status(scene_loads[i]) != ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
-			ResourceLoader::load_threaded_get(scene_loads[i]);
+		if (rn_load_threaded_get_status(scene_loads[i]) != ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
+			rn_load_threaded_get(scene_loads[i]);
 			scene_loads.remove_at(i);
 		}
 	}
@@ -790,7 +791,7 @@ void ReactNativeHost::shutdown() {
 	}
 	_sync_back_press();
 	for (const String &path : scene_loads) {
-		ResourceLoader::load_threaded_get(path);
+		rn_load_threaded_get(path);
 	}
 	scene_loads.clear();
 	RNResourceRequests::shutdown();

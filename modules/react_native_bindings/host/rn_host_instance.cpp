@@ -45,6 +45,7 @@
 #include "core/debugger/engine_debugger.h"
 #include "core/io/file_access.h"
 #include "core/os/os.h"
+#include "core/os/time.h"
 #include "core/profiling/profiling.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
@@ -165,7 +166,7 @@ void layout_for(ReactNativeRootView *p_root, const RNGodotApplication &p_applica
 // A game the editor runs sends its JavaScript errors to the editor's React
 // Native debugger tab, which symbolicates their frames.
 void send_error_to_editor(const JsErrorHandler::ProcessedError &p_error) {
-	if (!EngineDebugger::is_active()) {
+	if (!rn_debugger_active()) {
 		return;
 	}
 	Array frames;
@@ -380,7 +381,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	};
 	auto logger = [](const std::string &p_message, unsigned int p_level) {
 		const String message = String::utf8(p_message.c_str());
-		if (EngineDebugger::is_active()) {
+		if (rn_debugger_active()) {
 			EngineDebugger::get_singleton()->send_message("react_native:log", { int(p_level), message });
 		}
 		if (p_level >= ReactNativeLogLevelError) {
@@ -452,7 +453,7 @@ bool RNHostInstance::load_script(const String &p_bundle) {
 		if (!p_downloaded) {
 			source_url->set(bundle_file);
 			bundle_fingerprint = build_mark(file_tail(p_bundle), "godotBundle");
-			if (!FileAccess::exists(p_bundle) || !runtime.react_host->loadScript(bundle_file, "")) {
+			if (!rn_file_exists(p_bundle) || !runtime.react_host->loadScript(bundle_file, "")) {
 				const String error = vformat("React Native bundle '%s' could not be loaded from Metro or from disk.", p_bundle);
 				on_error(error);
 				ERR_PRINT(error);
@@ -529,7 +530,7 @@ void RNHostInstance::load_segment(const String &p_path, std::function<void(bool)
 // The file is read on the main thread through FileAccess, so segments can come
 // from packs loaded later, such as DLC. A failing segment doesn't stop later ones.
 void RNHostInstance::_evaluate_segment(const Segment &p_segment) {
-	const PackedByteArray bytes = FileAccess::exists(p_segment.file) ? FileAccess::get_file_as_bytes(p_segment.file) : PackedByteArray();
+	const PackedByteArray bytes = rn_file_exists(p_segment.file) ? FileAccess::get_file_as_bytes(p_segment.file) : PackedByteArray();
 	// A segment lacks the modules its base bundle had, so another bundle can't
 	// run it. Metro serves bundles without a fingerprint, which skips the check.
 	const String base = build_mark(tail_of(bytes), "godotBase");
@@ -850,7 +851,7 @@ void RNHostInstance::_update_frame_reading(uint64_t p_main_thread_usec) {
 	frame_reading.frame_wait_ms = frame_wait_usec / 1000.0;
 	frame_wait_usec = 0;
 	frame_totals = totals;
-	const uint64_t now = OS::get_singleton()->get_ticks_usec();
+	const uint64_t now = Time::get_singleton()->get_ticks_usec();
 	if (now - second_started_usec >= 1000000) {
 		const uint64_t calls = totals.sync_call_count - second_totals.sync_call_count;
 		frame_reading.sync_call_wait_ms = calls ? (totals.sync_call_usec - second_totals.sync_call_usec) / 1000.0 / calls : 0;
@@ -876,7 +877,7 @@ void RNHostInstance::_run_animation_frame() {
 
 void RNHostInstance::process_frame() {
 	GodotProfileZone("RNHostInstance::process_frame");
-	const uint64_t started = OS::get_singleton()->get_ticks_usec();
+	const uint64_t started = Time::get_singleton()->get_ticks_usec();
 	if (!suspended) {
 		mounting->tick_layout_animations();
 	}
@@ -884,7 +885,7 @@ void RNHostInstance::process_frame() {
 	display = RNFrameClock::Display::from(display_readings->get(started), DisplayServer::get_singleton()->window_get_vsync_mode(DisplayServerEnums::MAIN_WINDOW_ID));
 	if (!suspended) {
 		_run_animation_frame();
-		frames->process_frame(OS::get_singleton()->get_ticks_usec(), display);
+		frames->process_frame(Time::get_singleton()->get_ticks_usec(), display);
 	}
 	application->poll();
 	websockets->process_frame();
@@ -893,7 +894,7 @@ void RNHostInstance::process_frame() {
 	blobs->drain_releases();
 	scenes->process_frame();
 	induce_events();
-	_update_frame_reading(OS::get_singleton()->get_ticks_usec() - started + drain_usec);
+	_update_frame_reading(Time::get_singleton()->get_ticks_usec() - started + drain_usec);
 	drain_usec = 0;
 }
 
@@ -922,7 +923,7 @@ void RNHostInstance::drain_after_process(double p_max_frame_wait, uint64_t p_res
 		const uint64_t now = OS::get_singleton()->get_ticks_usec();
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(ends > now ? ends - now : 0);
 		const bool settled = _wait_for_javascript(deadline, waited_usec);
-		const uint64_t ended = OS::get_singleton()->get_ticks_usec();
+		const uint64_t ended = Time::get_singleton()->get_ticks_usec();
 		if (owns && settled) {
 			answers.settled(ended - frame_start, frame_wait_budget_usec);
 		} else if (owns) {
@@ -935,7 +936,7 @@ void RNHostInstance::drain_after_process(double p_max_frame_wait, uint64_t p_res
 	} else {
 		main_thread->drain();
 	}
-	drain_usec += OS::get_singleton()->get_ticks_usec() - started - waited_usec;
+	drain_usec += Time::get_singleton()->get_ticks_usec() - started - waited_usec;
 }
 
 uint64_t RNHostInstance::_frame_wait_budget_usec(double p_max_frame_wait, uint64_t p_reserved_usec) const {
@@ -958,9 +959,9 @@ bool RNHostInstance::_wait_for_javascript(std::chrono::steady_clock::time_point 
 		if (std::chrono::steady_clock::now() >= p_deadline) {
 			return false;
 		}
-		const uint64_t sleeping = OS::get_singleton()->get_ticks_usec();
+		const uint64_t sleeping = Time::get_singleton()->get_ticks_usec();
 		main_thread->wait(p_deadline);
-		r_waited_usec += OS::get_singleton()->get_ticks_usec() - sleeping;
+		r_waited_usec += Time::get_singleton()->get_ticks_usec() - sleeping;
 	}
 }
 

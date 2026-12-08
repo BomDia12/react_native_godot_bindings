@@ -6,6 +6,7 @@
 
 #include "core/object/class_db.h"
 #include "core/os/os.h"
+#include "core/os/time.h"
 #include "servers/display/accessibility_server.h"
 #include "servers/display/display_server.h"
 
@@ -115,7 +116,7 @@ void RNTextControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 			return;
 		}
 		const int position = layout.hit_test(to_content(button->get_position()));
-		const uint64_t now = OS::get_singleton()->get_ticks_msec();
+		const uint64_t now = Time::get_singleton()->get_ticks_msec();
 		if (button->is_double_click()) {
 			last_double_click_msec = now;
 			_select_word(position);

@@ -30,13 +30,12 @@ String RNStorageFile::load() {
 	if (loaded) {
 		return String();
 	}
-	if (FileAccess::exists(path)) {
-		Error error = OK;
-		const String text = FileAccess::get_file_as_string(path, &error);
-		if (error != OK) {
+	if (rn_file_exists(path)) {
+		const Ref<FileAccess> file = FileAccess::open(path, FileAccess::READ);
+		if (file.is_null()) {
 			return vformat("Could not read '%s'.", path);
 		}
-		const Variant parsed = JSON::parse_string(text);
+		const Variant parsed = JSON::parse_string(file->get_as_text());
 		if (parsed.get_type() != Variant::DICTIONARY) {
 			return vformat("'%s' is not a storage file.", path);
 		}

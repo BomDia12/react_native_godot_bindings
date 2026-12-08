@@ -37,29 +37,23 @@ const IntegerSetting integers[] = {
 };
 } //namespace
 void rn_register_service_settings() {
-	ProjectSettings *settings = ProjectSettings::get_singleton();
 	for (const auto &entry : integers) {
 		const String key = "react_native/" + String(entry.name);
-		GLOBAL_DEF(key, entry.initial);
-		settings->set_custom_property_info(PropertyInfo(Variant::INT, key, PROPERTY_HINT_RANGE, vformat("%d,%d,1", entry.minimum, entry.maximum)));
+		rn_global_def(PropertyInfo(Variant::INT, key, PROPERTY_HINT_RANGE, vformat("%d,%d,1", entry.minimum, entry.maximum)), entry.initial);
 	}
-	GLOBAL_DEF("react_native/text/font_scale", 1.0);
-	GLOBAL_DEF(PropertyInfo(Variant::INT, "react_native/audio/max_polyphony", PROPERTY_HINT_RANGE, "1,32"), 8);
-	settings->set_custom_property_info(PropertyInfo(Variant::FLOAT, "react_native/text/font_scale", PROPERTY_HINT_RANGE, "0.01,16,0.01"));
-	GLOBAL_DEF(PropertyInfo(Variant::FLOAT, "react_native/rendering/max_frame_wait", PROPERTY_HINT_RANGE, "0,0.9,0.01"), 0.5);
-	GLOBAL_DEF("react_native/appearance/color_scheme", "light");
-	settings->set_custom_property_info(PropertyInfo(Variant::STRING, "react_native/appearance/color_scheme", PROPERTY_HINT_ENUM, "light,dark"));
-	GLOBAL_DEF("react_native/appearance/follow_system", false);
-	GLOBAL_DEF("react_native/network/tls/trusted_certificates", "");
-	settings->set_custom_property_info(PropertyInfo(Variant::STRING, "react_native/network/tls/trusted_certificates", PROPERTY_HINT_FILE, "*.crt,*.pem"));
-	GLOBAL_DEF("react_native/dev_server/enabled", false);
-	GLOBAL_DEF("react_native/dev_server/host", "localhost");
-	GLOBAL_DEF("react_native/dev_server/port", 8081);
-	settings->set_custom_property_info(PropertyInfo(Variant::INT, "react_native/dev_server/port", PROPERTY_HINT_RANGE, "1,65535,1"));
-	GLOBAL_DEF("react_native/dev_server/entry", "index");
-	GLOBAL_DEF("react_native/dev_server/fast_refresh", true);
-	GLOBAL_DEF("react_native/bundle/segments", PackedStringArray());
-	GLOBAL_DEF(PropertyInfo(Variant::STRING, "react_native/project/root", PROPERTY_HINT_DIR), "res://react_native/");
+	rn_global_def(PropertyInfo(Variant::FLOAT, "react_native/text/font_scale", PROPERTY_HINT_RANGE, "0.01,16,0.01"), 1.0);
+	rn_global_def(PropertyInfo(Variant::INT, "react_native/audio/max_polyphony", PROPERTY_HINT_RANGE, "1,32"), 8);
+	rn_global_def(PropertyInfo(Variant::FLOAT, "react_native/rendering/max_frame_wait", PROPERTY_HINT_RANGE, "0,0.9,0.01"), 0.5);
+	rn_global_def(PropertyInfo(Variant::STRING, "react_native/appearance/color_scheme", PROPERTY_HINT_ENUM, "light,dark"), "light");
+	rn_global_def("react_native/appearance/follow_system", false);
+	rn_global_def(PropertyInfo(Variant::STRING, "react_native/network/tls/trusted_certificates", PROPERTY_HINT_FILE, "*.crt,*.pem"), "");
+	rn_global_def("react_native/dev_server/enabled", false);
+	rn_global_def("react_native/dev_server/host", "localhost");
+	rn_global_def(PropertyInfo(Variant::INT, "react_native/dev_server/port", PROPERTY_HINT_RANGE, "1,65535,1"), 8081);
+	rn_global_def("react_native/dev_server/entry", "index");
+	rn_global_def("react_native/dev_server/fast_refresh", true);
+	rn_global_def("react_native/bundle/segments", PackedStringArray());
+	rn_global_def(PropertyInfo(Variant::STRING, "react_native/project/root", PROPERTY_HINT_DIR), "res://react_native/");
 }
 bool RNServiceSettings::snapshot(RNServiceSettings &r_settings, RNError &r_error) {
 	ProjectSettings *settings = ProjectSettings::get_singleton();
@@ -100,7 +94,7 @@ bool RNServiceSettings::snapshot(RNServiceSettings &r_settings, RNError &r_error
 	}
 	// Exported games never reach a developer machine's Metro server, and
 	// `run-godot --no-packager` runs the bundle file it has just built.
-	const bool bundle_file_requested = OS::get_singleton()->get_cmdline_args().find("--react-native-no-dev-server") != nullptr;
+	const bool bundle_file_requested = rn_has_cmdline_arg("--react-native-no-dev-server");
 	snapshot.dev_server.enabled = bool(dev_enabled) && !OS::get_singleton()->has_feature("template") && !bundle_file_requested;
 	snapshot.dev_server.host = dev_host;
 	snapshot.dev_server.port = dev_port;

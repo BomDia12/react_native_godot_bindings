@@ -53,19 +53,6 @@ const RNParagraphLayout::Fragment &fragment_containing(const Vector<RNParagraphL
 	return p_fragments[p_fragments.size() - 1];
 }
 
-void copy_glyphs(RID p_line, LocalVector<Glyph> &r_glyphs, LocalVector<Glyph> &r_ellipsis) {
-	const Glyph *glyphs = TS->shaped_text_get_glyphs(p_line);
-	r_glyphs.resize(TS->shaped_text_get_glyph_count(p_line));
-	for (uint32_t i = 0; i < r_glyphs.size(); ++i) {
-		r_glyphs[i] = glyphs[i];
-	}
-	const Glyph *ellipsis = TS->shaped_text_get_ellipsis_glyphs(p_line);
-	r_ellipsis.resize(TS->shaped_text_get_ellipsis_glyph_count(p_line));
-	for (uint32_t i = 0; i < r_ellipsis.size(); ++i) {
-		r_ellipsis[i] = ellipsis[i];
-	}
-}
-
 } // namespace
 
 RNParagraphLayout::~RNParagraphLayout() {
@@ -331,7 +318,7 @@ Vector<Rect2> RNParagraphLayout::get_range_rects(int p_from, int p_to) const {
 const RNParagraphLayout::LineGlyphs &RNParagraphLayout::_copied_glyphs(int p_line) const {
 	LineGlyphs &copy = line_glyphs[p_line];
 	if (!copy.copied) {
-		copy_glyphs(line_rids[p_line], copy.glyphs, copy.ellipsis);
+		rn_copy_glyphs(line_rids[p_line], copy.glyphs, copy.ellipsis);
 		copy.copied = true;
 	}
 	return copy;

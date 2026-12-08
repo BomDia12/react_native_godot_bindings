@@ -188,7 +188,7 @@ void RNModalControl::present(bool p_visible, const Color &p_backdrop, const Size
 	Ref<StyleBoxFlat> backdrop;
 	backdrop.instantiate();
 	backdrop->set_bg_color(p_backdrop);
-	overlay->add_theme_style_override("panel", backdrop);
+	rn_add_stylebox_override(overlay, "panel", backdrop);
 	if (showing) {
 		domain = modal_domain(this, container);
 		Control *focus_owner = get_viewport()->gui_get_focus_owner();
