@@ -172,7 +172,10 @@ def add_link_inputs(env, platform, archives):
 
 
 def configure_module_environment(env, debugger, codegen_dirs):
-    """Flags for the module's own sources, which see React Native's headers as system headers."""
+    """Flags for the module's own sources, which see React Native's headers as system headers.
+
+    Returns the platform headers hash, which the autolinked codegen objects need too.
+    """
     env.Append(CXXFLAGS=_isystem(hermes_include_dirs() + include_dirs()[1:]))
     env.Prepend(CPPPATH=[REACT_PLATFORM_DIR])
     # Godot platform headers under react_platform/ include module headers by module-relative path.
@@ -182,7 +185,9 @@ def configure_module_environment(env, debugger, codegen_dirs):
     env.Append(CXXFLAGS=_isystem(codegen_dirs))
     # These objects reach the platform's props through -isystem headers, which SCons
     # doesn't scan. A props change has to rebuild them, or they read the old layout.
-    env.Append(CPPDEFINES=[("RN_PLATFORM_HEADERS_HASH", platform_headers_hash(codegen_dirs))])
+    headers_hash = platform_headers_hash(codegen_dirs)
+    env.Append(CPPDEFINES=[("RN_PLATFORM_HEADERS_HASH", headers_hash)])
+    return headers_hash
 
 
 def configure_upstream_environment(env, debugger, codegen_dirs):

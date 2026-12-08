@@ -26,16 +26,19 @@ autolinked_codegen = []
 if env["react_native_autolinking"]:
 	with open(env["react_native_autolinking"], encoding="utf-8") as manifest:
 		autolinked_codegen = json.load(manifest)["codegen"]
-react_native_sources.configure_module_environment(env_rn, env.debug_features, autolinked_codegen)
+platform_headers_hash = react_native_sources.configure_module_environment(env_rn, env.debug_features, autolinked_codegen)
 
 # Modules that extend React Native build with this environment.
 env_react_native = env_rn.Clone()
 Export("env_react_native")
 
+
+def relative_sources(paths):
+	return [os.path.relpath(path, module_dir) for path in paths]
+
+
 module_objects = []
-env_rn.add_source_files(module_objects, "*.cpp")
-for subdir in react_native_sources.MODULE_SOURCE_DIRS:
-	env_rn.add_source_files(module_objects, "%s/*.cpp" % subdir)
+env_rn.add_source_files(module_objects, relative_sources(react_native_sources.module_sources()))
 
 if env["tests"]:
 	env_rn.Append(CPPDEFINES=["TESTS_ENABLED"])
@@ -46,30 +49,20 @@ env.modules_sources.extend(module_objects)
 
 # Upstream React Native and its third-party libraries build in their own cloned
 # environment so their warnings stay out of the module build.
-def relative_sources(paths):
-	return [os.path.relpath(path, module_dir) for path in paths]
-
-
 env_upstream = env_modules.Clone()
 env_upstream.disable_warnings()
 react_native_sources.configure_upstream_environment(env_upstream, env.debug_features, autolinked_codegen)
 
 upstream_objects = []
-env_upstream.add_source_files(upstream_objects, relative_sources(react_native_sources.react_native_sources()))
-env_upstream.add_source_files(upstream_objects, relative_sources(react_native_sources.generated_sources()))
+env_upstream.add_source_files(upstream_objects, relative_sources(react_native_sources.upstream_sources()))
 # Their own headers come through -isystem too, so they need the same hash.
 env_autolinked_codegen = env_upstream.Clone()
-env_autolinked_codegen.Append(CPPDEFINES=[("RN_PLATFORM_HEADERS_HASH", react_native_sources.platform_headers_hash(autolinked_codegen))])
+env_autolinked_codegen.Append(CPPDEFINES=[("RN_PLATFORM_HEADERS_HASH", platform_headers_hash)])
 for path in autolinked_codegen:
 	env_autolinked_codegen.add_source_files(upstream_objects, relative_sources(react_native_sources.cpp_sources(path)))
-env_upstream.add_source_files(upstream_objects, relative_sources(react_native_sources.react_platform_sources()))
-
-third_party = react_native_sources.third_party_sources()
-for name in ("folly", "fmt", "double-conversion"):
-	env_upstream.add_source_files(upstream_objects, relative_sources(third_party[name]))
 
 env_glog = react_native_sources.glog_environment(env_upstream)
-env_glog.add_source_files(upstream_objects, relative_sources(third_party["glog"]))
+env_glog.add_source_files(upstream_objects, relative_sources(react_native_sources.third_party_sources()["glog"]))
 
 env_upstream.Depends(upstream_objects, hermes_archives)
 env.modules_sources.extend(upstream_objects)
