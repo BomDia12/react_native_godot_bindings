@@ -14,7 +14,8 @@ def register(project: Path) -> None:
     # Godot loads the extensions listed here at startup and only rewrites the list
     # when it imports, so a run that doesn't import first still loads React Native.
     extension_list = project / ".godot/extension_list.cfg"
-    entries = extension_list.read_text(encoding="utf-8").split() if extension_list.is_file() else []
+    text = extension_list.read_text(encoding="utf-8") if extension_list.is_file() else ""
+    entries = [line.strip() for line in text.splitlines() if line.strip()]
     if INSTALLED_GDEXTENSION not in entries:
         extension_list.parent.mkdir(parents=True, exist_ok=True)
         extension_list.write_text("".join(entry + "\n" for entry in entries + [INSTALLED_GDEXTENSION]), encoding="utf-8")
