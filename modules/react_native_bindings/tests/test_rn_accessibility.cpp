@@ -21,6 +21,7 @@
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
 #include "scene/theme/theme_db.h"
+#include "servers/audio/audio_server.h"
 
 #include <react/renderer/components/view/ViewEventEmitter.h>
 #include <react/renderer/core/EventDispatcher.h>
@@ -346,10 +347,23 @@ TEST_CASE("[ReactNativeBindings][Accessibility][SceneTree] accessible groups are
 	CHECK_FALSE(reader.has_flag(row, AccessibilityServerEnums::FLAG_HIDDEN));
 }
 
+// Godot's test runner starts an audio server only for [Audio] tests, and a video player needs one in the tree.
+struct DummyAudioServer {
+	DummyAudioServer() {
+		AudioDriverManager::initialize(AudioDriverManager::get_driver_count() - 1);
+		memnew(AudioServer)->init();
+	}
+	~DummyAudioServer() {
+		AudioServer::get_singleton()->finish();
+		memdelete(AudioServer::get_singleton());
+	}
+};
+
 TEST_CASE("[ReactNativeBindings][Accessibility][SceneTree] every React Native control hides inside an accessible group") {
+	DummyAudioServer audio_server;
 	ScreenReader reader;
 	MountedView group([](ViewProps &p_props) { p_props.accessible = true; });
-	const Vector<Control *> controls = {
+	const ::Vector<Control *> controls = {
 		memnew(RNViewControl),
 		memnew(RNTextControl),
 		memnew(RNRichTextControl),
