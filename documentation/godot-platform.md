@@ -633,7 +633,9 @@ cut at grapheme boundaries, and hit testing maps back across the hidden text.
 `adjustsFontSizeToFit` searches hundredths of the font scale down to `minimumFontScale`.
 Natural, start and end alignment follow the layout direction, `left` and `right` swap in
 right-to-left layouts as upstream does, and the base direction is
-`writingDirection` or content-derived. A font's weight, style, spacing and `fontVariant`
+`writingDirection` or content-derived. A content-derived right-to-left line that trims is
+reshaped as right to left, because TextServer trims a line in the direction it derived but
+draws it in the declared one. A font's weight, style, spacing and `fontVariant`
 features apply to its fallback fonts too. Register
 Font resources or res:// font paths under `react_native/text/font_aliases`; an alias
 record may contain `font`, `weight` and `style`. Metro fonts use

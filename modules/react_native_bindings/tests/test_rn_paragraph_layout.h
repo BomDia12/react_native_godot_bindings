@@ -194,7 +194,7 @@ TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] selection across a 
 	CHECK(layout.hit_test(Point2(line.bounds.size.x + 5, line.baseline)) == mixed.length());
 }
 
-TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] Arabic tail ellipsis stays within the width") {
+TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] Arabic tail ellipsis stays within the width and draws in the direction it trims in") {
 	REQUIRE(rn_test_font("NotoSansArabic.ttf").is_valid());
 	const String arabic = String::utf8("مرحبا بالعالم من محرك جودو");
 	RNParagraphLayout unbounded;
@@ -205,6 +205,12 @@ TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] Arabic tail ellipsi
 	CHECK(limited.is_truncated());
 	// Glyph advances round, so the trimmed line may pass the width by under a pixel.
 	CHECK(limited.get_size().x <= unbounded.get_size().x / 2 + 1);
+	// TextServer trims in the inferred direction and draws in the declared one.
+	// Left as AUTO, the line would draw as left to right: the glyphs trimming
+	// dropped, with the ellipsis on the right.
+	const RID line = limited.get_line_rid(0);
+	CHECK(TS->shaped_text_get_ellipsis_pos(line) >= 0);
+	CHECK(TS->shaped_text_get_direction(line) == TextServer::DIRECTION_RTL);
 }
 
 TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] head and middle ellipses keep the ends and map indices back") {

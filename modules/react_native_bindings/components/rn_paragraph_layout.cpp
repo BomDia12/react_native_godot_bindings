@@ -241,6 +241,11 @@ void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attrib
 		const bool overflows = wraps && TS->shaped_text_get_width(line) > p_attributes.width;
 		truncated = truncated || (last && overflows);
 		if (last && (limited || overflows)) {
+			// TextServer trims a line in the direction it inferred but draws it in
+			// the declared one, which reads AUTO as left to right.
+			if (TS->shaped_text_get_inferred_direction(line) == TextServer::DIRECTION_RTL) {
+				TS->shaped_text_set_direction(line, TextServer::DIRECTION_RTL);
+			}
 			BitField<TextServer::TextOverrunFlag> flags = overrun_flags(p_attributes.overrun);
 			if (limited && p_attributes.overrun != TextServer::OVERRUN_NO_TRIMMING) {
 				flags.set_flag(TextServer::OVERRUN_ENFORCE_ELLIPSIS);
