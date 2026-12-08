@@ -145,6 +145,8 @@ func run() -> void:
 		await check_one_change_per_frame(bar)
 	if not failed:
 		await check_contract_edits(roster)
+	if not failed:
+		check_contract_rejections(roster)
 
 func listed_properties(root: ReactNativeRootView) -> Dictionary:
 	var listed := {}
@@ -225,3 +227,51 @@ func check_contract_edits(roster: ReactNativeRootView) -> void:
 		fail("a record field left out did not take its default: %s" % defaulted)
 	elif mark_arguments != ["amount"]:
 		fail("the mark signal did not follow its contract: %s" % [mark_arguments])
+
+class ContractErrors extends Logger:
+	var mutex := Mutex.new()
+	var last := ""
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		var message := rationale if not rationale.is_empty() else code
+		if message.contains("is invalid"):
+			mutex.lock()
+			last = message
+			mutex.unlock()
+
+	func take() -> String:
+		mutex.lock()
+		var message := last
+		last = ""
+		mutex.unlock()
+		return message
+
+# An invalid edit drops the contract from the root, and fixing it brings it back.
+func check_contract_rejections(roster: ReactNativeRootView) -> void:
+	var contract: RNComponentContract = load("res://contracts/EnemyRoster.tres")
+	var original_properties := contract.properties.duplicate(true)
+	var invalid_properties := [
+		[{"name": "maxHealth", "value": {"type": "integer"}, "default": 0}, "snake_case"],
+		[{"name": "key", "value": {"type": "string"}, "default": ""}, "React reserves"],
+		[{"name": "on_mark", "value": {"type": "string"}, "default": ""}, "React prop 'onMark'"],
+		[{"name": "health", "value": {"type": "integer"}, "default": "full"}, "properties[2].default"],
+		[{"name": "boss", "value": {"type": "named", "name": "Unknown"}, "default": {}}, "Unknown"],
+		[{"name": "loot", "value": {"type": "dynamic"}, "default": null}, "Uint8Array or Object"],
+	]
+	var errors := ContractErrors.new()
+	OS.add_logger(errors)
+	var accepted := []
+	for invalid in invalid_properties:
+		contract.properties = original_properties + [invalid[0]]
+		if roster.get("enemies") != null or not errors.take().contains(invalid[1]):
+			accepted.append(invalid[0].name)
+	contract.properties = original_properties
+	contract.component = "enemyRoster"
+	if roster.get("enemies") != null or not errors.take().contains("PascalCase"):
+		accepted.append("enemyRoster")
+	contract.component = "EnemyRoster"
+	OS.remove_logger(errors)
+	if not accepted.is_empty():
+		fail("the root kept its contract after invalid edits: %s" % [accepted])
+	elif roster.get("enemies") == null:
+		fail("fixing the contract did not bring it back")

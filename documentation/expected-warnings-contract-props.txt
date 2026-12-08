@@ -3,3 +3,11 @@
 ^ERROR: The contract of 'EnemyRoster' is invalid: .*property 'marked' conflicts with a property of the root's script.*$
 # The fixture intentionally writes a string to an integer contract property.
 ^ERROR: health cannot be set to full: .*$
+# The fixture intentionally edits the roster's contract into invalid ones.
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.name: 'maxHealth' must be a unique snake_case name.*$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties: 'key' becomes the React prop 'key', which React reserves$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at events: 'mark' becomes the React prop 'onMark', which 'on_mark' also becomes$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.default.*$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*Unknown.*$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.value: contract values can't be dynamic, void, int64, Uint8Array or Object$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at component: component must be a PascalCase name$
