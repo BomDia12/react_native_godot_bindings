@@ -3,6 +3,8 @@
 #include "rn_view_control.h"
 
 #include "core/templates/hash_map.h"
+#include "scene/main/scene_tree.h"
+#include "scene/main/window.h"
 #include "servers/display/accessibility_server.h"
 
 using Role = AccessibilityServerEnums::AccessibilityRole;
@@ -99,5 +101,32 @@ void rn_hide_inside_grouped_view(const Control *p_control) {
 	const RNViewControl *parent = Object::cast_to<RNViewControl>(p_control->get_parent());
 	if (parent && parent->is_accessibility_grouped()) {
 		AccessibilityServer::get_singleton()->update_set_flag(p_control->get_accessibility_element(), AccessibilityServerEnums::FLAG_HIDDEN, true);
+	}
+}
+
+RNAnnouncer::RNAnnouncer() {
+	set_mouse_filter(MOUSE_FILTER_IGNORE);
+	set_focus_mode(FOCUS_NONE);
+}
+
+void RNAnnouncer::announce(const String &p_text) {
+	static ObjectID announcer_id;
+	RNAnnouncer *announcer = Object::cast_to<RNAnnouncer>(ObjectDB::get_instance(announcer_id));
+	if (!announcer) {
+		announcer = memnew(RNAnnouncer);
+		SceneTree::get_singleton()->get_root()->add_child(announcer, false, Node::INTERNAL_MODE_BACK);
+		announcer_id = ObjectID(announcer->get_instance_id());
+	}
+	announcer->announcement = p_text;
+	announcer->queue_accessibility_update();
+}
+
+void RNAnnouncer::_notification(int p_what) {
+	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+		AccessibilityServer *server = AccessibilityServer::get_singleton();
+		const RID element = get_accessibility_element();
+		server->update_set_role(element, AccessibilityServerEnums::ROLE_STATIC_TEXT);
+		server->update_set_name(element, announcement);
+		server->update_set_live(element, AccessibilityServerEnums::LIVE_ASSERTIVE);
 	}
 }

@@ -64,3 +64,20 @@ void rn_publish_accessibility(const RNAccessibility &p_accessibility, const RID 
 // Godot rebuilds an element in every accessibility update that touches it, so
 // each React Native control hides its own, after its base class publishes it.
 void rn_hide_inside_grouped_view(const Control *p_control);
+
+// Window::accessibility_announcement() isn't in the extension API, so this
+// control, at the back of the root window, publishes announcements as Window
+// does: as an assertive live region.
+class RNAnnouncer : public Control {
+	GDCLASS(RNAnnouncer, Control);
+
+	String announcement;
+
+protected:
+	static void _bind_methods() {}
+	void _notification(int p_what);
+
+public:
+	RNAnnouncer();
+	static void announce(const String &p_text);
+};

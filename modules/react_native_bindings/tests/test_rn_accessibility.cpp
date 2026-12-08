@@ -452,7 +452,7 @@ TEST_CASE("[ReactNativeBindings][Accessibility][SceneTree] text publishes its ro
 
 TEST_CASE("[ReactNativeBindings][Accessibility][SceneTree] announcements and native roles use Godot's own") {
 	ScreenReader reader;
-	SceneTree::get_singleton()->get_root()->accessibility_announcement("Saved");
+	RNAnnouncer::announce("Saved");
 	reader.flush();
 	const RNTestAccessibilityServer::Element *announcement = reader.find("Saved");
 	REQUIRE(announcement != nullptr);

@@ -1,6 +1,8 @@
 #include "register_types.h"
 
 #include "godot_compat.h"
+
+#include "components/rn_accessibility.h"
 #include "components/rn_clip.h"
 #include "components/rn_effect_host.h"
 #include "components/rn_godot_scene_component_view.h"
@@ -74,6 +76,7 @@ void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) 
 		ClassDB::register_internal_class<RNHostLifecycle>();
 		ClassDB::register_internal_class<RNGameServices>();
 		ClassDB::register_abstract_class<RNEvaluation>();
+		ClassDB::register_internal_class<RNAnnouncer>();
 		ClassDB::register_class<ReactNativeHost>();
 		react_native_host = memnew(ReactNativeHost);
 		rn_register_singleton("ReactNativeHost", react_native_host);
