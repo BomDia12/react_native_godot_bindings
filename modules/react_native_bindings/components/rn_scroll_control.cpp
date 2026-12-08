@@ -91,14 +91,9 @@ void RNScrollControl::set_content_extent(const Size2 &p_extent) {
 	content->set_custom_minimum_size(extent);
 	content->set_size(extent.max(usable_viewport().size));
 	(void)get_minimum_size();
-	_reposition_children();
-	get_h_scroll_bar()->set_page(usable_viewport().size.x);
-	get_v_scroll_bar()->set_page(usable_viewport().size.y);
+	notification(NOTIFICATION_SORT_CHILDREN);
 	if (changed && callbacks.content_size_changed) {
 		callbacks.content_size_changed(extent);
-	}
-	if (callbacks.geometry_changed) {
-		callbacks.geometry_changed();
 	}
 	if (indicators) {
 		indicators->follow_scroll();
@@ -195,6 +190,7 @@ void RNScrollIndicators::_notification(int p_what) {
 }
 void RNScrollControl::_scroll_started() {
 	dragging = true;
+	ended_during_drag = false;
 	if (scroll_tween.is_valid()) {
 		scroll_tween->kill();
 		scroll_tween.unref();
@@ -205,7 +201,7 @@ void RNScrollControl::_scroll_started() {
 	_emit_scroll("topScrollBeginDrag");
 }
 void RNScrollControl::_scroll_ended() {
-	ended_during_input = true;
+	ended_during_drag = true;
 	if (momentum) {
 		momentum = false;
 		_emit_scroll("topMomentumScrollEnd");
@@ -263,7 +259,7 @@ void RNScrollControl::_snap() {
 	offset[axis] = target;
 	scroll_to(offset, true);
 }
-void RNScrollControl::gui_input(const Ref<InputEvent> &p_event) {
+void RNScrollControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 	Ref<InputEventMouseButton> button = p_event;
 	Ref<InputEventPanGesture> pan = p_event;
 	if ((button.is_valid() && button->is_pressed()) || pan.is_valid()) {
@@ -272,18 +268,24 @@ void RNScrollControl::gui_input(const Ref<InputEvent> &p_event) {
 			scroll_tween.unref();
 		}
 	}
-	const bool was_dragging = dragging;
-	const bool drag_release = button.is_valid() && button->get_button_index() == MouseButton::LEFT && !button->is_pressed();
-	ended_during_input = false;
-	ScrollContainer::gui_input(p_event);
-	if (was_dragging && drag_release) {
-		dragging = false;
-		_emit_scroll("topScrollEndDrag");
-		if (ended_during_input) {
-			_snap();
-		} else {
-			momentum = true;
-			_emit_scroll("topMomentumScrollBegin");
-		}
+	if (dragging && button.is_valid() && button->get_button_index() == MOUSE_BUTTON_LEFT && !button->is_pressed()) {
+		callable_mp(this, &RNScrollControl::_finish_drag).call_deferred();
+	}
+	RN_BASE_HANDLER(ScrollContainer::gui_input(p_event));
+}
+
+// Runs after ScrollContainer has handled the release, which ends the scroll
+// itself unless the drag still has speed.
+void RNScrollControl::_finish_drag() {
+	if (!dragging) {
+		return;
+	}
+	dragging = false;
+	_emit_scroll("topScrollEndDrag");
+	if (ended_during_drag) {
+		_snap();
+	} else {
+		momentum = true;
+		_emit_scroll("topMomentumScrollBegin");
 	}
 }

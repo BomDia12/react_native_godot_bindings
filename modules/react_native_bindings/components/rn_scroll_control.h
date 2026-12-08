@@ -1,4 +1,5 @@
 #pragma once
+
 #include "../godot_compat.h"
 #include "scene/animation/tween.h"
 #include "scene/gui/control.h"
@@ -54,7 +55,7 @@ class RNScrollControl : public ScrollContainer {
 	bool suppress_events = false;
 	bool dragging = false;
 	bool momentum = false;
-	bool ended_during_input = false;
+	bool ended_during_drag = false;
 	ObjectID anchor;
 	Point2 anchor_position;
 	Point2 anchor_offset;
@@ -63,14 +64,15 @@ class RNScrollControl : public ScrollContainer {
 	void _scroll_changed(double p_value);
 	void _scroll_started();
 	void _scroll_ended();
+	void _finish_drag();
 	void _emit_scroll(const StringName &p_event);
 
 protected:
 	static void _bind_methods();
 	void _notification(int p_what);
-	void gui_input(const Ref<InputEvent> &p_event) override;
 
 public:
+	void RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) override;
 	RNScrollControl();
 	Control *get_content() const { return content; }
 	Rect2 usable_viewport() const;

@@ -578,6 +578,7 @@ TEST_CASE("[ReactNativeBindings][ScrollView][SceneTree] drag and momentum phases
 	button(true, Point2(50, 80));
 	motion(Point2(50, 40), Vector2(0, -40));
 	button(false, Point2(50, 40));
+	MessageQueue::get_singleton()->flush();
 	CHECK(phases == Vector<StringName>({ "topScrollBeginDrag", "topScrollEndDrag" }));
 	CHECK(scroll->get_v_scroll() > 0);
 
@@ -585,6 +586,7 @@ TEST_CASE("[ReactNativeBindings][ScrollView][SceneTree] drag and momentum phases
 	scroll->emit_signal("scroll_started");
 	button(true, Point2(50, 40));
 	button(false, Point2(50, 40));
+	MessageQueue::get_singleton()->flush();
 	scroll->emit_signal("scroll_ended");
 	CHECK(phases == Vector<StringName>({ "topScrollBeginDrag", "topScrollEndDrag", "topMomentumScrollBegin", "topMomentumScrollEnd" }));
 	Input::get_singleton()->set_emulate_touch_from_mouse(false);
