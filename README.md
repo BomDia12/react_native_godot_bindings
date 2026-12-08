@@ -159,8 +159,12 @@ python3 scripts/install_extension.py path/to/godot-project
 `extension/bin/libreact_native.<platform>.<target>.<arch>.so`. The editor and `template_debug`
 use the `-debugger` Hermes variant, `template_release` uses `linux-x86_64`, `--android` builds
 arm64 with the `ANDROID_NDK_VERSION` NDK from `ANDROID_HOME` and the `android-arm64` Hermes
-variants, and `--asan` builds with GCC's AddressSanitizer against the `-asan` Hermes variant.
-Extra arguments go to SCons.
+variants. `--asan` builds the Linux editor or `template_debug` with clang, like
+`scripts/build_hermes.sh linux-x86_64-debugger-asan`, under AddressSanitizer and
+UndefinedBehaviorSanitizer into `extension/bin/asan/`. That library links the shared sanitizer
+runtime of the same clang, so Godot runs with it in `LD_PRELOAD`: the path that
+`clang++ -print-file-name=libclang_rt.asan.so` prints, or `libclang_rt.asan-x86_64.so` where
+clang keeps the older runtime layout. Extra arguments go to SCons.
 
 The module's sources keep their engine include paths. `extension/engine_headers.py` maps each
 engine header they include to the godot-cpp headers that replace it, and the build writes one

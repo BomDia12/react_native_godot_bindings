@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds React Native for Godot as a GDExtension into extension/bin/.
+# Builds React Native for Godot as a GDExtension into extension/bin/, or extension/bin/asan/ with --asan.
 # Usage: scripts/build_extension.sh <editor|template_debug|template_release> [--android] [--asan] [scons args]
 # JOBS sets how many compiles run at once (8 by default).
 set -euo pipefail
@@ -20,20 +20,37 @@ case "$TARGET" in
 		;;
 esac
 
-BUILD_ARGS=(target="$TARGET")
 PLATFORM=linux
 ARCH=x86_64
-if [[ ${1:-} == --android ]]; then
-	PLATFORM=android
-	ARCH=arm64
-	BUILD_ARGS+=(platform=android arch=arm64 "ndk_version=$ANDROID_NDK_VERSION")
-	shift
-else
-	BUILD_ARGS+=(platform=linux arch=x86_64)
+ASAN=false
+SCONS_ARGS=()
+for arg in "$@"; do
+	case "$arg" in
+		--android) PLATFORM=android ARCH=arm64 ;;
+		--asan) ASAN=true ;;
+		*) SCONS_ARGS+=("$arg") ;;
+	esac
+done
+
+BUILD_ARGS=(target="$TARGET" platform="$PLATFORM" arch="$ARCH")
+OUTPUT_DIR="$REPO_ROOT/extension/bin"
+if [[ $PLATFORM == android ]]; then
+	BUILD_ARGS+=("ndk_version=$ANDROID_NDK_VERSION")
 fi
-if [[ ${1:-} == --asan ]]; then
-	BUILD_ARGS+=(use_asan=yes)
-	shift
+if [[ $ASAN == true ]]; then
+	if [[ $PLATFORM != linux || $TARGET == template_release ]]; then
+		echo "--asan builds the Linux editor or template_debug only, the targets with a sanitizer Hermes variant (linux-x86_64-debugger-asan)." >&2
+		exit 1
+	fi
+	# The pinned clang where it is installed, as in CI, or the host's, as scripts/build_hermes.sh picks it.
+	CLANG_SUFFIX=$(command -v "clang-$CLANG_VERSION" >/dev/null && echo "-$CLANG_VERSION" || true)
+	export CC=clang$CLANG_SUFFIX CXX=clang++$CLANG_SUFFIX
+	if ! command -v "$CXX" >/dev/null; then
+		echo "--asan needs clang, which built Hermes's -asan variant: $CXX is not installed." >&2
+		exit 1
+	fi
+	BUILD_ARGS+=(--asan use_llvm=yes)
+	OUTPUT_DIR+=/asan
 fi
 
 GODOT_CPP_DIR="$REPO_ROOT/extension/godot-cpp"
@@ -43,9 +60,9 @@ if [[ $(git -C "$GODOT_CPP_DIR" rev-parse HEAD 2>/dev/null || true) != "$GODOT_C
 fi
 
 command -v scons >/dev/null
-scons -C "$REPO_ROOT/extension" -j"${JOBS:-8}" "${BUILD_ARGS[@]}" "$@"
+scons -C "$REPO_ROOT/extension" -j"${JOBS:-8}" "${BUILD_ARGS[@]}" "${SCONS_ARGS[@]}"
 
-OUTPUT="$REPO_ROOT/extension/bin/libreact_native.$PLATFORM.$TARGET.$ARCH.so"
+OUTPUT="$OUTPUT_DIR/libreact_native.$PLATFORM.$TARGET.$ARCH.so"
 if [[ ! -f "$OUTPUT" ]]; then
 	echo "The extension build did not produce $OUTPUT" >&2
 	exit 1

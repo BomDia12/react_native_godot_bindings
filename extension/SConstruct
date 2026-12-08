@@ -14,6 +14,8 @@ import godot_shims
 import react_native_sources
 from engine_headers import ENGINE_HEADERS
 
+AddOption("--asan", action="store_true", help="Build under AddressSanitizer and UndefinedBehaviorSanitizer with clang (use_llvm=yes)")
+
 if not os.path.isfile(os.path.join(GODOT_CPP_DIR, "SConstruct")):
     raise UserError("godot-cpp is missing from %s. Run scripts/bootstrap.sh." % GODOT_CPP_DIR)
 
@@ -26,7 +28,12 @@ env["ARCOM"] = "${TEMPFILE('$AR $ARFLAGS $TARGET $SOURCES', '$ARCOMSTR')}"
 godot_cpp_archive = env.File(os.path.join(GODOT_CPP_DIR, "bin", "libgodot-cpp%s%s" % (env["suffix"], env["LIBSUFFIX"])))
 
 platform = env["platform"]
-asan = ARGUMENTS.get("use_asan", "no") == "yes"
+asan = GetOption("asan")
+if asan:
+    if not env.get("use_llvm"):
+        raise UserError("--asan builds for Linux with use_llvm=yes, since Hermes's -asan variant is built with clang.")
+    # scripts/build_hermes.sh and scripts/build_extension.sh name the pinned clang through CC and CXX.
+    env.Replace(CC=os.environ.get("CC", env["CC"]), CXX=os.environ.get("CXX", env["CXX"]))
 library_name = "libreact_native%s%s" % (env["suffix"], env["SHLIBSUFFIX"])
 object_dir = os.path.join(EXTENSION_DIR, "build", "obj" + env["suffix"] + (".asan" if asan else ""))
 VariantDir(object_dir, MODULE_DIR, duplicate=False)
@@ -73,7 +80,13 @@ hermes_archives = react_native_sources.link_archives(platform, env["arch"], env.
 env_react_native = env.Clone()
 env_react_native.Append(CPPDEFINES=["RN_GDEXTENSION"])
 if asan:
-    env_react_native.Append(CCFLAGS=["-fsanitize=address"], LINKFLAGS=["-fsanitize=address"])
+    # Godot's official binaries carry no sanitizer runtime, so the library links clang's shared
+    # one, which also holds UndefinedBehaviorSanitizer's, and Godot runs with it preloaded.
+    env_react_native.Append(
+        CPPDEFINES=["ASAN_ENABLED", "UBSAN_ENABLED"],
+        CCFLAGS=["-fsanitize=address,undefined"],
+        LINKFLAGS=["-fsanitize=address,undefined", "-shared-libasan"],
+    )
 
 env_rn = env_react_native.Clone()
 react_native_sources.configure_module_environment(env_rn, env.debug_features, [])
@@ -104,6 +117,6 @@ env_library.Append(
     ]
 )
 env_library["SHLINKCOM"] = "${TEMPFILE('%s', '$SHLINKCOMSTR')}" % env_library["SHLINKCOM"]
-library = env_library.SharedLibrary(os.path.join(EXTENSION_DIR, "bin", library_name), objects)
+library = env_library.SharedLibrary(os.path.join(EXTENSION_DIR, "bin", "asan" if asan else "", library_name), objects)
 env_library.Depends(library, godot_cpp_archive)
 Default(library)
