@@ -36,8 +36,14 @@ if ! git -C "$GODOT_SOURCE_DIR" diff --quiet HEAD; then
 	exit 1
 fi
 
-if [[ ! -e "$GODOT_CPP_DIR/.git" ]]; then
-	git clone --filter=blob:none --no-checkout https://github.com/godotengine/godot-cpp.git "$GODOT_CPP_DIR"
+# An empty repository has no files to report as modified, so a fresh checkout
+# passes the check below and fetches only the pinned commit.
+if [[ ! -e "$GODOT_CPP_DIR" ]]; then
+	git init -q "$GODOT_CPP_DIR"
+	git -C "$GODOT_CPP_DIR" remote add origin https://github.com/godotengine/godot-cpp.git
+elif [[ ! -e "$GODOT_CPP_DIR/.git" ]]; then
+	echo "godot-cpp path exists but is not a Git checkout: $GODOT_CPP_DIR" >&2
+	exit 1
 fi
 if [[ $(git -C "$GODOT_CPP_DIR" rev-parse HEAD 2>/dev/null || true) != "$GODOT_CPP_COMMIT" ]]; then
 	if [[ -n $(git -C "$GODOT_CPP_DIR" status --porcelain) ]]; then
