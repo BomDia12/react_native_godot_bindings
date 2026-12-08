@@ -132,7 +132,7 @@ func _run() -> void:
 	var moved: Control = get_native_node("moved")
 	var wrapper_id := moved.get_parent().get_instance_id()
 	await action("unwrap")
-	if not await wait_until(func(): return is_deleted(wrapper_id) and is_instance_valid(moved) and moved.get_parent() == row(), "the flattened wrapper to give its child to the row"):
+	if not await wait_until(func(): return is_deleted(wrapper_id) and is_instance_valid(moved) and moved.get_parent() == row() and moved.get_index() == row().get_child_count() - 1, "the flattened wrapper to give its child to the end of the row"):
 		return
 	if get_native_node("moved") != moved:
 		fail("a child moved out of a deleted parent was replaced")
