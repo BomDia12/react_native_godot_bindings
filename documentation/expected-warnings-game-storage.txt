@@ -1,0 +1,2 @@
+# The fixture intentionally reads a database whose file isn't JSON.
+^ERROR: Parse JSON failed\. Error at line 0: .*$

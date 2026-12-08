@@ -138,3 +138,163 @@ func run() -> void:
 		return
 	roster.set("marked", "e1")
 	await wait_until(func(): return (await props("EnemyRoster")).get("marked") == "e1", "the restored contract")
+	if failed:
+		return
+	await check_typed_properties(bar, roster)
+	if not failed:
+		await check_one_change_per_frame(bar)
+	if not failed:
+		await check_contract_edits(roster)
+	if not failed:
+		check_contract_rejections(roster)
+
+func listed_properties(root: ReactNativeRootView) -> Dictionary:
+	var listed := {}
+	for property in root.get_property_list():
+		listed[property.name] = property
+	return listed
+
+func check_typed_properties(bar: ReactNativeRootView, roster: ReactNativeRootView) -> void:
+	var listed := listed_properties(bar)
+	for expected in [["display_name", TYPE_STRING], ["health", TYPE_INT], ["max_health", TYPE_INT], ["marked", TYPE_BOOL], ["tint", TYPE_COLOR]]:
+		if not listed.has(expected[0]) or listed[expected[0]].type != expected[1]:
+			fail("the contract property %s is listed as %s" % [expected[0], listed.get(expected[0])])
+			return
+	var marked: Dictionary = listed_properties(roster).get("marked", {})
+	if listed_properties(roster).get("enemies", {}).get("type") != TYPE_ARRAY or marked.get("type") != TYPE_NIL or not (marked.get("usage", 0) & PROPERTY_USAGE_NIL_IS_VARIANT):
+		fail("the roster's array and nullable properties are listed as %s and %s" % [listed_properties(roster).get("enemies"), marked])
+		return
+
+	var health: int = bar.get("health")
+	bar.set("health", "full")
+	if bar.get("health") != health:
+		fail("a mistyped write changed the property to %s" % bar.get("health"))
+		return
+
+	var stored := ReactNativeRootView.new()
+	stored.contract_values = {"tint": Color(1, 0, 0), "health": "wrong"}
+	stored.application_key = "EnemyHealthBar"
+	var fitted := [stored.get("tint"), stored.get("health"), stored.get("max_health")]
+	stored.application_key = "EnemyRoster"
+	var roster_signal := stored.has_signal("mark") and stored.get("tint") == null
+	stored.application_key = "GameHud"
+	var dropped := not stored.has_signal("mark") and stored.get("enemies") == null
+	stored.free()
+	if fitted != [Color(1, 0, 0), 0, 1]:
+		fail("stored values did not keep the fitting value and default the rest: %s" % [fitted])
+	elif not roster_signal or not dropped:
+		fail("changing the application key did not swap the contract's properties and signals")
+
+func check_one_change_per_frame(bar: ReactNativeRootView) -> void:
+	var changes: Array[Dictionary] = []
+	# The signal passes the root's own values, which later writes change.
+	bar.contract_changed.connect(func(values): changes.append(values.duplicate()))
+	bar.set("health", 4)
+	bar.set("tint", Color(0, 0, 1))
+	if not await wait_until(func(): return changes.size() > 0, "contract_changed"):
+		return
+	# A write in a later frame emits after anything still left from the first.
+	bar.set("max_health", 6)
+	if not await wait_until(func(): return changes.back().get("max_health") == 6, "the later write's contract_changed"):
+		return
+	if changes.size() != 2 or changes[0].get("health") != 4 or changes[0].get("tint") != Color(0, 0, 1) or changes[0].get("max_health") != 5:
+		fail("one frame of writes emitted %s" % [changes])
+		return
+	var keys := changes[0].keys().map(func(key): return String(key))
+	keys.sort()
+	if keys != ["display_name", "health", "marked", "max_health", "tint"]:
+		fail("contract_changed carried other values than the contract's: %s" % [keys])
+
+# A contract edited in the editor applies to the roots that use it.
+func check_contract_edits(roster: ReactNativeRootView) -> void:
+	var contract: RNComponentContract = load("res://contracts/EnemyRoster.tres")
+	var original_types := contract.types.duplicate(true)
+	var original_events := contract.events.duplicate(true)
+
+	var types := contract.types.duplicate(true)
+	types.RosterEnemy.fields.max_health["default"] = 10
+	contract.types = types
+	roster.set("enemies", [{"id": "e3", "name": "Imp", "health": 1}])
+	var defaulted = roster.get("enemies")[0].get("max_health")
+
+	var events := contract.events.duplicate(true)
+	events[0].arguments = [{"name": "amount", "value": {"type": "integer"}}]
+	contract.events = events
+	var mark_arguments := []
+	for signal_info in roster.get_signal_list():
+		if signal_info.name == "mark":
+			mark_arguments = signal_info.args.map(func(argument): return argument.name)
+
+	contract.types = original_types
+	contract.events = original_events
+	if defaulted != 10:
+		fail("a record field left out did not take its default: %s" % defaulted)
+	elif mark_arguments != ["amount"]:
+		fail("the mark signal did not follow its contract: %s" % [mark_arguments])
+
+class ContractErrors extends Logger:
+	var mutex := Mutex.new()
+	var last := ""
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		var message := rationale if not rationale.is_empty() else code
+		if message.contains("is invalid"):
+			mutex.lock()
+			last = message
+			mutex.unlock()
+
+	func take() -> String:
+		mutex.lock()
+		var message := last
+		last = ""
+		mutex.unlock()
+		return message
+
+# An invalid edit drops the contract from the root, and fixing it brings it back.
+func check_contract_rejections(roster: ReactNativeRootView) -> void:
+	var contract: RNComponentContract = load("res://contracts/EnemyRoster.tres")
+	var original_properties := contract.properties.duplicate(true)
+	var original_types := contract.types.duplicate(true)
+	var loop := {"type": "named", "name": "Loop"}
+	var node := {"type": "named", "name": "Node"}
+	var tree := {"type": "record", "fields": {"children": {"type": "array", "element": node}}}
+	# Each edit adds a property and, when it needs them, types.
+	var invalid_edits := [
+		[{"name": "maxHealth", "value": {"type": "integer"}, "default": 0}, "'maxHealth' must be a unique snake_case name"],
+		[{"name": "application_key", "value": {"type": "integer"}, "default": 0}, "'application_key' must be a unique snake_case name the root doesn't use"],
+		[{"name": "reload", "value": {"type": "integer"}, "default": 0}, "'reload' must be a unique snake_case name the root doesn't use"],
+		[{"name": "enemies", "value": {"type": "integer"}, "default": 0}, "'enemies' must be a unique snake_case name"],
+		[{"name": "key", "value": {"type": "string"}, "default": ""}, "React prop 'key', which React reserves"],
+		[{"name": "ref", "value": {"type": "string"}, "default": ""}, "React prop 'ref', which React reserves"],
+		[{"name": "root_tag", "value": {"type": "integer"}, "default": 0}, "React prop 'rootTag', which React reserves"],
+		[{"name": "on_mark", "value": {"type": "string"}, "default": ""}, "React prop 'onMark'"],
+		[{"name": "health", "value": {"type": "integer"}, "default": "full"}, "properties[2].default"],
+		[{"name": "boss", "value": {"type": "named", "name": "Unknown"}, "default": {}}, "named type 'Unknown' is not declared"],
+		[{"name": "loop", "value": loop, "default": {}}, "named type 'Loop' is not declared or contains itself", {"Loop": loop}],
+		[{"name": "tree", "value": node, "default": {}}, "named type 'Node' is not declared or contains itself", {"Node": tree}],
+		[{"name": "boss", "value": {"type": "named", "name": "RosterEnemy", "fields": {}}, "default": {}}, "can't set 'fields'"],
+		[{"name": "phase", "value": {"type": "record", "fields": {"phaseOne": {"type": "integer"}}}, "default": {"phaseOne": 0}}, "record field 'phaseOne'"],
+	]
+	for type in ["dynamic", "void", "int64", "Uint8Array"]:
+		invalid_edits.append([{"name": "loot", "value": {"type": type}, "default": null}, "Uint8Array or Object"])
+	invalid_edits.append([{"name": "loot", "value": {"type": "Object", "capability": "Enemy"}, "default": null}, "Uint8Array or Object"])
+	var errors := ContractErrors.new()
+	OS.add_logger(errors)
+	var accepted := []
+	for invalid in invalid_edits:
+		if invalid.size() > 2:
+			contract.types = original_types.merged(invalid[2])
+		contract.properties = original_properties + [invalid[0]]
+		if roster.get("enemies") != null or not errors.take().contains(invalid[1]):
+			accepted.append("%s %s" % [invalid[0].name, invalid[0].value])
+		contract.properties = original_properties
+		contract.types = original_types
+	contract.component = "enemyRoster"
+	if roster.get("enemies") != null or not errors.take().contains("PascalCase"):
+		accepted.append("enemyRoster")
+	contract.component = "EnemyRoster"
+	OS.remove_logger(errors)
+	if not accepted.is_empty():
+		fail("the root kept its contract after invalid edits: %s" % [accepted])
+	elif roster.get("enemies") == null:
+		fail("fixing the contract did not bring it back")

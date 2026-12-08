@@ -58,6 +58,12 @@ func _run() -> void:
 		fail("the Text theme type's color did not apply: %s" % root.get_native_node("title").call("get_text_color"))
 		return
 
+	# A theme type fills in what the style leaves at React's defaults, and React's defaults stay without one.
+	for expected in [["title", 40, Color(1, 0.5, 0)], ["explicit", 20, Color(0, 0, 1)], ["plain", 14, Color(0, 0, 0)]]:
+		var text: Control = root.get_native_node(expected[0])
+		if text.get_font_size() != expected[1] or not text.get_text_color().is_equal_approx(expected[2]):
+			fail("the %s Text has size %d and color %s, not %d and %s" % [expected[0], text.get_font_size(), text.get_text_color(), expected[1], expected[2]])
+			return
 	var title_height: float = await js("__godotStyling.layouts.title.height")
 	var plain_height: float = await js("__godotStyling.layouts.plain.height")
 	var sized_height: float = await js("__godotStyling.layouts.sized.height")
