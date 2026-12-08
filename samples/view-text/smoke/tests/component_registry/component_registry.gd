@@ -63,10 +63,9 @@ func validate_fallback() -> String:
 	if fallback == null or not mount_container().is_ancestor_of(fallback) or fallback.size != Vector2(10, 10):
 		return "an unknown component did not mount a 10x10 fallback view: %s" % fallback
 	await js("__godotAddMissingFixture()")
-	while get_native_node("missing-1") == null:
-		if frames >= TIMEOUT_FRAMES:
-			return "a second unknown component did not mount"
-		await next_frame()
+	var failure := await wait_until(func(): return get_native_node("missing-1") != null, "a second unknown component to mount")
+	if not failure.is_empty():
+		return failure
 	if unknown_reports.reported() != 1:
 		return "the unknown component was reported %d times, not once" % unknown_reports.reported()
 	return ""

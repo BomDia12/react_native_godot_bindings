@@ -6,13 +6,6 @@ const BUSY_MSEC := 500
 func smoke_id() -> String:
 	return "react-host"
 
-func wait_for(condition: Callable) -> bool:
-	while not await condition.call():
-		if frames >= TIMEOUT_FRAMES:
-			return false
-		await next_frame()
-	return true
-
 func state(key: String) -> Variant:
 	return await js("__godotReactHost.%s" % key)
 
@@ -46,8 +39,9 @@ func check_modules() -> String:
 		}
 		state.scriptURL = nativeModuleProxy.SourceCode.getConstants().scriptURL;
 	})()""")
-	if not await wait_for(func(): return await state("text") != null and ReactNativeHost.get_service_stats().blob_count == 0):
-		return "FileReader did not read the Blob and release it: %s, %d blobs" % [await state("text"), ReactNativeHost.get_service_stats().blob_count]
+	var failure := await wait_until(func(): return await state("text") != null and ReactNativeHost.get_service_stats().blob_count == 0, "FileReader to read the Blob and release it")
+	if not failure.is_empty():
+		return "%s: %s, %d blobs" % [failure, await state("text"), ReactNativeHost.get_service_stats().blob_count]
 	if await state("text") != "héllo":
 		return "FileReader read %s" % await state("text")
 	if await state("rejected") != "E_VALIDATION":
@@ -66,14 +60,16 @@ func check_timers() -> String:
 		state.ticks = [];
 		state.interval = setInterval(() => state.ticks.push(Date.now()), %d);
 	})()""" % INTERVAL_MSEC)
-	if not await wait_for(func(): return await state("nearFired")):
-		return "a 300 ms timer did not fire"
+	var failure := await wait_until(func(): return await state("nearFired"), "a 300 ms timer to fire")
+	if not failure.is_empty():
+		return failure
 	if await state("farFired"):
 		return "a timer beyond INT32_MAX milliseconds fired"
 
 	await js("(() => { const end = Date.now() + %d; while (Date.now() < end) {} __godotReactHost.busyEnd = Date.now(); })()" % BUSY_MSEC)
-	if not await wait_for(func(): return await js("__godotReactHost.ticks.some(tick => tick > __godotReactHost.busyEnd + 100)")):
-		return "the interval stopped after busy JavaScript"
+	failure = await wait_until(func(): return await js("__godotReactHost.ticks.some(tick => tick > __godotReactHost.busyEnd + 100)"), "the interval to tick after busy JavaScript")
+	if not failure.is_empty():
+		return failure
 	# Ticks missed while JavaScript was busy would all run as soon as it is free.
 	var ticks_at_once: int = await js("__godotReactHost.ticks.filter(tick => tick >= __godotReactHost.busyEnd && tick < __godotReactHost.busyEnd + %d).length" % (INTERVAL_MSEC - 5))
 	await js("clearInterval(__godotReactHost.interval)")
@@ -84,6 +80,4 @@ func check_timers() -> String:
 func check_reload() -> String:
 	var generation := ReactNativeHost.get_generation()
 	await js("nativeModuleProxy.DevSettings.reloadWithReason('smoke')")
-	if not await wait_for(func(): return ReactNativeHost.get_generation() != generation and await js("globalThis.__godotReactHost === undefined")):
-		return "DevSettings.reloadWithReason did not start a new runtime"
-	return ""
+	return await wait_until(func(): return ReactNativeHost.get_generation() != generation and await js("globalThis.__godotReactHost === undefined"), "DevSettings.reloadWithReason to start a new runtime")

@@ -18,6 +18,7 @@
     "samples/view-text/component_registry.entry.js",
     "packages/react-native-godot/Libraries/NativeComponent/BaseViewConfig.godot.js",
     "documentation/expected-warnings-component-registry.txt",
+    "samples/view-text/smoke/support/smoke_case.gd",
     "samples/view-text/smoke/tests/component_registry/ComponentRegistry.tscn",
     "samples/view-text/smoke/tests/component_registry/component_registry.gd",
     "samples/libraries/react-native-godot-example/package.json",

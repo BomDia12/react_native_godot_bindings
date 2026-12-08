@@ -16,20 +16,14 @@ func texture_of(test_id: String) -> Texture2D:
 	var image := find_test_id(self, test_id)
 	return image.texture if image else null
 
-func wait_for(condition: Callable) -> bool:
-	while not condition.call():
-		if frames >= TIMEOUT_FRAMES:
-			return false
-		await next_frame()
-	return true
-
 func validate_smoke():
 	var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
 	image.fill(Color(1, 0, 0))
 	var uri := "data:image/png;base64," + Marshalls.raw_to_base64(image.save_png_to_buffer())
 	await js("__godotImageRequests.show(%s)" % JSON.stringify(uri))
-	if not await wait_for(func(): return texture_of("one") != null and texture_of("two") != null):
-		return "the images did not load"
+	var failure := await wait_until(func(): return texture_of("one") != null and texture_of("two") != null, "the images to load")
+	if not failure.is_empty():
+		return failure
 	var texture := texture_of("one")
 	if texture_of("two") != texture:
 		return "the scale 1 and scale 2 images decoded the source twice"
@@ -38,11 +32,13 @@ func validate_smoke():
 
 	var first_view_id := find_test_id(self, "one").get_instance_id()
 	await js("__godotImageRequests.hide(true)")
-	if not await wait_for(func(): return find_test_id(self, "one") == null):
-		return "the hidden image kept its view"
+	failure = await wait_until(func(): return find_test_id(self, "one") == null, "the hidden image to drop its view")
+	if not failure.is_empty():
+		return failure
 	await js("__godotImageRequests.hide(false)")
-	if not await wait_for(func(): return texture_of("one") != null):
-		return "the image shown again did not get its texture"
+	failure = await wait_until(func(): return texture_of("one") != null, "the image shown again to get its texture")
+	if not failure.is_empty():
+		return failure
 	if find_test_id(self, "one").get_instance_id() == first_view_id:
 		return "showing the image again reused its first view"
 	if texture_of("one") != texture:
