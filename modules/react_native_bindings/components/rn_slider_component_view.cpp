@@ -163,7 +163,7 @@ void RNSliderComponentView::_apply_appearance() {
 void RNSliderComponentView::_apply_thumb(Slider *p_slider, const RNCSliderProps &p_props) {
 	const ::Color no_tint(1, 1, 1);
 	const ::Color tint = rn_godot_color(p_props.thumbTintColor, no_tint);
-	if (p_slider->get_instance_id() == thumb_slider && thumb_texture == thumb_source && p_props.thumbSize == thumb_built_size && tint == thumb_built_tint) {
+	if (ObjectID(p_slider->get_instance_id()) == thumb_slider && thumb_texture == thumb_source && p_props.thumbSize == thumb_built_size && tint == thumb_built_tint) {
 		return;
 	}
 	thumb_slider = p_slider->get_instance_id();

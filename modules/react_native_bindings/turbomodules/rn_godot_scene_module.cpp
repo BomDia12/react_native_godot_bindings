@@ -90,7 +90,7 @@ bool convert_scene_value(const Variant &p_value, const RNValueSchema &p_schema, 
 			r_value = Variant();
 			return true;
 		}
-		r_value = r_context.objects.register_object(r_context.scope, object->get_instance_id(), p_schema.capability, r_error);
+		r_value = r_context.objects.register_object(r_context.scope, ObjectID(object->get_instance_id()), p_schema.capability, r_error);
 		return !r_error.is_set();
 	}
 	if (p_schema.type == RNValueType::OBJECT && p_mode == SceneValueMode::TO_SCRIPT) {

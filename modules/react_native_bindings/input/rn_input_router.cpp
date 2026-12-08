@@ -126,7 +126,7 @@ RNInputRouter::Target RNInputRouter::target_for(const RNComponentViewRegistry *p
 	}
 	const RNTouchTarget touch_target = p_view->touch_target_at(p_local);
 	Control *focus = p_view->get_focus_control();
-	Target target{ touch_target.tag, touch_target.emitter, p_view->get_control()->get_instance_id(), focus ? focus->get_instance_id() : ObjectID(), p_view->owns_activation() };
+	Target target{ touch_target.tag, touch_target.emitter, ObjectID(p_view->get_control()->get_instance_id()), focus ? ObjectID(focus->get_instance_id()) : ObjectID(), p_view->owns_activation() };
 	using Offset = ViewEvents::Offset;
 	for (Node *node = p_view->get_control(); node; node = node->get_parent()) {
 		const RNComponentView *view = node->has_meta(RNComponentView::TAG_META) && p_views ? p_views->find(int(node->get_meta(RNComponentView::TAG_META))) : nullptr;

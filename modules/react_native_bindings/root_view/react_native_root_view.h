@@ -69,10 +69,10 @@ private:
 
 	void _connect_input(RNComponentView *p_view);
 	void _connect_control(Control *p_control);
-	void _route_unclaimed_motion(const Ref<InputEvent> &p_event, uint64_t p_serial, ObjectID p_viewport_id);
+	void _route_unclaimed_motion(const Ref<InputEvent> &p_event, uint64_t p_serial, uint64_t p_viewport_id);
 	void _route(const Ref<InputEvent> &p_event, RNComponentView *p_view, Viewport *p_viewport);
 	RNComponentView *_view_inside_clips(RNComponentView *p_view, const Point2 &p_canvas_point) const;
-	void _cancel_mouse_taken_by_popup(ObjectID p_viewport_id);
+	void _cancel_mouse_taken_by_popup(uint64_t p_viewport_id);
 	Control *_focusable_at(Control *p_pressed, const Point2 &p_viewport_position) const;
 	void _disconnect_scene_target();
 	void _scene_target_changed(bool p_available);
@@ -138,8 +138,8 @@ public:
 
 	RNMountedSurface _attach_surface(facebook::react::SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories);
 	void _detach_surface();
-	void _begin_input(const Ref<InputEvent> &p_event, ObjectID p_viewport_id);
-	void _on_host_gui_input(const Ref<InputEvent> &p_event, ObjectID p_control_id);
+	void _begin_input(const Ref<InputEvent> &p_event, uint64_t p_viewport_id);
+	void _on_host_gui_input(const Ref<InputEvent> &p_event, uint64_t p_control_id);
 	RNComponentView *_box_only_target(RNComponentView *p_view) const;
 };
 

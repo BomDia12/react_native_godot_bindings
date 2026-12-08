@@ -270,7 +270,7 @@ bool ReactNativeHost::_defer(std::function<void()> p_task) {
 }
 
 void ReactNativeHost::register_root(ReactNativeRootView *p_root) {
-	const ObjectID id = p_root->get_instance_id();
+	const ObjectID id(p_root->get_instance_id());
 	if (_defer([this, id] {
 			if (ReactNativeRootView *root = Object::cast_to<ReactNativeRootView>(ObjectDB::get_instance(id)); root && root->is_inside_tree()) {
 				register_root(root);
@@ -289,12 +289,12 @@ void ReactNativeHost::register_root(ReactNativeRootView *p_root) {
 
 void ReactNativeHost::unregister_root(ReactNativeRootView *p_root) {
 	_stop_surface(p_root);
-	roots.erase(p_root->get_instance_id());
+	roots.erase(ObjectID(p_root->get_instance_id()));
 	_update_suspension();
 }
 
 void ReactNativeHost::restart_root(ReactNativeRootView *p_root) {
-	const ObjectID id = p_root->get_instance_id();
+	const ObjectID id(p_root->get_instance_id());
 	if (_defer([this, id] {
 			if (ReactNativeRootView *root = Object::cast_to<ReactNativeRootView>(ObjectDB::get_instance(id)); root && root->is_inside_tree()) {
 				restart_root(root);
@@ -318,7 +318,7 @@ void ReactNativeHost::update_root_layout(ReactNativeRootView *p_root, bool p_the
 		return;
 	}
 	if (p_theme) {
-		if (!roots.is_empty() && roots[0] == p_root->get_instance_id()) {
+		if (!roots.is_empty() && roots[0] == ObjectID(p_root->get_instance_id())) {
 			theme->publish(_capture_theme(p_root, ++theme_revision));
 		}
 		_publish_theme(p_root, p_root->get_root_tag());

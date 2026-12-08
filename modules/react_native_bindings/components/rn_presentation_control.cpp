@@ -84,7 +84,7 @@ RNModalControl::~RNModalControl() {
 	}
 }
 bool RNModalControl::is_top() const {
-	return domain && !domain->stack.is_empty() && domain->stack[domain->stack.size() - 1] == get_instance_id();
+	return domain && !domain->stack.is_empty() && domain->stack[domain->stack.size() - 1] == ObjectID(get_instance_id());
 }
 void RNModalControl::_remove_presentation() {
 	if (!presented || !domain) {
@@ -94,7 +94,7 @@ void RNModalControl::_remove_presentation() {
 	const bool top = is_top();
 	Control *focus_owner = is_inside_tree() ? get_viewport()->gui_get_focus_owner() : nullptr;
 	const bool owns_focus = overlay_alive && focus_owner && (focus_owner == overlay || overlay->is_ancestor_of(focus_owner));
-	domain->stack.erase(get_instance_id());
+	domain->stack.erase(ObjectID(get_instance_id()));
 	presented = false;
 	if (overlay_alive) {
 		overlay->hide();
@@ -201,7 +201,7 @@ void RNModalControl::present(bool p_visible, const Color &p_backdrop, const Size
 				previous->last_focus = focus_owner->get_instance_id();
 			}
 		}
-		domain->stack.push_back(get_instance_id());
+		domain->stack.push_back(ObjectID(get_instance_id()));
 		presented = true;
 		container->move_child(overlay, container->get_child_count() - 1);
 		overlay->show();
@@ -280,7 +280,7 @@ void RNWindowControl::_notification(int p_what) {
 		return;
 	}
 	ReactNativeRootView *root = owning_root(this);
-	if (root && root->get_instance_id() != observed_root) {
+	if (root && ObjectID(root->get_instance_id()) != observed_root) {
 		observed_root = root->get_instance_id();
 		window->connect("window_input", callable_mp(root, &ReactNativeRootView::_begin_input).bind(window->get_instance_id()));
 	}

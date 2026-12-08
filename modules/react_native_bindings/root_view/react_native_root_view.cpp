@@ -24,7 +24,7 @@ using namespace facebook::react;
 // Without the host, as when ClassDB builds a default instance, a root keeps
 // its contacts to itself.
 ReactNativeRootView::ReactNativeRootView() :
-		input_router(ReactNativeHost::get_singleton() ? ReactNativeHost::get_singleton()->get_touch_table() : std::make_shared<RNTouchTable>(), get_instance_id()) {
+		input_router(ReactNativeHost::get_singleton() ? ReactNativeHost::get_singleton()->get_touch_table() : std::make_shared<RNTouchTable>(), ObjectID(get_instance_id())) {
 	container = memnew(Control);
 	container->set_name("ReactNativeMountContainer");
 	container->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
@@ -589,7 +589,7 @@ void ReactNativeRootView::_detach_surface() {
 }
 
 void ReactNativeRootView::_connect_control(Control *p_control) {
-	const Callable observer = callable_mp(this, &ReactNativeRootView::_on_host_gui_input).bind(p_control->get_instance_id());
+	const Callable observer = callable_mp(this, &ReactNativeRootView::_on_host_gui_input).bind(uint64_t(p_control->get_instance_id()));
 	if (!p_control->is_connected(SceneStringName(gui_input), observer)) {
 		p_control->connect(SceneStringName(gui_input), observer);
 	}
@@ -611,7 +611,7 @@ void ReactNativeRootView::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
 // claims it; motion nobody claims still moves hover off React targets.
 // Keys, back presses and gamepad presses go to the focused React view. Godot
 // controls inside a GodotScene keep theirs.
-void ReactNativeRootView::_begin_input(const Ref<InputEvent> &p_event, ObjectID p_viewport_id) {
+void ReactNativeRootView::_begin_input(const Ref<InputEvent> &p_event, uint64_t p_viewport_id) {
 	++input_serial;
 	// The release of a back press the root took goes with it, wherever focus is now.
 	if (took_back_press && p_event->is_action_released(SNAME("ui_cancel"))) {
@@ -643,15 +643,15 @@ void ReactNativeRootView::_begin_input(const Ref<InputEvent> &p_event, ObjectID 
 	}
 }
 
-void ReactNativeRootView::_route_unclaimed_motion(const Ref<InputEvent> &p_event, uint64_t p_serial, ObjectID p_viewport_id) {
-	Viewport *viewport = Object::cast_to<Viewport>(ObjectDB::get_instance(p_viewport_id));
+void ReactNativeRootView::_route_unclaimed_motion(const Ref<InputEvent> &p_event, uint64_t p_serial, uint64_t p_viewport_id) {
+	Viewport *viewport = Object::cast_to<Viewport>(ObjectDB::get_instance(ObjectID(p_viewport_id)));
 	if (viewport && claimed_input_serial != p_serial) {
 		_route(p_event, nullptr, viewport);
 	}
 }
 
-void ReactNativeRootView::_on_host_gui_input(const Ref<InputEvent> &p_event, ObjectID p_control_id) {
-	Control *control = Object::cast_to<Control>(ObjectDB::get_instance(p_control_id));
+void ReactNativeRootView::_on_host_gui_input(const Ref<InputEvent> &p_event, uint64_t p_control_id) {
+	Control *control = Object::cast_to<Control>(ObjectDB::get_instance(ObjectID(p_control_id)));
 	if (!control || !views || claimed_input_serial == input_serial || Ref<InputEventKey>(p_event).is_valid()) {
 		return;
 	}
@@ -735,7 +735,7 @@ void ReactNativeRootView::_route(const Ref<InputEvent> &p_event, RNComponentView
 	const Point2 local = p_view ? p_view->get_control()->get_global_transform_with_canvas().affine_inverse().xform(viewport_position) : Point2();
 	Control *pressed = input_router.route_pointer(p_event, RNInputRouter::target_for(views.get(), p_view, local), position);
 	if (Ref<InputEventMouseButton> button = p_event; button.is_valid() && button->is_pressed()) {
-		callable_mp(this, &ReactNativeRootView::_cancel_mouse_taken_by_popup).call_deferred(p_viewport->get_instance_id());
+		callable_mp(this, &ReactNativeRootView::_cancel_mouse_taken_by_popup).call_deferred(uint64_t(p_viewport->get_instance_id()));
 	}
 	if (!pressed) {
 		return;
@@ -749,8 +749,8 @@ void ReactNativeRootView::_route(const Ref<InputEvent> &p_event, RNComponentView
 
 // A press can open a popup, such as a context menu, that then receives the
 // release instead of the pressed view.
-void ReactNativeRootView::_cancel_mouse_taken_by_popup(ObjectID p_viewport_id) {
-	Viewport *viewport = Object::cast_to<Viewport>(ObjectDB::get_instance(p_viewport_id));
+void ReactNativeRootView::_cancel_mouse_taken_by_popup(uint64_t p_viewport_id) {
+	Viewport *viewport = Object::cast_to<Viewport>(ObjectDB::get_instance(ObjectID(p_viewport_id)));
 	while (viewport && !viewport->is_embedding_subwindows()) {
 		Window *embedded = Object::cast_to<Window>(viewport);
 		viewport = embedded ? embedded->get_embedder() : nullptr;
@@ -824,7 +824,7 @@ void ReactNativeRootView::detach_scene_binding() {
 
 bool ReactNativeRootView::complete_alert(const String &p_request, const Dictionary &p_result) {
 	RNError error;
-	return GodotAlerts::get_singleton() && GodotAlerts::get_singleton()->complete_for(get_instance_id(), p_request, p_result, error);
+	return GodotAlerts::get_singleton() && GodotAlerts::get_singleton()->complete_for(ObjectID(get_instance_id()), p_request, p_result, error);
 }
 
 void ReactNativeRootView::_disconnect_scene_target() {

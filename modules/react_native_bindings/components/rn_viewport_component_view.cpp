@@ -60,7 +60,7 @@ void RNViewportViewControl::set_forward_input(bool p_forward) {
 // The connections stay while a viewport is out of the tree, so the view shows it
 // again when it comes back, and they end when its name means another viewport.
 void RNViewportViewControl::_follow_viewport(SubViewport *p_viewport) {
-	const ObjectID next = p_viewport ? p_viewport->get_instance_id() : ObjectID();
+	const ObjectID next = p_viewport ? ObjectID(p_viewport->get_instance_id()) : ObjectID();
 	if (next == followed) {
 		return;
 	}
@@ -82,7 +82,7 @@ void RNViewportViewControl::_resolve() {
 	SubViewport *next = host ? host->find_viewport(viewport_name) : nullptr;
 	SubViewport *shown_next = next && next->is_inside_tree() ? next : nullptr;
 	_follow_viewport(next);
-	if (resolved && (shown_next ? shown_next->get_instance_id() : ObjectID()) == shown) {
+	if (resolved && (shown_next ? ObjectID(shown_next->get_instance_id()) : ObjectID()) == shown) {
 		return;
 	}
 	resolved = true;

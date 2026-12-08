@@ -69,7 +69,7 @@ class RNHTTPService : public Node {
 	void _completed(int p_result, int p_status, const PackedStringArray &p_headers, const PackedByteArray &p_body, int p_slot, int64_t p_sequence);
 	uint64_t _available_budget() const;
 	void _drained(int p_slot, int64_t p_sequence);
-	void _retired_completed(int p_result, int p_status, const PackedStringArray &p_headers, const PackedByteArray &p_body, ObjectID p_node);
+	void _retired_completed(int p_result, int p_status, const PackedStringArray &p_headers, const PackedByteArray &p_body, uint64_t p_node_id);
 
 protected:
 	static void _bind_methods();
