@@ -216,7 +216,6 @@ void RNViewControl::_notification(int p_what) {
 			const RID element = get_accessibility_element();
 			ERR_FAIL_COND(element.is_null());
 			rn_publish_accessibility(accessibility, element);
-			rn_hide_inside_grouped_view(this);
 			AccessibilityServer *server = AccessibilityServer::get_singleton();
 			if (accessibility.grouped && get_accessibility_name().is_empty()) {
 				server->update_set_name(element, _descendant_text());
@@ -236,6 +235,7 @@ void RNViewControl::_notification(int p_what) {
 			if (!accessibility.custom_names.is_empty()) {
 				server->update_add_action(element, AccessibilityServerEnums::ACTION_CUSTOM, callable_mp(this, &RNViewControl::_accessibility_custom));
 			}
+			rn_hide_inside_grouped_view(this);
 		} break;
 		case NOTIFICATION_ENTER_TREE:
 		case NOTIFICATION_TRANSFORM_CHANGED:

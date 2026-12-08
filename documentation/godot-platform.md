@@ -715,8 +715,12 @@ is boolean. Hidden subtrees and modal views set `FLAG_HIDDEN` and `FLAG_MODAL`. 
 `accessible` View is a single element, as on iOS and Android: each React Native control
 directly inside it sets `FLAG_HIDDEN` on its own element, which hides its subtree from screen
 readers while AccessKit keeps it in the tree. An open context menu is a window and stays
-readable, and so does a Godot control that a scene authored inside the View. With no label,
-the View is named by the text inside it. The screen reader's click
+readable. This is a limitation: the sources keep to the API that ClassDB exposes, which
+can't override the View's accessibility hierarchy to hide every child, so a control hides
+only when its own class does. A Godot control that a scene authored inside the View, and a
+library control that doesn't call `rn_hide_inside_grouped_view()`
+([Extensions](extensions.md)), stay readable. With no label, the View is named by the text
+inside it. The screen reader's click
 sends the same `onKeyboardClick` a keyboard press does, or the `activate` action when one is
 listed; `increment`, `decrement`, `expand` and `collapse` use Godot's own actions, and other
 actions become custom actions. Text publishes `link` and `heading` roles and one text run

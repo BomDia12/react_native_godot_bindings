@@ -65,7 +65,6 @@ void RNTextControl::_notification(int p_what) {
 			ERR_FAIL_COND(element.is_null());
 			AccessibilityServer *server = AccessibilityServer::get_singleton();
 			server->update_set_role(element, accessibility_role);
-			rn_hide_inside_grouped_view(this);
 			if (!accessibility_role_description.is_empty()) {
 				server->update_set_role_description(element, accessibility_role_description);
 			}
@@ -99,6 +98,7 @@ void RNTextControl::_notification(int p_what) {
 				const int to = layout.to_layout_index(selection_to);
 				server->update_set_text_selection(element, run_at(from), from, run_at(to), to);
 			}
+			rn_hide_inside_grouped_view(this);
 		} break;
 	}
 }

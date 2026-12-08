@@ -78,8 +78,10 @@ it enters the tree and on `NOTIFICATION_RESIZED`.
 
 An `accessible` View hides the React Native controls directly inside it from screen readers.
 Godot rebuilds a control's accessibility element whenever the control updates it, so each
-control hides its own element. Call `rn_hide_inside_grouped_view()` from
-`components/rn_accessibility.h` in the control's accessibility update, as the meter does:
+control hides its own element, and a library control must do the same, or screen readers
+read it inside the group. Call `rn_hide_inside_grouped_view()` from
+`react_native_bindings/components/rn_accessibility.h` last in the control's accessibility
+update, as the meter does:
 
 ```cpp
 void _notification(int p_what) {
