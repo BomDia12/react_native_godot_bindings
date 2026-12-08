@@ -1,6 +1,6 @@
 extends ReactNativeRootView
 
-const TIMEOUT_FRAMES := 300
+const TIMEOUT_MSEC := 10000
 
 var original_ids := {}
 var authored_in_row: Control
@@ -13,7 +13,9 @@ func action(name: String) -> void:
 	await ReactNativeHost.evaluate("__godotTransactionAction(%s)" % JSON.stringify(name))
 
 func wait_until(condition: Callable, label: String) -> bool:
-	for i in TIMEOUT_FRAMES:
+	var scale := maxf(1.0, OS.get_environment("RN_SMOKE_TIMEOUT_SCALE").to_float())
+	var deadline := Time.get_ticks_msec() + int(TIMEOUT_MSEC * scale)
+	while Time.get_ticks_msec() < deadline:
 		if not has_node("AuthoredChild"):
 			fail("mounting deleted the authored Godot child")
 			return false
