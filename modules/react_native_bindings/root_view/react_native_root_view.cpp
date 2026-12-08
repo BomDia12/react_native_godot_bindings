@@ -483,8 +483,7 @@ bool ReactNativeRootView::_contract_free_on_script(const RNCompiledContract &p_c
 	if (script.is_null()) {
 		return true;
 	}
-	List<PropertyInfo> script_properties;
-	script->get_script_property_list(&script_properties);
+	const List<PropertyInfo> script_properties = rn_script_property_list(script);
 	for (const RNContractProperty &property : p_contract.properties) {
 		for (const PropertyInfo &info : script_properties) {
 			if (info.name == property.name) {

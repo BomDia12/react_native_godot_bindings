@@ -297,6 +297,10 @@ int utf8_width(uint32_t p_code) {
 	return 1;
 }
 
+bool is_ancestor(const std::vector<Variant> &p_ancestors, const Variant &p_container) {
+	return std::any_of(p_ancestors.begin(), p_ancestors.end(), [&](const Variant &p_ancestor) { return rn_is_same(p_ancestor, p_container); });
+}
+
 // The byte count String::utf8() would produce, without encoding the string.
 uint64_t utf8_length(const String &p_value) {
 	uint64_t length = 0;
@@ -308,7 +312,7 @@ uint64_t utf8_length(const String &p_value) {
 }
 
 struct NativePayloadBounds {
-	std::vector<const void *> ancestors;
+	std::vector<Variant> ancestors;
 	uint64_t values = 0;
 	uint64_t bytes = 0;
 	bool visit(const Variant &p_value, RNError &r_error, const String &p_path) {
@@ -325,13 +329,12 @@ struct NativePayloadBounds {
 		} else if (type == Variant::PACKED_BYTE_ARRAY) {
 			bytes += PackedByteArray(p_value).size();
 		} else if (type == Variant::ARRAY || type == Variant::DICTIONARY) {
-			const void *id = type == Variant::ARRAY ? Array(p_value).id() : Dictionary(p_value).id();
-			if (std::find(ancestors.begin(), ancestors.end(), id) != ancestors.end()) {
+			if (is_ancestor(ancestors, p_value)) {
 				return fail(r_error, "cyclic native payload", p_path);
 			}
-			ancestors.push_back(id);
+			ancestors.push_back(p_value);
 			struct Guard {
-				std::vector<const void *> &ancestors;
+				std::vector<Variant> &ancestors;
 				~Guard() { ancestors.pop_back(); }
 			} guard{ ancestors };
 			if (type == Variant::ARRAY) {
@@ -380,19 +383,19 @@ bool rn_validate_native_value(const Variant &p_value, const RNValueSchema &p_sch
 
 namespace {
 struct SchemaParser {
-	std::vector<const void *> ancestors;
+	std::vector<Variant> ancestors;
 	uint64_t entries = 0;
 
 	bool parse(const Dictionary &p_definition, RNValueSchema &r_schema, RNError &r_error, const String &p_path, bool p_field = false) {
 		if (ancestors.size() >= 32 || p_definition.size() > 4096 || entries + p_definition.size() > 65536) {
 			return fail(r_error, "schema exceeds structural limits", p_path);
 		}
-		if (std::find(ancestors.begin(), ancestors.end(), p_definition.id()) != ancestors.end()) {
+		if (is_ancestor(ancestors, p_definition)) {
 			return fail(r_error, "cyclic schema", p_path);
 		}
-		ancestors.push_back(p_definition.id());
+		ancestors.push_back(p_definition);
 		struct Guard {
-			std::vector<const void *> &ancestors;
+			std::vector<Variant> &ancestors;
 			~Guard() { ancestors.pop_back(); }
 		} guard{ ancestors };
 		entries += p_definition.size();

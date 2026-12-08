@@ -181,7 +181,7 @@ jsi::Value RNGodotInputModule::getActionEvents(jsi::Runtime &rt, jsi::String nam
 	_require_action(rt, action);
 	Array events;
 	run_on_main(rt, *host.main_thread, [&](RNError &) {
-		for (const Ref<InputEvent> &event : *InputMap::get_singleton()->action_get_events(action)) {
+		for (const Ref<InputEvent> event : rn_action_events(action)) {
 			const Dictionary value = rn_input_event_to_value(event);
 			if (!value.is_empty()) {
 				events.push_back(value);

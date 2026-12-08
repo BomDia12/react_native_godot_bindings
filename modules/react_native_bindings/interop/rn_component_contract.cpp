@@ -60,7 +60,7 @@ bool carries_plain_values(const RNValueSchema &p_schema) {
 }
 
 bool is_free_on_root(const StringName &p_name) {
-	return !ClassDB::has_property("ReactNativeRootView", p_name) && !ClassDB::has_signal("ReactNativeRootView", p_name) && !ClassDB::has_method("ReactNativeRootView", p_name);
+	return !rn_class_has_member("ReactNativeRootView", p_name);
 }
 
 } // namespace
