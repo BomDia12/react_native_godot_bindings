@@ -186,14 +186,17 @@ func check_typed_properties(bar: ReactNativeRootView, roster: ReactNativeRootVie
 
 func check_one_change_per_frame(bar: ReactNativeRootView) -> void:
 	var changes: Array[Dictionary] = []
-	bar.contract_changed.connect(func(values): changes.append(values))
+	# The signal passes the root's own values, which later writes change.
+	bar.contract_changed.connect(func(values): changes.append(values.duplicate()))
 	bar.set("health", 4)
 	bar.set("tint", Color(0, 0, 1))
 	if not await wait_until(func(): return changes.size() > 0, "contract_changed"):
 		return
-	for i in 3:
-		await get_tree().process_frame
-	if changes.size() != 1 or changes[0].get("health") != 4 or changes[0].get("tint") != Color(0, 0, 1):
+	# A write in a later frame emits after anything still left from the first.
+	bar.set("max_health", 6)
+	if not await wait_until(func(): return changes.back().get("max_health") == 6, "the later write's contract_changed"):
+		return
+	if changes.size() != 2 or changes[0].get("health") != 4 or changes[0].get("tint") != Color(0, 0, 1) or changes[0].get("max_health") != 5:
 		fail("one frame of writes emitted %s" % [changes])
 		return
 	var keys := changes[0].keys().map(func(key): return String(key))

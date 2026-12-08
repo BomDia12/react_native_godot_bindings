@@ -108,6 +108,7 @@ function GamepadApp() {
       <Pressable nativeID="middle" focusable onPress={press('middle')} style={styles.button} />
       <Pressable nativeID="last" ref={lastRef} focusable onPress={press('last')} style={styles.button} />
       {late && <View nativeID="late" focusable={late === 'focusable'} hasTVPreferredFocus style={styles.button} />}
+      {late && <View nativeID="sentinel" focusable hasTVPreferredFocus style={styles.button} />}
     </View>
   );
 }

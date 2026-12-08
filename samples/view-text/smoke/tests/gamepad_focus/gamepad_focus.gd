@@ -98,12 +98,14 @@ func _run() -> void:
 	if not await wait_until(func(): return first.focus_neighbor_bottom.is_empty() and first.focus_next.is_empty(), "removed nextFocus props to clear the focus neighbors"):
 		return
 
+	var focus_owners: Array[Control] = []
+	get_viewport().gui_focus_changed.connect(func(control): focus_owners.append(control))
+	# The sentinel mounts in the same commit as the unfocusable view, so once
+	# its preferred focus applies, the unfocusable view's would have too.
 	await js("__godotGamepadShowLate('unfocusable')")
-	if not await wait_until(func(): return root.get_native_node("late") != null, "the unfocusable preferred view to mount"):
+	if not await wait_until(func(): return focused("sentinel"), "the preferred view mounted beside the unfocusable one to take focus"):
 		return
-	for i in 10:
-		await get_tree().process_frame
-	if focused("late"):
+	if focus_owners.has(root.get_native_node("late")):
 		fail("hasTVPreferredFocus focused a view that can't take focus")
 		return
 	await js("__godotGamepadShowLate('focusable')")
