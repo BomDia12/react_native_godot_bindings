@@ -140,6 +140,40 @@ commit. Extra arguments passed to `build_godot.sh` are forwarded to SCons, for e
 scripts/build_godot.sh -j8 cpp_compiler_launcher=ccache
 ```
 
+### GDExtension build
+
+The same sources also build as a GDExtension that runs on the official Godot 4.7.2 editor
+and export templates:
+
+```sh
+scripts/bootstrap.sh
+scripts/build_hermes.sh linux-x86_64-debugger
+scripts/build_extension.sh editor
+scripts/fetch_godot_release.sh
+python3 scripts/install_extension.py path/to/godot-project
+```
+
+`bootstrap.sh` checks godot-cpp out into `extension/godot-cpp` at `GODOT_CPP_COMMIT`.
+`build_extension.sh <editor|template_debug|template_release> [--android] [--asan]` runs
+`extension/SConstruct` with `JOBS` parallel compiles (8 by default) and writes
+`extension/bin/libreact_native.<platform>.<target>.<arch>.so`. The editor and `template_debug`
+use the `-debugger` Hermes variant, `template_release` uses `linux-x86_64`, `--android` builds
+arm64 with the `ANDROID_NDK_VERSION` NDK from `ANDROID_HOME` and the `android-arm64` Hermes
+variants, and `--asan` builds with GCC's AddressSanitizer against the `-asan` Hermes variant.
+Extra arguments go to SCons.
+
+The module's sources keep their engine include paths. `extension/engine_headers.py` maps each
+engine header they include to the godot-cpp headers that replace it, and the build writes one
+shim per entry, with `rn_godot_names.h`, into `extension/build/include/`. An engine header
+missing from that table stops the build with its name.
+
+`fetch_godot_release.sh` downloads the official Linux x86_64 editor and export templates,
+checks them against the SHA-256 sums in `baseline.env`, unpacks them into
+`artifacts/godot-release/` and prints the editor's path. `install_extension.py <project>
+[--bin extension/bin]` copies `extension/react_native.gdextension` and the binaries into the
+project's `addons/react_native/`, and lists the extension in `.godot/extension_list.cfg` so that
+a run that doesn't import first still loads it.
+
 Supported versions are defined in `baseline.env` and explained in
 `documentation/supported-versions.md`.
 
