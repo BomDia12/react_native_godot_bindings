@@ -110,7 +110,7 @@ Every new or extended test ID has a negative control, recorded once in the pull 
 
 ## Unit cases checked from script
 
-The module's doctest cases rely on Godot's `--test` runner, which the GDExtension build doesn't have. These are the cases whose behavior Godot's public API, `ReactNativeHost.evaluate()` or `get_service_stats()` can observe, and the smoke tests that check them on both builds. The other cases in these unit files, and the other unit files, aren't mapped here yet.
+The module's doctest cases rely on Godot's `--test` runner, which the GDExtension build doesn't have. These are the cases whose behavior Godot's public API, `ReactNativeHost.evaluate()` or `get_service_stats()` can observe, and the smoke tests that check them on both builds. The other cases in these unit files, and the other unit files, are out of scope for this table.
 
 | Unit case | Checked by | Not reachable from script |
 |---|---|---|
@@ -123,7 +123,7 @@ The module's doctest cases rely on Godot's `--test` runner, which the GDExtensio
 | Text: a theme type sets what the style leaves at React's defaults | GAME-STYLING-SMOKE | |
 | Text: natural, start, end, left and right alignment follow the layout direction | TEXT-LAYOUT-SMOKE | |
 | Text: text transforms keep character indices | TEXT-LAYOUT-SMOKE | |
-| Text: decorations and shadows take their own colors and styles | TEST-VISUAL, through the `TextGallery` golden | A Text's decoration and shadow attributes; no script API reads them |
+| Text: decorations and shadows take their own colors and styles | TEST-VISUAL, through the `TextGallery` golden, which draws decorations in the text color and in their own, in each style, and a shadow in its own color | A shadow's default color when it sets none, which no script API reads and the golden doesn't draw |
 | Text: `adjustsFontSizeToFit` picks the largest scale that fits | TEXT-LAYOUT-SMOKE | |
 | Contracts: contracts compile with named records into a closed snapshot | GAME-CONTRACT-PROPS | |
 | Contracts: invalid names, defaults and types are rejected | GAME-CONTRACT-PROPS | |
