@@ -46,8 +46,8 @@ HTTP endpoint and explicit Refresh button demonstrate remote inventory/icons. Se
 limits use ordinary `react_native/*` Project Settings. Prefer uncontrolled TextInput
 `defaultValue` for native editing; controlled `value` with `onChangeText` is retained.
 The [platform](documentation/godot-platform.md), [editor](documentation/editor.md),
-[extensions](documentation/extensions.md), [interop](documentation/interop.md),
-[compatibility matrices](documentation/compatibility/) and [validation](documentation/phase6b_validation.md) describe the tested boundary.
+[extensions](documentation/extensions.md), [interop](documentation/interop.md)
+and [compatibility matrices](documentation/compatibility/) describe the tested boundary.
 
 ## Build and test
 
