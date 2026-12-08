@@ -173,11 +173,12 @@ func check_round_trip() -> void:
 	for event in [key, motion, button, mouse]:
 		InputMap.action_add_event("smoke_round_trip", event)
 
-	var values: Array = await js("(() => { const events = __godotInput.GodotInput.getActionEvents('smoke_round_trip'); __godotInput.GodotInput.setActionEvents('smoke_round_trip', events); return events; })()")
+	InputMap.add_action("smoke_round_trip_copy")
+	var values: Array = await js("(() => { const events = __godotInput.GodotInput.getActionEvents('smoke_round_trip'); __godotInput.GodotInput.setActionEvents('smoke_round_trip_copy', events); return events; })()")
 	if values.map(func(value): return value.type) != ["key", "joypadMotion", "joypadButton", "mouseButton"] or String(values[0].label).is_empty():
 		fail("getActionEvents described the events as %s" % [values])
 		return
-	var events := InputMap.action_get_events("smoke_round_trip")
+	var events := InputMap.action_get_events("smoke_round_trip_copy")
 	if events.size() != 4:
 		fail("the round trip wrote %s" % [events])
 		return
@@ -198,8 +199,8 @@ func check_round_trip() -> void:
 		fail("the mouse button came back as %s" % events[3])
 		return
 
-	if not await js("(() => { try { __godotInput.GodotInput.setActionEvents('smoke_round_trip', [{type: 'wheel'}]); return false; } catch (error) { return error.code === 'E_VALIDATION'; } })()"):
+	if not await js("(() => { try { __godotInput.GodotInput.setActionEvents('smoke_round_trip_copy', [{type: 'wheel'}]); return false; } catch (error) { return error.code === 'E_VALIDATION'; } })()"):
 		fail("an unknown event type did not throw E_VALIDATION")
 		return
-	if InputMap.action_get_events("smoke_round_trip").size() != 4:
+	if InputMap.action_get_events("smoke_round_trip_copy").size() != 4:
 		fail("a rejected event list replaced the action's events")
