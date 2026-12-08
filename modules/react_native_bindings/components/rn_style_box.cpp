@@ -478,7 +478,7 @@ void RNStyleBox::_build() {
 	batches.push_back(lines);
 }
 
-void RNStyleBox::draw(RID p_canvas_item, const Rect2 &p_rect) const {
+void RNStyleBox::draw_batches(RID p_canvas_item, const Rect2 &p_rect) const {
 	const bool offset = p_rect.position != Point2();
 	for (const Batch &batch : batches) {
 		if (batch.indices.is_empty()) {
@@ -494,6 +494,6 @@ void RNStyleBox::draw(RID p_canvas_item, const Rect2 &p_rect) const {
 	}
 }
 
-Rect2 RNStyleBox::get_draw_rect(const Rect2 &p_rect) const {
+Rect2 RNStyleBox::RN_OVERRIDE(get_draw_rect)(const Rect2 &p_rect) const {
 	return p_rect.grow(paint.extent());
 }

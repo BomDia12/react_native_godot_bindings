@@ -50,10 +50,10 @@ private:
 protected:
 	static void _bind_methods() {}
 	void _notification(int p_what);
-	void input(const Ref<InputEvent> &p_event) override;
-	void unhandled_input(const Ref<InputEvent> &p_event) override;
 
 public:
+	void RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) override;
+	void RN_OVERRIDE(unhandled_input)(const Ref<InputEvent> &p_event) override;
 	RNGameServices();
 
 	void set_input_callbacks(ActionCallback p_action, DeviceCallback p_device, JoypadsCallback p_joypads);

@@ -227,7 +227,7 @@ void RNModalControl::request_close() {
 		callbacks.request_close();
 	}
 }
-void RNModalControl::input(const Ref<InputEvent> &p_event) {
+void RNModalControl::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
 	Ref<InputEventKey> key = p_event;
 	if (key.is_valid() && key->is_pressed() && !key->is_echo() && key->get_keycode() == KEY_ESCAPE && is_top()) {
 		Control *focus_owner = get_viewport()->gui_get_focus_owner();

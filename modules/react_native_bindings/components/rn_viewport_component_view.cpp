@@ -147,8 +147,8 @@ Transform2D RNViewportViewControl::_to_viewport() const {
 	return Transform2D(0, scale, 0, origin).affine_inverse();
 }
 
-void RNViewportViewControl::gui_input(const Ref<InputEvent> &p_event) {
-	TextureRect::gui_input(p_event);
+void RNViewportViewControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
+	RN_BASE_HANDLER(TextureRect::gui_input(p_event));
 	SubViewport *viewport = _viewport();
 	if (forward_input && viewport) {
 		viewport->push_input(p_event->xformed_by(_to_viewport()));

@@ -42,9 +42,10 @@ void RNViewControl::set_drag_callbacks(std::function<void(const Variant &, const
 	drag_ended = std::move(p_ended);
 }
 
-Variant RNViewControl::get_drag_data(const Point2 &p_point) {
+Variant RNViewControl::RN_OVERRIDE(get_drag_data)(const Point2 &p_point) {
 	if (drag_data.is_empty()) {
-		return Panel::get_drag_data(p_point);
+		RN_BASE_HANDLER(return Panel::get_drag_data(p_point));
+		return Variant();
 	}
 	drag_source = true;
 	if (drag_preview.is_valid()) {
@@ -61,14 +62,15 @@ Variant RNViewControl::get_drag_data(const Point2 &p_point) {
 	return drag_data;
 }
 
-bool RNViewControl::can_drop_data(const Point2 &p_point, const Variant &p_data) const {
+bool RNViewControl::RN_OVERRIDE(can_drop_data)(const Point2 &p_point, const Variant &p_data) const {
 	if (drop_types.is_empty() || p_data.get_type() != Variant::DICTIONARY) {
-		return Panel::can_drop_data(p_point, p_data);
+		RN_BASE_HANDLER(return Panel::can_drop_data(p_point, p_data));
+		return false;
 	}
 	return drop_types.has(Dictionary(p_data).get("type", Variant()));
 }
 
-void RNViewControl::drop_data(const Point2 &p_point, const Variant &p_data) {
+void RNViewControl::RN_OVERRIDE(drop_data)(const Point2 &p_point, const Variant &p_data) {
 	if (dropped) {
 		dropped(p_data, p_point);
 	}
@@ -249,12 +251,12 @@ void RNViewControl::_notification(int p_what) {
 	}
 }
 
-bool RNViewControl::has_point(const Point2 &p_point) const {
+bool RNViewControl::RN_OVERRIDE(has_point)(const Point2 &p_point) const {
 	return Rect2(Point2(), get_size()).grow_individual(hit_slop.x, hit_slop.y, hit_slop.z, hit_slop.w).has_point(p_point);
 }
 
-void RNViewControl::gui_input(const Ref<InputEvent> &p_event) {
-	Panel::gui_input(p_event);
+void RNViewControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
+	RN_BASE_HANDLER(Panel::gui_input(p_event));
 	if (!menu || published_entries.is_empty()) {
 		return;
 	}

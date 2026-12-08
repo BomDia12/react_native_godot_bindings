@@ -47,12 +47,12 @@ class RNViewControl : public Panel {
 
 protected:
 	static void _bind_methods() {}
-	void gui_input(const Ref<InputEvent> &p_event) override;
 	void _notification(int p_what);
 
 public:
+	void RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) override;
 	RNViewControl();
-	bool has_point(const Point2 &p_point) const override;
+	bool RN_OVERRIDE(has_point)(const Point2 &p_point) const override;
 	void set_hit_slop(const Vector4 &p_hit_slop) { hit_slop = p_hit_slop; }
 	void set_menu_entries(const Array &p_entries);
 	void set_focus_callback(std::function<void(bool)> p_callback) { focus_changed = std::move(p_callback); }
@@ -69,9 +69,9 @@ public:
 	Ref<Texture2D> get_drag_preview() const { return drag_preview; }
 	void set_drag_callbacks(std::function<void(const Variant &, const Point2 &)> p_dropped, std::function<void(bool)> p_ended);
 	void copy_drag_callbacks_to(RNViewControl *p_other) const { p_other->set_drag_callbacks(dropped, drag_ended); }
-	Variant get_drag_data(const Point2 &p_point) override;
-	bool can_drop_data(const Point2 &p_point, const Variant &p_data) const override;
-	void drop_data(const Point2 &p_point, const Variant &p_data) override;
+	Variant RN_OVERRIDE(get_drag_data)(const Point2 &p_point) override;
+	bool RN_OVERRIDE(can_drop_data)(const Point2 &p_point, const Variant &p_data) const override;
+	void RN_OVERRIDE(drop_data)(const Point2 &p_point, const Variant &p_data) override;
 	void set_accessibility(const RNAccessibility &p_accessibility);
 	const RNAccessibility &get_accessibility() const { return accessibility; }
 	// An accessible view is one element, as on iOS and Android: its

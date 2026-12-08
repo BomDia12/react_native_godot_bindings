@@ -98,10 +98,10 @@ protected:
 	bool _set(const StringName &p_name, const Variant &p_value);
 	bool _get(const StringName &p_name, Variant &r_value) const;
 	void _get_property_list(List<PropertyInfo> *p_list) const;
-	void input(const Ref<InputEvent> &p_event) override;
-	void gui_input(const Ref<InputEvent> &p_event) override;
 
 public:
+	void RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) override;
+	void RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) override;
 	ReactNativeRootView();
 	~ReactNativeRootView() override;
 
@@ -115,10 +115,10 @@ public:
 	bool fits_height() const { return fit_content == FIT_CONTENT_HEIGHT || fit_content == FIT_CONTENT_BOTH; }
 	void set_editor_preview(bool p_preview);
 	bool is_editor_preview() const { return editor_preview; }
-	Size2 get_minimum_size() const override;
+	Size2 RN_OVERRIDE(get_minimum_size)() const override;
 	RNRootState get_state() const;
 	Node *get_native_node(const String &p_native_id) const;
-	PackedStringArray get_configuration_warnings() const override;
+	PackedStringArray RN_OVERRIDE(get_configuration_warnings)() const override;
 	void set_contract_values(const Dictionary &p_values);
 	Dictionary get_contract_values() const { return contract_values; }
 	bool has_contract() const { return contract != nullptr; }

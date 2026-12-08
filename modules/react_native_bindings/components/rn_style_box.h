@@ -74,8 +74,13 @@ public:
 	const Paint &get_paint() const { return paint; }
 	const Vector<Batch> &get_batches() const { return batches; }
 
-	void draw(RID p_canvas_item, const Rect2 &p_rect) const override;
-	Rect2 get_draw_rect(const Rect2 &p_rect) const override;
+	void draw_batches(RID p_canvas_item, const Rect2 &p_rect) const;
+#ifdef RN_GDEXTENSION
+	void _draw(const RID &p_canvas_item, const Rect2 &p_rect) const override { draw_batches(p_canvas_item, p_rect); }
+#else
+	void draw(RID p_canvas_item, const Rect2 &p_rect) const override { draw_batches(p_canvas_item, p_rect); }
+#endif
+	Rect2 RN_OVERRIDE(get_draw_rect)(const Rect2 &p_rect) const override;
 };
 
 // Resolves CSS color stops along a gradient line p_length long into offsets

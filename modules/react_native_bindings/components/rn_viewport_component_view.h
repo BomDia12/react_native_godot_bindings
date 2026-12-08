@@ -34,9 +34,9 @@ class RNViewportViewControl : public TextureRect {
 protected:
 	static void _bind_methods() {}
 	void _notification(int p_what);
-	void gui_input(const Ref<InputEvent> &p_event) override;
 
 public:
+	void RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) override;
 	void set_callbacks(std::function<void()> p_loaded, std::function<void(const String &)> p_failed);
 	void set_viewport_name(const String &p_name);
 	void set_match_size(bool p_match);

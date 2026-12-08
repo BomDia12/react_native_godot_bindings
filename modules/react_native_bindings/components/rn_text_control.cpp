@@ -104,7 +104,7 @@ void RNTextControl::_notification(int p_what) {
 	}
 }
 
-void RNTextControl::gui_input(const Ref<InputEvent> &p_event) {
+void RNTextControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 	if (!is_selectable()) {
 		return;
 	}

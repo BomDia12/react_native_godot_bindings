@@ -238,7 +238,7 @@ void ReactNativeRootView::_content_size_changed(const Size2 &p_size) {
 	}
 }
 
-Size2 ReactNativeRootView::get_minimum_size() const {
+Size2 ReactNativeRootView::RN_OVERRIDE(get_minimum_size)() const {
 	return Size2(fits_width() ? content_size.x : 0, fits_height() ? content_size.y : 0);
 }
 
@@ -276,8 +276,9 @@ void ReactNativeRootView::set_editor_preview(bool p_preview) {
 	}
 }
 
-PackedStringArray ReactNativeRootView::get_configuration_warnings() const {
-	PackedStringArray warnings = Control::get_configuration_warnings();
+PackedStringArray ReactNativeRootView::RN_OVERRIDE(get_configuration_warnings)() const {
+	PackedStringArray warnings;
+	RN_BASE_HANDLER(warnings = Control::get_configuration_warnings());
 	if (!contract_error.is_empty()) {
 		warnings.push_back(vformat("The contract of '%s' is invalid: %s", application_key, contract_error));
 	}
@@ -601,7 +602,7 @@ void ReactNativeRootView::_connect_input(RNComponentView *p_view) {
 	}
 }
 
-void ReactNativeRootView::input(const Ref<InputEvent> &p_event) {
+void ReactNativeRootView::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
 	_begin_input(p_event, get_viewport()->get_instance_id());
 }
 
@@ -677,7 +678,7 @@ void ReactNativeRootView::_on_host_gui_input(const Ref<InputEvent> &p_event, Obj
 // as a scrolling ScrollContainer, accepts it first. A press React claims for a
 // view stops here instead of reaching the game's _unhandled_input; motion goes
 // on, so game cursors and hover keep working.
-void ReactNativeRootView::gui_input(const Ref<InputEvent> &p_event) {
+void ReactNativeRootView::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 	const bool pointer = Ref<InputEventMouseButton>(p_event).is_valid() || Ref<InputEventScreenTouch>(p_event).is_valid() || Ref<InputEventScreenDrag>(p_event).is_valid();
 	if (pointer && claimed_input_serial == input_serial && claimed_target_valid) {
 		accept_event();
