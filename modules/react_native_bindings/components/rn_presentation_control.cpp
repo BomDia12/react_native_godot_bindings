@@ -229,7 +229,7 @@ void RNModalControl::request_close() {
 }
 void RNModalControl::input(const Ref<InputEvent> &p_event) {
 	Ref<InputEventKey> key = p_event;
-	if (key.is_valid() && key->is_pressed() && !key->is_echo() && key->get_keycode() == Key::ESCAPE && is_top()) {
+	if (key.is_valid() && key->is_pressed() && !key->is_echo() && key->get_keycode() == KEY_ESCAPE && is_top()) {
 		Control *focus_owner = get_viewport()->gui_get_focus_owner();
 		if (focus_owner && (focus_owner == overlay || overlay->is_ancestor_of(focus_owner))) {
 			request_close();

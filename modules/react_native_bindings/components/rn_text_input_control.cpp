@@ -352,11 +352,11 @@ void RNTextInputControl::_editor_input(const Ref<InputEvent> &p_event) {
 		return;
 	}
 	Dictionary event;
-	event["key"] = key->get_keycode() == Key::BACKSPACE ? "Backspace" : key->get_keycode() == Key::ENTER || key->get_keycode() == Key::KP_ENTER ? "Enter"
+	event["key"] = key->get_keycode() == KEY_BACKSPACE ? "Backspace" : key->get_keycode() == KEY_ENTER || key->get_keycode() == KEY_KP_ENTER ? "Enter"
 			: key->get_unicode()																												? String::chr(key->get_unicode())
 																																				: key->as_text_keycode();
 	_emit("topKeyPress", event);
-	if (Object::cast_to<TextEdit>(editor) && (key->get_keycode() == Key::ENTER || key->get_keycode() == Key::KP_ENTER) && _submit_behavior() != "newline" && !is_composing()) {
+	if (Object::cast_to<TextEdit>(editor) && (key->get_keycode() == KEY_ENTER || key->get_keycode() == KEY_KP_ENTER) && _submit_behavior() != "newline" && !is_composing()) {
 		_submitted(get_text());
 		editor->accept_event();
 	}

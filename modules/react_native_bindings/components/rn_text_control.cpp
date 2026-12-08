@@ -109,7 +109,7 @@ void RNTextControl::gui_input(const Ref<InputEvent> &p_event) {
 		return;
 	}
 	Ref<InputEventMouseButton> button = p_event;
-	if (button.is_valid() && button->get_button_index() == MouseButton::LEFT) {
+	if (button.is_valid() && button->get_button_index() == MOUSE_BUTTON_LEFT) {
 		selecting = button->is_pressed() && !button->is_double_click();
 		if (!button->is_pressed()) {
 			return;

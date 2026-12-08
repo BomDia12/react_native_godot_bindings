@@ -261,10 +261,10 @@ void RNViewControl::gui_input(const Ref<InputEvent> &p_event) {
 	Point2 position = get_screen_transform().xform(get_size() / 2);
 	bool open = false;
 	if (Ref<InputEventMouseButton> button = p_event; button.is_valid()) {
-		open = button->is_pressed() && button->get_button_index() == MouseButton::RIGHT;
+		open = button->is_pressed() && button->get_button_index() == MOUSE_BUTTON_RIGHT;
 		position = get_screen_transform().xform(button->get_position());
 	} else if (Ref<InputEventKey> key = p_event; key.is_valid()) {
-		open = key->is_pressed() && !key->is_echo() && (key->get_keycode() == Key::MENU || (key->get_keycode() == Key::F10 && key->is_shift_pressed()));
+		open = key->is_pressed() && !key->is_echo() && (key->get_keycode() == KEY_MENU || (key->get_keycode() == KEY_F10 && key->is_shift_pressed()));
 	}
 	if (open) {
 		if (menu_opening) {
