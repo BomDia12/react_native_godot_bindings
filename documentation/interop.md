@@ -20,14 +20,13 @@ JS thread uses only `FileAccess`, `ResourceLoader`, `TextServer` and fonts, whic
 loads and varies itself.
 
 The main thread answers synchronous calls at two points of each frame: when the scene tree
-processes (`SceneTree.process_frame`), and once every node has processed, from an internal
-node that processes last (priority 2147483647, at the back of the root). Nodes in a
-main-thread process group with a later `process_thread_group_order` still process after
-it. A call made while
-the game processes its frame is answered in that frame. Godot flushes its message queue
-right after, so the redraws, size updates and container sorts that mounting queued run
-before the frame draws. Work that Godot runs after nodes process, such as timers, tweens and
-deferred calls, and a call made while Godot renders or waits for the display, are answered
+processes (`SceneTree.process_frame`), and once every node has processed, from an internal node
+that processes last (priority 2147483647, at the back of the root). Nodes in a main-thread
+process group with a later `process_thread_group_order` still process after it. A call made
+while the game processes its frame is answered in that frame. Godot flushes its message queue
+right after, so the redraws, size updates and container sorts that mounting queued run before
+the frame draws. Work that Godot runs after nodes process, such as timers, tweens and deferred
+calls, and a call made while Godot renders or waits for the display, are answered
 when the next frame starts. When a frame period paces the loop, a frame waits for the React
 work it started before Godot draws it (see
 [Godot platform](godot-platform.md#threads-and-surfaces)), and a call made during that wait is

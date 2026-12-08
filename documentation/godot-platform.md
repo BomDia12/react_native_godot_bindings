@@ -106,11 +106,12 @@ viewport and the SubViewports registered with `register_viewport`, so a game who
 grow waits less. Godot reads those times back a few frames late, and SubViewports the game
 doesn't register aren't counted. With a separate rendering thread, no render time is left.
 The deadline also leaves the longest time of the last 8 frames from the drain to the render,
-plus 1 ms. That is what Godot runs between them: the redraws, resizes and container sorts
-that mounting queued, and the game's timers, tweens and deferred calls. When `max_fps` paces the loop, which sleeps to a fixed beat, a frame that draws late
-leaves the next one short, so the wait also stops at a limit it learns: the third-longest of the
-last 32 times the frame's own React work took to finish, plus 0.5 ms, never past the deadline
-and only once three are known. Only work that began after
+plus 1 ms. That is what Godot runs between them: the redraws, resizes and container sorts that
+mounting queued, and the game's timers, tweens and deferred calls. When `max_fps` paces the
+loop, which sleeps to a fixed beat, a frame that draws late leaves the next one short, so the
+wait also stops at a limit it learns: the third-longest of the last 32 times the frame's own
+React work took to finish, plus 0.5 ms, never past the deadline and only once three are known.
+Only work that began after
 the frame started counts, and a wait that stops at the limit still learns how long its work took.
 Work slower than most recent work, such as a rare click in a UI that mostly updates on its own,
 therefore shows a frame later until it has been seen three times in the last 32, and so does a
