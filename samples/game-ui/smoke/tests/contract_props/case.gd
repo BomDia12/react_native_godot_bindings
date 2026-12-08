@@ -15,7 +15,8 @@ var heals: Array = []
 var frame_bar: ReactNativeRootView
 var frame_rounds_left := 0
 var frame_round_pending := false
-var frame_rounds_shown: Array[bool] = []
+var frame_writes_shown: Array[bool] = []
+var frame_resizes_shown: Array[bool] = []
 
 func smoke_id() -> String:
 	return "game-contract-props"
@@ -32,25 +33,29 @@ func find_text(node: Node, value: String) -> bool:
 			return true
 	return false
 
-# A write made while the game processes shows in the frame that made it: React
-# mounts it before Godot flushes its message queue, which runs a deferred call
-# made now, and draws.
+# A write or a resize made while the game processes shows in the frame that
+# made it: React mounts it before Godot flushes its message queue, which runs a
+# deferred call made now, and draws.
 func _process(_delta: float) -> void:
 	if frame_rounds_left == 0 or frame_round_pending:
 		return
 	frame_round_pending = true
 	var health := 100 + frame_rounds_left
 	frame_bar.set("health", health)
-	_check_frame_write.call_deferred(health)
+	frame_bar.size.x = 300 - 4 * frame_rounds_left
+	_check_frame_write.call_deferred(health, frame_bar.size.x)
 
-func _check_frame_write(health: int) -> void:
-	frame_rounds_shown.append(find_text(frame_bar, "Goblin %d/5" % health))
+func _check_frame_write(health: int, width: float) -> void:
+	frame_writes_shown.append(find_text(frame_bar, "Goblin %d/5" % health))
+	# The bar flattens into its text, which spans the root less the bar's padding.
+	var text: Control = frame_bar.get_child(0, true).get_child(0)
+	frame_resizes_shown.append(text.position.x * 2 + text.size.x == width)
 	frame_rounds_left -= 1
 	await get_tree().process_frame
 	await get_tree().process_frame
 	frame_round_pending = false
 
-func check_writes_show_in_their_frame(bar: ReactNativeRootView) -> bool:
+func check_changes_show_in_their_frame(bar: ReactNativeRootView) -> bool:
 	# A frame waits for React work only when something paces the loop.
 	var max_fps := Engine.max_fps
 	Engine.max_fps = 20
@@ -59,9 +64,13 @@ func check_writes_show_in_their_frame(bar: ReactNativeRootView) -> bool:
 	while frame_rounds_left > 0 or frame_round_pending:
 		await get_tree().process_frame
 	Engine.max_fps = max_fps
-	var missed := frame_rounds_shown.slice(LEARNING_ROUNDS).count(false)
-	if OS.get_environment("RN_SMOKE_TIMEOUT_SCALE") in ["", "1"] and missed > ALLOWED_MISSES:
-		fail("contract writes made while the game processed showed in their frame only %s" % [frame_rounds_shown])
+	if not OS.get_environment("RN_SMOKE_TIMEOUT_SCALE") in ["", "1"]:
+		return true
+	if frame_writes_shown.slice(LEARNING_ROUNDS).count(false) > ALLOWED_MISSES:
+		fail("contract writes made while the game processed showed in their frame only %s" % [frame_writes_shown])
+		return false
+	if frame_resizes_shown.slice(LEARNING_ROUNDS).count(false) > ALLOWED_MISSES:
+		fail("root resizes made while the game processed showed in their frame only %s" % [frame_resizes_shown])
 		return false
 	return true
 
@@ -86,7 +95,7 @@ func run() -> void:
 	if current.get("health") != 2 or current.get("tint") != Color(1, 0, 0):
 		fail("one frame of writes did not arrive together: %s" % current)
 		return
-	if not await check_writes_show_in_their_frame(bar):
+	if not await check_changes_show_in_their_frame(bar):
 		return
 	if not (bar.attach_scene_binding(self, RNSceneBinding.new()).get("code") == "E_VALIDATION"):
 		fail("a contract root accepted another scene binding")

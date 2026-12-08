@@ -139,8 +139,8 @@ bool ReactNativeHost::_start() {
 		// Godot routes input and runs game code at several points of a frame, so
 		// the host hands JavaScript its events at each of them.
 		tree->connect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
+		RenderingServer::get_singleton()->connect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_record_after_drain));
 		if (!OS::get_singleton()->is_separate_thread_rendering_enabled()) {
-			RenderingServer::get_singleton()->connect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_record_after_drain));
 			RenderingServer::get_singleton()->connect("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time));
 		}
 		frame_connected = true;
@@ -618,6 +618,8 @@ void ReactNativeHost::_record_render_time() {
 }
 
 void ReactNativeHost::_process_frame() {
+	// A frame that drained but didn't draw leaves nothing to measure.
+	drained_usec = 0;
 	std::deque<std::function<void()>> pending;
 	pending.swap(deferred);
 	for (const std::function<void()> &task : pending) {
@@ -807,8 +809,8 @@ void ReactNativeHost::shutdown() {
 			tree->disconnect("process_frame", callable_mp(this, &ReactNativeHost::_process_frame));
 			tree->disconnect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
 		}
+		RenderingServer::get_singleton()->disconnect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_record_after_drain));
 		if (RenderingServer::get_singleton()->is_connected("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time))) {
-			RenderingServer::get_singleton()->disconnect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_record_after_drain));
 			RenderingServer::get_singleton()->disconnect("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time));
 		}
 		frame_connected = false;

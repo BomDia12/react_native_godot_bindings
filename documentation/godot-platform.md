@@ -102,12 +102,12 @@ shows a frame later.
 `react_native/rendering/max_frame_wait` (default 0.5, from 0 to 0.9) caps the wait at that
 share of the frame period, counted from the frame's start, and 0 turns it off. The deadline
 also leaves the frame the longest render time of its last 8 frames, measured on the root
-viewport and the SubViewports registered with `register_viewport`, plus the longest time of
-those frames from the drain to the render, plus 1 ms, so a game whose renders grow waits less.
-The time from the drain to the render is what Godot runs between them: the redraws, resizes
-and container sorts that mounting queued, and the game's timers, tweens and deferred calls. Godot reads those times back a few frames late, and SubViewports the
-game doesn't register aren't counted. With a separate rendering thread, the cap alone bounds
-the wait. When `max_fps` paces the loop, which sleeps to a fixed beat, a frame that draws late
+viewport and the SubViewports registered with `register_viewport`, so a game whose renders
+grow waits less. Godot reads those times back a few frames late, and SubViewports the game
+doesn't register aren't counted. With a separate rendering thread, no render time is left.
+The deadline also leaves the longest time of the last 8 frames from the drain to the render,
+plus 1 ms. That is what Godot runs between them: the redraws, resizes and container sorts
+that mounting queued, and the game's timers, tweens and deferred calls. When `max_fps` paces the loop, which sleeps to a fixed beat, a frame that draws late
 leaves the next one short, so the wait also stops at a limit it learns: the third-longest of the
 last 32 times the frame's own React work took to finish, plus 0.5 ms, never past the deadline
 and only once three are known. Only work that began after
