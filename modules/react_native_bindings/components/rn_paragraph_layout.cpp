@@ -80,7 +80,7 @@ void RNParagraphLayout::_clear() {
 	paragraph = RID();
 	line_rids.clear();
 	lines.clear();
-	drawings.clear();
+	line_glyphs.clear();
 	fragments.clear();
 	fragment_ranges.clear();
 	size = Size2();
@@ -217,12 +217,17 @@ void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attrib
 	}
 	auto add_line = [this](const Vector2i &p_range, RID p_line, float p_line_height, float p_ascent, float p_descent) {
 		line_rids.push_back(p_line);
-		LineDrawing drawing;
+		LineGlyphs glyphs;
 		const int first = fragment_at(p_range.x);
 		if (p_range.y <= fragment_ranges[first].y) {
-			drawing.fragment = first;
+			glyphs.fragment = first;
 		}
-		drawings.push_back(drawing);
+		for (int j = 0; j < fragments.size(); ++j) {
+			if (fragment_ranges[j].x < p_range.y && fragment_ranges[j].y > p_range.x && fragments[j].shadow_color.a > 0) {
+				glyphs.shadowed = true;
+			}
+		}
+		line_glyphs.push_back(glyphs);
 		const float height = p_line_height > 0 ? p_line_height : p_ascent + p_descent;
 		Line record;
 		record.range = p_range;
@@ -323,35 +328,40 @@ Vector<Rect2> RNParagraphLayout::get_range_rects(int p_from, int p_to) const {
 	return result;
 }
 
-const RNParagraphLayout::LineDrawing &RNParagraphLayout::_copied_glyphs(int p_line) const {
-	LineDrawing &drawing = drawings[p_line];
-	if (!drawing.copied) {
-		copy_glyphs(line_rids[p_line], drawing.glyphs, drawing.ellipsis);
-		drawing.copied = true;
+const RNParagraphLayout::LineGlyphs &RNParagraphLayout::_copied_glyphs(int p_line) const {
+	LineGlyphs &copy = line_glyphs[p_line];
+	if (!copy.copied) {
+		copy_glyphs(line_rids[p_line], copy.glyphs, copy.ellipsis);
+		copy.copied = true;
 	}
-	return drawing;
+	return copy;
 }
 
 // Both ways of drawing a line follow TextServer::shaped_text_draw() and
 // shaped_text_draw_outline(), so a line looks the same whichever it takes.
 void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2 &p_origin, GlyphPass p_pass) const {
 	const RID line = line_rids[p_line];
-	if (drawings[p_line].fragment >= 0) {
-		const Fragment &fragment = fragments[drawings[p_line].fragment];
-		const bool shadowed = fragment.shadow_color.a > 0;
-		if (p_pass == PASS_SHADOW_OUTLINE && shadowed && fragment.shadow_radius > 0) {
-			TS->shaped_text_draw_outline(line, p_canvas_item, p_origin + fragment.shadow_offset, -1, -1, int(Math::ceil(fragment.shadow_radius)), fragment.shadow_color);
-		} else if (p_pass == PASS_SHADOW && shadowed) {
-			TS->shaped_text_draw(line, p_canvas_item, p_origin + fragment.shadow_offset, -1, -1, fragment.shadow_color);
-		} else if (p_pass == PASS_TEXT) {
-			TS->shaped_text_draw(line, p_canvas_item, p_origin, -1, -1, fragment.color);
+	if (line_glyphs[p_line].fragment >= 0) {
+		const Fragment &fragment = fragments[line_glyphs[p_line].fragment];
+		switch (p_pass) {
+			case PASS_SHADOW_OUTLINE: {
+				if (fragment.shadow_radius > 0) {
+					TS->shaped_text_draw_outline(line, p_canvas_item, p_origin + fragment.shadow_offset, -1, -1, int(Math::ceil(fragment.shadow_radius)), fragment.shadow_color);
+				}
+			} break;
+			case PASS_SHADOW: {
+				TS->shaped_text_draw(line, p_canvas_item, p_origin + fragment.shadow_offset, -1, -1, fragment.shadow_color);
+			} break;
+			case PASS_TEXT: {
+				TS->shaped_text_draw(line, p_canvas_item, p_origin, -1, -1, fragment.color);
+			} break;
 		}
 		return;
 	}
 
-	const LineDrawing &drawing = _copied_glyphs(p_line);
+	const LineGlyphs &copy = _copied_glyphs(p_line);
 	const bool outline = p_pass == PASS_SHADOW_OUTLINE;
-	const bool rtl = (outline ? TS->shaped_text_get_inferred_direction(line) : TS->shaped_text_get_direction(line)) == TextServer::DIRECTION_RTL;
+	const bool rtl = TS->shaped_text_get_inferred_direction(line) == TextServer::DIRECTION_RTL;
 	const bool hex_codes = !outline && (TS->shaped_text_get_preserve_control(line) || TS->shaped_text_get_preserve_invalid(line));
 	const int trim = TS->shaped_text_get_trim_pos(line);
 	const int ellipsis_position = TS->shaped_text_get_ellipsis_pos(line);
@@ -379,9 +389,9 @@ void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2
 		}
 	};
 	auto draw_ellipsis = [&]() {
-		const uint32_t count = drawing.ellipsis.size();
+		const uint32_t count = copy.ellipsis.size();
 		for (uint32_t i = 0; i < count && ellipsis_fragment; ++i) {
-			const Glyph &glyph = drawing.ellipsis[rtl ? count - 1 - i : i];
+			const Glyph &glyph = copy.ellipsis[rtl ? count - 1 - i : i];
 			for (int repeat = 0; repeat < glyph.repeat; ++repeat) {
 				draw_glyph(glyph, *ellipsis_fragment);
 				offset.x += glyph.advance;
@@ -392,11 +402,11 @@ void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2
 	if (rtl && ellipsis_position >= 0) {
 		draw_ellipsis();
 	}
-	for (uint32_t i = 0; i < drawing.glyphs.size(); ++i) {
+	for (uint32_t i = 0; i < copy.glyphs.size(); ++i) {
 		if (trim >= 0 && (rtl ? int(i) < trim : int(i) >= trim)) {
 			continue;
 		}
-		const Glyph &glyph = drawing.glyphs[i];
+		const Glyph &glyph = copy.glyphs[i];
 		const Fragment &fragment = fragments[fragment_at(glyph.start)];
 		ellipsis_fragment = &fragment;
 		for (int repeat = 0; repeat < glyph.repeat; ++repeat) {
@@ -459,8 +469,10 @@ void RNParagraphLayout::draw(RID p_canvas_item, const Point2 &p_offset) const {
 				rendering->canvas_item_add_rect(p_canvas_item, Rect2(p_x, p_offset.y + line.bounds.position.y, p_width, line.bounds.size.y), p_fragment.background);
 			}
 		});
-		_draw_glyphs(p_canvas_item, i, origin, PASS_SHADOW_OUTLINE);
-		_draw_glyphs(p_canvas_item, i, origin, PASS_SHADOW);
+		if (line_glyphs[i].shadowed) {
+			_draw_glyphs(p_canvas_item, i, origin, PASS_SHADOW_OUTLINE);
+			_draw_glyphs(p_canvas_item, i, origin, PASS_SHADOW);
+		}
 		for_each_segment([&](const Fragment &p_fragment, float p_x, float p_width) {
 			if (p_fragment.decorations & DECORATION_UNDERLINE) {
 				_draw_decoration(p_canvas_item, p_fragment, p_x, origin.y + underline, p_width, thickness);
