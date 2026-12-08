@@ -1,0 +1,121 @@
+#!/usr/bin/env python
+import os
+import sys
+
+from SCons.Errors import UserError
+
+EXTENSION_DIR = Dir(".").srcnode().abspath
+MODULE_DIR = os.path.join(os.path.dirname(EXTENSION_DIR), "modules", "react_native_bindings")
+GODOT_CPP_DIR = os.path.join(EXTENSION_DIR, "godot-cpp")
+SHIM_DIR = os.path.join(EXTENSION_DIR, "build", "include")
+sys.path[:0] = [EXTENSION_DIR, MODULE_DIR]
+
+import godot_shims
+import react_native_sources
+from engine_headers import ENGINE_HEADERS
+
+AddOption("--asan", action="store_true", help="Build under AddressSanitizer and UndefinedBehaviorSanitizer with clang")
+
+if not os.path.isfile(os.path.join(GODOT_CPP_DIR, "SConstruct")):
+    raise UserError("godot-cpp is missing from %s. Run scripts/bootstrap.sh." % GODOT_CPP_DIR)
+
+env = SConscript("godot-cpp/SConstruct", exports={"customs": [os.path.join(EXTENSION_DIR, "godot_cpp_options.py")]})
+# godot-cpp's SConstruct puts its folder on sys.path.
+import binding_generator
+
+# godot-cpp archives every generated class, which overflows the command line.
+env["ARCOM"] = "${TEMPFILE('$AR $ARFLAGS $TARGET $SOURCES', '$ARCOMSTR')}"
+godot_cpp_archive = env.File(os.path.join(GODOT_CPP_DIR, "bin", "libgodot-cpp%s%s" % (env["suffix"], env["LIBSUFFIX"])))
+
+platform = env["platform"]
+asan = GetOption("asan")
+library_name = "libreact_native%s%s" % (env["suffix"], env["SHLIBSUFFIX"])
+object_dir = os.path.join(EXTENSION_DIR, "build", "obj" + env["suffix"] + (".asan" if asan else ""))
+VariantDir(object_dir, MODULE_DIR, duplicate=False)
+
+
+def in_object_dir(paths):
+    return [os.path.join(object_dir, os.path.relpath(path, MODULE_DIR)) for path in paths]
+
+
+def module_files():
+    """The module's own headers and sources, whose engine includes need shims."""
+    for directory, subdirectories, files in os.walk(MODULE_DIR):
+        if directory == MODULE_DIR:
+            subdirectories[:] = [name for name in subdirectories if name not in ("engines", "thirdparty", "tests")]
+        yield from (os.path.join(directory, name) for name in files if name.endswith((".h", ".cpp")))
+
+
+missing = godot_shims.missing_engine_headers(module_files(), ENGINE_HEADERS, [MODULE_DIR, react_native_sources.REACT_PLATFORM_DIR])
+if missing:
+    raise UserError(
+        "extension/engine_headers.py has no entry for:\n"
+        + "".join("  %s (included by %s)\n" % (header, os.path.relpath(path, MODULE_DIR)) for header, path in sorted(missing.items()))
+    )
+api_file = os.path.join(GODOT_CPP_DIR, "gdextension", "extension_api-%s.json" % env["api_version"].replace(".", "-"))
+# godot-cpp writes gen/include/ while it builds, so the shims that read it are written by a build step too.
+godot_cpp_headers = [path for path in binding_generator.get_file_list(api_file, GODOT_CPP_DIR, headers=True) if not path.endswith(".cpp")]
+for directory, _, files in os.walk(os.path.join(GODOT_CPP_DIR, "include")):
+    godot_cpp_headers += [os.path.join(directory, name) for name in files]
+
+
+def write_shims(target, source, env):
+    godot_shims.write_shims(SHIM_DIR, ENGINE_HEADERS, GODOT_CPP_DIR, api_file)
+
+
+env.Command(
+    [os.path.join(SHIM_DIR, header) for header in [godot_shims.NAMES_HEADER] + sorted(ENGINE_HEADERS)],
+    [api_file, os.path.join(EXTENSION_DIR, "engine_headers.py"), os.path.join(EXTENSION_DIR, "godot_shims.py")] + godot_cpp_headers,
+    Action(write_shims, "Writing engine header shims"),
+)
+react_native_sources.configure_third_party()
+
+hermes_archives = react_native_sources.link_archives(platform, env["arch"], env.debug_features, "asan" if asan else "")
+
+env_react_native = env.Clone()
+env_react_native.Append(CPPDEFINES=["RN_GDEXTENSION"])
+if asan:
+    # Hermes's -asan variant is built with clang, whose sanitizer runtime GCC's doesn't mix with.
+    # scripts/build_extension.sh names the pinned clang through CC and CXX; godot-cpp keeps its
+    # unsanitized build.
+    env_react_native.Replace(CC=os.environ.get("CC", "clang"), CXX=os.environ.get("CXX", "clang++"))
+    # Godot's official binaries carry no sanitizer runtime, so the library links clang's shared
+    # one, which also holds UndefinedBehaviorSanitizer's, and Godot runs with it preloaded.
+    env_react_native.Append(
+        CPPDEFINES=["ASAN_ENABLED", "UBSAN_ENABLED"],
+        CCFLAGS=["-fsanitize=address,undefined"],
+        LINKFLAGS=["-fsanitize=address,undefined", "-shared-libasan"],
+    )
+
+env_rn = env_react_native.Clone()
+react_native_sources.configure_module_environment(env_rn, env.debug_features, [])
+env_rn.Prepend(CPPPATH=[SHIM_DIR])
+
+env_upstream = env_react_native.Clone()
+react_native_sources.configure_upstream_environment(env_upstream, env.debug_features, [])
+env_upstream.Prepend(CPPPATH=[SHIM_DIR])
+env_upstream.Append(CCFLAGS=["-w"])
+env_glog = react_native_sources.glog_environment(env_upstream)
+
+objects = env_rn.SharedObject(in_object_dir(react_native_sources.module_sources()))
+objects += env_rn.SharedObject(os.path.join(object_dir, "extension", "entry" + env["SHOBJSUFFIX"]), "src/entry.cpp")
+objects += env_upstream.SharedObject(in_object_dir(react_native_sources.upstream_sources()))
+objects += env_glog.SharedObject(in_object_dir(react_native_sources.third_party_sources()["glog"]))
+env.Depends(objects, hermes_archives)
+
+env_library = env_rn.Clone(LIBS=[])
+react_native_sources.add_link_inputs(env_library, platform, hermes_archives)
+# Native libraries call any engine wrapper through this library's single copy of godot-cpp.
+env_library.Append(
+    LINKFLAGS=[
+        "-Wl,-soname," + library_name,
+        "-Wl,--no-undefined",
+        "-Wl,--whole-archive",
+        godot_cpp_archive,
+        "-Wl,--no-whole-archive",
+    ]
+)
+env_library["SHLINKCOM"] = "${TEMPFILE('%s', '$SHLINKCOMSTR')}" % env_library["SHLINKCOM"]
+library = env_library.SharedLibrary(os.path.join(EXTENSION_DIR, "bin", "asan" if asan else "", library_name), objects)
+env_library.Depends(library, godot_cpp_archive)
+Default(library)

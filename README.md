@@ -140,6 +140,46 @@ commit. Extra arguments passed to `build_godot.sh` are forwarded to SCons, for e
 scripts/build_godot.sh -j8 cpp_compiler_launcher=ccache
 ```
 
+### GDExtension build
+
+The same sources also build as a GDExtension that runs on the official Godot 4.7.2 editor
+and export templates:
+
+```sh
+scripts/bootstrap.sh
+scripts/build_hermes.sh linux-x86_64-debugger
+scripts/build_extension.sh editor
+scripts/fetch_godot_release.sh
+python3 scripts/install_extension.py path/to/godot-project
+```
+
+`bootstrap.sh` checks godot-cpp out into `extension/godot-cpp` at `GODOT_CPP_COMMIT`.
+`build_extension.sh <editor|template_debug|template_release> [--android] [--asan]` runs
+`extension/SConstruct` with `JOBS` parallel compiles (8 by default) and writes
+`extension/bin/libreact_native.<platform>.<target>.<arch>.so`. The editor and `template_debug`
+use the `-debugger` Hermes variant, `template_release` uses `linux-x86_64`, `--android` builds
+arm64 with the `ANDROID_NDK_VERSION` NDK from `ANDROID_HOME` and the `android-arm64` Hermes
+variants. `--asan` builds the Linux editor or `template_debug` with clang, like
+`scripts/build_hermes.sh linux-x86_64-debugger-asan`, under AddressSanitizer and
+UndefinedBehaviorSanitizer into `extension/bin/asan/`. That library links the shared sanitizer
+runtime of the same clang, so Godot runs with it in `LD_PRELOAD`: the path that
+`clang++ -print-file-name=libclang_rt.asan.so` prints, or `libclang_rt.asan-x86_64.so` where
+clang keeps the older runtime layout. Extra arguments go to SCons.
+
+The module's sources keep their engine include paths. `extension/engine_headers.py` maps each
+engine header they include to the godot-cpp headers that replace it, and the build writes one
+shim per entry, with `rn_godot_names.h`, into `extension/build/include/`. An engine header
+missing from that table stops the build with its name.
+
+`fetch_godot_release.sh` downloads the official Linux x86_64 editor and export templates,
+checks them against the release's published SHA-512 sums, pinned in `baseline.env`, unpacks
+them into `artifacts/godot-release/` and prints only the editor's path, so
+`GODOT_EDITOR=$(scripts/fetch_godot_release.sh)` captures it. `install_extension.py <project>
+[--bin extension/bin]` copies `extension/react_native.gdextension` and the binaries, or those of
+`extension/bin/asan` with `--bin extension/bin/asan`, into the project's `addons/react_native/`,
+and lists the extension in `.godot/extension_list.cfg` so that a run that doesn't import first
+still loads it.
+
 Supported versions are defined in `baseline.env` and explained in
 `documentation/supported-versions.md`.
 
