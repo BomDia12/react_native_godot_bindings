@@ -6,7 +6,7 @@ exact pins; toolchain entries describe the reproducible Linux CI environment.
 | Component | Support | Enforcement |
 |---|---|---|
 | Godot | `4.7.2`, exact commit `ed1daf0bf001b61586d9930840f2f1394092c079`, unmodified | `bootstrap.sh`, provenance validation |
-| Godot release binaries | Official `4.7.2-stable` Linux x86_64 editor and export templates, which the GDExtension build runs on | `fetch_godot_release.sh` SHA-256 check against `GODOT_RELEASE_EDITOR_SHA256` and `GODOT_RELEASE_TEMPLATES_SHA256` |
+| Godot release binaries | Official `4.7.2-stable` Linux x86_64 editor and export templates, which the GDExtension build runs on | `fetch_godot_release.sh` SHA-512 check against `GODOT_RELEASE_EDITOR_SHA512` and `GODOT_RELEASE_TEMPLATES_SHA512`, from the release's `SHA512-SUMS.txt` |
 | godot-cpp | `10.0.0-stable`, exact commit `507ed9d840c01a3c5b2a39af8bb4000bfac30bf5`, unmodified, built with `api_version=4.7` | `bootstrap.sh`, `build_extension.sh` |
 | Hermes | Exact commit `3477757eb2475555cf8d8df24bfb1deb0613880d` (`hermes-v250829098.0.17`) | Git submodule, build script |
 | React Native | `0.87.1` | Package manifest and lockfile |

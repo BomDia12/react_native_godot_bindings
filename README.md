@@ -172,11 +172,13 @@ shim per entry, with `rn_godot_names.h`, into `extension/build/include/`. An eng
 missing from that table stops the build with its name.
 
 `fetch_godot_release.sh` downloads the official Linux x86_64 editor and export templates,
-checks them against the SHA-256 sums in `baseline.env`, unpacks them into
-`artifacts/godot-release/` and prints the editor's path. `install_extension.py <project>
-[--bin extension/bin]` copies `extension/react_native.gdextension` and the binaries into the
-project's `addons/react_native/`, and lists the extension in `.godot/extension_list.cfg` so that
-a run that doesn't import first still loads it.
+checks them against the release's published SHA-512 sums, pinned in `baseline.env`, unpacks
+them into `artifacts/godot-release/` and prints only the editor's path, so
+`GODOT_EDITOR=$(scripts/fetch_godot_release.sh)` captures it. `install_extension.py <project>
+[--bin extension/bin]` copies `extension/react_native.gdextension` and the binaries, or those of
+`extension/bin/asan` with `--bin extension/bin/asan`, into the project's `addons/react_native/`,
+and lists the extension in `.godot/extension_list.cfg` so that a run that doesn't import first
+still loads it.
 
 Supported versions are defined in `baseline.env` and explained in
 `documentation/supported-versions.md`.
