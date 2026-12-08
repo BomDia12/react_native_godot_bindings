@@ -3,8 +3,19 @@ extends "res://smoke/communication_case.gd"
 # Contract properties set from GDScript reach React as props, and contract
 # events from React reach GDScript as typed signals.
 
+const FRAME_ROUNDS := 8
+# The frame wait learns how long a frame's own React work takes, so the first
+# rounds may show a frame late.
+const LEARNING_ROUNDS := 3
+# A shared machine's timing varies.
+const ALLOWED_MISSES := 2
+
 var marks: Array = []
 var heals: Array = []
+var frame_bar: ReactNativeRootView
+var frame_rounds_left := 0
+var frame_round_pending := false
+var frame_rounds_shown: Array[bool] = []
 
 func smoke_id() -> String:
 	return "game-contract-props"
@@ -12,6 +23,47 @@ func smoke_id() -> String:
 func props(component: String) -> Dictionary:
 	var contracts = await js("__godotContracts")
 	return contracts.get(component, {}) if contracts is Dictionary else {}
+
+func find_text(node: Node, value: String) -> bool:
+	if node is RNTextControl and node.get_text() == value:
+		return true
+	for child in node.get_children(true):
+		if find_text(child, value):
+			return true
+	return false
+
+# A write made while the game processes shows in the frame that made it: React
+# mounts it before Godot flushes its message queue, which runs a deferred call
+# made now, and draws.
+func _process(_delta: float) -> void:
+	if frame_rounds_left == 0 or frame_round_pending:
+		return
+	frame_round_pending = true
+	var health := 100 + frame_rounds_left
+	frame_bar.set("health", health)
+	_check_frame_write.call_deferred(health)
+
+func _check_frame_write(health: int) -> void:
+	frame_rounds_shown.append(find_text(frame_bar, "Goblin %d/5" % health))
+	frame_rounds_left -= 1
+	await get_tree().process_frame
+	await get_tree().process_frame
+	frame_round_pending = false
+
+func check_writes_show_in_their_frame(bar: ReactNativeRootView) -> bool:
+	# A frame waits for React work only when something paces the loop.
+	var max_fps := Engine.max_fps
+	Engine.max_fps = 20
+	frame_bar = bar
+	frame_rounds_left = FRAME_ROUNDS
+	while frame_rounds_left > 0 or frame_round_pending:
+		await get_tree().process_frame
+	Engine.max_fps = max_fps
+	var missed := frame_rounds_shown.slice(LEARNING_ROUNDS).count(false)
+	if OS.get_environment("RN_SMOKE_TIMEOUT_SCALE") in ["", "1"] and missed > ALLOWED_MISSES:
+		fail("contract writes made while the game processed showed in their frame only %s" % [frame_rounds_shown])
+		return false
+	return true
 
 func run() -> void:
 	var bar := ReactNativeRootView.new()
@@ -33,6 +85,8 @@ func run() -> void:
 	var current := await props("EnemyHealthBar")
 	if current.get("health") != 2 or current.get("tint") != Color(1, 0, 0):
 		fail("one frame of writes did not arrive together: %s" % current)
+		return
+	if not await check_writes_show_in_their_frame(bar):
 		return
 	if not (bar.attach_scene_binding(self, RNSceneBinding.new()).get("code") == "E_VALIDATION"):
 		fail("a contract root accepted another scene binding")

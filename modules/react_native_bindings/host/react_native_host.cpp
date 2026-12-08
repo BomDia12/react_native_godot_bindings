@@ -110,6 +110,7 @@ Dictionary ReactNativeHost::get_service_stats() const {
 	if (instance) {
 		stats["theme_captures"] = int64_t(theme_captures);
 		stats["frame_render_usec"] = int64_t(render_times.longest_usec());
+		stats["frame_after_drain_usec"] = int64_t(after_drain_times.longest_usec());
 	}
 	return stats;
 }
@@ -139,6 +140,7 @@ bool ReactNativeHost::_start() {
 		// the host hands JavaScript its events at each of them.
 		tree->connect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
 		if (!OS::get_singleton()->is_separate_thread_rendering_enabled()) {
+			RenderingServer::get_singleton()->connect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_record_after_drain));
 			RenderingServer::get_singleton()->connect("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time));
 		}
 		frame_connected = true;
@@ -551,12 +553,34 @@ void ReactNativeHost::_physics_frame() {
 }
 
 // Runs from the node that processes last, so what React mounts here is in place
-// before Godot flushes its message queue and draws the frame.
+// before Godot flushes its message queue and draws the frame. The frame wait
+// leaves time for the render and for what Godot runs between the drain and the
+// render: the redraws and resizes that mounting queued, and the game's timers,
+// tweens and deferred calls.
 void ReactNativeHost::drain_after_process() {
+	_flush_roots();
 	if (instance) {
 		instance->induce_events();
-		instance->drain_after_process(settings.max_frame_wait, render_times.longest_usec());
+		instance->drain_after_process(settings.max_frame_wait, render_times.longest_usec() + after_drain_times.longest_usec());
 		_measure_render_times();
+		drained_usec = OS::get_singleton()->get_ticks_usec();
+	}
+}
+
+void ReactNativeHost::_record_after_drain() {
+	if (drained_usec != 0) {
+		after_drain_times.record(OS::get_singleton()->get_ticks_usec() - drained_usec);
+		drained_usec = 0;
+	}
+}
+
+// A root's flush can run the game's signal handlers, which may remove roots.
+void ReactNativeHost::_flush_roots() {
+	const ::Vector<ObjectID> current = roots;
+	for (const ObjectID &id : current) {
+		if (ReactNativeRootView *root = Object::cast_to<ReactNativeRootView>(ObjectDB::get_instance(id))) {
+			root->flush_pending_updates();
+		}
 	}
 }
 
@@ -784,6 +808,7 @@ void ReactNativeHost::shutdown() {
 			tree->disconnect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
 		}
 		if (RenderingServer::get_singleton()->is_connected("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time))) {
+			RenderingServer::get_singleton()->disconnect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_record_after_drain));
 			RenderingServer::get_singleton()->disconnect("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time));
 		}
 		frame_connected = false;

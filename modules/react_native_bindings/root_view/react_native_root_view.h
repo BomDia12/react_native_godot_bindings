@@ -63,6 +63,7 @@ private:
 	bool scene_target_available = false;
 	bool layout_pending = false;
 	bool theme_pending = false;
+	Transform2D laid_out_transform;
 
 	void _connect_input(RNComponentView *p_view);
 	void _connect_control(Control *p_control);
@@ -124,6 +125,7 @@ public:
 	void post_message(const String &p_name, const Variant &p_payload);
 	void theme_metrics_changed();
 	int get_root_tag() const { return surface_id; }
+	void flush_pending_updates();
 	void reload();
 	void set_alert_handler(const Callable &p_handler) { alert_handler = p_handler; }
 	Callable get_alert_handler() const { return alert_handler; }

@@ -287,8 +287,8 @@ void RNSceneBindings::_publish(const RNBindingScope &p_scope, const Binding &p_b
 	_mark(p_scope);
 }
 
-// The first change queues one flush on the main-thread queue, which runs after
-// the scene has processed, so a burst of signals costs one snapshot. A runtime
+// The first change queues one flush on the main-thread queue, which runs at the
+// queue's next drain, so a burst of signals costs one snapshot. A runtime
 // that retired since then is gone, so the flush does nothing.
 void RNSceneBindings::_mark(const RNBindingScope &p_scope) {
 	if (!watches.contains(p_scope)) {

@@ -905,13 +905,13 @@ void RNHostInstance::process_frame() {
 // also stops at how long JavaScript has recently needed to answer a frame, and
 // slow work shows a frame later instead of delaying this one. The queue runs in
 // order, so a call never overtakes what JavaScript posted before it.
-void RNHostInstance::drain_after_process(double p_max_frame_wait, uint64_t p_render_usec) {
+void RNHostInstance::drain_after_process(double p_max_frame_wait, uint64_t p_reserved_usec) {
 	const uint64_t started = OS::get_singleton()->get_ticks_usec();
 	const uint64_t frame_start = Engine::get_singleton()->get_frame_ticks();
 	uint64_t waited_usec = 0;
 	const RNJSActivity activity = js_thread->get_activity();
 	answers.resolve(activity);
-	frame_wait_budget_usec = _frame_wait_budget_usec(p_max_frame_wait, p_render_usec);
+	frame_wait_budget_usec = _frame_wait_budget_usec(p_max_frame_wait, p_reserved_usec);
 	if (frame_wait_budget_usec > 0) {
 		const bool owns = RNJavaScriptAnswers::owns(activity, frame_start);
 		const bool vsync_paces = RNFrameClock::vsync_paces(display, Engine::get_singleton()->get_max_fps());
@@ -937,12 +937,12 @@ void RNHostInstance::drain_after_process(double p_max_frame_wait, uint64_t p_ren
 	drain_usec += OS::get_singleton()->get_ticks_usec() - started - waited_usec;
 }
 
-uint64_t RNHostInstance::_frame_wait_budget_usec(double p_max_frame_wait, uint64_t p_render_usec) const {
+uint64_t RNHostInstance::_frame_wait_budget_usec(double p_max_frame_wait, uint64_t p_reserved_usec) const {
 	if (suspended || retired || p_max_frame_wait <= 0) {
 		return 0;
 	}
 	const uint64_t period = RNFrameClock::target_period_usec(display, Engine::get_singleton()->get_max_fps());
-	return RNFrameClock::wait_budget_usec(period, p_max_frame_wait, p_render_usec);
+	return RNFrameClock::wait_budget_usec(period, p_max_frame_wait, p_reserved_usec);
 }
 
 // A task can queue more JavaScript work, such as a snapshot that a synchronous

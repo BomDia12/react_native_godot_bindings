@@ -33,8 +33,8 @@ class Probe extends Node:
 		physics += 1
 		changed.emit(snapshot())
 
-# Only frames that draw wait for React work, and sanitizer runs are slow, so
-# only a display run at normal speed counts frames.
+# Frames are counted as they draw, and sanitizer runs are slow, so only a
+# display run at normal speed counts frames.
 var drawn := DisplayServer.get_name() != "headless"
 var timed := drawn and OS.get_environment("RN_SMOKE_TIMEOUT_SCALE") in ["", "1"]
 var probe := Probe.new()
@@ -54,6 +54,9 @@ var render_usec: Array[int] = []
 # The budgets the frames about to draw should get, newest last.
 var expected_budgets: Array[int] = []
 var budgets_checked := 0
+# What the host measured between its drain and the render, which the frame
+# about to draw reserves too.
+var after_drain_usec := 0
 var vsync_mode := DisplayServer.VSYNC_ENABLED
 
 func fail(message: String) -> void:
@@ -108,12 +111,12 @@ func expect(text: String) -> void:
 	draws_since_change = 0
 
 # A frame may wait up to 90% of its period, but not into the longest render time
-# of its last 8 frames plus 1 ms.
+# of its last 8 frames plus the longest time from the drain to the render, plus 1 ms.
 func _frame_drawing() -> void:
 	if stage != "budget":
 		return
 	var period := 1000000 / Engine.max_fps
-	var reserved: int = render_usec.max() + 1000
+	var reserved: int = render_usec.max() + after_drain_usec + 1000
 	expected_budgets.append(0 if period <= reserved else mini(int(period * 0.9), period - reserved))
 
 # A renderer on the main thread emits frame_post_draw right after the frame
@@ -169,6 +172,9 @@ func _process(_delta: float) -> void:
 	if Time.get_ticks_msec() - started_msec > TIMEOUT_MSEC:
 		fail("timed out in stage %s" % stage)
 		return
+	# This node processes before the host drains, so the reading is the one the drain uses.
+	if stage == "budget":
+		after_drain_usec = int(ReactNativeHost.get_service_stats().frame_after_drain_usec)
 	if not drawn and not expected_text.is_empty() and shows(expected_text):
 		late_draws.append(0)
 		expected_text = ""
@@ -186,8 +192,12 @@ func _process(_delta: float) -> void:
 			stage = "process"
 		"process":
 			if check_rounds(0, WAITED_ROUNDS, LEARNING_ROUNDS, LEARNED_MISSES):
-				if drawn and int(ReactNativeHost.get_service_stats().frame_render_usec) != render_usec.max():
-					fail("the frame wait left %s us for rendering instead of the root and SubViewport's %d" % [ReactNativeHost.get_service_stats().frame_render_usec, render_usec.max()])
+				var stats: Dictionary = ReactNativeHost.get_service_stats()
+				if drawn and int(stats.frame_render_usec) != render_usec.max():
+					fail("the frame wait left %s us for rendering instead of the root and SubViewport's %d" % [stats.frame_render_usec, render_usec.max()])
+					return
+				if drawn and int(stats.frame_after_drain_usec) <= 0:
+					fail("the frame wait measured no time between its drain and the render")
 					return
 				stage = "physics"
 				return

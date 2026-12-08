@@ -21,7 +21,8 @@ loads and varies itself.
 
 The main thread answers synchronous calls at two points of each frame: when the scene tree
 processes (`SceneTree.process_frame`), and once every node has processed, from an internal
-node that processes last (priority 2147483647, at the back of the root). A call made while
+node that processes last (priority 2147483647, at the back of the root). Nodes in a
+main-thread process group with a later `process_thread_group_order` still process after it. A call made while
 the game processes its frame is answered in that frame. Godot flushes its message queue
 right after, so the redraws, size updates and container sorts that mounting queued run
 before the frame draws. Work that Godot runs after nodes process, such as timers, tweens and
@@ -95,9 +96,11 @@ against the same limits; a property over one is left out with an `E_LIMIT` error
 
 A root's or module's snapshot reaches JavaScript with its change events. The hooks watch
 the scope with `watch(rootTag)` or `watchModule(name)`, which posts to the main thread and
-returns at once. Godot then reads the snapshot once per frame in which the binding
-changed, at the end of that frame's process step, so a signal emitted in `_process`
-reaches React that frame, and a burst of signals costs one snapshot. Each such read
+returns at once. Godot then reads the snapshot at the main thread's next answer after the
+binding changed (see [threads](#threads-and-synchronous-calls)), so a signal emitted in
+`_process` or `_physics_process` reaches React that frame, one emitted from a timer, a
+tween or a deferred call reaches it the next frame, and a burst of signals costs one
+snapshot. Each such read
 arrives as a change whose `event` is `"snapshot"` and whose `snapshot` holds `sequence`
 and `payload`, or `error` when the snapshot couldn't be read. The hooks return `null` until
 the first snapshot arrives, which is one render after mounting.

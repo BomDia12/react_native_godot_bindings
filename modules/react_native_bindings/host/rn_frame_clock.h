@@ -33,7 +33,7 @@ public:
 	// The period that paces the loop, or 0 when the loop runs again at once.
 	static uint64_t target_period_usec(const Display &p_display, int p_max_fps);
 	// How long after the frame's start the frame wait may last, or 0 when it may not wait.
-	static uint64_t wait_budget_usec(uint64_t p_period_usec, double p_max_frame_wait, uint64_t p_render_usec);
+	static uint64_t wait_budget_usec(uint64_t p_period_usec, double p_max_frame_wait, uint64_t p_reserved_usec);
 	// Whether V-Sync sets the period: a frame that finishes before the vblank is presented on time.
 	static bool vsync_paces(const Display &p_display, int p_max_fps);
 	bool tick(uint64_t p_now_usec, const Display &p_display);

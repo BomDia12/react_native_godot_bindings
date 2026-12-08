@@ -96,11 +96,16 @@ the React work it started: JavaScript's handlers, renders and timers, and the mo
 Meanwhile it answers synchronous calls and applies mounts as they arrive, and it draws once
 JavaScript is idle or a deadline passes. A change the game makes in `_process` or
 `_physics_process`, or a press it routes then, therefore shows in the frame that made it.
+That includes contract writes and a root's resizes and moves: the host hands what changed in
+its roots to React before it waits. A change made from a timer, a tween or a deferred call
+shows a frame later.
 `react_native/rendering/max_frame_wait` (default 0.5, from 0 to 0.9) caps the wait at that
 share of the frame period, counted from the frame's start, and 0 turns it off. The deadline
-also leaves the frame the longest render time of its last 8 frames plus 1 ms, measured on
-the root viewport and the SubViewports registered with `register_viewport`, so a game whose
-renders grow waits less. Godot reads those times back a few frames late, and SubViewports the
+also leaves the frame the longest render time of its last 8 frames, measured on the root
+viewport and the SubViewports registered with `register_viewport`, plus the longest time of
+those frames from the drain to the render, plus 1 ms, so a game whose renders grow waits less.
+The time from the drain to the render is what Godot runs between them: the redraws, resizes
+and container sorts that mounting queued, and the game's timers, tweens and deferred calls. Godot reads those times back a few frames late, and SubViewports the
 game doesn't register aren't counted. With a separate rendering thread, the cap alone bounds
 the wait. When `max_fps` paces the loop, which sleeps to a fixed beat, a frame that draws late
 leaves the next one short, so the wait also stops at a limit it learns: the third-longest of the
@@ -116,6 +121,7 @@ Whether the window can draw and the refresh rate are display readings, which fol
 focus and pause changes at once and any other change within a second (see
 [Application services](#application-services)).
 `get_service_stats()` reports the render time the deadline leaves as `frame_render_usec`, the
+time from the drain to the render it leaves as `frame_after_drain_usec`, the
 last frame's budget as `frame_wait_budget_usec`, and the third-longest recent time as
 `frame_answer_usec`.
 
