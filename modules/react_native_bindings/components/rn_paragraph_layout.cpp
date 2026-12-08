@@ -9,7 +9,7 @@
 namespace {
 
 constexpr float UNBOUNDED_WIDTH = 1.0e7f;
-const String ELLIPSIS = String::chr(0x2026);
+constexpr char32_t ELLIPSIS = 0x2026;
 
 BitField<TextServer::TextOverrunFlag> overrun_flags(TextServer::OverrunBehavior p_behavior) {
 	switch (p_behavior) {
@@ -138,7 +138,7 @@ bool RNParagraphLayout::_elide(const Vector<Fragment> &p_fragments, const Attrib
 		Vector<Fragment> result;
 		slice(p_fragments, 0, p_cut.x, result);
 		Fragment ellipsis = fragment_containing(p_fragments, MIN(p_cut.x, length - 1));
-		ellipsis.text = ELLIPSIS;
+		ellipsis.text = String::chr(ELLIPSIS);
 		result.push_back(ellipsis);
 		slice(p_fragments, p_cut.y, length, result);
 		return result;
