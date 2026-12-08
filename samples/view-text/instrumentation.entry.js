@@ -106,8 +106,8 @@ function ImageRequestsApp() {
     <View style={{flex: 1, flexDirection: 'row', backgroundColor: '#202020'}}>
       {uri && (
         <>
-          <Image testID="one" source={{uri, scale: 1}} style={{width: 20, height: 20, display: hidden ? 'none' : 'flex'}} />
-          <Image testID="two" source={{uri, scale: 2}} style={{width: 20, height: 20}} />
+          <Image nativeID="one" source={{uri, scale: 1}} style={{width: 20, height: 20, display: hidden ? 'none' : 'flex'}} />
+          <Image nativeID="two" source={{uri, scale: 2}} style={{width: 20, height: 20}} />
         </>
       )}
     </View>
