@@ -41,6 +41,9 @@ func _run() -> void:
 	if below.position.y < 48.0:
 		fail("the container placed the next control at %s, inside the fitted root" % below.position.y)
 		return
+	if $Normal.get_minimum_size() != Vector2.ZERO:
+		fail("a root that doesn't fit its content reported a minimum size of %s" % $Normal.get_minimum_size())
+		return
 	if fitted.get_minimum_size() != Vector2(0, 48):
 		fail("a root fitting its height reported a minimum size of %s" % fitted.get_minimum_size())
 		return
