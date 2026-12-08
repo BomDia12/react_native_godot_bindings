@@ -1,5 +1,7 @@
 #include "rn_contract_codegen.h"
 
+#ifdef TOOLS_ENABLED
+
 #include "core/config/project_settings.h"
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"
@@ -196,3 +198,5 @@ bool rn_generate_contracts(RNError &r_error) {
 	}
 	return true;
 }
+
+#endif // TOOLS_ENABLED

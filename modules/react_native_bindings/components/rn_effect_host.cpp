@@ -345,6 +345,7 @@ void RNEffectHost::input(const Ref<InputEvent> &p_event) {
 	}
 	effect_viewport->push_input(p_event);
 }
+#endif
 
 void RNEffectHost::_notification(int p_what) {
 	switch (p_what) {

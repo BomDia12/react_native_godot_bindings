@@ -1,5 +1,7 @@
 #include "rn_source_map.h"
 
+#ifdef TOOLS_ENABLED
+
 #include "core/io/file_access.h"
 #include "core/io/json.h"
 
@@ -144,3 +146,5 @@ bool RNSourceMap::lookup(int p_line, int p_column, RNSourcePosition &r_position)
 	r_position.name = match->name >= 0 && match->name < names.size() ? names[match->name] : String();
 	return true;
 }
+
+#endif // TOOLS_ENABLED

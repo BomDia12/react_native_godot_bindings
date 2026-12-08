@@ -60,6 +60,7 @@ protected:
 
 public:
 	RNEffectHost();
+#endif
 
 	RNViewControl *get_painter() const { return painter; }
 	// The viewport the painter and the view's children render in.

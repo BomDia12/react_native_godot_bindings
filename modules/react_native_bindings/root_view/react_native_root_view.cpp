@@ -282,9 +282,11 @@ PackedStringArray ReactNativeRootView::RN_OVERRIDE(get_configuration_warnings)()
 	if (!contract_error.is_empty()) {
 		warnings.push_back(vformat("The contract of '%s' is invalid: %s", application_key, contract_error));
 	}
+#ifdef TOOLS_ENABLED
 	if (contract_resource.is_valid() && !rn_generated_contracts_current()) {
 		warnings.push_back("The generated contract TypeScript differs from the contracts; save the contract or build the bundle to regenerate it.");
 	}
+#endif
 	return warnings;
 }
 
