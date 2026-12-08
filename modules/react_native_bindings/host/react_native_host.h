@@ -10,7 +10,9 @@
 #include "core/templates/hash_map.h"
 #include "core/templates/hash_set.h"
 #include "core/variant/variant.h"
+#include "scene/gui/control.h"
 #include "scene/main/node.h"
+#include "scene/main/viewport.h"
 
 #include <react/renderer/core/ReactPrimitives.h>
 
@@ -25,8 +27,6 @@ class RNHostInstance;
 class RNAsyncStorageState;
 class RNThemeMetricsStore;
 struct RNThemeMetrics;
-class Control;
-class SubViewport;
 
 // Forwards application pause and resume, which only nodes receive.
 class RNHostLifecycle : public Node {

@@ -4,11 +4,10 @@
 #include "core/string/ustring.h"
 #include "core/templates/rid.h"
 #include "core/templates/vector.h"
+#include "scene/gui/control.h"
 #include "servers/display/accessibility_server_enums.h"
 
 #include <optional>
-
-class Control;
 
 // What a React Native view adds to Godot's accessibility node: its role,
 // states, value and actions. Name, description and live region use the

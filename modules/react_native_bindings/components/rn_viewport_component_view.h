@@ -5,10 +5,9 @@
 #include "../mounting/rn_component_view.h"
 
 #include "scene/gui/texture_rect.h"
+#include "scene/main/viewport.h"
 
 #include <functional>
-
-class SubViewport;
 
 // Shows a viewport GDScript registered under a name. The game keeps owning the
 // viewport, which can show the live world, unlike a GodotScene.
