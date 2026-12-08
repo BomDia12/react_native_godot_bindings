@@ -9,9 +9,6 @@
 #include "core/io/json.h"
 #include "core/object/callable_mp.h"
 #include "editor/debugger/script_editor_debugger.h"
-#include "scene/gui/text_edit.h"
-#include "scene/gui/tree.h"
-#include "scene/main/http_request.h"
 
 // A long session keeps its most recent output, as the Metro log does.
 constexpr int CONSOLE_LINES = 2000;

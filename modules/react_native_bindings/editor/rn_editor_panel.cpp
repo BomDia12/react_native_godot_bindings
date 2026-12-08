@@ -8,12 +8,7 @@
 #include "core/config/project_settings.h"
 #include "core/object/callable_mp.h"
 #include "scene/gui/button.h"
-#include "scene/gui/check_box.h"
-#include "scene/gui/item_list.h"
-#include "scene/gui/label.h"
 #include "scene/gui/tab_container.h"
-#include "scene/gui/text_edit.h"
-#include "scene/main/http_request.h"
 #include "servers/display/display_server.h"
 
 namespace {

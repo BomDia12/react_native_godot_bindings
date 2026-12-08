@@ -6,13 +6,11 @@
 
 #include "editor/debugger/editor_debugger_plugin.h"
 #include "scene/gui/box_container.h"
+#include "scene/gui/text_edit.h"
+#include "scene/gui/tree.h"
+#include "scene/main/http_request.h"
 
 #include <map>
-
-class HTTPRequest;
-class TextEdit;
-class Tree;
-class TreeItem;
 
 // One debug session's JavaScript errors, with source-mapped stacks, and its
 // JavaScript console.

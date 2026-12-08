@@ -3,11 +3,11 @@
 #ifdef TOOLS_ENABLED
 
 #include "editor/inspector/editor_inspector.h"
+#include "scene/gui/box_container.h"
 #include "scene/gui/dialogs.h"
-
-class LineEdit;
-class OptionButton;
-class VBoxContainer;
+#include "scene/gui/label.h"
+#include "scene/gui/line_edit.h"
+#include "scene/gui/option_button.h"
 
 // Creates a component contract from a name, typed properties and events.
 // Defaults and named record types are edited on the saved resource.
