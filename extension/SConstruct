@@ -14,7 +14,7 @@ import godot_shims
 import react_native_sources
 from engine_headers import ENGINE_HEADERS
 
-AddOption("--asan", action="store_true", help="Build under AddressSanitizer and UndefinedBehaviorSanitizer with clang (use_llvm=yes)")
+AddOption("--asan", action="store_true", help="Build under AddressSanitizer and UndefinedBehaviorSanitizer with clang")
 
 if not os.path.isfile(os.path.join(GODOT_CPP_DIR, "SConstruct")):
     raise UserError("godot-cpp is missing from %s. Run scripts/bootstrap.sh." % GODOT_CPP_DIR)
@@ -29,11 +29,6 @@ godot_cpp_archive = env.File(os.path.join(GODOT_CPP_DIR, "bin", "libgodot-cpp%s%
 
 platform = env["platform"]
 asan = GetOption("asan")
-if asan:
-    if not env.get("use_llvm"):
-        raise UserError("--asan builds for Linux with use_llvm=yes, since Hermes's -asan variant is built with clang.")
-    # scripts/build_hermes.sh and scripts/build_extension.sh name the pinned clang through CC and CXX.
-    env.Replace(CC=os.environ.get("CC", env["CC"]), CXX=os.environ.get("CXX", env["CXX"]))
 library_name = "libreact_native%s%s" % (env["suffix"], env["SHLIBSUFFIX"])
 object_dir = os.path.join(EXTENSION_DIR, "build", "obj" + env["suffix"] + (".asan" if asan else ""))
 VariantDir(object_dir, MODULE_DIR, duplicate=False)
@@ -80,6 +75,10 @@ hermes_archives = react_native_sources.link_archives(platform, env["arch"], env.
 env_react_native = env.Clone()
 env_react_native.Append(CPPDEFINES=["RN_GDEXTENSION"])
 if asan:
+    # Hermes's -asan variant is built with clang, whose sanitizer runtime GCC's doesn't mix with.
+    # scripts/build_extension.sh names the pinned clang through CC and CXX; godot-cpp keeps its
+    # unsanitized build.
+    env_react_native.Replace(CC=os.environ.get("CC", "clang"), CXX=os.environ.get("CXX", "clang++"))
     # Godot's official binaries carry no sanitizer runtime, so the library links clang's shared
     # one, which also holds UndefinedBehaviorSanitizer's, and Godot runs with it preloaded.
     env_react_native.Append(
@@ -102,7 +101,7 @@ objects = env_rn.SharedObject(in_object_dir(react_native_sources.module_sources(
 objects += env_rn.SharedObject(os.path.join(object_dir, "extension", "entry" + env["SHOBJSUFFIX"]), "src/entry.cpp")
 objects += env_upstream.SharedObject(in_object_dir(react_native_sources.upstream_sources()))
 objects += env_glog.SharedObject(in_object_dir(react_native_sources.third_party_sources()["glog"]))
-env.Depends(objects, hermes_archives + shims)
+env.Depends(objects, hermes_archives)
 
 env_library = env_rn.Clone(LIBS=[])
 react_native_sources.add_link_inputs(env_library, platform, hermes_archives)

@@ -49,7 +49,7 @@ if [[ $ASAN == true ]]; then
 		echo "--asan needs clang, which built Hermes's -asan variant: $CXX is not installed." >&2
 		exit 1
 	fi
-	BUILD_ARGS+=(--asan use_llvm=yes)
+	BUILD_ARGS+=(--asan)
 	OUTPUT_DIR+=/asan
 fi
 
