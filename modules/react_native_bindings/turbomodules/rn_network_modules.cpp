@@ -7,7 +7,6 @@
 #include "../native_modules/rn_http_service.h"
 #include "rn_js_promise.h"
 
-#include "core/crypto/crypto_core.h"
 #include "core/os/os.h"
 #include "core/os/time.h"
 
@@ -93,12 +92,7 @@ std::string decoded_utf8(const PackedByteArray &p_bytes) {
 
 PackedByteArray base64_bytes(const std::string &p_value) {
 	PackedByteArray bytes;
-	bytes.resize(((p_value.size() + 3) / 4) * 3);
-	size_t decoded = 0;
-	if (CryptoCore::b64_decode(bytes.ptrw(), bytes.size(), &decoded, reinterpret_cast<const uint8_t *>(p_value.data()), p_value.size()) != OK) {
-		return PackedByteArray();
-	}
-	bytes.resize(decoded);
+	rn_base64_decode(p_value.data(), p_value.size(), bytes);
 	return bytes;
 }
 
@@ -216,7 +210,7 @@ void RNWebSocketHub::connect(int p_id, const String &p_url, const PackedStringAr
 		return;
 	}
 	Socket socket;
-	socket.peer = Ref<WebSocketPeer>(WebSocketPeer::create());
+	socket.peer = rn_create_web_socket();
 	socket.peer->set_inbound_buffer_size(settings.limit("network/websocket/max_buffered_bytes"));
 	socket.peer->set_outbound_buffer_size(settings.limit("network/websocket/max_buffered_bytes"));
 	socket.peer->set_max_queued_packets(settings.limit("network/websocket/max_queued_packets"));
@@ -241,7 +235,7 @@ void RNWebSocketHub::send(int p_id, const PackedByteArray &p_bytes, bool p_text)
 		socket.peer->close(-1);
 		return;
 	}
-	socket.peer->send(p_bytes.ptr(), p_bytes.size(), p_text ? WebSocketPeer::WRITE_MODE_TEXT : WebSocketPeer::WRITE_MODE_BINARY);
+	rn_send(socket.peer, p_bytes, p_text ? WebSocketPeer::WRITE_MODE_TEXT : WebSocketPeer::WRITE_MODE_BINARY);
 }
 
 void RNWebSocketHub::send_blob(int p_id, const Dictionary &p_blob) {
@@ -287,20 +281,14 @@ void RNWebSocketHub::process_frame() {
 		}
 		int packets = 0;
 		while (socket.peer->get_available_packet_count() > 0 && packets++ < settings.limit("network/websocket/packets_per_frame")) {
-			const uint8_t *data = nullptr;
-			int size = 0;
-			if (socket.peer->get_packet(&data, size) != OK || size > settings.limit("network/websocket/max_message_bytes")) {
+			PackedByteArray packet;
+			if (rn_get_packet(socket.peer, packet) != OK || packet.size() > settings.limit("network/websocket/max_message_bytes")) {
 				socket.failure = "Socket inbound message exceeds limit or failed";
 				socket.peer->close(-1);
 				break;
 			}
-			PackedByteArray packet;
-			packet.resize(size);
-			if (size) {
-				memcpy(packet.ptrw(), data, size);
-			}
 			if (socket.peer->was_string_packet()) {
-				_emit("websocketMessage", id, folly::dynamic::object("type", "text")("data", std::string(reinterpret_cast<const char *>(data), size)));
+				_emit("websocketMessage", id, folly::dynamic::object("type", "text")("data", std::string(reinterpret_cast<const char *>(packet.ptr()), packet.size())));
 			} else if (socket.blob_messages) {
 				RNError error;
 				const Dictionary blob = blobs->store(packet, error);
@@ -311,7 +299,7 @@ void RNWebSocketHub::process_frame() {
 				}
 				_emit("websocketMessage", id, folly::dynamic::object("type", "blob")("data", rn_dynamic_from_variant(blob)));
 			} else {
-				_emit("websocketMessage", id, folly::dynamic::object("type", "binary")("data", CryptoCore::b64_encode_str(packet.ptr(), packet.size()).utf8().get_data()));
+				_emit("websocketMessage", id, folly::dynamic::object("type", "binary")("data", rn_base64_encode(packet.ptr(), packet.size()).utf8().get_data()));
 			}
 		}
 		if (!socket.failure.is_empty()) {
@@ -411,7 +399,7 @@ jsi::Value RNFileReaderModule::_read(jsi::Runtime &rt, jsi::Object data, bool p_
 		std::string result;
 		if (p_as_url) {
 			const std::string type = blob.getDefault("type", "").asString();
-			result = "data:" + (type.empty() ? std::string("application/octet-stream") : type) + ";base64," + CryptoCore::b64_encode_str(bytes.ptr(), bytes.size()).utf8().get_data();
+			result = "data:" + (type.empty() ? std::string("application/octet-stream") : type) + ";base64," + rn_base64_encode(bytes.ptr(), bytes.size()).utf8().get_data();
 		} else {
 			result = decoded_utf8(bytes);
 		}
@@ -479,7 +467,7 @@ void RNNetworkingModule::sendRequest(jsi::Runtime &rt, jsi::Object query, jsi::F
 			blob["type"] = godot_string(content_type);
 			data = rn_dynamic_from_variant(blob);
 		} else if (response_type == "base64") {
-			data = CryptoCore::b64_encode_str(p_response.body.ptr(), p_response.body.size()).utf8().get_data();
+			data = rn_base64_encode(p_response.body.ptr(), p_response.body.size()).utf8().get_data();
 		} else {
 			data = decoded_utf8(p_response.body);
 		}

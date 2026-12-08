@@ -75,7 +75,7 @@ bool RNHTTPService::set_trust_resource(const String &p_path, RNError &r_error) {
 	if (!rn_normalize_local_resource_path(p_path, normalized, r_error)) {
 		return false;
 	}
-	Ref<X509Certificate> certificate = Ref<X509Certificate>(X509Certificate::create());
+	Ref<X509Certificate> certificate = rn_create_certificate();
 	if (certificate.is_null() || certificate->load(normalized) != OK) {
 		r_error = http_error("TLS trust resource failed to load", RNErrorCode::VALIDATION);
 		return false;

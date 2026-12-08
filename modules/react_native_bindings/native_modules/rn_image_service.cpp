@@ -4,10 +4,12 @@
 #include "rn_image_probe.h"
 
 #include "core/config/project_settings.h"
-#include "core/crypto/crypto_core.h"
+#include "core/crypto/hashing_context.h"
+#include "core/io/config_file.h"
 #include "core/io/file_access.h"
 #include "core/io/resource_loader.h"
 #include "core/math/math_funcs.h"
+#include "core/os/os.h"
 #include "core/os/thread.h"
 #include "core/profiling/profiling.h"
 #include "scene/resources/image_texture.h"
@@ -15,6 +17,7 @@
 #include <react/renderer/imagemanager/primitives.h>
 
 #include <algorithm>
+#include <cstring>
 
 namespace {
 constexpr uint64_t WORKSPACE_BYTES = 32 * 1024 * 1024;
@@ -22,6 +25,21 @@ RNImageResult failure(const String &p_code, const String &p_message) {
 	RNImageResult result;
 	result.error = RNError::make(p_code, p_message, "image.load");
 	return result;
+}
+// The file Godot imported p_path into, read from its .import file as
+// ResourceFormatImporter reads it, or p_path when it isn't imported.
+String imported_path(const String &p_path) {
+	Ref<ConfigFile> config;
+	config.instantiate();
+	if (config->load(p_path + ".import") != OK) {
+		return p_path;
+	}
+	for (const String &key : config->get_section_keys("remap")) {
+		if (key.begins_with("path.") && OS::get_singleton()->has_feature(key.get_slicec('.', 1))) {
+			return config->get_value("remap", key);
+		}
+	}
+	return config->get_value("remap", "path", p_path);
 }
 } //namespace
 bool RNImageLimits::valid() const {
@@ -135,12 +153,13 @@ bool RNImageService::normalize(const Dictionary &p_source, RNImageSource &r_sour
 	}
 	Array keys = r_source.headers.keys();
 	keys.sort();
-	CryptoCore::SHA256Context identity;
-	identity.start();
+	PackedByteArray identity;
 	auto hash_part = [&identity](const String &part) {
 		const uint64_t length = part.length();
-		identity.update(reinterpret_cast<const uint8_t *>(&length), sizeof(length));
-		identity.update(reinterpret_cast<const uint8_t *>(part.ptr()), size_t(length) * sizeof(char32_t));
+		const int64_t start = identity.size();
+		identity.resize(start + sizeof(length) + length * sizeof(char32_t));
+		memcpy(identity.ptrw() + start, &length, sizeof(length));
+		memcpy(identity.ptrw() + start + sizeof(length), part.ptr(), length * sizeof(char32_t));
 	};
 	hash_part(r_source.uri);
 	for (const Variant &key : keys) {
@@ -171,14 +190,16 @@ bool RNImageService::normalize(const Dictionary &p_source, RNImageSource &r_sour
 		}
 	}
 	r_source.shared = !r_source.remote || r_source.stateless;
-	if (!r_source.remote && !r_source.uri.begins_with("data:") && FileAccess::exists(ResourceLoader::import_remap(r_source.uri))) {
-		const String imported = ResourceLoader::import_remap(r_source.uri);
+	const String imported = r_source.remote || r_source.uri.begins_with("data:") ? String() : imported_path(r_source.uri);
+	if (!imported.is_empty() && rn_file_exists(imported)) {
 		hash_part(String::num_uint64(FileAccess::get_modified_time(imported)));
 		hash_part(String::num_uint64(FileAccess::get_size(imported)));
 	}
-	unsigned char digest[32];
-	identity.finish(digest);
-	r_source.key = String::hex_encode_buffer(digest, 32);
+	Ref<HashingContext> hashing;
+	hashing.instantiate();
+	hashing->start(HashingContext::HASH_SHA256);
+	hashing->update(identity);
+	r_source.key = rn_hex_encode(hashing->finish());
 	return true;
 }
 bool RNImageService::evict(uint64_t p_required) {
@@ -365,14 +386,11 @@ RNError RNImageService::load_local(uint64_t p_pending, const RNImageSource &p_so
 			return failure(RNErrorCode::LIMIT, "Image data URL exceeds aggregate memory").error;
 		}
 		const CharString base64 = p_source.uri.substr(comma + 1).ascii();
-		bytes.resize(bound);
-		size_t decoded = 0;
-		if (CryptoCore::b64_decode(bytes.ptrw(), bytes.size(), &decoded, reinterpret_cast<const uint8_t *>(base64.get_data()), base64.length()) != OK) {
+		if (!rn_base64_decode(base64.get_data(), base64.length(), bytes)) {
 			return failure(RNErrorCode::VALIDATION, "Invalid image base64").error;
 		}
-		bytes.resize(decoded);
 	} else {
-		const String path = ResourceLoader::import_remap(p_source.uri);
+		const String path = imported_path(p_source.uri);
 		if (path != p_source.uri) {
 			if (rn_load_threaded_request(p_source.uri, "Texture2D", ResourceLoader::CACHE_MODE_IGNORE) != OK) {
 				return failure(RNErrorCode::NATIVE, "Native imported texture load failed").error;
