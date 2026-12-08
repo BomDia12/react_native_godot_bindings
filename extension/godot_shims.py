@@ -219,11 +219,7 @@ class GodotCppHeaders:
         return sorted(result)
 
 
-def _write_if_changed(path, content):
-    if os.path.isfile(path):
-        with open(path, encoding="utf-8") as existing:
-            if existing.read() == content:
-                return
+def _write(path, content):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as output:
         output.write(content)
@@ -277,6 +273,6 @@ def write_shims(output_dir, engine_headers, godot_cpp_dir, api_file):
             if not header.startswith("godot_cpp/") and header not in engine_headers:
                 raise ValueError("%s names %s, which has no entry of its own" % (engine_header, header))
     godot_cpp_headers = GodotCppHeaders(godot_cpp_dir)
-    _write_if_changed(os.path.join(output_dir, NAMES_HEADER), names_header(api_file))
+    _write(os.path.join(output_dir, NAMES_HEADER), names_header(api_file))
     for engine_header, headers in sorted(engine_headers.items()):
-        _write_if_changed(os.path.join(output_dir, engine_header), shim(godot_cpp_headers, headers))
+        _write(os.path.join(output_dir, engine_header), shim(godot_cpp_headers, headers))

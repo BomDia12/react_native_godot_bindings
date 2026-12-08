@@ -18,6 +18,9 @@ if not os.path.isfile(os.path.join(GODOT_CPP_DIR, "SConstruct")):
     raise UserError("godot-cpp is missing from %s. Run scripts/bootstrap.sh." % GODOT_CPP_DIR)
 
 env = SConscript("godot-cpp/SConstruct", exports={"customs": [os.path.join(EXTENSION_DIR, "godot_cpp_options.py")]})
+# godot-cpp's SConstruct puts its folder on sys.path.
+import binding_generator
+
 # godot-cpp archives every generated class, which overflows the command line.
 env["ARCOM"] = "${TEMPFILE('$AR $ARFLAGS $TARGET $SOURCES', '$ARCOMSTR')}"
 godot_cpp_archive = env.File(os.path.join(GODOT_CPP_DIR, "bin", "libgodot-cpp%s%s" % (env["suffix"], env["LIBSUFFIX"])))
@@ -48,7 +51,21 @@ if missing:
         + "".join("  %s (included by %s)\n" % (header, os.path.relpath(path, MODULE_DIR)) for header, path in sorted(missing.items()))
     )
 api_file = os.path.join(GODOT_CPP_DIR, "gdextension", "extension_api-%s.json" % env["api_version"].replace(".", "-"))
-godot_shims.write_shims(SHIM_DIR, ENGINE_HEADERS, GODOT_CPP_DIR, api_file)
+# godot-cpp writes gen/include/ while it builds, so the shims that read it are written by a build step too.
+godot_cpp_headers = [path for path in binding_generator.get_file_list(api_file, GODOT_CPP_DIR, headers=True) if not path.endswith(".cpp")]
+for directory, _, files in os.walk(os.path.join(GODOT_CPP_DIR, "include")):
+    godot_cpp_headers += [os.path.join(directory, name) for name in files]
+
+
+def write_shims(target, source, env):
+    godot_shims.write_shims(SHIM_DIR, ENGINE_HEADERS, GODOT_CPP_DIR, api_file)
+
+
+shims = env.Command(
+    [os.path.join(SHIM_DIR, header) for header in [godot_shims.NAMES_HEADER] + sorted(ENGINE_HEADERS)],
+    [api_file, os.path.join(EXTENSION_DIR, "engine_headers.py"), os.path.join(EXTENSION_DIR, "godot_shims.py")] + godot_cpp_headers,
+    Action(write_shims, "Writing engine header shims"),
+)
 react_native_sources.configure_third_party()
 
 hermes_archives = react_native_sources.link_archives(platform, env["arch"], env.debug_features, "asan" if asan else "")
@@ -72,7 +89,7 @@ objects = env_rn.SharedObject(in_object_dir(react_native_sources.module_sources(
 objects += env_rn.SharedObject(os.path.join(object_dir, "extension", "entry" + env["SHOBJSUFFIX"]), "src/entry.cpp")
 objects += env_upstream.SharedObject(in_object_dir(react_native_sources.upstream_sources()))
 objects += env_glog.SharedObject(in_object_dir(react_native_sources.third_party_sources()["glog"]))
-env.Depends(objects, hermes_archives)
+env.Depends(objects, hermes_archives + shims)
 
 env_library = env_rn.Clone(LIBS=[])
 react_native_sources.add_link_inputs(env_library, platform, hermes_archives)
