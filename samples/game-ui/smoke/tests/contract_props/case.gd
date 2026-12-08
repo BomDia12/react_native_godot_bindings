@@ -250,22 +250,41 @@ class ContractErrors extends Logger:
 func check_contract_rejections(roster: ReactNativeRootView) -> void:
 	var contract: RNComponentContract = load("res://contracts/EnemyRoster.tres")
 	var original_properties := contract.properties.duplicate(true)
-	var invalid_properties := [
-		[{"name": "maxHealth", "value": {"type": "integer"}, "default": 0}, "snake_case"],
-		[{"name": "key", "value": {"type": "string"}, "default": ""}, "React reserves"],
+	var original_types := contract.types.duplicate(true)
+	var loop := {"type": "named", "name": "Loop"}
+	var node := {"type": "named", "name": "Node"}
+	var tree := {"type": "record", "fields": {"children": {"type": "array", "element": node}}}
+	# Each edit adds a property and, when it needs them, types.
+	var invalid_edits := [
+		[{"name": "maxHealth", "value": {"type": "integer"}, "default": 0}, "'maxHealth' must be a unique snake_case name"],
+		[{"name": "application_key", "value": {"type": "integer"}, "default": 0}, "'application_key' must be a unique snake_case name the root doesn't use"],
+		[{"name": "reload", "value": {"type": "integer"}, "default": 0}, "'reload' must be a unique snake_case name the root doesn't use"],
+		[{"name": "enemies", "value": {"type": "integer"}, "default": 0}, "'enemies' must be a unique snake_case name"],
+		[{"name": "key", "value": {"type": "string"}, "default": ""}, "React prop 'key', which React reserves"],
+		[{"name": "ref", "value": {"type": "string"}, "default": ""}, "React prop 'ref', which React reserves"],
+		[{"name": "root_tag", "value": {"type": "integer"}, "default": 0}, "React prop 'rootTag', which React reserves"],
 		[{"name": "on_mark", "value": {"type": "string"}, "default": ""}, "React prop 'onMark'"],
 		[{"name": "health", "value": {"type": "integer"}, "default": "full"}, "properties[2].default"],
-		[{"name": "boss", "value": {"type": "named", "name": "Unknown"}, "default": {}}, "Unknown"],
-		[{"name": "loot", "value": {"type": "dynamic"}, "default": null}, "Uint8Array or Object"],
+		[{"name": "boss", "value": {"type": "named", "name": "Unknown"}, "default": {}}, "named type 'Unknown' is not declared"],
+		[{"name": "loop", "value": loop, "default": {}}, "named type 'Loop' is not declared or contains itself", {"Loop": loop}],
+		[{"name": "tree", "value": node, "default": {}}, "named type 'Node' is not declared or contains itself", {"Node": tree}],
+		[{"name": "boss", "value": {"type": "named", "name": "RosterEnemy", "fields": {}}, "default": {}}, "can't set 'fields'"],
+		[{"name": "phase", "value": {"type": "record", "fields": {"phaseOne": {"type": "integer"}}}, "default": {"phaseOne": 0}}, "record field 'phaseOne'"],
 	]
+	for type in ["dynamic", "void", "int64", "Uint8Array"]:
+		invalid_edits.append([{"name": "loot", "value": {"type": type}, "default": null}, "Uint8Array or Object"])
+	invalid_edits.append([{"name": "loot", "value": {"type": "Object", "capability": "Enemy"}, "default": null}, "Uint8Array or Object"])
 	var errors := ContractErrors.new()
 	OS.add_logger(errors)
 	var accepted := []
-	for invalid in invalid_properties:
+	for invalid in invalid_edits:
+		if invalid.size() > 2:
+			contract.types = original_types.merged(invalid[2])
 		contract.properties = original_properties + [invalid[0]]
 		if roster.get("enemies") != null or not errors.take().contains(invalid[1]):
-			accepted.append(invalid[0].name)
-	contract.properties = original_properties
+			accepted.append("%s %s" % [invalid[0].name, invalid[0].value])
+		contract.properties = original_properties
+		contract.types = original_types
 	contract.component = "enemyRoster"
 	if roster.get("enemies") != null or not errors.take().contains("PascalCase"):
 		accepted.append("enemyRoster")

@@ -5,6 +5,11 @@
 ^ERROR: health cannot be set to full: .*$
 # The fixture intentionally edits the roster's contract into invalid ones.
 ^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.name: 'maxHealth' must be a unique snake_case name.*$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.name: '(application_key|reload|enemies)' must be a unique snake_case name the root doesn't use$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties: '(ref|root_tag)' becomes the React prop '(ref|rootTag)', which React reserves$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.value(\.children\.element)?: named type '(Loop|Node)' is not declared or contains itself$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.value: a reference to 'RosterEnemy' can't set 'fields'$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.value: record field 'phaseOne' must be a snake_case name$
 ^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties: 'key' becomes the React prop 'key', which React reserves$
 ^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at events: 'mark' becomes the React prop 'onMark', which 'on_mark' also becomes$
 ^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.default.*$
