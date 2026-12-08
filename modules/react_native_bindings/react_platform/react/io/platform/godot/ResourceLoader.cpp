@@ -37,7 +37,7 @@ bool ResourceLoader::isResourceFile(const std::string &p_path) {
 }
 
 std::unique_ptr<const JSBigString> ResourceLoader::getResourceFileContents(const std::string &p_path) {
-	const Vector<uint8_t> bytes = FileAccess::get_file_as_bytes(godot_file(p_path));
+	const PackedByteArray bytes = FileAccess::get_file_as_bytes(godot_file(p_path));
 	return std::make_unique<JSBigStdString>(std::string(reinterpret_cast<const char *>(bytes.ptr()), bytes.size()));
 }
 

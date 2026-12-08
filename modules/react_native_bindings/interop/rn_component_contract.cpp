@@ -121,7 +121,7 @@ bool RNComponentContract::resolve_schema(const Dictionary &p_definition, Diction
 		// A reference can modify how the type is used, but not its shape, which
 		// the generated TypeScript names once.
 		Dictionary named = Dictionary(types[type_name]).duplicate();
-		for (const KeyValue<Variant, Variant> &entry : resolved) {
+		for (const KeyValue<Variant, Variant> &entry : rn_entries(resolved)) {
 			const String key = entry.key;
 			if (key == "nullable" || key == "optional" || key == "default") {
 				named[key] = entry.value;
@@ -140,7 +140,7 @@ bool RNComponentContract::resolve_schema(const Dictionary &p_definition, Diction
 	}
 	if (resolved.get("fields", Variant()).get_type() == Variant::DICTIONARY) {
 		Dictionary fields = Dictionary(resolved["fields"]).duplicate();
-		for (const KeyValue<Variant, Variant> &entry : Dictionary(resolved["fields"])) {
+		for (const KeyValue<Variant, Variant> &entry : rn_entries(Dictionary(resolved["fields"]))) {
 			if (!is_member_name(entry.key)) {
 				return invalid(r_error, vformat("record field '%s' must be a snake_case name", entry.key), p_path);
 			}

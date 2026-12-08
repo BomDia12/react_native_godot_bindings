@@ -139,7 +139,7 @@ bool rn_storage_name_is_valid(const String &p_name) {
 
 Dictionary rn_storage_merge(const Dictionary &p_target, const Dictionary &p_source) {
 	Dictionary merged = p_target.duplicate();
-	for (const KeyValue<Variant, Variant> &entry : p_source) {
+	for (const KeyValue<Variant, Variant> &entry : rn_entries(p_source)) {
 		const Variant existing = merged.get(entry.key, Variant());
 		if (existing.get_type() == Variant::DICTIONARY && entry.value.get_type() == Variant::DICTIONARY) {
 			merged[entry.key] = rn_storage_merge(existing, entry.value);

@@ -193,7 +193,8 @@ String tail_of(const PackedByteArray &p_bytes) {
 			start = i + 1;
 		}
 	}
-	return String::latin1(Span<char>(reinterpret_cast<const char *>(p_bytes.ptr()) + start, p_bytes.size() - start));
+	const std::string tail(reinterpret_cast<const char *>(p_bytes.ptr()) + start, p_bytes.size() - start);
+	return String(tail.c_str());
 }
 
 String file_tail(const String &p_path) {

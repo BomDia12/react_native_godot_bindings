@@ -101,7 +101,7 @@ bool RNImageService::normalize(const Dictionary &p_source, RNImageSource &r_sour
 	}
 	r_source.uri = p_source["uri"];
 	r_source.scale = p_source.get("scale", 1.0);
-	if (r_source.uri.is_empty() || r_source.uri.find_char(0) >= 0 || r_source.uri.contains("\\") || !Math::is_finite(r_source.scale) || r_source.scale <= 0 || r_source.scale > 64) {
+	if (r_source.uri.is_empty() || rn_has_char(r_source.uri, '\0') || r_source.uri.contains("\\") || !Math::is_finite(r_source.scale) || r_source.scale <= 0 || r_source.scale > 64) {
 		r_error = RNError::make(RNErrorCode::VALIDATION, "Invalid image URI or scale", "image.source");
 		return false;
 	}
@@ -257,7 +257,7 @@ void RNImageService::decode_task(void *p_decode) {
 
 // Checks the encoded image against the limits and queues its decode. The
 // decode's working memory is reserved only when it starts.
-RNError RNImageService::queue_decode(uint64_t p_pending, Vector<uint8_t> p_bytes, std::shared_ptr<RNImageReservation> p_reservation, bool p_cacheable) {
+RNError RNImageService::queue_decode(uint64_t p_pending, PackedByteArray p_bytes, std::shared_ptr<RNImageReservation> p_reservation, bool p_cacheable) {
 	if (p_bytes.size() <= 0 || uint64_t(p_bytes.size()) > limits.encoded_bytes) {
 		return failure(RNErrorCode::LIMIT, "Image encoded limit exceeded").error;
 	}
@@ -348,7 +348,7 @@ RNError RNImageService::load_local(uint64_t p_pending, const RNImageSource &p_so
 	if (!limits.valid()) {
 		return failure(RNErrorCode::VALIDATION, "Invalid react_native/images ProjectSettings").error;
 	}
-	Vector<uint8_t> bytes;
+	PackedByteArray bytes;
 	std::shared_ptr<RNImageReservation> reservation;
 	if (p_source.uri.begins_with("data:")) {
 		const int comma = p_source.uri.find(",");

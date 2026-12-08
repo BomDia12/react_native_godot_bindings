@@ -153,7 +153,7 @@ void RNModalControl::_apply_request() {
 void RNModalOverlay::_notification(int p_what) {
 	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
 		const RID element = get_accessibility_element();
-		ERR_FAIL_COND(element.is_null());
+		ERR_FAIL_COND(!element.is_valid());
 		AccessibilityServer::get_singleton()->update_set_role(element, AccessibilityServerEnums::ROLE_DIALOG);
 		AccessibilityServer::get_singleton()->update_set_flag(element, AccessibilityServerEnums::FLAG_MODAL, true);
 	}

@@ -67,7 +67,7 @@ bool finite_number(const Variant &p_value) {
 }
 
 bool string_without_nul(const Variant &p_value) {
-	return p_value.get_type() == Variant::STRING && !String(p_value).contains_char('\0');
+	return p_value.get_type() == Variant::STRING && !rn_has_char(p_value, '\0');
 }
 
 } // namespace
@@ -154,7 +154,7 @@ bool rn_validate_method_schema(const RNMethodSchema &p_schema, RNError &r_error,
 }
 
 static Variant unlisted_key(const Dictionary &p_record, const RNValueSchema &p_schema) {
-	for (const KeyValue<Variant, Variant> &entry : p_record) {
+	for (const KeyValue<Variant, Variant> &entry : rn_entries(p_record)) {
 		bool listed = false;
 		for (const RNRecordFieldSchema &field : p_schema.fields) {
 			listed = listed || StringName(entry.key) == field.name;
@@ -214,19 +214,19 @@ static bool validate_native_shape(const Variant &p_value, const RNValueSchema &p
 			const Dictionary record = p_value;
 			int present = 0;
 			for (const RNRecordFieldSchema &field : p_schema.fields) {
-				const Variant *value = record.getptr(field.name);
-				if (!value) {
+				if (!record.has(field.name)) {
 					if (!field.optional && !field.has_default) {
 						return fail(r_error, vformat("missing required field '%s'", field.name), p_path);
 					}
 					continue;
 				}
 				++present;
-				if (value->get_type() == Variant::NIL && field.nullable) {
+				const Variant value = record[field.name];
+				if (value.get_type() == Variant::NIL && field.nullable) {
 					continue;
 				}
 				const String name = field.name;
-				if (!validate_native_shape(*value, *field.value, r_error, RNPath(p_path, name))) {
+				if (!validate_native_shape(value, *field.value, r_error, RNPath(p_path, name))) {
 					return false;
 				}
 			}
@@ -300,8 +300,9 @@ int utf8_width(uint32_t p_code) {
 // The byte count String::utf8() would produce, without encoding the string.
 uint64_t utf8_length(const String &p_value) {
 	uint64_t length = 0;
-	for (const char32_t character : p_value.span()) {
-		length += utf8_width(character);
+	const char32_t *characters = p_value.ptr();
+	for (int i = 0; i < p_value.length(); ++i) {
+		length += utf8_width(characters[i]);
 	}
 	return length;
 }
@@ -317,7 +318,7 @@ struct NativePayloadBounds {
 		const auto type = p_value.get_type();
 		if (type == Variant::STRING || type == Variant::STRING_NAME) {
 			const String value = p_value;
-			if (value.contains_char('\0')) {
+			if (rn_has_char(value, '\0')) {
 				return fail(r_error, "native string contains NUL", p_path);
 			}
 			bytes += utf8_length(value);
@@ -348,7 +349,7 @@ struct NativePayloadBounds {
 				if (record.size() > 4096) {
 					return fail(r_error, "native container exceeds entry limit", p_path);
 				}
-				for (const KeyValue<Variant, Variant> &entry : record) {
+				for (const KeyValue<Variant, Variant> &entry : rn_entries(record)) {
 					if (entry.key.get_type() != Variant::STRING && entry.key.get_type() != Variant::STRING_NAME) {
 						return fail(r_error, "record keys must be strings", p_path);
 					}

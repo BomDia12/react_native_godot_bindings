@@ -123,7 +123,7 @@ void fill(RNStyleBox::Batch &r_batch, const RNRoundedRect &p_shape, const ::Colo
 	r_batch.ring(p_shape.grown(0.5).contour(), transparent(p_color), inner, p_color);
 }
 
-Ref<Gradient> gradient_resource(const ::Vector<float> &p_offsets, const ::Vector<::Color> &p_colors) {
+Ref<Gradient> gradient_resource(const PackedFloat32Array &p_offsets, const PackedColorArray &p_colors) {
 	Ref<Gradient> gradient;
 	gradient.instantiate();
 	gradient->set_offsets(p_offsets);
@@ -161,8 +161,8 @@ GradientMapping linear_gradient(const LinearGradient &p_gradient, const Size2 &p
 	const real_t radians = Math::deg_to_rad(angle);
 	const Vector2 direction(Math::sin(radians), -Math::cos(radians));
 	const real_t length = Math::abs(p_tile.x * direction.x) + Math::abs(p_tile.y * direction.y);
-	::Vector<float> offsets;
-	::Vector<::Color> colors;
+	PackedFloat32Array offsets;
+	PackedColorArray colors;
 	rn_resolve_color_stops(p_gradient.colorStops, length, offsets, colors);
 	Ref<GradientTexture1D> texture;
 	texture.instantiate();
@@ -211,8 +211,8 @@ GradientMapping radial_gradient(const RadialGradient &p_gradient, const Size2 &p
 		}
 	}
 	radius = radius.maxf(0.001f);
-	::Vector<float> offsets;
-	::Vector<::Color> colors;
+	PackedFloat32Array offsets;
+	PackedColorArray colors;
 	rn_resolve_color_stops(p_gradient.colorStops, radius.x, offsets, colors);
 	Ref<GradientTexture2D> texture;
 	texture.instantiate();
@@ -330,7 +330,7 @@ void background_image(RNStyleBox::Batch &r_batch, const RNStyleBox::Paint &p_pai
 
 } // namespace
 
-void rn_resolve_color_stops(const std::vector<ColorStop> &p_stops, real_t p_length, ::Vector<float> &r_offsets, ::Vector<::Color> &r_colors) {
+void rn_resolve_color_stops(const std::vector<ColorStop> &p_stops, real_t p_length, PackedFloat32Array &r_offsets, PackedColorArray &r_colors) {
 	std::vector<std::pair<::Color, std::optional<real_t>>> stops;
 	for (const ColorStop &stop : p_stops) {
 		if (!stop.color) {
@@ -482,13 +482,13 @@ void RNStyleBox::draw_batches(RID p_canvas_item, const Rect2 &p_rect) const {
 		if (batch.indices.is_empty()) {
 			continue;
 		}
-		::Vector<Point2> points = batch.points;
+		PackedVector2Array points = batch.points;
 		if (offset) {
 			for (Point2 &point : points) {
 				point += p_rect.position;
 			}
 		}
-		RS::get_singleton()->canvas_item_add_triangle_array(p_canvas_item, batch.indices, points, batch.colors, batch.uvs, ::Vector<int>(), ::Vector<float>(), batch.texture.is_valid() ? batch.texture->get_rid() : RID());
+		RS::get_singleton()->canvas_item_add_triangle_array(p_canvas_item, batch.indices, points, batch.colors, batch.uvs, PackedInt32Array(), PackedFloat32Array(), batch.texture.is_valid() ? batch.texture->get_rid() : RID());
 	}
 }
 

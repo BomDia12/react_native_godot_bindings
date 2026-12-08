@@ -453,7 +453,10 @@ void ReactNativeRootView::_apply_contract() {
 		if (!has_signal(event.name)) {
 			Array arguments;
 			for (const RNArgumentSchema &argument : event.arguments) {
-				arguments.push_back(Dictionary({ { "name", argument.name }, { "type", Variant::NIL } }));
+				Dictionary info;
+				info["name"] = argument.name;
+				info["type"] = Variant::NIL;
+				arguments.push_back(info);
 			}
 			// Only signals added through the bound method can be removed again.
 			call(SNAME("add_user_signal"), event.name, arguments);

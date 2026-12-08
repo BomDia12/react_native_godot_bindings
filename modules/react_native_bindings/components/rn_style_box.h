@@ -45,10 +45,10 @@ public:
 	};
 
 	struct Batch {
-		Vector<int> indices;
-		Vector<Point2> points;
-		Vector<Color> colors;
-		Vector<Point2> uvs;
+		PackedInt32Array indices;
+		PackedVector2Array points;
+		PackedColorArray colors;
+		PackedVector2Array uvs;
 		Ref<Texture2D> texture;
 
 		int add(const Point2 &p_point, const Color &p_color, const Point2 &p_uv = Point2());
@@ -85,4 +85,4 @@ public:
 
 // Resolves CSS color stops along a gradient line p_length long into offsets
 // between 0 and 1. Transition hints are ignored.
-void rn_resolve_color_stops(const std::vector<facebook::react::ColorStop> &p_stops, real_t p_length, Vector<float> &r_offsets, Vector<Color> &r_colors);
+void rn_resolve_color_stops(const std::vector<facebook::react::ColorStop> &p_stops, real_t p_length, PackedFloat32Array &r_offsets, PackedColorArray &r_colors);

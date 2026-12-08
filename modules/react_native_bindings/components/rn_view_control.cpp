@@ -217,7 +217,7 @@ void RNViewControl::_notification(int p_what) {
 		} break;
 		case NOTIFICATION_ACCESSIBILITY_UPDATE: {
 			const RID element = get_accessibility_element();
-			ERR_FAIL_COND(element.is_null());
+			ERR_FAIL_COND(!element.is_valid());
 			rn_publish_accessibility(accessibility, element);
 			AccessibilityServer *server = AccessibilityServer::get_singleton();
 			if (accessibility.grouped && get_accessibility_name().is_empty()) {

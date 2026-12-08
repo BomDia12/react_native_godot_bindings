@@ -64,7 +64,7 @@ void RNTextControl::_notification(int p_what) {
 		} break;
 		case NOTIFICATION_ACCESSIBILITY_UPDATE: {
 			const RID element = get_accessibility_element();
-			ERR_FAIL_COND(element.is_null());
+			ERR_FAIL_COND(!element.is_valid());
 			AccessibilityServer *server = AccessibilityServer::get_singleton();
 			server->update_set_role(element, accessibility_role);
 			if (!accessibility_role_description.is_empty()) {
