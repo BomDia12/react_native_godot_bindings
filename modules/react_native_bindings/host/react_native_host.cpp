@@ -9,6 +9,7 @@
 #include "../turbomodules/rn_async_storage_module.h"
 #include "rn_host_instance.h"
 
+#include "core/config/engine.h"
 #include "core/config/project_settings.h"
 #include "core/input/input.h"
 #include "core/io/resource_loader.h"
@@ -548,7 +549,16 @@ void ReactNativeHost::set_application_paused(bool p_paused) {
 	}
 }
 
+// A frame starts at its first physics or process step.
+void ReactNativeHost::_start_frame() {
+	if (frame_number != Engine::get_singleton()->get_process_frames()) {
+		frame_number = Engine::get_singleton()->get_process_frames();
+		frame_start_usec = Time::get_singleton()->get_ticks_usec();
+	}
+}
+
 void ReactNativeHost::_physics_frame() {
+	_start_frame();
 	if (instance) {
 		instance->induce_events();
 	}
@@ -563,7 +573,7 @@ void ReactNativeHost::drain_after_process() {
 	_flush_roots();
 	if (instance) {
 		instance->induce_events();
-		instance->drain_after_process(settings.max_frame_wait, render_times.longest_usec() + after_drain_times.longest_usec());
+		instance->drain_after_process(frame_start_usec, settings.max_frame_wait, render_times.longest_usec() + after_drain_times.longest_usec());
 		_measure_render_times();
 		drained_usec = OS::get_singleton()->get_ticks_usec();
 	}
@@ -622,6 +632,7 @@ void ReactNativeHost::_record_render_time() {
 void ReactNativeHost::_process_frame() {
 	// A frame that drained but didn't draw leaves nothing to measure.
 	drained_usec = 0;
+	_start_frame();
 	std::deque<std::function<void()>> pending;
 	pending.swap(deferred);
 	for (const std::function<void()> &task : pending) {

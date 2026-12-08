@@ -908,29 +908,28 @@ void RNHostInstance::process_frame() {
 // also stops at how long JavaScript has recently needed to answer a frame, and
 // slow work shows a frame later instead of delaying this one. The queue runs in
 // order, so a call never overtakes what JavaScript posted before it.
-void RNHostInstance::drain_after_process(double p_max_frame_wait, uint64_t p_reserved_usec) {
-	const uint64_t started = OS::get_singleton()->get_ticks_usec();
-	const uint64_t frame_start = Engine::get_singleton()->get_frame_ticks();
+void RNHostInstance::drain_after_process(uint64_t p_frame_start_usec, double p_max_frame_wait, uint64_t p_reserved_usec) {
+	const uint64_t started = Time::get_singleton()->get_ticks_usec();
 	uint64_t waited_usec = 0;
 	const RNJSActivity activity = js_thread->get_activity();
 	answers.resolve(activity);
 	frame_wait_budget_usec = _frame_wait_budget_usec(p_max_frame_wait, p_reserved_usec);
 	if (frame_wait_budget_usec > 0) {
-		const bool owns = RNJavaScriptAnswers::owns(activity, frame_start);
+		const bool owns = RNJavaScriptAnswers::owns(activity, p_frame_start_usec);
 		const bool vsync_paces = RNFrameClock::vsync_paces(display, Engine::get_singleton()->get_max_fps());
 		const uint64_t limit = answers.wait_limit_usec(frame_wait_budget_usec, vsync_paces);
 		// Godot's tick clock and steady_clock differ, so only the time left carries over.
-		const uint64_t ends = frame_start + limit;
-		const uint64_t now = OS::get_singleton()->get_ticks_usec();
+		const uint64_t ends = p_frame_start_usec + limit;
+		const uint64_t now = Time::get_singleton()->get_ticks_usec();
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(ends > now ? ends - now : 0);
 		const bool settled = _wait_for_javascript(deadline, waited_usec);
 		const uint64_t ended = Time::get_singleton()->get_ticks_usec();
 		if (owns && settled) {
-			answers.settled(ended - frame_start, frame_wait_budget_usec);
+			answers.settled(ended - p_frame_start_usec, frame_wait_budget_usec);
 		} else if (owns) {
 			const uint64_t sync_queued = main_thread->sync_queued_usec();
 			js_thread->mark();
-			answers.stopped_at_limit(frame_start, ended, frame_wait_budget_usec, sync_queued);
+			answers.stopped_at_limit(p_frame_start_usec, ended, frame_wait_budget_usec, sync_queued);
 		}
 		telemetry->record_frame_wait(waited_usec, settled);
 		frame_wait_usec += waited_usec;

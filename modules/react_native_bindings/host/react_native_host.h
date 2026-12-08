@@ -74,6 +74,8 @@ class ReactNativeHost : public Object {
 	ObjectID lifecycle_node;
 	bool frame_connected = false;
 	bool processing_frame = false;
+	uint64_t frame_number = UINT64_MAX;
+	uint64_t frame_start_usec = 0;
 	RNRecentTimes<8> render_times;
 	RNRecentTimes<8> after_drain_times;
 	uint64_t drained_usec = 0;
@@ -109,6 +111,7 @@ class ReactNativeHost : public Object {
 	void _record_render_time();
 	void _record_after_drain();
 	void _physics_frame();
+	void _start_frame();
 	void _theme_changed();
 	void _bundle_changed(const String &p_path, const PackedByteArray &p_content, bool p_exists);
 	void _record_error(uint64_t p_generation, const String &p_error);

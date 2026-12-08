@@ -205,7 +205,7 @@ public:
 	void open_debugger();
 	void process_frame();
 	void induce_events();
-	void drain_after_process(double p_max_frame_wait, uint64_t p_reserved_usec);
+	void drain_after_process(uint64_t p_frame_start_usec, double p_max_frame_wait, uint64_t p_reserved_usec);
 
 	void retire(std::vector<facebook::react::SurfaceId> p_surfaces);
 	bool is_finished() const;

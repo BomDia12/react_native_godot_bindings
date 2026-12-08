@@ -100,7 +100,7 @@ That includes contract writes and a root's resizes and moves: the host hands wha
 its roots to React before it waits. A change made from a timer, a tween or a deferred call
 shows a frame later.
 `react_native/rendering/max_frame_wait` (default 0.5, from 0 to 0.9) caps the wait at that
-share of the frame period, counted from the frame's start, and 0 turns it off. The deadline
+share of the frame period, counted from the frame's first physics or process step, and 0 turns it off. The deadline
 also leaves the frame the longest render time of its last 8 frames, measured on the root
 viewport and the SubViewports registered with `register_viewport`, so a game whose renders
 grow waits less. Godot reads those times back a few frames late, and SubViewports the game
