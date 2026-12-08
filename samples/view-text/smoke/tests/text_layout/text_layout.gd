@@ -2,7 +2,7 @@ extends "res://smoke/support/smoke_case.gd"
 
 const LONG := "a sentence that is far too long for its box"
 const ELLIPSIS := "…"
-const NAMES := ["natural", "naturalRtl", "right", "leftRtl", "capitalize", "uppercase", "head", "middle", "tail", "fitted", "floored"]
+const NAMES := ["natural", "naturalRtl", "right", "leftRtl", "start", "startRtl", "end", "endRtl", "capitalize", "uppercase", "head", "middle", "tail", "fitted", "floored"]
 
 var lines: Dictionary
 
@@ -19,11 +19,15 @@ func line(name: String) -> Dictionary:
 func line_end(name: String) -> float:
 	return line(name).get("x", -1.0) + line(name).get("width", 0.0)
 
+func truncated(name: String) -> bool:
+	return line(name).get("width", INF) <= 120.0 and line(name).get("text", "").length() < (LONG + ELLIPSIS).length()
+
 func validate_smoke():
 	lines = await js("__godotTextLayout")
-	if not is_zero_approx(line("natural").get("x", -1.0)):
-		return "natural alignment in a left-to-right layout started at %s" % line("natural")
-	for name in ["naturalRtl", "right", "leftRtl"]:
+	for name in ["natural", "start", "endRtl"]:
+		if not is_zero_approx(line(name).get("x", -1.0)):
+			return "the %s line started at %s, not at the left edge" % [name, line(name)]
+	for name in ["naturalRtl", "right", "leftRtl", "startRtl", "end"]:
 		if not is_equal_approx(line_end(name), 300.0):
 			return "the %s line ended at %s, not at the right edge" % [name, line_end(name)]
 	if line("capitalize").get("text") != "Hello Big World":
@@ -33,11 +37,11 @@ func validate_smoke():
 
 	var head: String = line("head").get("text", "")
 	var middle: String = line("middle").get("text", "")
-	if not head.begins_with(ELLIPSIS) or not LONG.ends_with(head.trim_prefix(ELLIPSIS)):
-		return "a head ellipsis shaped %s" % head
+	if not head.begins_with(ELLIPSIS) or not LONG.ends_with(head.trim_prefix(ELLIPSIS)) or not truncated("head"):
+		return "a head ellipsis shaped %s" % line("head")
 	var halves := middle.split(ELLIPSIS)
-	if halves.size() != 2 or halves[0].is_empty() or halves[1].is_empty() or not LONG.begins_with(halves[0]) or not LONG.ends_with(halves[1]):
-		return "a middle ellipsis shaped %s" % middle
+	if halves.size() != 2 or halves[0].is_empty() or halves[1].is_empty() or not LONG.begins_with(halves[0]) or not LONG.ends_with(halves[1]) or not truncated("middle"):
+		return "a middle ellipsis shaped %s" % line("middle")
 	if line("tail").get("width", INF) > 120.0 or not LONG.begins_with(line("tail").get("text", "-")):
 		return "a tail ellipsis did not keep the start within the width: %s" % line("tail")
 

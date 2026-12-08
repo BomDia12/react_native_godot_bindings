@@ -21,6 +21,18 @@ function TextLayoutApp() {
       <Text style={[styles.rtl, styles.left]} onTextLayout={record('leftRtl')}>
         aligned
       </Text>
+      <Text style={styles.start} onTextLayout={record('start')}>
+        aligned
+      </Text>
+      <Text style={[styles.rtl, styles.start]} onTextLayout={record('startRtl')}>
+        aligned
+      </Text>
+      <Text style={styles.end} onTextLayout={record('end')}>
+        aligned
+      </Text>
+      <Text style={[styles.rtl, styles.end]} onTextLayout={record('endRtl')}>
+        aligned
+      </Text>
       <Text style={styles.capitalize} onTextLayout={record('capitalize')}>
         hello big world
       </Text>
@@ -57,6 +69,8 @@ const styles = StyleSheet.create({
   rtl: {direction: 'rtl'},
   right: {textAlign: 'right'},
   left: {textAlign: 'left'},
+  start: {textAlign: 'start'},
+  end: {textAlign: 'end'},
   capitalize: {textTransform: 'capitalize'},
   uppercase: {textTransform: 'uppercase'},
   narrow: {width: 120},
