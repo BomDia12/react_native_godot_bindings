@@ -111,20 +111,18 @@ mounting queued, and the game's timers, tweens and deferred calls. When `max_fps
 loop, which sleeps to a fixed beat, a frame that draws late leaves the next one short, so the
 wait also stops at a limit it learns: the third-longest of the last 32 times the frame's own
 React work took to finish, plus 0.5 ms, never past the deadline and only once three are known.
-Only work that began after
-the frame started counts, and a wait that stops at the limit still learns how long its work took.
-Work slower than most recent work, such as a rare click in a UI that mostly updates on its own,
-therefore shows a frame later until it has been seen three times in the last 32, and so does a
-handler that makes its synchronous call only after the wait stopped. When V-Sync sets the period,
-the frame waits up to the deadline, as the display paces it. JavaScript that stays busy past the
-deadline draws a frame late, and with V-Sync off and no `max_fps`, frames don't wait at all.
-Whether the window can draw and the refresh rate are display readings, which follow window,
-focus and pause changes at once and any other change within a second (see
-[Application services](#application-services)).
-`get_service_stats()` reports the render time the deadline leaves as `frame_render_usec`, the
-time from the drain to the render it leaves as `frame_after_drain_usec`, the
-last frame's budget as `frame_wait_budget_usec`, and the third-longest recent time as
-`frame_answer_usec`.
+Only work that began after the frame started counts, and a wait that stops at the limit still
+learns how long its work took. Work slower than most recent work, such as a rare click in a UI
+that mostly updates on its own, therefore shows a frame later until it has been seen three
+times in the last 32, and so does a handler that makes its synchronous call only after the wait
+stopped. When V-Sync sets the period, the frame waits up to the deadline, as the display paces
+it. JavaScript that stays busy past the deadline draws a frame late, and with V-Sync off and no
+`max_fps`, frames don't wait at all. Whether the window can draw and the refresh rate are
+display readings, which follow window, focus and pause changes at once and any other change
+within a second (see [Application services](#application-services)). `get_service_stats()`
+reports the render time the deadline leaves as `frame_render_usec`, the time from the drain to
+the render it leaves as `frame_after_drain_usec`, the last frame's budget as
+`frame_wait_budget_usec`, and the third-longest recent time as `frame_answer_usec`.
 
 Apart from that bounded wait, the main thread waits on the JS thread only when the game quits,
 for up to 10 s; a runtime still blocked in native code is then reported and left running.

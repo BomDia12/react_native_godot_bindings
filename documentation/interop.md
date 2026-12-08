@@ -26,16 +26,15 @@ process group with a later `process_thread_group_order` still process after it. 
 while the game processes its frame is answered in that frame. Godot flushes its message queue
 right after, so the redraws, size updates and container sorts that mounting queued run before
 the frame draws. Work that Godot runs after nodes process, such as timers, tweens and deferred
-calls, and a call made while Godot renders or waits for the display, are answered
-when the next frame starts. When a frame period paces the loop, a frame waits for the React
-work it started before Godot draws it (see
-[Godot platform](godot-platform.md#threads-and-surfaces)), and a call made during that wait is
-answered at once. During the wait, Godot's own deferred calls don't run, so a synchronous
-call sees each control's position, size and properties as set but not its queued redraws or
-sorts. A call made after the wait stopped waits for the next frame's drain. A draw that game
-code forces with `RenderingServer.force_draw()` answers nothing, so React Native mounts no
-views in the middle of it. Frames that don't draw, such as in headless runs, behind a hidden
-window, or in low-processor mode with nothing changed, have both points.
+calls, and a call made while Godot renders or waits for the display, are answered when the next
+frame starts. When a frame period paces the loop, a frame waits for the React work it started
+before Godot draws it (see [Godot platform](godot-platform.md#threads-and-surfaces)), and a
+call made during that wait is answered at once. During the wait, Godot's own deferred calls
+don't run, so a synchronous call sees each control's position, size and properties as set but
+not its queued redraws or sorts. A call made after the wait stopped waits for the next frame's
+drain. A draw that game code forces with `RenderingServer.force_draw()` answers nothing, so
+React Native mounts no views in the middle of it. Frames that don't draw, such as in headless
+runs, behind a hidden window, or in low-processor mode with nothing changed, have both points.
 
 React Native makes no synchronous call into Godot on its own: text measurement builds its
 fonts on the JS thread, and `useGodotScene`, `withGodotContract` and `useGodotModule`
