@@ -15,8 +15,6 @@ protected:
 	static void _bind_methods() {}
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 	RNSwitchControl();
 	void set_changed_callback(std::function<void(bool)> p_changed) { changed = std::move(p_changed); }
 };
@@ -28,7 +26,5 @@ protected:
 	static void _bind_methods() {}
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 	RNActivityIndicatorControl();
 };

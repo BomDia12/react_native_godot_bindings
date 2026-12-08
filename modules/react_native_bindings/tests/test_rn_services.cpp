@@ -427,7 +427,16 @@ TEST_CASE("[ReactNativeBindings][WebSocket] failed handshakes and inbound errors
 }
 struct SceneFixture {
 	ReactNativeRootView *root = memnew(ReactNativeRootView);
-	std::shared_ptr<RNSceneBindings> scenes = std::make_shared<RNSceneBindings>([this](int p_root_tag) { return p_root_tag == 11 ? root : nullptr; });
+	std::vector<std::function<void()>> posted;
+	std::shared_ptr<RNSceneBindings> scenes = std::make_shared<RNSceneBindings>([this](std::function<void()> p_task) { posted.push_back(std::move(p_task)); }, [this](int p_root_tag) { return p_root_tag == 11 ? root : nullptr; });
+	// Runs what the bindings posted, as the host's main-thread queue does once the scene has processed.
+	void run_posted() {
+		std::vector<std::function<void()>> tasks;
+		tasks.swap(posted);
+		for (const std::function<void()> &task : tasks) {
+			task();
+		}
+	}
 	std::vector<Variant> changes;
 	SceneFixture() {
 		scenes->add_emitter([this](const Variant &p_change) {
@@ -511,19 +520,19 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a watched binding sends one snaps
 		return result;
 	};
 	fixture.scenes->watch(11);
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	REQUIRE(snapshots().size() == 1);
 	CHECK(bool(snapshots()[0]["ready"]));
 	CHECK(Dictionary(snapshots()[0]["snapshot"])["payload"] == Variant("res://watched.tres"));
 	target->emit_changed();
 	target->emit_changed();
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(snapshots().size() == 2);
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(snapshots().size() == 2);
 	fixture.scenes->unwatch(11);
 	target->emit_changed();
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(snapshots().size() == 2);
 	CHECK(fixture.scenes->watch_count() == 0);
 }
@@ -568,7 +577,7 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a snapshot without Objects, int64
 		return Dictionary();
 	};
 	fixture.scenes->watch(11);
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	const Dictionary exported = Dictionary(last_snapshot()["snapshot"])["payload"];
 	Dictionary expected_potion;
 	expected_potion["id"] = "potion";
@@ -593,7 +602,7 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a snapshot without Objects, int64
 	fixture.scenes->unwatch(11);
 	target->set_data(over);
 	fixture.scenes->watch(11);
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(Dictionary(last_snapshot()["error"])["code"] == Variant(String(RNErrorCode::LIMIT)));
 }
 Dictionary exported_snapshot(const Dictionary &p_schema, const Variant &p_data) {
@@ -608,7 +617,7 @@ Dictionary exported_snapshot(const Dictionary &p_schema, const Variant &p_data) 
 	resource->set_snapshot_schema(p_schema);
 	REQUIRE(fixture.root->attach_scene_binding(target.ptr(), resource).is_empty());
 	fixture.scenes->watch(11);
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	REQUIRE(fixture.changes.size() == 1);
 	return Dictionary(Dictionary(Dictionary(fixture.changes[0])["snapshot"])["payload"]);
 }
@@ -668,7 +677,7 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] listening alone connects a root's
 	Ref<Resource> target;
 	target.instantiate();
 	REQUIRE(root->attach_scene_binding(target.ptr(), resource_signal_binding()).is_empty());
-	auto scenes = std::make_shared<RNSceneBindings>([root](int p_root_tag) { return p_root_tag == 11 ? root : nullptr; }, [root](const String &p_module) { return p_module == "Probe" ? root->get_scene_attachment() : nullptr; });
+	auto scenes = std::make_shared<RNSceneBindings>([](std::function<void()>) {}, [root](int p_root_tag) { return p_root_tag == 11 ? root : nullptr; }, [root](const String &p_module) { return p_module == "Probe" ? root->get_scene_attachment() : nullptr; });
 	Vector<String> events;
 	scenes->add_emitter([&events](const Variant &p_change) {
 		events.push_back(Dictionary(p_change)["event"]);
@@ -713,28 +722,28 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] signal events reach JavaScript on
 		return result;
 	};
 	fixture.scenes->watch(11);
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(events() == Vector<String>({ "snapshot" }));
 
 	target->emit_changed();
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(events() == Vector<String>({ "snapshot" }));
 
 	fixture.scenes->listen(11);
 	fixture.scenes->listen(11);
 	CHECK(fixture.scenes->listen_count() == 1);
 	target->emit_changed();
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(events() == Vector<String>({ "updated", "snapshot" }));
 
 	fixture.scenes->unlisten(11);
 	target->emit_changed();
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(events() == Vector<String>({ "updated", "snapshot" }));
 	fixture.scenes->unlisten(11);
 	CHECK(fixture.scenes->listen_count() == 0);
 	target->emit_changed();
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(events() == Vector<String>({ "snapshot" }));
 
 	fixture.scenes->listen(11);

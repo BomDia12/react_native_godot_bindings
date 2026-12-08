@@ -83,41 +83,46 @@ types and the `react-native` prop augmentations, and `types/` declares each subp
 `ReactNativeHost` is an engine singleton that runs one upstream `ReactHost`. JavaScript,
 React rendering, layout and text measurement run on its JS thread. Godot nodes and
 scene-owned resources are touched only on the main thread, which drains a task queue
-from `SceneTree.process_frame`, and again right before a frame draws (see
+from `SceneTree.process_frame`, and again once every node has processed (see
 [interop](interop.md#threads-and-synchronous-calls)). Fabric hands JavaScript the
 events and native state updates queued since its last event beat. The host beats at the start
-of each physics step, at the end of its `process_frame` work, and before each frame draws, so
-input that Godot routes while the game processes reaches JavaScript before that frame draws
-instead of a frame later.
+of each physics step, at the end of its `process_frame` work, and once every node has
+processed, so input that Godot routes while the game processes reaches JavaScript before that
+frame draws instead of a frame later.
 
 When V-Sync that waits for the display (`enabled` or `adaptive`, on a window that can draw)
-or `Engine.max_fps` paces the loop, a frame also waits before it draws for the
-React work it started: JavaScript's handlers, renders and timers, and the mounts they post.
+or `Engine.max_fps` paces the loop, a frame also waits, once every node has processed, for
+the React work it started: JavaScript's handlers, renders and timers, and the mounts they post.
 Meanwhile it answers synchronous calls and applies mounts as they arrive, and it draws once
 JavaScript is idle or a deadline passes. A change the game makes in `_process` or
 `_physics_process`, or a press it routes then, therefore shows in the frame that made it.
+That includes contract writes and a root's resizes and moves: the host hands what changed in
+its roots to React before it waits. A change made from a timer, a tween or a deferred call
+shows a frame later.
 `react_native/rendering/max_frame_wait` (default 0.5, from 0 to 0.9) caps the wait at that
 share of the frame period, counted from the frame's start, and 0 turns it off. The deadline
-also leaves the frame the longest render time of its last 8 frames plus 1 ms, measured on
-the root viewport and the SubViewports registered with `register_viewport`, so a game whose
-renders grow waits less. Godot reads those times back a few frames late, and SubViewports the
-game doesn't register aren't counted. With a separate rendering thread, the cap alone bounds
-the wait. When `max_fps` paces the loop, which sleeps to a fixed beat, a frame that draws late
-leaves the next one short, so the wait also stops at a limit it learns: the third-longest of the
-last 32 times the frame's own React work took to finish, plus 0.5 ms, never past the deadline
-and only once three are known. Only work that began after
-the frame started counts, and a wait that stops at the limit still learns how long its work took.
-Work slower than most recent work, such as a rare click in a UI that mostly updates on its own,
-therefore shows a frame later until it has been seen three times in the last 32, and so does a
-handler that makes its synchronous call only after the wait stopped. When V-Sync sets the period,
-the frame waits up to the deadline, as the display paces it. JavaScript that stays busy past the
-deadline draws a frame late, and with V-Sync off and no `max_fps`, frames don't wait at all.
-Whether the window can draw and the refresh rate are display readings, which follow window,
-focus and pause changes at once and any other change within a second (see
-[Application services](#application-services)).
-`get_service_stats()` reports the render time the deadline leaves as `frame_render_usec`, the
-last frame's budget as `frame_wait_budget_usec`, and the third-longest recent time as
-`frame_answer_usec`.
+also leaves the frame the longest render time of its last 8 frames, measured on the root
+viewport and the SubViewports registered with `register_viewport`, so a game whose renders
+grow waits less. Godot reads those times back a few frames late, and SubViewports the game
+doesn't register aren't counted. With a separate rendering thread, no render time is left.
+The deadline also leaves the longest time of the last 8 frames from the drain to the render,
+plus 1 ms. That is what Godot runs between them: the redraws, resizes and container sorts that
+mounting queued, and the game's timers, tweens and deferred calls. When `max_fps` paces the
+loop, which sleeps to a fixed beat, a frame that draws late leaves the next one short, so the
+wait also stops at a limit it learns: the third-longest of the last 32 times the frame's own
+React work took to finish, plus 0.5 ms, never past the deadline and only once three are known.
+Only work that began after the frame started counts, and a wait that stops at the limit still
+learns how long its work took. Work slower than most recent work, such as a rare click in a UI
+that mostly updates on its own, therefore shows a frame later until it has been seen three
+times in the last 32, and so does a handler that makes its synchronous call only after the wait
+stopped. When V-Sync sets the period, the frame waits up to the deadline, as the display paces
+it. JavaScript that stays busy past the deadline draws a frame late, and with V-Sync off and no
+`max_fps`, frames don't wait at all. Whether the window can draw and the refresh rate are
+display readings, which follow window, focus and pause changes at once and any other change
+within a second (see [Application services](#application-services)). `get_service_stats()`
+reports the render time the deadline leaves as `frame_render_usec`, the time from the drain to
+the render it leaves as `frame_after_drain_usec`, the last frame's budget as
+`frame_wait_budget_usec`, and the third-longest recent time as `frame_answer_usec`.
 
 Apart from that bounded wait, the main thread waits on the JS thread only when the game quits,
 for up to 10 s; a runtime still blocked in native code is then reported and left running.
@@ -222,7 +227,7 @@ The bindings are a Godot engine module. `build_godot.sh` attaches them through S
 `custom_modules` option, so they build into the unmodified pinned engine without patching
 it. A module compiles against the engine's own headers, so it subclasses scene classes with
 access to engine internals: shaping and drawing through `TextServer`, `Control` virtuals
-such as combined minimum sizes and accessibility hierarchies, and the `StyleBox` and `Theme`
+such as accessibility hierarchies, and the `StyleBox` and `Theme`
 internals that `rn_theme_metrics.h` reads. Upstream React Native's C++ and Hermes link into
 the same binary, which ships as one executable per target.
 

@@ -7,6 +7,7 @@ class RNSwitchComponentView : public RNComponentView {
 	RNSwitchControl *toggle;
 
 public:
+	bool has_native_minimum() const override { return true; }
 	explicit RNSwitchComponentView(facebook::react::Tag p_tag);
 	bool owns_activation() const override { return true; }
 	void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) override;
@@ -18,6 +19,7 @@ class RNActivityIndicatorComponentView : public RNComponentView {
 	RNActivityIndicatorControl *indicator;
 
 public:
+	bool has_native_minimum() const override { return true; }
 	explicit RNActivityIndicatorComponentView(facebook::react::Tag p_tag);
 	void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) override;
 	void update_layout(const facebook::react::LayoutMetrics &p_metrics) override;

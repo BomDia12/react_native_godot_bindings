@@ -239,7 +239,7 @@ RNWindowControl::RNWindowControl() {
 	window->set_title("React Native");
 	window->set_transient(true);
 	add_child(window);
-	content = memnew(RNWindowContent);
+	content = memnew(Control);
 	content->set_mouse_filter(MOUSE_FILTER_PASS);
 	window->add_child(content);
 	window->connect("close_requested", callable_mp(this, &RNWindowControl::_close_requested));

@@ -172,7 +172,7 @@ python3 scripts/hud_comparison/analyze.py artifacts/hud-comparison/campaigns/rea
 | draw calls of C over B | −72 | −72 |
 
 [`budgets.json`](budgets.json) holds the exact values that `run.py check-budgets` reads. The
-budgets come from the build that answers synchronous calls before each frame draws, decodes
+budgets come from the build that answers synchronous calls within the frame, decodes
 fonts and images off the main thread and runs bytecode: it answers a press within a frame and
 starts as fast as the game without a HUD. The current column is the median over that build's
 valid slots.
@@ -249,7 +249,7 @@ and `Performance.get_custom_monitor` reads:
 | `react_native/commit_ms` | mean commit duration of the transactions applied last frame |
 | `react_native/layout_ms` | mean layout duration of those transactions |
 | `react_native/mount_ms` | time spent mounting last frame |
-| `react_native/main_thread_ms` | React Native's main-thread time last frame |
+| `react_native/main_thread_ms` | React Native's main-thread time last frame, without the redraws and resizes Godot runs for its mounts after the drain |
 | `react_native/transactions` | transactions applied last frame |
 | `react_native/sync_call_wait_ms` | mean JS-thread wait per synchronous call over the last second |
 | `react_native/frame_wait_ms` | time the last frame spent blocked waiting for React work before it drew, which `main_thread_ms` doesn't count |
@@ -266,7 +266,8 @@ scopes whose signal events JavaScript receives,
 many times roots have measured their theme for layout, `frame_wait`, the time frames spent
 blocked waiting for React work, and `frame_waits_expired`, how many of those waits reached
 their deadline or limit, and `frame_wait_budget_usec`, how long the last frame could wait. The
-host adds `frame_render_usec`, the render time the frame wait's deadline leaves, and
+host adds `frame_render_usec`, the render time the frame wait's deadline leaves,
+`frame_after_drain_usec`, the time from the drain to the render it also leaves, and
 `frame_answer_usec`, the third-longest of the last 32 times frames' React work took, or 0 until
 three are known, which with 0.5 ms more is how long a frame paced by `max_fps` waits, up to its
 budget, and `display_reads`, how many times the runtime has read the display server.

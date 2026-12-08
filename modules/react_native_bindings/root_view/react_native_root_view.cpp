@@ -196,7 +196,9 @@ void ReactNativeRootView::_surface_changed() {
 // A root that only moved keeps its theme, so a root that follows something on
 // screen every frame doesn't measure the theme every frame.
 void ReactNativeRootView::_surface_moved() {
-	_queue_layout();
+	if (surface_id != 0 && get_screen_transform() != laid_out_transform) {
+		_queue_layout();
+	}
 }
 
 void ReactNativeRootView::_queue_layout() {
@@ -207,11 +209,25 @@ void ReactNativeRootView::_queue_layout() {
 }
 
 void ReactNativeRootView::_update_layout() {
+	if (!layout_pending) {
+		return;
+	}
 	layout_pending = false;
 	if (surface_id != 0 && ReactNativeHost::get_singleton()) {
 		ReactNativeHost::get_singleton()->update_root_layout(this, theme_pending);
+		laid_out_transform = get_screen_transform();
 	}
 	theme_pending = false;
+}
+
+// The host calls this before React's work in each frame, so what the game
+// changed while its nodes processed shows in that frame. A move only arrives
+// as a notification once the scene has processed, so the root compares its
+// place itself.
+void ReactNativeRootView::flush_pending_updates() {
+	_surface_moved();
+	_update_layout();
+	_flush_contract();
 }
 
 void ReactNativeRootView::_content_size_changed(const Size2 &p_size) {
@@ -498,6 +514,9 @@ void ReactNativeRootView::_contract_values_changed() {
 }
 
 void ReactNativeRootView::_flush_contract() {
+	if (!contract_flush_pending) {
+		return;
+	}
 	contract_flush_pending = false;
 	emit_signal(SNAME("contract_changed"), contract_values);
 }
@@ -544,6 +563,9 @@ void ReactNativeRootView::reload() {
 RNMountedSurface ReactNativeRootView::_attach_surface(SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories) {
 	_detach_surface();
 	surface_id = p_surface;
+	if (is_inside_tree()) {
+		laid_out_transform = get_screen_transform();
+	}
 	root_component = std::make_unique<RNRootComponentView>(p_surface, container);
 	root_component->set_size_listener([this](const Size2 &p_size) { _content_size_changed(p_size); });
 	views = std::make_unique<RNComponentViewRegistry>(std::move(p_factories));

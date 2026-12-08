@@ -8,26 +8,6 @@
 #include <memory>
 #include <optional>
 
-class RNLineEditor : public LineEdit {
-	GDCLASS(RNLineEditor, LineEdit);
-
-protected:
-	static void _bind_methods() {}
-
-public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
-};
-class RNTextEditor : public TextEdit {
-	GDCLASS(RNTextEditor, TextEdit);
-
-protected:
-	static void _bind_methods() {}
-
-public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
-};
 struct RNTextInputConfig {
 	Ref<Font> font;
 	int font_size = 16;
@@ -85,8 +65,6 @@ protected:
 	void _notification(int p_what);
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 	RNTextInputControl();
 	~RNTextInputControl();
 	Control *get_editor() const { return editor; }

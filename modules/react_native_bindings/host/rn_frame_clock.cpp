@@ -19,8 +19,8 @@ uint64_t RNFrameClock::target_period_usec(const Display &p_display, int p_max_fp
 	return MAX(presented, limited);
 }
 
-uint64_t RNFrameClock::wait_budget_usec(uint64_t p_period_usec, double p_max_frame_wait, uint64_t p_render_usec) {
-	const uint64_t reserved = p_render_usec + RENDER_MARGIN_USEC;
+uint64_t RNFrameClock::wait_budget_usec(uint64_t p_period_usec, double p_max_frame_wait, uint64_t p_reserved_usec) {
+	const uint64_t reserved = p_reserved_usec + RENDER_MARGIN_USEC;
 	if (p_period_usec <= reserved) {
 		return 0;
 	}

@@ -12,20 +12,6 @@ class RNModalOverlay : public Panel {
 protected:
 	static void _bind_methods() {}
 	void _notification(int p_what);
-
-public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
-};
-class RNWindowContent : public Control {
-	GDCLASS(RNWindowContent, Control);
-
-protected:
-	static void _bind_methods() {}
-
-public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 };
 struct RNModalDomain {
 	Vector<ObjectID> stack;
@@ -60,8 +46,6 @@ protected:
 	void _notification(int p_what);
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 	RNModalControl();
 	~RNModalControl();
 	RNModalOverlay *get_overlay() const { return overlay; }
@@ -77,7 +61,7 @@ public:
 class RNWindowControl : public Control {
 	GDCLASS(RNWindowControl, Control);
 	Window *window = nullptr;
-	RNWindowContent *content = nullptr;
+	Control *content = nullptr;
 	RNPresentationCallbacks callbacks;
 	ObjectID observed_root;
 	Size2 declared_size;
@@ -90,11 +74,9 @@ protected:
 	void _notification(int p_what);
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 	RNWindowControl();
 	Window *get_native_window() const { return window; }
-	RNWindowContent *get_content() const { return content; }
+	Control *get_content() const { return content; }
 	Size2 resolve_size(const Size2 &p_declared) const;
 	void set_callbacks(RNPresentationCallbacks p_callbacks) { callbacks = std::move(p_callbacks); }
 	void present(const String &p_title, const Size2 &p_size, const Size2 &p_declared_size, bool p_visible);

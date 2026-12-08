@@ -297,6 +297,22 @@ TEST_CASE("[ReactNativeBindings][Text][SceneTree] a triple click selects the par
 	CHECK(text->get_selection_from() == 11);
 	memdelete(text);
 }
+TEST_CASE("[ReactNativeBindings][TextInput][SceneTree] editors follow the input's size at once, below their own minimum") {
+	auto *control = memnew(RNTextInputControl);
+	SceneTree::get_singleton()->get_root()->add_child(control);
+	for (bool multiline : { false, true }) {
+		control->configure(input_config(multiline));
+		control->set_size(Size2(200, 80));
+		MessageQueue::get_singleton()->flush();
+		REQUIRE(control->get_editor()->get_minimum_size().y > 4);
+
+		control->set_size(Size2(4, 4));
+		CHECK(control->get_editor()->get_size() == Size2(4, 4));
+		control->set_size(Size2(150, 60));
+		CHECK(control->get_editor()->get_size() == Size2(150, 60));
+	}
+	memdelete(control);
+}
 TEST_CASE("[ReactNativeBindings][TextInput][SceneTree] stale deferred editor signals for JS-applied values are ignored") {
 	auto *control = memnew(RNTextInputControl);
 	SceneTree::get_singleton()->get_root()->add_child(control);
