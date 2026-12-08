@@ -23,7 +23,7 @@ function TransactionApp() {
         case 'remove':
           return {...current, items: current.items.filter(item => item !== 'beta')};
         case 'insert':
-          return {...current, items: [...current.items, 'delta']};
+          return {...current, items: ['gamma', 'delta', 'alpha']};
         case 'style':
           return {...current, items: ['alpha', 'gamma', 'delta'], wide: true};
         case 'unwrap':
@@ -38,7 +38,7 @@ function TransactionApp() {
   };
 
   return (
-    <View style={{flex: 1, flexDirection: 'row', gap: 4}}>
+    <View nativeID="row" style={{flex: 1, flexDirection: 'row', gap: 4}}>
       {state.items.map(item => (
         <View
           key={item}

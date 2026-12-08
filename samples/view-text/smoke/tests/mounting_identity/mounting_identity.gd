@@ -3,6 +3,7 @@ extends ReactNativeRootView
 const TIMEOUT_FRAMES := 300
 
 var original_ids := {}
+var authored_in_row: Control
 
 func fail(message: String) -> void:
 	printerr("RN_SMOKE_FAILED: mounting-identity: %s" % message)
@@ -16,11 +17,17 @@ func wait_until(condition: Callable, label: String) -> bool:
 		if not has_node("AuthoredChild"):
 			fail("mounting deleted the authored Godot child")
 			return false
+		if authored_in_row != null and authored_in_row.get_index() != 0:
+			fail("mounting moved the row's authored child to index %d" % authored_in_row.get_index())
+			return false
 		if condition.call():
 			return true
 		await get_tree().process_frame
 	fail("timed out waiting for %s" % label)
 	return false
+
+func row() -> Control:
+	return get_native_node("row")
 
 func find_label(node: Node, text: String) -> RNTextControl:
 	if node is RNTextControl and node.get_text() == text:
@@ -31,41 +38,34 @@ func find_label(node: Node, text: String) -> RNTextControl:
 			return found
 	return null
 
-# Upstream flattening hoists each item's Text next to its bordered View, so a
-# panel is matched to its label by geometry.
+# Upstream flattening hoists an item's Text next to its bordered View unless
+# the View has to contain it, so a panel is matched to its label by geometry.
 func item_panel(text: String) -> Panel:
-	var label := find_label(get_child(0, true), text)
+	var label := find_label(row(), text)
 	if label == null:
 		return null
-	if label.get_parent() is Panel:
+	if label.get_parent() != row():
 		return label.get_parent()
-	for child in label.get_parent().get_children():
+	for child in row().get_children():
 		if child is Panel and child.get_rect().encloses(label.get_rect()):
 			return child
 	return null
 
-func collect_labels(node: Node, labels: Array[RNTextControl]) -> void:
-	for child in node.get_children():
-		if child is RNTextControl:
-			labels.append(child)
-		collect_labels(child, labels)
-
 func item_order() -> Array[String]:
-	var labels: Array[RNTextControl] = []
-	collect_labels(get_child(0, true), labels)
-	labels.sort_custom(func(a, b): return a.global_position.x < b.global_position.x)
 	var result: Array[String] = []
-	for label in labels:
-		result.append(label.get_text())
+	for child in row().get_children():
+		for label in [child] + child.get_children():
+			if label is RNTextControl:
+				result.append(label.get_text())
 	return result
 
 func record_id(text: String) -> void:
-	original_ids[text.trim_suffix("*")] = [item_panel(text).get_instance_id(), find_label(get_child(0, true), text).get_instance_id()]
+	original_ids[text.trim_suffix("*")] = [item_panel(text).get_instance_id(), find_label(row(), text).get_instance_id()]
 
 func identity_matches(texts: Array) -> bool:
 	for text in texts:
 		var panel := item_panel(text)
-		var label := find_label(get_child(0, true), text)
+		var label := find_label(row(), text)
 		if panel == null or label == null or original_ids.get(text.trim_suffix("*"), []) != [panel.get_instance_id(), label.get_instance_id()]:
 			return false
 	return true
@@ -78,8 +78,11 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	if not await wait_until(func(): return item_order() == ["alpha", "beta", "gamma"], "the initial items"):
+	if not await wait_until(func(): return row() != null and item_order() == ["alpha", "beta", "gamma"], "the initial items"):
 		return
+	authored_in_row = Control.new()
+	row().add_child(authored_in_row)
+	row().move_child(authored_in_row, 0)
 	for text in ["alpha", "beta", "gamma"]:
 		record_id(text)
 
@@ -108,7 +111,7 @@ func _run() -> void:
 		return
 
 	await action("insert")
-	if not await wait_until(func(): return item_order() == ["gamma", "alpha*", "delta"], "the insertion"):
+	if not await wait_until(func(): return item_order() == ["gamma", "delta", "alpha*"], "the insertion"):
 		return
 	if not identity_matches(["alpha*", "gamma"]):
 		fail("sibling insertion replaced a survivor")
@@ -128,9 +131,8 @@ func _run() -> void:
 
 	var moved: Control = get_native_node("moved")
 	var wrapper_id := moved.get_parent().get_instance_id()
-	var row := moved.get_parent().get_parent()
 	await action("unwrap")
-	if not await wait_until(func(): return is_deleted(wrapper_id) and is_instance_valid(moved) and moved.get_parent() == row, "the flattened wrapper to give its child to the row"):
+	if not await wait_until(func(): return is_deleted(wrapper_id) and is_instance_valid(moved) and moved.get_parent() == row(), "the flattened wrapper to give its child to the row"):
 		return
 	if get_native_node("moved") != moved:
 		fail("a child moved out of a deleted parent was replaced")
