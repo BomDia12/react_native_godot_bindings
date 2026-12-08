@@ -144,9 +144,10 @@ func _run() -> void:
 	if not await wait_until(func(): return is_equal_approx(item_panel("alpha*").modulate.a, 0.4), "setNativeProps"):
 		return
 
+	var row_width := row().size.x
 	size.x += 40.0
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not await wait_until(func(): return is_equal_approx(row().size.x, row_width + 40.0), "the row to follow the root's resize"):
+		return
 	if not identity_matches(["alpha*", "gamma"]):
 		fail("root resize replaced a retained host")
 		return
