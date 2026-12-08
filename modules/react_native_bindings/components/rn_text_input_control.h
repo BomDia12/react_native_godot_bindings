@@ -8,22 +8,6 @@
 #include <memory>
 #include <optional>
 
-class RNLineEditor : public LineEdit {
-	GDCLASS(RNLineEditor, LineEdit);
-
-protected:
-	static void _bind_methods() {}
-
-public:
-};
-class RNTextEditor : public TextEdit {
-	GDCLASS(RNTextEditor, TextEdit);
-
-protected:
-	static void _bind_methods() {}
-
-public:
-};
 struct RNTextInputConfig {
 	Ref<Font> font;
 	int font_size = 16;

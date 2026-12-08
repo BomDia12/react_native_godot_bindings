@@ -25,7 +25,7 @@ void apply_range(Range *p_range, double p_minimum, double p_maximum, double p_st
 } // namespace
 
 RNProgressBarComponentView::RNProgressBarComponentView(Tag p_tag) :
-		RNComponentView(p_tag, memnew(RNProgressBarControl)), bar(Object::cast_to<RNProgressBarControl>(get_control())) {
+		RNComponentView(p_tag, memnew(ProgressBar)), bar(Object::cast_to<ProgressBar>(get_control())) {
 }
 
 void RNProgressBarComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
@@ -38,8 +38,8 @@ void RNProgressBarComponentView::update_props(const Props::Shared &p_old, const 
 }
 
 RNTextureProgressBarComponentView::RNTextureProgressBarComponentView(Tag p_tag, std::shared_ptr<RNImageService> p_images) :
-		RNComponentView(p_tag, memnew(RNTextureProgressBarControl)),
-		bar(Object::cast_to<RNTextureProgressBarControl>(get_control())),
+		RNComponentView(p_tag, memnew(TextureProgressBar)),
+		bar(Object::cast_to<TextureProgressBar>(get_control())),
 		sources(std::move(p_images), TEXTURE_COUNT, [this](int p_slot, const Ref<Texture2D> &p_texture) { _set_texture(p_slot, p_texture); }, [this](int, const String &p_message) { ERR_PRINT(vformat("E_RESOURCE: GodotTextureProgressBar on React tag %d: %s", get_tag(), p_message)); }) {
 }
 

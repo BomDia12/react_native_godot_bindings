@@ -6,26 +6,8 @@
 #include "scene/gui/progress_bar.h"
 #include "scene/gui/texture_progress_bar.h"
 
-class RNProgressBarControl : public ProgressBar {
-	GDCLASS(RNProgressBarControl, ProgressBar);
-
-protected:
-	static void _bind_methods() {}
-
-public:
-};
-
-class RNTextureProgressBarControl : public TextureProgressBar {
-	GDCLASS(RNTextureProgressBarControl, TextureProgressBar);
-
-protected:
-	static void _bind_methods() {}
-
-public:
-};
-
 class RNProgressBarComponentView : public RNComponentView {
-	RNProgressBarControl *bar;
+	ProgressBar *bar;
 
 public:
 	bool has_native_minimum() const override { return true; }
@@ -34,7 +16,7 @@ public:
 };
 
 class RNTextureProgressBarComponentView : public RNComponentView {
-	RNTextureProgressBarControl *bar;
+	TextureProgressBar *bar;
 	RNTextureSources sources;
 
 	void _set_texture(int p_slot, const Ref<Texture2D> &p_texture);

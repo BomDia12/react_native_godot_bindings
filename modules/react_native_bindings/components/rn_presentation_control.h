@@ -15,14 +15,6 @@ protected:
 
 public:
 };
-class RNWindowContent : public Control {
-	GDCLASS(RNWindowContent, Control);
-
-protected:
-	static void _bind_methods() {}
-
-public:
-};
 struct RNModalDomain {
 	Vector<ObjectID> stack;
 	ObjectID saved_focus;
@@ -71,7 +63,7 @@ public:
 class RNWindowControl : public Control {
 	GDCLASS(RNWindowControl, Control);
 	Window *window = nullptr;
-	RNWindowContent *content = nullptr;
+	Control *content = nullptr;
 	RNPresentationCallbacks callbacks;
 	ObjectID observed_root;
 	Size2 declared_size;
@@ -86,7 +78,7 @@ protected:
 public:
 	RNWindowControl();
 	Window *get_native_window() const { return window; }
-	RNWindowContent *get_content() const { return content; }
+	Control *get_content() const { return content; }
 	Size2 resolve_size(const Size2 &p_declared) const;
 	void set_callbacks(RNPresentationCallbacks p_callbacks) { callbacks = std::move(p_callbacks); }
 	void present(const String &p_title, const Size2 &p_size, const Size2 &p_declared_size, bool p_visible);

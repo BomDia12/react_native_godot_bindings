@@ -1,7 +1,6 @@
 #pragma once
 #include "scene/animation/tween.h"
 #include "scene/gui/control.h"
-#include "scene/gui/panel.h"
 #include "scene/gui/scroll_container.h"
 
 #include <functional>
@@ -83,12 +82,4 @@ public:
 	void scroll_to(const Point2 &p_offset, bool p_animated);
 	void set_offset(const Point2 &p_offset);
 	void prepare_anchor() { _capture_anchor(); }
-};
-class RNScrollContentControl : public Panel {
-	GDCLASS(RNScrollContentControl, Panel);
-
-protected:
-	static void _bind_methods() {}
-
-public:
 };

@@ -97,7 +97,7 @@ void RNSliderHost::set_vertical(bool p_vertical) {
 		remove_child(slider);
 		memdelete(slider);
 	}
-	slider = p_vertical ? static_cast<Slider *>(memnew(RNVSliderControl)) : static_cast<Slider *>(memnew(RNHSliderControl));
+	slider = p_vertical ? static_cast<Slider *>(memnew(VSlider)) : static_cast<Slider *>(memnew(HSlider));
 	add_child(slider, false, INTERNAL_MODE_FRONT);
 	slider->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
 	rn_fill_exactly(slider, this);

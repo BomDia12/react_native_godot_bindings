@@ -9,25 +9,6 @@
 
 #include <functional>
 
-template <typename SliderType>
-class RNSliderControlBase : public SliderType {
-public:
-};
-
-class RNHSliderControl : public RNSliderControlBase<HSlider> {
-	GDCLASS(RNHSliderControl, HSlider);
-
-protected:
-	static void _bind_methods() {}
-};
-
-class RNVSliderControl : public RNSliderControlBase<VSlider> {
-	GDCLASS(RNVSliderControl, VSlider);
-
-protected:
-	static void _bind_methods() {}
-};
-
 // A host, because switching orientation replaces the Godot slider while React
 // keeps the same view.
 class RNSliderHost : public Control {

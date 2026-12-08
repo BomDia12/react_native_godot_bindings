@@ -71,6 +71,11 @@ meter, a `ProgressBar`, does:
 bool has_native_minimum() const override { return true; }
 ```
 
+A view whose control wraps a stock control anchored to fill it, as React Native's slider and
+text input do, keeps that child exact the same way: the wrapper calls
+`rn_fill_exactly(child, this)` from `react_native_bindings/components/rn_exact_rect.h` when
+it enters the tree and on `NOTIFICATION_RESIZED`.
+
 [Registration](#registration) adds the descriptor and the view together. A name without
 a view factory reports `E_UNKNOWN_COMPONENT` and mounts a plain View.
 

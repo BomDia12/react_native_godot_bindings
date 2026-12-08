@@ -61,13 +61,13 @@ RNTextInputControl::~RNTextInputControl() {
 Control *RNTextInputControl::_create_editor(bool p_multiline) {
 	Control *result;
 	if (p_multiline) {
-		auto *edit = memnew(RNTextEditor);
+		auto *edit = memnew(TextEdit);
 		edit->set_line_wrapping_mode(TextEdit::LINE_WRAPPING_BOUNDARY);
 		edit->connect("text_changed", callable_mp(this, &RNTextInputControl::_native_changed));
 		edit->connect("caret_changed", callable_mp(this, &RNTextInputControl::_selection_changed));
 		result = edit;
 	} else {
-		auto *line = memnew(RNLineEditor);
+		auto *line = memnew(LineEdit);
 		line->connect("text_changed", callable_mp(this, &RNTextInputControl::_line_changed));
 		line->connect("text_submitted", callable_mp(this, &RNTextInputControl::_submitted));
 		result = line;

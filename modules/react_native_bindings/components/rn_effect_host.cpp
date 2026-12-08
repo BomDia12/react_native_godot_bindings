@@ -1,7 +1,6 @@
 #include "rn_effect_host.h"
 
 #include "rn_clip.h"
-#include "rn_exact_rect.h"
 #include "rn_shader_cache.h"
 
 #include "core/input/input.h"
@@ -144,7 +143,8 @@ RNEffectHost::RNEffectHost() {
 
 void RNEffectHost::configure(const Size2 &p_size, real_t p_margin, const ::Vector<RNFilterStage> &p_stages, BlendMode p_blend, const Ref<ShaderMaterial> &p_material) {
 	margin = p_margin;
-	rn_set_exact_rect(this, Rect2(-Vector2(margin, margin), p_size + Vector2(margin, margin) * 2));
+	set_position(-Vector2(margin, margin));
+	set_size(p_size + Vector2(margin, margin) * 2);
 	content->set_position(Vector2(margin, margin));
 	content->set_size(p_size);
 	stages = p_stages;
