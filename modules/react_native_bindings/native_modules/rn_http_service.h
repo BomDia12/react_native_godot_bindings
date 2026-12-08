@@ -75,7 +75,7 @@ protected:
 	static void _bind_methods();
 
 public:
-	explicit RNHTTPService(const RNServiceSettings &p_settings);
+	explicit RNHTTPService(const RNServiceSettings &p_settings = RNServiceSettings());
 	~RNHTTPService() override;
 	uint64_t submit(const RNHTTPRequest &p_request, std::function<void(RNHTTPResponse)> p_completion, RNError &r_error);
 	bool cancel(uint64_t p_request);
