@@ -219,7 +219,11 @@ class GodotCppHeaders:
         return sorted(result)
 
 
-def _write(path, content):
+def write_if_changed(path, content):
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as existing:
+            if existing.read() == content:
+                return
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as output:
         output.write(content)
@@ -280,12 +284,21 @@ def shim(godot_cpp_headers, headers):
     return '#pragma once\n\n#include "%s"\n\n%s\n%s' % (NAMES_HEADER, includes, _using_declarations(godot_cpp_headers.names(godot_cpp_includes)))
 
 
-def write_shims(output_dir, engine_headers, godot_cpp_dir, api_file):
+def _write_entries(output_dir, engine_headers, known_headers, godot_cpp_dir):
     for engine_header, headers in sorted(engine_headers.items()):
         for header in headers:
-            if not header.startswith("godot_cpp/") and header not in engine_headers:
+            if not header.startswith("godot_cpp/") and header not in known_headers:
                 raise ValueError("%s names %s, which has no entry of its own" % (engine_header, header))
     godot_cpp_headers = GodotCppHeaders(godot_cpp_dir)
-    _write(os.path.join(output_dir, NAMES_HEADER), names_header(api_file))
     for engine_header, headers in sorted(engine_headers.items()):
-        _write(os.path.join(output_dir, engine_header), shim(godot_cpp_headers, headers))
+        write_if_changed(os.path.join(output_dir, engine_header), shim(godot_cpp_headers, headers))
+
+
+def write_shims(output_dir, engine_headers, godot_cpp_dir, api_file):
+    write_if_changed(os.path.join(output_dir, NAMES_HEADER), names_header(api_file))
+    _write_entries(output_dir, engine_headers, engine_headers, godot_cpp_dir)
+
+
+def write_library_shims(output_dir, library_headers, engine_headers, godot_cpp_dir):
+    """Writes a native library's own entries, which may name React Native's."""
+    _write_entries(output_dir, library_headers, {**engine_headers, **library_headers}, godot_cpp_dir)
