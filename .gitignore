@@ -9,6 +9,7 @@ __pycache__/
 /extension/godot-cpp/
 /extension/build/
 /extension/bin/
+/extension/sdk/
 /extension/.sconsign*.dblite
 /samples/view-text/node_modules/
 /samples/view-text/dist/
@@ -37,3 +38,8 @@ __pycache__/
 /samples/hud-comparison/**/*.uid
 /samples/hud-comparison/react_ui/node_modules/
 /samples/hud-comparison/addons/
+
+# Native libraries' binaries and build files, which CI builds against the extension SDK.
+/samples/libraries/*/godot/bin/
+/samples/libraries/*/godot/build/
+/samples/engine-tests/native/*/godot/
