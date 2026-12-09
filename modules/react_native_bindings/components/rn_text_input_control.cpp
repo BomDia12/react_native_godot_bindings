@@ -48,6 +48,17 @@ int flat_offset(TextEdit *p_editor, int p_line, int p_column) {
 	}
 	return index;
 }
+String key_press_name(const Ref<InputEventKey> &p_key) {
+	switch (p_key->get_keycode()) {
+		case KEY_BACKSPACE:
+			return "Backspace";
+		case KEY_ENTER:
+		case KEY_KP_ENTER:
+			return "Enter";
+		default:
+			return p_key->get_unicode() ? String::chr(p_key->get_unicode()) : p_key->as_text_keycode();
+	}
+}
 } //namespace
 RNTextInputControl::RNTextInputControl() {
 	set_mouse_filter(MOUSE_FILTER_PASS);
@@ -345,18 +356,6 @@ void RNTextInputControl::_focus_entered() {
 void RNTextInputControl::_focus_exited() {
 	_emit("topEndEditing");
 	_emit("topBlur");
-}
-
-static String key_press_name(const Ref<InputEventKey> &p_key) {
-	switch (p_key->get_keycode()) {
-		case KEY_BACKSPACE:
-			return "Backspace";
-		case KEY_ENTER:
-		case KEY_KP_ENTER:
-			return "Enter";
-		default:
-			return p_key->get_unicode() ? String::chr(p_key->get_unicode()) : p_key->as_text_keycode();
-	}
 }
 
 void RNTextInputControl::_editor_input(const Ref<InputEvent> &p_event) {

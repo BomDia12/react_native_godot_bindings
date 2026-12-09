@@ -111,7 +111,7 @@ bool is_base64(const char *p_base64, int64_t p_length) {
 		}
 		++symbols;
 	}
-	return (symbols - equals) % 4 != 1 && symbols % 4 == 0;
+	return symbols % 4 == 0;
 }
 } //namespace
 

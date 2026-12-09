@@ -102,8 +102,11 @@ frame later. `react_native/rendering/max_frame_wait` (default 0.5, from 0 to 0.9
 at that share of the frame period, counted from the frame's start, and 0 turns it off. A frame
 starts at the first of its input events, physics steps and process step: Godot routes buffered
 input right before the frame, or before each physics step with agile event flushing, so the
-JavaScript an input event wakes, such as an `onAction` handler, is the frame's own work. The deadline also leaves the frame the longest render time of its last 8
-frames, measured on the root viewport and the SubViewports registered with `register_viewport`,
+JavaScript an input event wakes, such as an `onAction` handler, is the frame's own work. Only
+the root window's input counts: a frame whose input goes to a native subwindow, or arrives
+while the root shows an exclusive native child, starts at its first physics or process step.
+The deadline also leaves the frame the longest render time of its last 8 frames,
+measured on the root viewport and the SubViewports registered with `register_viewport`,
 so a game whose renders grow waits less. Godot reads those times back a few frames late, and
 SubViewports the game doesn't register aren't counted. With a separate rendering thread, no
 render time is left. The deadline also leaves the longest time of the last 8 frames from the
