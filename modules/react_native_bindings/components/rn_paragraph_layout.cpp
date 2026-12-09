@@ -215,18 +215,14 @@ void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attrib
 	if (limited) {
 		line_count = p_attributes.max_lines;
 	}
-	auto add_line = [this](const Vector2i &p_range, RID p_line, float p_line_height, float p_ascent, float p_descent) {
+	auto add_line = [this](const Vector2i &p_range, RID p_line, float p_line_height, float p_ascent, float p_descent, bool p_shadowed) {
 		line_rids.push_back(p_line);
 		LineGlyphs glyphs;
 		const int first = fragment_at(p_range.x);
 		if (p_range.y <= fragment_ranges[first].y) {
 			glyphs.fragment = first;
 		}
-		for (int j = 0; j < fragments.size(); ++j) {
-			if (fragment_ranges[j].x < p_range.y && fragment_ranges[j].y > p_range.x && fragments[j].shadow_color.a > 0) {
-				glyphs.shadowed = true;
-			}
-		}
+		glyphs.shadowed = p_shadowed;
 		line_glyphs.push_back(glyphs);
 		const float height = p_line_height > 0 ? p_line_height : p_ascent + p_descent;
 		Line record;
@@ -258,19 +254,21 @@ void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attrib
 			TS->shaped_text_overrun_trim_to_width(line, wraps ? p_attributes.width : TS->shaped_text_get_width(line), flags);
 		}
 		float line_height = 0;
+		bool shadowed = false;
 		for (int j = 0; j < fragments.size(); ++j) {
 			if (fragment_ranges[j].x < range.y && fragment_ranges[j].y > range.x) {
 				line_height = MAX(line_height, fragments[j].line_height);
+				shadowed = shadowed || fragments[j].shadow_color.a > 0;
 			}
 		}
-		add_line(range, line, line_height, TS->shaped_text_get_ascent(line), TS->shaped_text_get_descent(line));
+		add_line(range, line, line_height, TS->shaped_text_get_ascent(line), TS->shaped_text_get_descent(line), shadowed);
 	}
 
 	// A trailing newline starts an empty last line, as in an editor.
 	const Fragment &last_fragment = fragments[fragments.size() - 1];
 	const bool room = p_attributes.max_lines <= 0 || lines.size() < p_attributes.max_lines;
 	if (!limited && room && !lines.is_empty() && lines[lines.size() - 1].range.x < offset && last_fragment.text.ends_with("\n") && last_fragment.font.is_valid()) {
-		add_line(Vector2i(offset, offset), TS->create_shaped_text(), last_fragment.line_height, last_fragment.font->get_ascent(last_fragment.font_size), last_fragment.font->get_descent(last_fragment.font_size));
+		add_line(Vector2i(offset, offset), TS->create_shaped_text(), last_fragment.line_height, last_fragment.font->get_ascent(last_fragment.font_size), last_fragment.font->get_descent(last_fragment.font_size), false);
 	}
 
 	const float container = wraps ? p_attributes.width : size.x;

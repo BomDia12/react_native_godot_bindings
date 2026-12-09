@@ -374,7 +374,7 @@ TEST_CASE("[ReactNativeBindings][Accessibility][SceneTree] every React Native co
 		memnew(RNClipControl),
 		memnew(RNEffectHost),
 	};
-	// Components of the libraries the build links, such as the example meter.
+	// Components of the libraries the build links. Builds with autolinking, as in CI, link the example meter.
 	std::vector<std::unique_ptr<RNComponentView>> library_views;
 	for (const RNExtensionRegistry::Component &component : RNExtensionRegistry::get_components()) {
 		ShadowView shadow_view;
