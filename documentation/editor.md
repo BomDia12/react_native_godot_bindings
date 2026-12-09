@@ -49,8 +49,9 @@ file at the line. `node` comes from the editor setting `react_native/tooling/nod
 
 The plugin adds `js`, `jsx`, `ts`, `tsx`, `mjs` and `cjs` to the editor setting
 `docks/filesystem/textfile_extensions`, so the FileSystem dock lists React files and the
-script editor opens them. They are highlighted with the editor theme's colors: keywords,
-control flow, built-in types, numbers, strings, template literals and comments. JSX has no
+script editor opens them with its **JavaScript** highlighter. It colors them with the editor
+theme's colors: keywords, control flow, built-in types, function names, member access,
+numbers, strings, and template literals and comments that may span lines. JSX has no
 highlighting of its own. Godot's editor has no JavaScript completion; use the
 **Problems** tab or an external editor for type checking.
 
@@ -87,11 +88,6 @@ extensions, so its editor differs from the module's:
   that holds their source, so they open in the script editor and save from it as in the
   module. JavaScript appears in **Attach Script**, but React Native runs it from the bundle,
   and attaching it to a node only reports that it can't be attached. Don't attach it.
-- **Highlighting.** The script editor opens JavaScript with the **Plain Text** highlighter.
-  Pick **Edit > Syntax Highlighter > Standard** to color it with the module's keyword lists,
-  strings, template literals, numbers and comments; the script editor remembers the choice
-  for the file. It also colors Godot class names, such as `Button` and `Image`, as engine
-  types.
 - **Project Settings.** The root inspector's **Project Settings…** button shows React
   Native's settings in the inspector instead of the Project Settings dialog. Edits there are
   saved to `project.godot` as they are made, until the inspector shows something else.

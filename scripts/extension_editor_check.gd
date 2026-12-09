@@ -60,8 +60,8 @@ func offers_javascript(dialog: Node) -> bool:
 			return true
 	return false
 
-# Picks a highlighter for the current script as its Syntax Highlighter menu does.
-func choose_highlighter(script_editor: Node, highlighter: String) -> bool:
+# Names the current script's highlighter as its Syntax Highlighter menu checks it.
+func current_highlighter(script_editor: Node) -> String:
 	for button in script_editor.find_children("*", "MenuButton", true, false):
 		var popup: PopupMenu = button.get_popup()
 		for i in popup.item_count:
@@ -69,10 +69,9 @@ func choose_highlighter(script_editor: Node, highlighter: String) -> bool:
 			if popup.get_item_text(i) == "Syntax Highlighter" and highlighters != null:
 				highlighters.about_to_popup.emit()
 				for j in highlighters.item_count:
-					if highlighters.get_item_text(j) == highlighter:
-						highlighters.id_pressed.emit(highlighters.get_item_id(j))
-						return true
-	return false
+					if highlighters.is_item_checked(j):
+						return highlighters.get_item_text(j)
+	return ""
 
 func source_frame(tab: Node) -> TreeItem:
 	var errors: Tree = find_class(tab, "Tree")
@@ -155,12 +154,15 @@ func check_open_source() -> bool:
 	if code.get_caret_line() != int(location.line) - 1:
 		fail("activating %s opened line %d" % [location, code.get_caret_line() + 1])
 		return false
-	if not choose_highlighter(script_editor, "Standard"):
-		fail("the script editor doesn't offer the Standard highlighter")
+	var highlighter := current_highlighter(script_editor)
+	if highlighter != "JavaScript":
+		fail("%s opened with the %s highlighter" % [SOURCE, highlighter])
 		return false
-	# The first line imports React, with keywords and a string to color.
-	if code.syntax_highlighter.get_line_syntax_highlighting(0).size() < 3:
-		fail("the Standard highlighter doesn't color '%s'" % code.get_line(0))
+	# The first line starts with the import keyword.
+	var keyword_color: Color = EditorInterface.get_editor_settings().get_setting("text_editor/theme/highlighting/keyword_color")
+	var first_line := code.syntax_highlighter.get_line_syntax_highlighting(0)
+	if not first_line.has(0) or first_line[0].color != keyword_color:
+		fail("the JavaScript highlighter doesn't color '%s' with the keyword color" % code.get_line(0))
 		return false
 	return true
 
