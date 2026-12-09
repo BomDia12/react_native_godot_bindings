@@ -575,13 +575,13 @@ void ReactNativeHost::drain_after_process() {
 		instance->induce_events();
 		instance->drain_after_process(frame_start_usec, settings.max_frame_wait, render_times.longest_usec() + after_drain_times.longest_usec());
 		_measure_render_times();
-		drained_usec = OS::get_singleton()->get_ticks_usec();
+		drained_usec = Time::get_singleton()->get_ticks_usec();
 	}
 }
 
 void ReactNativeHost::_record_after_drain() {
 	if (drained_usec != 0) {
-		after_drain_times.record(OS::get_singleton()->get_ticks_usec() - drained_usec);
+		after_drain_times.record(Time::get_singleton()->get_ticks_usec() - drained_usec);
 		drained_usec = 0;
 	}
 }
