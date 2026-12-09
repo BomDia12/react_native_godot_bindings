@@ -235,7 +235,7 @@ void RNWebSocketHub::send(int p_id, const PackedByteArray &p_bytes, bool p_text)
 		socket.peer->close(-1);
 		return;
 	}
-	rn_send(socket.peer, p_bytes, p_text ? WebSocketPeer::WRITE_MODE_TEXT : WebSocketPeer::WRITE_MODE_BINARY);
+	rn_send(socket.peer, p_bytes, p_text);
 }
 
 void RNWebSocketHub::send_blob(int p_id, const Dictionary &p_blob) {

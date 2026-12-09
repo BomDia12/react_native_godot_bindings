@@ -1,29 +1,16 @@
 #pragma once
 
-#include "core/config/engine.h"
 #include "core/config/project_settings.h"
-#include "core/core_string_names.h"
-#include "core/crypto/crypto.h"
-#include "core/io/file_access.h"
 #include "core/io/resource_loader.h"
-#include "core/math/geometry_2d.h"
-#include "core/object/callable_mp.h"
-#include "core/object/class_db.h"
-#include "core/object/script_language.h"
+#include "core/object/object.h"
 #include "core/os/keyboard.h"
-#include "core/os/os.h"
 #include "core/string/string_name.h"
+#include "core/templates/list.h"
 #include "core/templates/local_vector.h"
-#include "core/templates/vector.h"
+#include "core/variant/callable.h"
+#include "core/variant/typed_array.h"
 #include "core/variant/variant.h"
-#include "scene/gui/control.h"
-#include "scene/resources/font.h"
-#include "scene/resources/theme.h"
 #include "scene/scene_string_names.h"
-#include "servers/rendering/rendering_server.h"
-#include "servers/text/text_server.h"
-
-#include "modules/websocket/websocket_peer.h"
 
 #include <algorithm>
 #include <vector>
@@ -44,10 +31,30 @@
 #define RN_BASE_HANDLER(m_call) m_call
 #endif
 
-inline bool rn_has_char(const String &p_string, char32_t p_char) {
-	const char32_t *characters = p_string.ptr();
-	return std::find(characters, characters + p_string.length(), p_char) != characters + p_string.length();
-}
+// Declares an engine class without including its header. godot-cpp declares
+// Godot's classes in its namespace, which the extension's shims bring into the
+// global one.
+#ifdef RN_GDEXTENSION
+#define RN_DECLARE(m_kind, m_name) \
+	namespace godot { \
+	m_kind m_name; \
+	} \
+	using godot::m_name;
+#else
+#define RN_DECLARE(m_kind, m_name) m_kind m_name;
+#endif
+
+RN_DECLARE(class, Control)
+RN_DECLARE(class, Font)
+RN_DECLARE(class, FontVariation)
+RN_DECLARE(class, InputEvent)
+RN_DECLARE(class, Script)
+RN_DECLARE(class, StyleBox)
+RN_DECLARE(class, TextServer)
+RN_DECLARE(class, Theme)
+RN_DECLARE(class, WebSocketPeer)
+RN_DECLARE(class, X509Certificate)
+RN_DECLARE(struct, Glyph)
 
 #ifdef RN_GDEXTENSION
 
@@ -63,9 +70,15 @@ inline bool rn_has_char(const String &p_string, char32_t p_char) {
 // Godot sets the primary text server before extensions initialize at SCENE level, and
 // it doesn't change while React Native runs.
 TextServer *rn_text_server();
+
+#else
+
+#include "rn_api_enum_names.gen.h"
+
+#endif
+
 void rn_capture_text_server();
 void rn_release_text_server();
-
 void rn_capture_main_thread();
 bool rn_is_main_thread();
 
@@ -78,10 +91,15 @@ bool rn_has_cmdline_arg(const String &p_argument);
 String rn_keycode_string(Key p_keycode);
 bool rn_file_exists(const String &p_path);
 bool rn_resource_cached(const String &p_path);
+bool rn_resource_exists(const String &p_path);
+Ref<Resource> rn_load(const String &p_path, const String &p_type_hint = "");
+Error rn_load_threaded_request(const String &p_path, const String &p_type_hint, ResourceLoader::CacheMode p_cache_mode = ResourceLoader::CACHE_MODE_REUSE);
+ResourceLoader::ThreadLoadStatus rn_load_threaded_get_status(const String &p_path);
+Ref<Resource> rn_load_threaded_get(const String &p_path);
 Ref<X509Certificate> rn_create_certificate();
 Ref<WebSocketPeer> rn_create_web_socket();
 Error rn_get_packet(const Ref<WebSocketPeer> &p_peer, PackedByteArray &r_packet);
-Error rn_send(const Ref<WebSocketPeer> &p_peer, const PackedByteArray &p_bytes, WebSocketPeer::WriteMode p_mode);
+Error rn_send(const Ref<WebSocketPeer> &p_peer, const PackedByteArray &p_bytes, bool p_text);
 String rn_hex_encode(const PackedByteArray &p_bytes);
 String rn_base64_encode(const uint8_t *p_bytes, int64_t p_size);
 bool rn_base64_decode(const char *p_base64, int64_t p_length, PackedByteArray &r_bytes);
@@ -98,36 +116,18 @@ TypedArray<InputEvent> rn_action_events(const StringName &p_action);
 bool rn_is_same(const Variant &p_a, const Variant &p_b);
 ::Vector<StringName> rn_type_variation_list(const Ref<Theme> &p_theme, const StringName &p_base_type);
 Ref<Font> rn_base_font_or_default(const Ref<FontVariation> &p_font);
+void rn_add_stylebox_override(Control *p_control, const StringName &p_name, const Ref<StyleBox> &p_style);
+void rn_remove_stylebox_override(Control *p_control, const StringName &p_name);
+
+inline bool rn_has_char(const String &p_string, char32_t p_char) {
+	const char32_t *characters = p_string.ptr();
+	return std::find(characters, characters + p_string.length(), p_char) != characters + p_string.length();
+}
+
+#ifdef RN_GDEXTENSION
+
 // godot-cpp's Dictionary has no iterator.
 std::vector<KeyValue<Variant, Variant>> rn_entries(const Dictionary &p_dictionary);
-
-inline Ref<Resource> rn_load(const String &p_path, const String &p_type_hint = "") {
-	return ResourceLoader::get_singleton()->load(p_path, p_type_hint);
-}
-
-inline Error rn_load_threaded_request(const String &p_path, const String &p_type_hint, ResourceLoader::CacheMode p_cache_mode = ResourceLoader::CACHE_MODE_REUSE) {
-	return ResourceLoader::get_singleton()->load_threaded_request(p_path, p_type_hint, false, p_cache_mode);
-}
-
-inline ResourceLoader::ThreadLoadStatus rn_load_threaded_get_status(const String &p_path) {
-	return ResourceLoader::get_singleton()->load_threaded_get_status(p_path);
-}
-
-inline Ref<Resource> rn_load_threaded_get(const String &p_path) {
-	return ResourceLoader::get_singleton()->load_threaded_get(p_path);
-}
-
-inline bool rn_resource_exists(const String &p_path) {
-	return ResourceLoader::get_singleton()->exists(p_path);
-}
-
-inline void rn_add_stylebox_override(Control *p_control, const StringName &p_name, const Ref<StyleBox> &p_style) {
-	p_control->add_theme_stylebox_override(p_name, p_style);
-}
-
-inline void rn_remove_stylebox_override(Control *p_control, const StringName &p_name) {
-	p_control->remove_theme_stylebox_override(p_name);
-}
 
 // godot-cpp's custom callables report call errors in the extension interface's type.
 class RNCallableCustom : public CallableCustom {
@@ -141,202 +141,8 @@ public:
 
 #else
 
-#include "rn_api_enum_names.gen.h"
-
-#include "core/crypto/crypto_core.h"
-#include "core/debugger/engine_debugger.h"
-#include "core/input/input_map.h"
-#include "core/io/resource.h"
-#include "core/os/thread.h"
-
-inline void rn_capture_text_server() {}
-inline void rn_release_text_server() {}
-inline void rn_capture_main_thread() {}
-
-inline bool rn_is_main_thread() {
-	return Thread::is_main_thread();
-}
-
-inline Variant rn_global_def(const String &p_name, const Variant &p_default) {
-	return _GLOBAL_DEF(p_name, p_default);
-}
-
-inline Variant rn_global_def(const PropertyInfo &p_info, const Variant &p_default) {
-	return _GLOBAL_DEF(p_info, p_default);
-}
-
-inline void rn_register_singleton(const StringName &p_name, Object *p_object) {
-	Engine::get_singleton()->add_singleton(Engine::Singleton(p_name, p_object, p_name));
-}
-
-inline void rn_unregister_singleton(const StringName &p_name) {
-	Engine::get_singleton()->remove_singleton(p_name);
-}
-
-inline bool rn_class_has_member(const StringName &p_class, const StringName &p_name) {
-	return ClassDB::has_property(p_class, p_name) || ClassDB::has_signal(p_class, p_name) || ClassDB::has_method(p_class, p_name);
-}
-
-inline bool rn_has_cmdline_arg(const String &p_argument) {
-	return OS::get_singleton()->get_cmdline_args().find(p_argument) != nullptr;
-}
-
-inline String rn_keycode_string(Key p_keycode) {
-	return keycode_get_string(p_keycode);
-}
-
-inline bool rn_file_exists(const String &p_path) {
-	return FileAccess::exists(p_path);
-}
-
-inline bool rn_resource_cached(const String &p_path) {
-	return ResourceCache::has(p_path);
-}
-
-inline Ref<X509Certificate> rn_create_certificate() {
-	return Ref<X509Certificate>(X509Certificate::create());
-}
-
-inline Ref<WebSocketPeer> rn_create_web_socket() {
-	return Ref<WebSocketPeer>(WebSocketPeer::create());
-}
-
-inline Error rn_get_packet(const Ref<WebSocketPeer> &p_peer, PackedByteArray &r_packet) {
-	return p_peer->get_packet_buffer(r_packet);
-}
-
-inline Error rn_send(const Ref<WebSocketPeer> &p_peer, const PackedByteArray &p_bytes, WebSocketPeer::WriteMode p_mode) {
-	return p_peer->send(p_bytes.ptr(), p_bytes.size(), p_mode);
-}
-
-inline String rn_hex_encode(const PackedByteArray &p_bytes) {
-	return String::hex_encode_buffer(p_bytes.ptr(), p_bytes.size());
-}
-
-inline String rn_base64_encode(const uint8_t *p_bytes, int64_t p_size) {
-	return CryptoCore::b64_encode_str(p_bytes, p_size);
-}
-
-inline bool rn_base64_decode(const char *p_base64, int64_t p_length, PackedByteArray &r_bytes) {
-	r_bytes.resize((p_length + 3) / 4 * 3);
-	size_t decoded = 0;
-	if (CryptoCore::b64_decode(r_bytes.ptrw(), r_bytes.size(), &decoded, reinterpret_cast<const uint8_t *>(p_base64), p_length) != OK) {
-		r_bytes.clear();
-		return false;
-	}
-	r_bytes.resize(decoded);
-	return true;
-}
-
-inline Vector<Vector<Point2>> rn_intersect_polygons(const Vector<Point2> &p_a, const Vector<Point2> &p_b) {
-	return Geometry2D::intersect_polygons(p_a, p_b);
-}
-
-inline void rn_copy_glyphs(RID p_shaped, LocalVector<Glyph> &r_glyphs, LocalVector<Glyph> &r_ellipsis) {
-	const Glyph *glyphs = TS->shaped_text_get_glyphs(p_shaped);
-	r_glyphs.resize(TS->shaped_text_get_glyph_count(p_shaped));
-	for (uint32_t i = 0; i < r_glyphs.size(); ++i) {
-		r_glyphs[i] = glyphs[i];
-	}
-	const Glyph *ellipsis = TS->shaped_text_get_ellipsis_glyphs(p_shaped);
-	r_ellipsis.resize(TS->shaped_text_get_ellipsis_glyph_count(p_shaped));
-	for (uint32_t i = 0; i < r_ellipsis.size(); ++i) {
-		r_ellipsis[i] = ellipsis[i];
-	}
-}
-
-inline bool rn_callp(Object *p_target, const StringName &p_method, const Variant **p_arguments, int p_count, Variant &r_result) {
-	Callable::CallError error;
-	r_result = p_target->callp(p_method, p_arguments, p_count, error);
-	return error.error == Callable::CallError::CALL_OK;
-}
-
-inline void rn_emit_signalp(Object *p_target, const StringName &p_signal, const Variant **p_arguments, int p_count) {
-	p_target->emit_signalp(p_signal, p_arguments, p_count);
-}
-
-inline bool rn_debugger_active() {
-	return EngineDebugger::is_active();
-}
-
-inline List<MethodInfo> rn_method_list(const Object *p_object) {
-	List<MethodInfo> methods;
-	p_object->get_method_list(&methods);
-	return methods;
-}
-
-inline List<MethodInfo> rn_signal_list(const Object *p_object) {
-	List<MethodInfo> signals;
-	p_object->get_signal_list(&signals);
-	return signals;
-}
-
-inline List<PropertyInfo> rn_script_property_list(const Ref<Script> &p_script) {
-	List<PropertyInfo> properties;
-	p_script->get_script_property_list(&properties);
-	return properties;
-}
-
-inline int rn_method_argument_count(const Object *p_object, const StringName &p_method, bool &r_valid) {
-	return p_object->get_method_argument_count(p_method, &r_valid);
-}
-
-inline TypedArray<InputEvent> rn_action_events(const StringName &p_action) {
-	TypedArray<InputEvent> events;
-	for (const Ref<InputEvent> &event : *InputMap::get_singleton()->action_get_events(p_action)) {
-		events.push_back(event);
-	}
-	return events;
-}
-
-inline bool rn_is_same(const Variant &p_a, const Variant &p_b) {
-	return p_a.identity_compare(p_b);
-}
-
-inline Vector<StringName> rn_type_variation_list(const Ref<Theme> &p_theme, const StringName &p_base_type) {
-	List<StringName> names;
-	p_theme->get_type_variation_list(p_base_type, &names);
-	Vector<StringName> result;
-	for (const StringName &name : names) {
-		result.push_back(name);
-	}
-	return result;
-}
-
-inline Ref<Font> rn_base_font_or_default(const Ref<FontVariation> &p_font) {
-	return p_font->_get_base_font_or_default();
-}
-
 inline Dictionary rn_entries(const Dictionary &p_dictionary) {
 	return p_dictionary;
-}
-
-inline Ref<Resource> rn_load(const String &p_path, const String &p_type_hint = "") {
-	return ResourceLoader::load(p_path, p_type_hint);
-}
-
-inline Error rn_load_threaded_request(const String &p_path, const String &p_type_hint, ResourceLoader::CacheMode p_cache_mode = ResourceLoader::CACHE_MODE_REUSE) {
-	return ResourceLoader::load_threaded_request(p_path, p_type_hint, false, p_cache_mode);
-}
-
-inline ResourceLoader::ThreadLoadStatus rn_load_threaded_get_status(const String &p_path) {
-	return ResourceLoader::load_threaded_get_status(p_path);
-}
-
-inline Ref<Resource> rn_load_threaded_get(const String &p_path) {
-	return ResourceLoader::load_threaded_get(p_path);
-}
-
-inline bool rn_resource_exists(const String &p_path) {
-	return ResourceLoader::exists(p_path);
-}
-
-inline void rn_add_stylebox_override(Control *p_control, const StringName &p_name, const Ref<StyleBox> &p_style) {
-	p_control->add_theme_style_override(p_name, p_style);
-}
-
-inline void rn_remove_stylebox_override(Control *p_control, const StringName &p_name) {
-	p_control->remove_theme_style_override(p_name);
 }
 
 class RNCallableCustom : public CallableCustom {
