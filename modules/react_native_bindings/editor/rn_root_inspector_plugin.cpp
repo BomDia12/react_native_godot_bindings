@@ -250,9 +250,9 @@ void RNComponentPicker::_list() {
 		}
 	}
 	options->add_separator();
-	options->add_item("Create new…", CREATE_CONTRACT);
+	options->add_item(U"Create new…", CREATE_CONTRACT);
 	if (contracts.has(current)) {
-		options->add_item("Edit contract…", EDIT_CONTRACT);
+		options->add_item(U"Edit contract…", EDIT_CONTRACT);
 	}
 }
 
@@ -286,7 +286,7 @@ void RNRootInspectorPlugin::parse_begin(Object *) {
 	runtime->set_text(vformat("Bundle %s\n%s", GLOBAL_GET("react_native/bundle/path"), development ? vformat("Development: Metro on %s:%d", GLOBAL_GET("react_native/dev_server/host"), int(GLOBAL_GET("react_native/dev_server/port"))) : String("Release bundle; the developer server is off")));
 	summary->add_child(runtime);
 	Button *settings = memnew(Button);
-	settings->set_text("Project Settings…");
+	settings->set_text(U"Project Settings…");
 	settings->connect(SceneStringName(pressed), callable_mp(EditorNode::get_singleton()->get_project_settings(), &ProjectSettingsEditor::popup_project_settings).bind(false));
 	summary->add_child(settings);
 	add_custom_control(summary);
