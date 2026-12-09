@@ -190,7 +190,7 @@ void RNScrollIndicators::_notification(int p_what) {
 }
 void RNScrollControl::_scroll_started() {
 	dragging = true;
-	ended_during_drag = false;
+	release_pending = false;
 	if (scroll_tween.is_valid()) {
 		scroll_tween->kill();
 		scroll_tween.unref();
@@ -200,9 +200,17 @@ void RNScrollControl::_scroll_started() {
 	}
 	_emit_scroll("topScrollBeginDrag");
 }
+// ScrollContainer ends a drag on a release without speed, and otherwise when
+// its momentum stops or a press interrupts it. It also ends drags whose release
+// went to another control, such as the one under the pointer when Godot drops
+// mouse focus.
 void RNScrollControl::_scroll_ended() {
-	ended_during_drag = true;
-	if (momentum) {
+	release_pending = false;
+	if (dragging) {
+		dragging = false;
+		_emit_scroll("topScrollEndDrag");
+		_snap();
+	} else if (momentum) {
 		momentum = false;
 		_emit_scroll("topMomentumScrollEnd");
 		_snap();
@@ -269,23 +277,21 @@ void RNScrollControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 		}
 	}
 	if (dragging && button.is_valid() && button->get_button_index() == MOUSE_BUTTON_LEFT && !button->is_pressed()) {
-		callable_mp(this, &RNScrollControl::_finish_drag).call_deferred();
+		release_pending = true;
+		callable_mp(this, &RNScrollControl::_begin_momentum).call_deferred();
 	}
 	RN_BASE_HANDLER(ScrollContainer::gui_input(p_event));
 }
 
-// Runs after ScrollContainer has handled the release, which ends the scroll
-// itself unless the drag still has speed.
-void RNScrollControl::_finish_drag() {
-	if (!dragging) {
+// Runs after ScrollContainer has handled the release. A drag still pending then
+// had speed left, so ScrollContainer keeps scrolling.
+void RNScrollControl::_begin_momentum() {
+	if (!release_pending) {
 		return;
 	}
+	release_pending = false;
 	dragging = false;
+	momentum = true;
 	_emit_scroll("topScrollEndDrag");
-	if (ended_during_drag) {
-		_snap();
-	} else {
-		momentum = true;
-		_emit_scroll("topMomentumScrollBegin");
-	}
+	_emit_scroll("topMomentumScrollBegin");
 }

@@ -56,7 +56,7 @@ class RNScrollControl : public ScrollContainer {
 	bool suppress_events = false;
 	bool dragging = false;
 	bool momentum = false;
-	bool ended_during_drag = false;
+	bool release_pending = false;
 	ObjectID anchor;
 	Point2 anchor_position;
 	Point2 anchor_offset;
@@ -65,7 +65,7 @@ class RNScrollControl : public ScrollContainer {
 	void _scroll_changed(double p_value);
 	void _scroll_started();
 	void _scroll_ended();
-	void _finish_drag();
+	void _begin_momentum();
 	void _emit_scroll(const StringName &p_event);
 
 protected:

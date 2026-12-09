@@ -593,4 +593,88 @@ TEST_CASE("[ReactNativeBindings][ScrollView][SceneTree] drag and momentum phases
 	memdelete(scroll);
 }
 
+struct ScrollDrags {
+	Window *viewport = SceneTree::get_singleton()->get_root();
+	RNScrollControl *scroll = memnew(RNScrollControl);
+	Vector<StringName> phases;
+
+	ScrollDrags() {
+		viewport->set_size(Size2i(640, 480));
+		Input::get_singleton()->set_emulate_touch_from_mouse(true);
+		viewport->add_child(scroll);
+		scroll->set_size(Size2(240, 100));
+		scroll->set_content_extent(Size2(200, 1000));
+		RNScrollCallbacks callbacks;
+		callbacks.event = [this](const StringName &p_name) {
+			if (p_name != StringName("topScroll")) {
+				phases.push_back(p_name);
+			}
+		};
+		scroll->set_callbacks(callbacks);
+	}
+	~ScrollDrags() {
+		Input::get_singleton()->set_emulate_touch_from_mouse(false);
+		memdelete(scroll);
+	}
+	void button(bool p_pressed, const Point2 &p_position) {
+		Ref<InputEventMouseButton> event;
+		event.instantiate();
+		event->set_position(p_position);
+		event->set_global_position(p_position);
+		event->set_button_index(MouseButton::LEFT);
+		event->set_pressed(p_pressed);
+		viewport->push_input(event, true);
+	}
+	void motion(const Point2 &p_position, const Vector2 &p_relative) {
+		Ref<InputEventMouseMotion> event;
+		event.instantiate();
+		event->set_position(p_position);
+		event->set_global_position(p_position);
+		event->set_relative(p_relative);
+		event->set_button_mask(MouseButtonMask::LEFT);
+		viewport->push_input(event, true);
+	}
+	// ScrollContainer measures a drag's speed as it processes.
+	void fling(const Point2 &p_from) {
+		motion(p_from + Vector2(0, -20), Vector2(0, -20));
+		SceneTree::get_singleton()->process(0.016);
+		motion(p_from + Vector2(0, -40), Vector2(0, -20));
+		button(false, p_from + Vector2(0, -40));
+		MessageQueue::get_singleton()->flush();
+	}
+};
+
+TEST_CASE("[ReactNativeBindings][ScrollView][SceneTree] a drag whose release goes elsewhere ends once, when ScrollContainer ends it") {
+	ScrollDrags drags;
+	drags.button(true, Point2(50, 80));
+	drags.motion(Point2(50, 40), Vector2(0, -40));
+	REQUIRE(drags.phases == Vector<StringName>({ "topScrollBeginDrag" }));
+
+	// Hiding drops mouse focus. Godot sends the release to the content under
+	// the pointer, so the drag goes on until a press interrupts it.
+	drags.scroll->hide();
+	drags.scroll->show();
+	drags.button(false, Point2(50, 40));
+	MessageQueue::get_singleton()->flush();
+	CHECK(drags.phases == Vector<StringName>({ "topScrollBeginDrag" }));
+	drags.button(true, Point2(50, 40));
+	CHECK(drags.phases == Vector<StringName>({ "topScrollBeginDrag", "topScrollEndDrag" }));
+	drags.button(false, Point2(50, 40));
+	MessageQueue::get_singleton()->flush();
+	CHECK(drags.phases == Vector<StringName>({ "topScrollBeginDrag", "topScrollEndDrag" }));
+}
+
+TEST_CASE("[ReactNativeBindings][ScrollView][SceneTree] a drag that a press starts during momentum gets its own momentum") {
+	ScrollDrags drags;
+	drags.button(true, Point2(50, 80));
+	drags.fling(Point2(50, 80));
+	REQUIRE(drags.phases == Vector<StringName>({ "topScrollBeginDrag", "topScrollEndDrag", "topMomentumScrollBegin" }));
+
+	drags.phases.clear();
+	drags.button(true, Point2(50, 80));
+	CHECK(drags.phases == Vector<StringName>({ "topMomentumScrollEnd" }));
+	drags.fling(Point2(50, 80));
+	CHECK(drags.phases == Vector<StringName>({ "topMomentumScrollEnd", "topScrollBeginDrag", "topScrollEndDrag", "topMomentumScrollBegin" }));
+}
+
 } //namespace TestRNComponents
