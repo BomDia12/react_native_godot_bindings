@@ -197,6 +197,12 @@ bundle and a segment the preset's non-resource filter names, and no other JavaSc
 Logs go to `artifacts/extension-editor-logs/`. The editor's own differences are in
 [documentation/editor.md](documentation/editor.md#gdextension-editor).
 
+Native libraries reach the extension as prebuilt binaries. `package_extension_sdk.sh` writes
+the SDK they build against into `extension/sdk/`, and `run_extension_library_check.py` builds
+the example library against it and runs its smokes in the official editor and in a debug
+export; [documentation/autolinking.md](documentation/autolinking.md#gdextension-projects)
+describes both.
+
 Supported versions are defined in `baseline.env` and explained in
 `documentation/supported-versions.md`.
 
