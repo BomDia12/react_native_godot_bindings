@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../godot_compat.h"
-
 #include "../input/rn_input_router.h"
 #include "../interop/rn_component_contract.h"
 #include "../interop/rn_scene_binding.h"

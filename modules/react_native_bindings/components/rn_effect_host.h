@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../godot_compat.h"
-
 #include "rn_filter.h"
 #include "rn_view_control.h"
 

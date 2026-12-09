@@ -346,15 +346,26 @@ void RNTextInputControl::_focus_exited() {
 	_emit("topEndEditing");
 	_emit("topBlur");
 }
+
+static String key_press_name(const Ref<InputEventKey> &p_key) {
+	switch (p_key->get_keycode()) {
+		case KEY_BACKSPACE:
+			return "Backspace";
+		case KEY_ENTER:
+		case KEY_KP_ENTER:
+			return "Enter";
+		default:
+			return p_key->get_unicode() ? String::chr(p_key->get_unicode()) : p_key->as_text_keycode();
+	}
+}
+
 void RNTextInputControl::_editor_input(const Ref<InputEvent> &p_event) {
 	Ref<InputEventKey> key = p_event;
 	if (key.is_null() || !key->is_pressed()) {
 		return;
 	}
 	Dictionary event;
-	event["key"] = key->get_keycode() == KEY_BACKSPACE ? "Backspace" : key->get_keycode() == KEY_ENTER || key->get_keycode() == KEY_KP_ENTER ? "Enter"
-			: key->get_unicode()																												? String::chr(key->get_unicode())
-																																				: key->as_text_keycode();
+	event["key"] = key_press_name(key);
 	_emit("topKeyPress", event);
 	if (Object::cast_to<TextEdit>(editor) && (key->get_keycode() == KEY_ENTER || key->get_keycode() == KEY_KP_ENTER) && _submit_behavior() != "newline" && !is_composing()) {
 		_submitted(get_text());

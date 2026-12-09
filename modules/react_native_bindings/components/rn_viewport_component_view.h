@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../godot_compat.h"
-
 #include "../mounting/rn_component_view.h"
 
 #include "scene/gui/texture_rect.h"

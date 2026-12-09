@@ -16,13 +16,14 @@
 #include "core/templates/local_vector.h"
 #include "core/templates/vector.h"
 #include "core/variant/variant.h"
-#include "modules/websocket/websocket_peer.h"
 #include "scene/gui/control.h"
 #include "scene/resources/font.h"
 #include "scene/resources/theme.h"
 #include "scene/scene_string_names.h"
 #include "servers/rendering/rendering_server.h"
 #include "servers/text/text_server.h"
+
+#include "modules/websocket/websocket_peer.h"
 
 #include <algorithm>
 #include <vector>

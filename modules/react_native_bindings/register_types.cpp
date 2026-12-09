@@ -1,7 +1,5 @@
 #include "register_types.h"
 
-#include "godot_compat.h"
-
 #include "components/rn_accessibility.h"
 #include "components/rn_clip.h"
 #include "components/rn_effect_host.h"
@@ -19,6 +17,7 @@
 #include "components/rn_video_component_view.h"
 #include "components/rn_view_control.h"
 #include "components/rn_viewport_component_view.h"
+#include "godot_compat.h"
 #include "host/react_native_host.h"
 #include "host/rn_feature_flags.h"
 #include "host/rn_game_services.h"
