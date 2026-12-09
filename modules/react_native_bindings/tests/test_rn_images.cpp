@@ -5,9 +5,12 @@
 #include "support/rn_upstream_test_macros.h"
 
 #include "core/crypto/crypto_core.h"
+#include "core/io/dir_access.h"
 #include "core/os/os.h"
 
 #include <react/renderer/imagemanager/ImageResponseObserverCoordinator.h>
+
+#include <optional>
 
 namespace TestRNImages {
 
@@ -88,6 +91,27 @@ TEST_CASE("[ReactNativeBindings][Images] a consumed image request resumes for a 
 	coordinator.addObserver(second);
 	CHECK(second->received == first->received);
 	coordinator.removeObserver(second);
+}
+
+TEST_CASE("[ReactNativeBindings][Images] a local image Godot hasn't imported decodes from its file") {
+	const String path = "user://rn_image_test_unimported.png";
+	Ref<Image> image = Image::create_empty(3, 2, false, Image::FORMAT_RGBA8);
+	image->fill(Color(0, 0, 1));
+	REQUIRE(image->save_png(path) == OK);
+	Dictionary source;
+	source["uri"] = path;
+	RNImageSource normalized;
+	RNError error;
+	REQUIRE(RNImageService::normalize(source, normalized, error));
+
+	auto service = std::make_shared<RNImageService>(RNImageLimits());
+	std::optional<RNImageResult> result;
+	service->request(normalized, [&result](RNImageResult p_result) { result = p_result; });
+	REQUIRE(pump(*service, [&result] { return result.has_value(); }));
+	CHECK_FALSE(result->error.is_set());
+	REQUIRE(result->resource);
+	CHECK(result->resource->pixels == Size2i(3, 2));
+	DirAccess::remove_absolute(path);
 }
 } // namespace TestRNImages
 
