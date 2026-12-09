@@ -17,6 +17,7 @@
 #include "core/os/os.h"
 #include "editor/editor_interface.h"
 #include "editor/file_system/editor_file_system.h"
+#include "editor/script/script_editor_plugin.h"
 #include "editor/settings/editor_settings.h"
 #include "scene/main/scene_tree.h"
 
@@ -45,6 +46,7 @@ ReactNativeEditorPlugin::ReactNativeEditorPlugin() {
 	add_debugger_plugin(debugger_plugin);
 	inspector_plugin.instantiate();
 	add_inspector_plugin(inspector_plugin);
+	javascript_highlighter.instantiate();
 	if (!rn_is_tooling_run()) {
 		panel = memnew(RNEditorPanel);
 		add_control_to_bottom_panel(panel, "React Native");
@@ -87,7 +89,7 @@ void ReactNativeEditorPlugin::_notification(int p_what) {
 				fs->connect(SNAME("filesystem_changed"), callable_mp(this, &ReactNativeEditorPlugin::_on_filesystem_changed));
 			}
 			_check_file_status(true);
-			rn_register_javascript_highlighter();
+			EditorInterface::get_singleton()->get_script_editor()->register_syntax_highlighter(javascript_highlighter);
 			connect(SNAME("resource_saved"), callable_mp(this, &ReactNativeEditorPlugin::_resource_saved));
 			if (rn_is_generating_contracts()) {
 				_generate_contracts_and_quit();
@@ -100,7 +102,7 @@ void ReactNativeEditorPlugin::_notification(int p_what) {
 			if (export_plugin->has_failed() && rn_is_command_line_export()) {
 				get_tree()->quit(EXIT_FAILURE);
 			}
-			rn_unregister_javascript_highlighter();
+			EditorInterface::get_singleton()->get_script_editor()->unregister_syntax_highlighter(javascript_highlighter);
 			disconnect(SNAME("resource_saved"), callable_mp(this, &ReactNativeEditorPlugin::_resource_saved));
 			EditorFileSystem *fs = editor_file_system();
 			if (fs && fs->is_connected(SNAME("filesystem_changed"), callable_mp(this, &ReactNativeEditorPlugin::_on_filesystem_changed))) {

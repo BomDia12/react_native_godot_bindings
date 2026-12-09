@@ -55,8 +55,7 @@ public:
 	Variant _get_rpc_config() const override { return Variant(); }
 };
 
-// Lets the extension's editor open the React project's sources at a line
-// and color them with Godot's standard script highlighter.
+// Lets the extension's editor open the React project's sources at a line.
 class RNJavaScriptLanguage : public ScriptLanguageExtension {
 	GDCLASS(RNJavaScriptLanguage, ScriptLanguageExtension);
 

@@ -120,6 +120,7 @@ void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) 
 		ClassDB::register_internal_class<RNDebuggerTab>();
 		ClassDB::register_internal_class<RNDebuggerPlugin>();
 		ClassDB::register_internal_class<RNEditorPanel>();
+		ClassDB::register_internal_class<RNJavaScriptSyntaxHighlighter>();
 		ClassDB::register_internal_class<ReactNativeEditorPlugin>();
 		EditorPlugins::add_by_type<ReactNativeEditorPlugin>();
 	}

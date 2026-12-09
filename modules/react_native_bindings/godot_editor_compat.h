@@ -14,12 +14,10 @@ using RNExportFeatures = HashSet<String>;
 using RNExportFlags = int;
 #endif
 
-// The extension's editor opens and colors the React project's sources as
-// scripts of a JavaScript language, and the engine's editor as text files.
+// The extension's editor opens the React project's sources as scripts of a
+// JavaScript language, and the engine's editor as text files.
 void rn_register_javascript_language();
 void rn_unregister_javascript_language();
-void rn_register_javascript_highlighter();
-void rn_unregister_javascript_highlighter();
 
 // Opens a res:// file in the script editor, at a line and column counted from 1.
 bool rn_edit_text_file(const String &p_path, int p_line, int p_column);

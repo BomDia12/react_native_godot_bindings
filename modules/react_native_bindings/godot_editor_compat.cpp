@@ -59,9 +59,6 @@ void rn_unregister_javascript_language() {
 	javascript_language = nullptr;
 }
 
-void rn_register_javascript_highlighter() {}
-void rn_unregister_javascript_highlighter() {}
-
 bool rn_edit_text_file(const String &p_path, int p_line, int p_column) {
 	const Ref<Script> script = rn_load(p_path);
 	if (script.is_null()) {
@@ -109,28 +106,11 @@ void rn_open_project_settings() {
 #include "editor/doc/editor_help.h"
 #include "editor/editor_node.h"
 #include "editor/file_system/editor_file_system.h"
-#include "editor/rn_javascript_highlighter.h"
 #include "editor/script/script_editor_plugin.h"
 #include "editor/settings/project_settings_editor.h"
 
-namespace {
-
-Ref<RNJavaScriptSyntaxHighlighter> javascript_highlighter;
-
-} // namespace
-
 void rn_register_javascript_language() {}
 void rn_unregister_javascript_language() {}
-
-void rn_register_javascript_highlighter() {
-	javascript_highlighter.instantiate();
-	ScriptEditor::get_singleton()->register_syntax_highlighter(javascript_highlighter);
-}
-
-void rn_unregister_javascript_highlighter() {
-	ScriptEditor::get_singleton()->unregister_syntax_highlighter(javascript_highlighter);
-	javascript_highlighter.unref();
-}
 
 bool rn_edit_text_file(const String &p_path, int p_line, int p_column) {
 	const Ref<Resource> file = ScriptEditor::get_singleton()->open_file(p_path);

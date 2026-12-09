@@ -5,6 +5,7 @@
 #include "rn_debugger_plugin.h"
 #include "rn_editor_panel.h"
 #include "rn_export_plugin.h"
+#include "rn_javascript_highlighter.h"
 #include "rn_root_inspector_plugin.h"
 
 #include "editor/plugins/editor_plugin.h"
@@ -16,6 +17,7 @@ class ReactNativeEditorPlugin : public EditorPlugin {
 	Ref<RNExportPlugin> export_plugin;
 	Ref<RNDebuggerPlugin> debugger_plugin;
 	Ref<RNRootInspectorPlugin> inspector_plugin;
+	Ref<RNJavaScriptSyntaxHighlighter> javascript_highlighter;
 	RNEditorPanel *panel = nullptr;
 	uint64_t last_known_modified_time = 0;
 	bool last_known_exists = false;
