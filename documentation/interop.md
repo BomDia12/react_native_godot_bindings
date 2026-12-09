@@ -213,6 +213,10 @@ of `godotDragData`, converted as the [values](#values) above are, including the 
 Vector wrappers. Payloads holding Objects are rejected, as messages reject them. GDScript
 controls read these Dictionaries in `_can_drop_data` and `_drop_data`. A GDScript control's
 `_get_drag_data` that returns a Dictionary with a `type` drops onto React views the same way.
+Callables a game sets on a React view's control with `set_drag_forwarding()` run in a different
+order in each build. In the engine module, the drag and can-drop callables run only where the
+view has no `godotDragData` or `godotDropTypes`, and the drop callable never runs. In the
+GDExtension, Godot calls them instead of React's handling, as it does for its own controls.
 
 ## Messages
 
