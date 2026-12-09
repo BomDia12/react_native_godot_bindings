@@ -31,7 +31,7 @@ def godot_editor() -> str:
     if "GODOT_EDITOR" in os.environ:
         return os.environ["GODOT_EDITOR"]
     fetched = subprocess.run([str(REPO_ROOT / "scripts/fetch_godot_release.sh")], check=True, capture_output=True, text=True)
-    return next(line.removeprefix("GODOT_EDITOR=") for line in fetched.stdout.splitlines() if line.startswith("GODOT_EDITOR="))
+    return fetched.stdout.splitlines()[-1]
 
 
 def attempt(name: str, command: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
