@@ -188,6 +188,13 @@ them into `artifacts/godot-release/` and prints only the editor's path, so
 and lists the extension in `.godot/extension_list.cfg` so that a run that doesn't import first
 still loads it.
 
+`run_extension_editor_check.py` checks the editor library in the official editor (or
+`GODOT_EDITOR`) on a copy of `samples/game-ui` in `artifacts/extension-editor/`: it imports
+the copy, builds its bundle, runs `scripts/extension_editor_check.gd` through the
+`editor_smoke` addon, starts and quits the editor, and exports a pack that must hold the
+bundle and no JavaScript source. Logs go to `artifacts/extension-editor-logs/`. The editor's
+own differences are in [documentation/editor.md](documentation/editor.md#gdextension-editor).
+
 Supported versions are defined in `baseline.env` and explained in
 `documentation/supported-versions.md`.
 

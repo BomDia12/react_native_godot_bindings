@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Checks React Native's GDExtension editor library in the official Godot editor.
+
+Runs on a copy of samples/game-ui in artifacts/extension-editor/: imports it,
+builds its bundle, runs scripts/extension_editor_check.gd in the editor,
+starts and quits the editor, and exports a pack that must hold no JavaScript
+source apart from the bundle. Build the editor library first with
+scripts/build_extension.sh editor. GODOT_EDITOR picks the editor, which
+defaults to the one scripts/fetch_godot_release.sh fetches.
+"""
+import os
+import shutil
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SAMPLE = REPO_ROOT / "samples/game-ui"
+# Two levels below the repository, as the sample is, so the relative links
+# node_modules holds to the repository's packages still resolve.
+PROJECT = REPO_ROOT / "artifacts/extension-editor"
+LOGS = REPO_ROOT / "artifacts/extension-editor-logs"
+SOURCE_EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
+ENTRY = "gallery.entry"
+BUNDLE_FILES = {"dist/godot.bundle.js"}
+IMPORT_ATTEMPTS = 3
+
+
+def godot_editor() -> str:
+    if "GODOT_EDITOR" in os.environ:
+        return os.environ["GODOT_EDITOR"]
+    fetched = subprocess.run([str(REPO_ROOT / "scripts/fetch_godot_release.sh")], check=True, capture_output=True, text=True)
+    return next(line.removeprefix("GODOT_EDITOR=") for line in fetched.stdout.splitlines() if line.startswith("GODOT_EDITOR="))
+
+
+def attempt(name: str, command: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    result = subprocess.run(command, cwd=PROJECT, env=env, capture_output=True, text=True, timeout=600)
+    (LOGS / f"{name}.log").write_text(result.stdout + result.stderr, encoding="utf-8")
+    return result
+
+
+def run(name: str, command: list[str], env: dict[str, str] | None = None) -> str:
+    result = attempt(name, command, env)
+    if result.returncode != 0:
+        sys.exit(f"{name} exited with {result.returncode}; see {LOGS / name}.log")
+    return result.stdout + result.stderr
+
+
+def copy_sample() -> None:
+    shutil.rmtree(PROJECT, ignore_errors=True)
+    shutil.copytree(SAMPLE, PROJECT, symlinks=True, ignore=lambda directory, names: [name for name in names if directory == str(SAMPLE) and (name in {".godot", "dist"} or name.startswith(".dist-build-"))])
+    shutil.copy2(REPO_ROOT / "scripts/extension_editor_check.gd", PROJECT)
+    shutil.copy2(REPO_ROOT / "scripts/consumer_export_presets.cfg", PROJECT / "export_presets.cfg")
+    settings = PROJECT / "project.godot"
+    settings.write_text(settings.read_text(encoding="utf-8").replace("[react_native]\n", f'[react_native]\n\ndev_server/entry="{ENTRY}"\n'), encoding="utf-8")
+    subprocess.run([sys.executable, str(REPO_ROOT / "scripts/install_extension.py"), str(PROJECT)], check=True)
+
+
+def import_project(editor: str) -> None:
+    # Godot's documentation thread can crash an --import run as it quits.
+    for _ in range(IMPORT_ATTEMPTS):
+        if attempt("import", [editor, "--headless", "--editor", "--import", "--path", "."]).returncode == 0:
+            return
+    sys.exit(f"Importing the project failed {IMPORT_ATTEMPTS} times; see {LOGS}/import.log")
+
+
+def pack_files(pack: Path) -> list[str]:
+    with pack.open("rb") as file:
+        magic, version = struct.unpack("<4sI", file.read(8))
+        if magic != b"GDPC" or version < 3:
+            sys.exit(f"{pack} isn't a version 3 or later Godot pack")
+        file.read(12)
+        (flags,) = struct.unpack("<I", file.read(4))
+        if flags & 1:
+            sys.exit(f"{pack} has an encrypted directory")
+        _, directory = struct.unpack("<QQ", file.read(16))
+        file.seek(directory)
+        (count,) = struct.unpack("<I", file.read(4))
+        files = []
+        for _ in range(count):
+            (length,) = struct.unpack("<I", file.read(4))
+            files.append(file.read(length).rstrip(b"\0").decode("utf-8").removeprefix("res://"))
+            file.read(8 + 8 + 16 + 4)
+        return files
+
+
+def main() -> int:
+    editor = godot_editor()
+    LOGS.mkdir(parents=True, exist_ok=True)
+    copy_sample()
+    import_project(editor)
+    run("bundle", ["npm", "run", "build:gallery"], env=os.environ | {"GODOT_EDITOR": editor})
+
+    output = run("editor-check", [editor, "--headless", "--editor", "--path", ".", "--", "--editor-smoke=res://extension_editor_check.gd"])
+    if "RN_SMOKE_OK: extension-editor" not in output:
+        sys.exit(f"The editor check didn't pass; see {LOGS}/editor-check.log")
+
+    output = run("editor-quit", [editor, "--headless", "--editor", "--quit", "--path", "."])
+    if "ERROR:" in output or "WARNING:" in output:
+        sys.exit(f"The editor reported problems starting and quitting; see {LOGS}/editor-quit.log")
+
+    pack = LOGS / "game.pck"
+    run("export", [editor, "--headless", "--path", ".", "--export-pack", "Linux", str(pack)])
+    files = pack_files(pack)
+    if not BUNDLE_FILES <= set(files):
+        sys.exit(f"The export doesn't hold the bundle: {', '.join(sorted(BUNDLE_FILES))}")
+    sources = [file for file in files if Path(file).suffix in SOURCE_EXTENSIONS and file not in BUNDLE_FILES]
+    if sources:
+        sys.exit(f"The export holds JavaScript sources: {', '.join(sources)}")
+    print("The extension's editor passed its checks.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
