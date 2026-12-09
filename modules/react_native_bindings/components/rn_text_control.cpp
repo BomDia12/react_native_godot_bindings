@@ -1,5 +1,6 @@
 #include "rn_text_control.h"
 
+#include "rn_accessibility.h"
 #include "rn_view_control.h"
 
 #include "core/object/class_db.h"
@@ -97,6 +98,7 @@ void RNTextControl::_notification(int p_what) {
 				const int to = layout.to_layout_index(selection_to);
 				server->update_set_text_selection(element, run_at(from), from, run_at(to), to);
 			}
+			rn_hide_inside_grouped_view(this);
 		} break;
 	}
 }

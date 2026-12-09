@@ -34,9 +34,6 @@ class RNViewControl : public Panel {
 	// Left, top, right and bottom distances that hitSlop adds to the hit area.
 	Vector4 hit_slop;
 	RNAccessibility accessibility;
-	// A grouped view's children hang under this hidden element, as TabContainer
-	// hides inactive tabs, because AccessKit rejects elements outside the tree.
-	RID hidden_children;
 	std::function<void()> accessibility_click;
 	std::function<void(const String &)> accessibility_action;
 	void _menu_selected(int p_id);
@@ -75,10 +72,9 @@ public:
 	void drop_data(const Point2 &p_point, const Variant &p_data) override;
 	void set_accessibility(const RNAccessibility &p_accessibility);
 	const RNAccessibility &get_accessibility() const { return accessibility; }
-	bool is_accessibility_grouped() const { return accessibility.grouped; }
 	// An accessible view is one element, as on iOS and Android: its
 	// descendants are hidden from screen readers.
-	bool accessibility_override_tree_hierarchy() const override { return accessibility.grouped; }
+	bool is_accessibility_grouped() const { return accessibility.grouped; }
 	// p_click runs for the default activation, p_action for named React Native actions.
 	void set_accessibility_callbacks(std::function<void()> p_click, std::function<void(const String &)> p_action);
 };

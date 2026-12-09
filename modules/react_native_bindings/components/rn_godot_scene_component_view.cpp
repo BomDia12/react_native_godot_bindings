@@ -2,6 +2,7 @@
 
 #include "../host/react_native_host.h"
 #include "../root_view/react_native_root_view.h"
+#include "rn_accessibility.h"
 
 #include "core/io/resource_loader.h"
 #include "scene/gui/subviewport_container.h"
@@ -41,6 +42,9 @@ void RNGodotSceneHost::set_source(const String &p_source) {
 }
 
 void RNGodotSceneHost::_notification(int p_what) {
+	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+		rn_hide_inside_grouped_view(this);
+	}
 	if (p_what == NOTIFICATION_INTERNAL_PROCESS) {
 		_poll();
 	} else if (p_what == NOTIFICATION_PREDELETE) {

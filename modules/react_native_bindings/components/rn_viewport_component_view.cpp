@@ -1,6 +1,7 @@
 #include "rn_viewport_component_view.h"
 
 #include "../host/react_native_host.h"
+#include "rn_accessibility.h"
 
 #include "core/object/callable_mp.h"
 #include "scene/main/viewport.h"
@@ -155,6 +156,9 @@ void RNViewportViewControl::gui_input(const Ref<InputEvent> &p_event) {
 
 void RNViewportViewControl::_notification(int p_what) {
 	switch (p_what) {
+		case NOTIFICATION_ACCESSIBILITY_UPDATE: {
+			rn_hide_inside_grouped_view(this);
+		} break;
 		case NOTIFICATION_ENTER_TREE: {
 			if (ReactNativeHost *host = ReactNativeHost::get_singleton()) {
 				host->connect("viewport_changed", callable_mp(this, &RNViewportViewControl::_registration_changed));

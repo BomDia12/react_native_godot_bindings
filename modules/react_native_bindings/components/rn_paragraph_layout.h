@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/math/rect2.h"
+#include "core/templates/local_vector.h"
 #include "core/templates/vector.h"
 #include "scene/resources/font.h"
 #include "servers/text/text_server.h"
@@ -57,11 +58,29 @@ public:
 	};
 
 private:
+	enum GlyphPass {
+		PASS_SHADOW_OUTLINE,
+		PASS_SHADOW,
+		PASS_TEXT,
+	};
+
+	// A line in one fragment draws as one shaped text in that fragment's style.
+	// Other lines draw, and every line hit-tests, from a copy of its glyphs
+	// made on first use.
+	struct LineGlyphs {
+		int fragment = -1;
+		bool shadowed = false;
+		bool copied = false;
+		LocalVector<Glyph> glyphs;
+		LocalVector<Glyph> ellipsis;
+	};
+
 	Vector<Fragment> fragments;
 	Vector<Vector2i> fragment_ranges;
 	RID paragraph;
 	Vector<RID> line_rids;
 	Vector<Line> lines;
+	mutable LocalVector<LineGlyphs> line_glyphs;
 	Size2 size;
 	bool truncated = false;
 	// Characters a head or middle ellipsis hides, in the original text. Layout
@@ -73,7 +92,8 @@ private:
 	bool _elide(const Vector<Fragment> &p_fragments, const Attributes &p_attributes);
 	int _to_layout(int p_index) const;
 	int _to_original(int p_index) const;
-	void _draw_glyphs(RID p_canvas_item, RID p_line, const Point2 &p_origin, bool p_shadows) const;
+	const LineGlyphs &_copied_glyphs(int p_line) const;
+	void _draw_glyphs(RID p_canvas_item, int p_line, const Point2 &p_origin, GlyphPass p_pass) const;
 	void _draw_decoration(RID p_canvas_item, const Fragment &p_fragment, float p_x, float p_y, float p_width, float p_thickness) const;
 
 public:

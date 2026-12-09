@@ -1,5 +1,7 @@
 #pragma once
 
+#include "rn_accessibility.h"
+
 #include "scene/gui/check_button.h"
 #include "scene/gui/progress_bar.h"
 
@@ -13,6 +15,11 @@ class RNSwitchControl : public CheckButton {
 
 protected:
 	static void _bind_methods() {}
+	void _notification(int p_what) {
+		if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+			rn_hide_inside_grouped_view(this);
+		}
+	}
 
 public:
 	RNSwitchControl();
@@ -24,6 +31,11 @@ class RNActivityIndicatorControl : public ProgressBar {
 
 protected:
 	static void _bind_methods() {}
+	void _notification(int p_what) {
+		if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+			rn_hide_inside_grouped_view(this);
+		}
+	}
 
 public:
 	RNActivityIndicatorControl();

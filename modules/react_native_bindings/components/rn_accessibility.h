@@ -8,6 +8,8 @@
 
 #include <optional>
 
+class Control;
+
 // What a React Native view adds to Godot's accessibility node: its role,
 // states, value and actions. Name, description and live region use the
 // Control's own accessibility properties.
@@ -59,3 +61,7 @@ inline constexpr RNNamedAccessibilityAction RN_NAMED_ACCESSIBILITY_ACTIONS[] = {
 AccessibilityServerEnums::AccessibilityRole rn_accessibility_role(const String &p_name, String &r_description);
 // Publishes the states and value; the caller adds the actions.
 void rn_publish_accessibility(const RNAccessibility &p_accessibility, const RID &p_element);
+// A grouped view speaks for its children, which stay in the tree but hidden.
+// Godot rebuilds an element in every accessibility update that touches it, so
+// each React Native control hides its own, after its base class publishes it.
+void rn_hide_inside_grouped_view(const Control *p_control);

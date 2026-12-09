@@ -1,5 +1,7 @@
 #include "rn_accessibility.h"
 
+#include "rn_view_control.h"
+
 #include "core/templates/hash_map.h"
 #include "servers/display/accessibility_server.h"
 
@@ -90,5 +92,12 @@ void rn_publish_accessibility(const RNAccessibility &p_accessibility, const RID 
 	}
 	if (!p_accessibility.value_text.is_empty()) {
 		server->update_set_value(p_element, p_accessibility.value_text);
+	}
+}
+
+void rn_hide_inside_grouped_view(const Control *p_control) {
+	const RNViewControl *parent = Object::cast_to<RNViewControl>(p_control->get_parent());
+	if (parent && parent->is_accessibility_grouped()) {
+		AccessibilityServer::get_singleton()->update_set_flag(p_control->get_accessibility_element(), AccessibilityServerEnums::FLAG_HIDDEN, true);
 	}
 }

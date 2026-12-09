@@ -1,5 +1,6 @@
 #include "rn_effect_host.h"
 
+#include "rn_accessibility.h"
 #include "rn_clip.h"
 #include "rn_shader_cache.h"
 
@@ -346,6 +347,9 @@ void RNEffectHost::input(const Ref<InputEvent> &p_event) {
 
 void RNEffectHost::_notification(int p_what) {
 	switch (p_what) {
+		case NOTIFICATION_ACCESSIBILITY_UPDATE: {
+			rn_hide_inside_grouped_view(this);
+		} break;
 		case NOTIFICATION_FOCUS_ENTER: {
 			_enter_focus();
 		} break;

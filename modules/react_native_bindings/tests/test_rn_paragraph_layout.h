@@ -98,6 +98,16 @@ TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] hit testing and ran
 	CHECK(layout.character_at(Point2(line.bounds.size.x + 10, line.baseline)) == -1);
 }
 
+TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] the character under a point follows each new shaping") {
+	RNParagraphLayout layout;
+	layout.shape(fragments({ "first ", "second" }), width(-1));
+	const RNParagraphLayout::Line &mixed = layout.get_lines()[0];
+	CHECK(layout.character_at(Point2(mixed.bounds.size.x - 1, mixed.baseline)) == 11);
+	layout.shape(fragments({ "one fragment, longer than both" }), width(-1));
+	const RNParagraphLayout::Line &line = layout.get_lines()[0];
+	CHECK(layout.character_at(Point2(line.bounds.size.x - 1, line.baseline)) == 29);
+}
+
 TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] shaping on a worker thread matches the main thread") {
 	struct Work {
 		Vector<RNParagraphLayout::Fragment> parts;
@@ -184,7 +194,7 @@ TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] selection across a 
 	CHECK(layout.hit_test(Point2(line.bounds.size.x + 5, line.baseline)) == mixed.length());
 }
 
-TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] Arabic tail ellipsis stays within the width") {
+TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] Arabic tail ellipsis stays within the width and draws in the direction it trims in") {
 	REQUIRE(rn_test_font("NotoSansArabic.ttf").is_valid());
 	const String arabic = String::utf8("مرحبا بالعالم من محرك جودو");
 	RNParagraphLayout unbounded;
@@ -195,6 +205,12 @@ TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] Arabic tail ellipsi
 	CHECK(limited.is_truncated());
 	// Glyph advances round, so the trimmed line may pass the width by under a pixel.
 	CHECK(limited.get_size().x <= unbounded.get_size().x / 2 + 1);
+	// TextServer trims in the inferred direction and draws in the declared one.
+	// Left as AUTO, the line would draw as left to right: the glyphs trimming
+	// dropped, with the ellipsis on the right.
+	const RID line = limited.get_line_rid(0);
+	CHECK(TS->shaped_text_get_ellipsis_pos(line) >= 0);
+	CHECK(TS->shaped_text_get_direction(line) == TextServer::DIRECTION_RTL);
 }
 
 TEST_CASE("[ReactNativeBindings][ParagraphLayout][SceneTree] head and middle ellipses keep the ends and map indices back") {

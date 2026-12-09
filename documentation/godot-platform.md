@@ -226,9 +226,8 @@ available starts the runtime and every waiting root.
 The bindings are a Godot engine module. `build_godot.sh` attaches them through SCons'
 `custom_modules` option, so they build into the unmodified pinned engine without patching
 it. A module compiles against the engine's own headers, so it subclasses scene classes with
-access to engine internals: shaping and drawing through `TextServer`, `Control` virtuals
-such as accessibility hierarchies, and the `StyleBox` and `Theme`
-internals that `rn_theme_metrics.h` reads. Upstream React Native's C++ and Hermes link into
+access to engine internals: shaping and drawing through `TextServer`, and the `StyleBox`
+and `Theme` internals that `rn_theme_metrics.h` reads. Upstream React Native's C++ and Hermes link into
 the same binary, which ships as one executable per target.
 
 The cost is that a game needs an editor and export templates built with the module for each
@@ -622,22 +621,27 @@ A press that opens a Godot popup, such as a `godotContextMenu` or a text input's
 menu, hands the release to the popup, so the root cancels that mouse pointer
 (`pointercancel`, plus `touchcancel` for a primary press).
 
-Text inherits the root's Godot RichTextLabel theme font, size and color. The Text host
-shapes, wraps and draws through TextServer itself, with per-span colors, decorations in
-their own color and style, shadows and line heights, over the Text view's own painted
-box, inside the Text view's padding and borders. The tallest span line height sets each line box. `numberOfLines` trims the last
-visible line with a tail ellipsis; a single line can also take a head or middle ellipsis,
+Text inherits the root's Godot RichTextLabel theme font, size and color. The Text host shapes,
+wraps and draws through TextServer itself, with per-span colors, decorations in their own color
+and style, shadows and line heights, over the Text view's own painted box, inside the Text
+view's padding and borders. A line in one span draws as Godot's `TextLine` does, through
+`TextServer.shaped_text_draw()`; a line that mixes spans draws its glyphs one by one in the
+same order, shadow outlines before shadow fills. Lines with no shadow skip the shadow passes. A
+character draws as in Godot's own controls: a hex code box when no font, system fallback
+included, has it. The tallest span line height sets each line box. `numberOfLines` trims the
+last visible line with a tail ellipsis; a single line can also take a head or middle ellipsis,
 cut at grapheme boundaries, and hit testing maps back across the hidden text.
 `adjustsFontSizeToFit` searches hundredths of the font scale down to `minimumFontScale`.
 Natural, start and end alignment follow the layout direction, `left` and `right` swap in
-right-to-left layouts as upstream does, and the base direction is
-`writingDirection` or content-derived. A font's weight, style, spacing and `fontVariant`
-features apply to its fallback fonts too. Register
-Font resources or res:// font paths under `react_native/text/font_aliases`; an alias
+right-to-left layouts as upstream does, and the base direction is `writingDirection` or
+content-derived. A content-derived right-to-left line that trims is reshaped as right to left,
+because TextServer trims a line in the direction it derived but draws it in the declared one. A
+font's weight, style, spacing and `fontVariant` features apply to its fallback fonts too.
+Register Font resources or res:// font paths under `react_native/text/font_aliases`; an alias
 record may contain `font`, `weight` and `style`. Metro fonts use
-`fontFamily(require('./font.woff2'))` from `react-native-godot/fonts`. TTF, OTF,
-WOFF and WOFF2 are staged and imported by Godot. FontVariation instances isolate
-per-run weight, style and spacing. Native font sizes and spacing round to integers.
+`fontFamily(require('./font.woff2'))` from `react-native-godot/fonts`. TTF, OTF, WOFF and WOFF2
+are staged and imported by Godot. FontVariation instances isolate per-run weight, style and
+spacing. Native font sizes and spacing round to integers.
 
 Use controlled TextInput `value` with `onChangeText`; updates require the current
 native event count. Use `defaultValue` for uncontrolled editor state. Native
@@ -710,9 +714,15 @@ an equivalent publish a container with the React Native role as its description,
 and `presentation` keep the view's own panel role, and `mixed` sends
 unchecked with the state description `mixed`, because Godot's checked state
 is boolean. Hidden subtrees and modal views set `FLAG_HIDDEN` and `FLAG_MODAL`. An
-`accessible` View is a single element, as on iOS and Android: its descendants sit under a
-hidden sub-element, as TabContainer hides inactive tabs, so screen readers skip them while
-AccessKit keeps them in the tree; an open context menu stays outside it. With no label, it is named by the text inside it. The screen reader's click
+`accessible` View is a single element, as on iOS and Android: each React Native control
+directly inside it sets `FLAG_HIDDEN` on its own element, which hides its subtree from screen
+readers while AccessKit keeps it in the tree. An open context menu is a window and stays
+readable. This is a limitation: the sources keep to the API that ClassDB exposes, which
+can't override the View's accessibility hierarchy to hide every child, so a control hides
+only when its own class does. A Godot control that a scene authored inside the View, and a
+library control that doesn't call `rn_hide_inside_grouped_view()`
+([Extensions](extensions.md)), stay readable. With no label, the View is named by the text
+inside it. The screen reader's click
 sends the same `onKeyboardClick` a keyboard press does, or the `activate` action when one is
 listed; `increment`, `decrement`, `expand` and `collapse` use Godot's own actions, and other
 actions become custom actions. Text publishes `link` and `heading` roles and one text run
