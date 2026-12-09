@@ -297,6 +297,55 @@ TEST_CASE("[ReactNativeBindings][Text][SceneTree] a triple click selects the par
 	CHECK(text->get_selection_from() == 11);
 	memdelete(text);
 }
+TEST_CASE("[ReactNativeBindings][Text][SceneTree] a selection stops extending once the left button is up, wherever its release went") {
+	Window *viewport = SceneTree::get_singleton()->get_root();
+	viewport->set_size(Size2i(640, 480));
+	auto *text = memnew(RNTextControl);
+	text->set_content("selectable words", [](const Size2 &, RNParagraphLayout &r_layout) {
+		RNParagraphLayout::Fragment fragment;
+		fragment.text = "selectable words";
+		fragment.font = ThemeDB::get_singleton()->get_fallback_font();
+		r_layout.shape({ fragment }, RNParagraphLayout::Attributes()); }, true);
+	viewport->add_child(text);
+	text->set_size(Size2(400, 60));
+	const real_t baseline = text->get_layout().get_lines()[0].baseline;
+	auto button = [&](bool p_pressed, real_t p_x) {
+		Ref<InputEventMouseButton> event;
+		event.instantiate();
+		event->set_position(Point2(p_x, baseline));
+		event->set_global_position(Point2(p_x, baseline));
+		event->set_button_index(MouseButton::LEFT);
+		event->set_pressed(p_pressed);
+		viewport->push_input(event, true);
+	};
+	auto motion = [&](real_t p_x, BitField<MouseButtonMask> p_buttons) {
+		Ref<InputEventMouseMotion> event;
+		event.instantiate();
+		event->set_position(Point2(p_x, baseline));
+		event->set_global_position(Point2(p_x, baseline));
+		event->set_button_mask(p_buttons);
+		viewport->push_input(event, true);
+	};
+
+	// Hiding drops mouse focus, and Godot sends the text a release.
+	button(true, 1);
+	motion(40, MouseButtonMask::LEFT);
+	const int dragged = text->get_selection_to();
+	REQUIRE(dragged > 0);
+	text->hide();
+	text->show();
+	const int hidden = text->get_selection_to();
+	motion(200, MouseButtonMask::NONE);
+	CHECK(text->get_selection_to() == hidden);
+
+	// The release can also reach nothing, such as a handler that doesn't see it.
+	button(true, 1);
+	motion(40, MouseButtonMask::LEFT);
+	REQUIRE(text->get_selection_to() == dragged);
+	motion(200, MouseButtonMask::NONE);
+	CHECK(text->get_selection_to() == dragged);
+	memdelete(text);
+}
 TEST_CASE("[ReactNativeBindings][TextInput][SceneTree] editors follow the input's size at once, below their own minimum") {
 	auto *control = memnew(RNTextInputControl);
 	SceneTree::get_singleton()->get_root()->add_child(control);

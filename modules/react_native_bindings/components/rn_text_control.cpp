@@ -133,6 +133,11 @@ void RNTextControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 		return;
 	}
 	Ref<InputEventMouseMotion> motion = p_event;
+	// The release that ends a selection can go elsewhere: when Godot drops mouse
+	// focus, an extension's handler doesn't receive the release it sends.
+	if (motion.is_valid() && !motion->get_button_mask().has_flag(MOUSE_BUTTON_MASK_LEFT)) {
+		selecting = false;
+	}
 	if (motion.is_valid() && selecting) {
 		const int position = layout.hit_test(to_content(motion->get_position()));
 		set_selection_range(MIN(selection_anchor, position), MAX(selection_anchor, position));
