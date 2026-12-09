@@ -10,6 +10,7 @@ const LEARNING_ROUNDS := 3
 # than those before it by more than the margin draws late.
 const LEARNED_MISSES := 2
 const MAX_FRAME_WAIT := "react_native/rendering/max_frame_wait"
+const ACTION := &"frame_wait_action"
 
 # A node whose values change while the game processes its frame.
 class Probe extends Node:
@@ -58,6 +59,7 @@ var budgets_checked := 0
 # about to draw reserves too.
 var after_drain_usec := 0
 var vsync_mode := DisplayServer.VSYNC_ENABLED
+var actions_sent := 0
 
 func fail(message: String) -> void:
 	if failed:
@@ -79,6 +81,7 @@ func probe_binding() -> RNSceneBinding:
 
 func _init() -> void:
 	ProjectSettings.set_setting(MAX_FRAME_WAIT, 0.9)
+	InputMap.add_action(ACTION)
 
 func _ready() -> void:
 	add_child(probe)
@@ -183,7 +186,7 @@ func _process(_delta: float) -> void:
 		return
 	match stage:
 		"mount":
-			if not shows("process 0") or not shows("physics 0") or not shows("presses 0") or get_native_node("press") == null:
+			if not shows("process 0") or not shows("physics 0") or not shows("presses 0") or not shows("actions 0") or get_native_node("press") == null:
 				return
 			# Godot paces frames from the second frame after max_fps changes.
 			if timed:
@@ -213,6 +216,16 @@ func _process(_delta: float) -> void:
 				if probe.presses != WAITED_ROUNDS:
 					fail("the press handler called the game %d times" % probe.presses)
 					return
+				stage = "action"
+				return
+			var center := (get_native_node("press") as Control).get_global_rect().get_center()
+			press_at(center, true)
+			press_at(center, false)
+			expect("presses %d" % (probe.presses + 1))
+		"action":
+			# Godot routes the buffered event right before the next frame, which
+			# draws its change.
+			if check_rounds(1, WAITED_ROUNDS, LEARNING_ROUNDS, LEARNED_MISSES):
 				# Without V-Sync, a 2 ms period leaves less than the cap once the
 				# render time is reserved, so the budget shows which render time the
 				# frame wait used.
@@ -222,10 +235,12 @@ func _process(_delta: float) -> void:
 				pause_frames = 3
 				stage = "budget" if drawn else "no wait"
 				return
-			var center := (get_native_node("press") as Control).get_global_rect().get_center()
-			press_at(center, true)
-			press_at(center, false)
-			expect("presses %d" % (probe.presses + 1))
+			var action := InputEventAction.new()
+			action.action = ACTION
+			action.pressed = actions_sent % 2 == 0
+			actions_sent += 1
+			Input.parse_input_event(action)
+			expect("actions %d" % actions_sent)
 		"budget":
 			if expected_budgets.is_empty():
 				return

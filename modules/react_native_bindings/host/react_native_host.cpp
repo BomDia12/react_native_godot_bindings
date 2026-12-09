@@ -142,6 +142,7 @@ bool ReactNativeHost::_start() {
 		// Godot routes input and runs game code at several points of a frame, so
 		// the host hands JavaScript its events at each of them.
 		tree->connect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
+		tree->get_root()->connect("window_input", callable_mp(this, &ReactNativeHost::_window_input));
 		RenderingServer::get_singleton()->connect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_record_after_drain));
 		if (RenderingServer::get_singleton()->is_on_render_thread()) {
 			RenderingServer::get_singleton()->connect("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time));
@@ -549,12 +550,12 @@ void ReactNativeHost::set_application_paused(bool p_paused) {
 	}
 }
 
-// A frame starts at its first physics or process step.
 void ReactNativeHost::_start_frame() {
-	if (frame_number != Engine::get_singleton()->get_process_frames()) {
-		frame_number = Engine::get_singleton()->get_process_frames();
-		frame_start_usec = Time::get_singleton()->get_ticks_usec();
-	}
+	frame_start.reached(Engine::get_singleton()->get_process_frames(), Time::get_singleton()->get_ticks_usec());
+}
+
+void ReactNativeHost::_window_input(const Ref<InputEvent> &) {
+	_start_frame();
 }
 
 void ReactNativeHost::_physics_frame() {
@@ -573,7 +574,7 @@ void ReactNativeHost::drain_after_process() {
 	_flush_roots();
 	if (instance) {
 		instance->induce_events();
-		instance->drain_after_process(frame_start_usec, settings.max_frame_wait, render_times.longest_usec() + after_drain_times.longest_usec());
+		instance->drain_after_process(frame_start.usec(), settings.max_frame_wait, render_times.longest_usec() + after_drain_times.longest_usec());
 		_measure_render_times();
 		drained_usec = Time::get_singleton()->get_ticks_usec();
 	}
@@ -821,6 +822,7 @@ void ReactNativeHost::shutdown() {
 		if (SceneTree *tree = SceneTree::get_singleton()) {
 			tree->disconnect("process_frame", callable_mp(this, &ReactNativeHost::_process_frame));
 			tree->disconnect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
+			tree->get_root()->disconnect("window_input", callable_mp(this, &ReactNativeHost::_window_input));
 		}
 		RenderingServer::get_singleton()->disconnect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_record_after_drain));
 		if (RenderingServer::get_singleton()->is_connected("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time))) {

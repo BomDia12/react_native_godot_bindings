@@ -99,8 +99,10 @@ JavaScript is idle or a deadline passes. A change the game makes in `_process` o
 includes contract writes and a root's resizes and moves: the host hands what changed in its
 roots to React before it waits. A change made from a timer, a tween or a deferred call shows a
 frame later. `react_native/rendering/max_frame_wait` (default 0.5, from 0 to 0.9) caps the wait
-at that share of the frame period, counted from the frame's first physics or process step, and
-0 turns it off. The deadline also leaves the frame the longest render time of its last 8
+at that share of the frame period, counted from the frame's start, and 0 turns it off. A frame
+starts at the first of its input events, physics steps and process step: Godot routes buffered
+input right before the frame, or before each physics step with agile event flushing, so the
+JavaScript an input event wakes, such as an `onAction` handler, is the frame's own work. The deadline also leaves the frame the longest render time of its last 8
 frames, measured on the root viewport and the SubViewports registered with `register_viewport`,
 so a game whose renders grow waits less. Godot reads those times back a few frames late, and
 SubViewports the game doesn't register aren't counted. With a separate rendering thread, no
