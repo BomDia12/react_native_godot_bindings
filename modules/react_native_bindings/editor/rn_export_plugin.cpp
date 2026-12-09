@@ -2,21 +2,24 @@
 
 #ifdef TOOLS_ENABLED
 
+#include "../godot_compat.h"
+#include "../godot_editor_compat.h"
 #include "../interop/rn_error.h"
 #include "rn_contract_codegen.h"
+#include "rn_javascript_syntax.h"
 #include "rn_tooling.h"
 
 #include "core/config/project_settings.h"
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"
 #include "core/io/json.h"
-#include "core/io/resource_importer.h"
 #include "core/os/os.h"
+#include "editor/editor_interface.h"
 #include "editor/file_system/editor_file_system.h"
 
 namespace {
 
-void collect_files(const String &p_directory, Vector<String> &r_files) {
+void collect_files(const String &p_directory, PackedStringArray &r_files) {
 	for (const String &file : DirAccess::get_files_at(p_directory)) {
 		r_files.push_back(p_directory.path_join(file));
 	}
@@ -44,13 +47,8 @@ bool RNExportPlugin::_build(String &r_output) {
 		r_output = error.describe();
 		return false;
 	}
-	List<String> arguments;
-	arguments.push_back(rn_package_path("scripts/build.cjs"));
-	arguments.push_back("--project-root");
-	arguments.push_back(rn_project_root_path());
-	int exit_code = -1;
-	const Error started = OS::get_singleton()->execute(rn_node_path(), arguments, &r_output, &exit_code, true);
-	return started == OK && exit_code == 0;
+	const PackedStringArray arguments = { rn_package_path("scripts/build.cjs"), "--project-root", rn_project_root_path() };
+	return rn_execute(rn_node_path(), arguments, r_output) == 0;
 }
 
 void RNExportPlugin::_fail(const String &p_message) {
@@ -61,7 +59,7 @@ void RNExportPlugin::_fail(const String &p_message) {
 	}
 }
 
-void RNExportPlugin::_export_begin(const HashSet<String> &p_features, bool p_debug, const String &p_path, int p_flags) {
+void RNExportPlugin::_export_begin(const RNExportFeatures &p_features, bool p_debug, const String &p_path, RNExportFlags p_flags) {
 	failed = false;
 	const String bundle = GLOBAL_GET("react_native/bundle/path");
 	output_directory = bundle.get_base_dir();
@@ -76,21 +74,21 @@ void RNExportPlugin::_export_begin(const HashSet<String> &p_features, bool p_deb
 	}
 	// Export collects its files after this returns, so new assets must be
 	// imported now to be included.
-	Vector<String> files;
+	PackedStringArray files;
 	collect_files(output_directory, files);
-	EditorFileSystem::get_singleton()->update_files(files);
-	Vector<String> assets;
+	EditorFileSystem *file_system = EditorInterface::get_singleton()->get_resource_filesystem();
+	PackedStringArray assets;
 	for (const String &file : files) {
-		const bool importable = ResourceFormatImporter::get_singleton()->get_importer_by_file(file).is_valid();
-		if (importable && file != bundle && !is_tooling_file(file, project_root, output_directory)) {
+		file_system->update_file(file);
+		if (rn_is_importable(file) && file != bundle && !is_tooling_file(file, project_root, output_directory)) {
 			assets.push_back(file);
 		}
 	}
-	EditorFileSystem::get_singleton()->reimport_files(assets);
+	file_system->reimport_files(assets);
 	add_file(bundle, FileAccess::get_file_as_bytes(bundle), false);
 	for (const String &entry : PackedStringArray(GLOBAL_GET("react_native/bundle/segments"))) {
 		const String segment = output_directory.path_join(entry.get_file() + ".segment.js");
-		if (!FileAccess::exists(segment)) {
+		if (!rn_file_exists(segment)) {
 			_fail(vformat("The React Native segment %s was not built.", segment));
 			continue;
 		}
@@ -103,7 +101,7 @@ void RNExportPlugin::_export_begin(const HashSet<String> &p_features, bool p_deb
 // module reaches exported games only through templates built with it.
 void RNExportPlugin::_check_native_templates(bool p_debug) {
 	const String manifest = project_root.path_join("node_modules/.cache/react-native-godot/autolinking/autolinking.json");
-	const Dictionary linked = FileAccess::exists(manifest) ? Dictionary(JSON::parse_string(FileAccess::get_file_as_string(manifest))) : Dictionary();
+	const Dictionary linked = rn_file_exists(manifest) ? Dictionary(JSON::parse_string(FileAccess::get_file_as_string(manifest))) : Dictionary();
 	const bool native = !Array(linked.get("modules", Array())).is_empty();
 	const Ref<EditorExportPreset> preset = get_export_preset();
 	if (native && preset.is_valid() && String(preset->get(p_debug ? "custom_template/debug" : "custom_template/release")).is_empty() && get_export_platform().is_valid()) {
@@ -111,8 +109,10 @@ void RNExportPlugin::_check_native_templates(bool p_debug) {
 	}
 }
 
-void RNExportPlugin::_export_file(const String &p_path, const String &p_type, const HashSet<String> &p_features) {
-	if (is_tooling_file(p_path, project_root, output_directory)) {
+// The extension's editor loads the React project's sources as scripts, which
+// export would then include. _export_begin adds the bundle files itself.
+void RNExportPlugin::_export_file(const String &p_path, const String &p_type, const RNExportFeatures &p_features) {
+	if (is_tooling_file(p_path, project_root, output_directory) || rn_javascript_extensions().has(p_path.get_extension().to_lower())) {
 		skip();
 	}
 }

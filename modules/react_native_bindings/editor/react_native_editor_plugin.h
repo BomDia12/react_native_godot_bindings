@@ -5,7 +5,6 @@
 #include "rn_debugger_plugin.h"
 #include "rn_editor_panel.h"
 #include "rn_export_plugin.h"
-#include "rn_javascript_highlighter.h"
 #include "rn_root_inspector_plugin.h"
 
 #include "editor/plugins/editor_plugin.h"
@@ -14,7 +13,6 @@ class ReactNativeEditorPlugin : public EditorPlugin {
 	GDCLASS(ReactNativeEditorPlugin, EditorPlugin);
 
 	String monitored_path;
-	Ref<RNJavaScriptSyntaxHighlighter> highlighter;
 	Ref<RNExportPlugin> export_plugin;
 	Ref<RNDebuggerPlugin> debugger_plugin;
 	Ref<RNRootInspectorPlugin> inspector_plugin;
@@ -34,6 +32,7 @@ class ReactNativeEditorPlugin : public EditorPlugin {
 	void _resource_saved(const Ref<Resource> &p_resource);
 
 protected:
+	static void _bind_methods() {}
 	void _notification(int p_what);
 
 public:
