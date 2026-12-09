@@ -105,6 +105,7 @@ void rn_hide_inside_grouped_view(const Control *p_control) {
 }
 
 RNAnnouncer::RNAnnouncer() {
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT);
 	set_mouse_filter(MOUSE_FILTER_IGNORE);
 	set_focus_mode(FOCUS_NONE);
 }

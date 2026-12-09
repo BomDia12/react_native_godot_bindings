@@ -66,8 +66,8 @@ void rn_publish_accessibility(const RNAccessibility &p_accessibility, const RID 
 void rn_hide_inside_grouped_view(const Control *p_control);
 
 // Window::accessibility_announcement() isn't in the extension API, so this
-// control, at the back of the root window, publishes announcements as Window
-// does: as an assertive live region.
+// control, covering the root window from its back, publishes announcements as
+// Window does: as an assertive live region over the window.
 class RNAnnouncer : public Control {
 	GDCLASS(RNAnnouncer, Control);
 

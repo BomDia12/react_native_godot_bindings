@@ -450,13 +450,20 @@ TEST_CASE("[ReactNativeBindings][Accessibility][SceneTree] text publishes its ro
 	memdelete(text);
 }
 
-TEST_CASE("[ReactNativeBindings][Accessibility][SceneTree] announcements and native roles use Godot's own") {
+TEST_CASE("[ReactNativeBindings][Accessibility][SceneTree] announcements are an assertive live region over the window, and native controls keep Godot's roles") {
 	ScreenReader reader;
 	RNAnnouncer::announce("Saved");
 	reader.flush();
 	const RNTestAccessibilityServer::Element *announcement = reader.find("Saved");
 	REQUIRE(announcement != nullptr);
 	CHECK(announcement->live == AccessibilityServerEnums::LIVE_ASSERTIVE);
+	Window *window = SceneTree::get_singleton()->get_root();
+	RNAnnouncer *announcer = nullptr;
+	for (int i = 0; i < window->get_child_count(true) && !announcer; ++i) {
+		announcer = Object::cast_to<RNAnnouncer>(window->get_child(i, true));
+	}
+	REQUIRE(announcer != nullptr);
+	CHECK(announcer->get_rect() == Rect2(Point2(), window->get_size()));
 
 	RNSwitchControl *toggle = memnew(RNSwitchControl);
 	RNTextInputControl *input = memnew(RNTextInputControl);

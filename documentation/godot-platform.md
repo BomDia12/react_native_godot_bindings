@@ -731,8 +731,8 @@ per line for selection. Switch, TextInput, ScrollView and Godot windows keep the
 roles, and Modal publishes a modal dialog.
 
 `AccessibilityInfo` uses the `AccessibilityManager` module that upstream's non-Android
-path calls. An announcement is an assertive live region on an internal control at the back of
-the root window, as the window's own `accessibility_announcement` publishes it, and
+path calls. An announcement is an assertive live region on an internal control covering the
+root window from its back, as the window's own `accessibility_announcement` publishes it, and
 `setAccessibilityFocus` focuses the view's focus control. Tab and screen-reader order are
 Godot node order, which follows React order.
 
