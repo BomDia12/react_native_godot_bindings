@@ -313,17 +313,20 @@ bool rn_is_same(const Variant &p_a, const Variant &p_b) {
 	return to_vector<StringName>(p_theme->get_type_variation_list(p_base_type));
 }
 
+// The themes FontVariation looks in outside the editor: the project's, then the default.
 Ref<Font> rn_base_font_or_default(const Ref<FontVariation> &p_font) {
 	if (p_font->get_base_font().is_valid()) {
 		return p_font->get_base_font();
 	}
-	const Ref<Theme> project_theme = ThemeDB::get_singleton()->get_project_theme();
-	for (const StringName &type : { StringName("FontVariation"), StringName("Font") }) {
-		if (project_theme.is_valid() && project_theme->has_font("font", type)) {
-			return project_theme->get_font("font", type);
+	ThemeDB *themes = ThemeDB::get_singleton();
+	for (const Ref<Theme> &theme : { themes->get_project_theme(), themes->get_default_theme() }) {
+		for (const StringName &type : { StringName("FontVariation"), StringName("Font") }) {
+			if (theme.is_valid() && theme->has_font("font", type)) {
+				return theme->get_font("font", type);
+			}
 		}
 	}
-	return ThemeDB::get_singleton()->get_fallback_font();
+	return themes->get_fallback_font();
 }
 
 void rn_add_stylebox_override(Control *p_control, const StringName &p_name, const Ref<StyleBox> &p_style) {
