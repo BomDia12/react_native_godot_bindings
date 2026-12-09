@@ -92,11 +92,15 @@ void rn_register_singleton(const StringName &p_name, Object *p_object);
 void rn_unregister_singleton(const StringName &p_name);
 bool rn_class_has_member(const StringName &p_class, const StringName &p_name);
 bool rn_has_cmdline_arg(const String &p_argument);
+// Returns the exit code, or -1 when the process doesn't start.
+int rn_execute(const String &p_path, const PackedStringArray &p_arguments, String &r_output);
+Dictionary rn_execute_with_pipe(const String &p_path, const PackedStringArray &p_arguments);
 String rn_keycode_string(Key p_keycode);
 bool rn_file_exists(const String &p_path);
 bool rn_resource_cached(const String &p_path);
 bool rn_resource_exists(const String &p_path);
 Ref<Resource> rn_load(const String &p_path, const String &p_type_hint = "");
+Error rn_save(const Ref<Resource> &p_resource, const String &p_path);
 Error rn_load_threaded_request(const String &p_path, const String &p_type_hint, ResourceLoader::CacheMode p_cache_mode = ResourceLoader::CACHE_MODE_REUSE);
 ResourceLoader::ThreadLoadStatus rn_load_threaded_get_status(const String &p_path);
 Ref<Resource> rn_load_threaded_get(const String &p_path);
