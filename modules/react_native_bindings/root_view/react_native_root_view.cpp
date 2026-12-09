@@ -277,8 +277,7 @@ void ReactNativeRootView::set_editor_preview(bool p_preview) {
 }
 
 PackedStringArray ReactNativeRootView::RN_OVERRIDE(get_configuration_warnings)() const {
-	PackedStringArray warnings;
-	RN_BASE_HANDLER(warnings = Control::get_configuration_warnings());
+	PackedStringArray warnings = RN_BASE_RESULT(Control::get_configuration_warnings(), PackedStringArray());
 	if (!contract_error.is_empty()) {
 		warnings.push_back(vformat("The contract of '%s' is invalid: %s", application_key, contract_error));
 	}

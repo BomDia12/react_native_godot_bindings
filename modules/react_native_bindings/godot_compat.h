@@ -23,12 +23,16 @@
 #define RN_OVERRIDE(m_name) m_name
 #endif
 
-// Godot calls an extension's input virtual and then its base class's handler. An
-// engine override replaces the base class's handler, so it calls it itself.
+// Godot's own handler calls an extension's override, which is a scripting
+// virtual, so it always runs. An engine override replaces that handler, so it
+// calls it itself: RN_BASE_HANDLER for a handler that returns nothing, and
+// RN_BASE_RESULT, whose value the extension replaces with m_fallback.
 #ifdef RN_GDEXTENSION
 #define RN_BASE_HANDLER(m_call)
+#define RN_BASE_RESULT(m_call, m_fallback) m_fallback
 #else
 #define RN_BASE_HANDLER(m_call) m_call
+#define RN_BASE_RESULT(m_call, m_fallback) m_call
 #endif
 
 // Declares an engine class without including its header. godot-cpp declares

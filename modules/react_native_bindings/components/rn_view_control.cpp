@@ -44,8 +44,7 @@ void RNViewControl::set_drag_callbacks(std::function<void(const Variant &, const
 
 Variant RNViewControl::RN_OVERRIDE(get_drag_data)(const Point2 &p_point) {
 	if (drag_data.is_empty()) {
-		RN_BASE_HANDLER(return Panel::get_drag_data(p_point));
-		return Variant();
+		return RN_BASE_RESULT(Panel::get_drag_data(p_point), Variant());
 	}
 	drag_source = true;
 	if (drag_preview.is_valid()) {
@@ -64,8 +63,7 @@ Variant RNViewControl::RN_OVERRIDE(get_drag_data)(const Point2 &p_point) {
 
 bool RNViewControl::RN_OVERRIDE(can_drop_data)(const Point2 &p_point, const Variant &p_data) const {
 	if (drop_types.is_empty() || p_data.get_type() != Variant::DICTIONARY) {
-		RN_BASE_HANDLER(return Panel::can_drop_data(p_point, p_data));
-		return false;
+		return RN_BASE_RESULT(Panel::can_drop_data(p_point, p_data), false);
 	}
 	return drop_types.has(Dictionary(p_data).get("type", Variant()));
 }
