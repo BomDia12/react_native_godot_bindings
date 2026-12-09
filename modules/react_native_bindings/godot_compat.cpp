@@ -80,6 +80,39 @@ void to_glyphs(const TypedArray<Dictionary> &p_glyphs, LocalVector<Glyph> &r_gly
 		r_glyphs[i] = to_glyph(p_glyphs[i]);
 	}
 }
+
+// What mbedtls_base64_decode, which the engine's decoder uses, accepts, so
+// Marshalls never prints an error for JavaScript's input.
+bool is_base64(const char *p_base64, int64_t p_length) {
+	int64_t symbols = 0;
+	int equals = 0;
+	for (int64_t i = 0; i < p_length; ++i) {
+		bool spaces = false;
+		while (i < p_length && p_base64[i] == ' ') {
+			++i;
+			spaces = true;
+		}
+		if (i == p_length) {
+			break;
+		}
+		if (p_base64[i] == '\n' || (p_base64[i] == '\r' && i + 1 < p_length && p_base64[i + 1] == '\n')) {
+			continue;
+		}
+		if (spaces) {
+			return false;
+		}
+		const char character = p_base64[i];
+		if (character == '=') {
+			if (++equals > 2) {
+				return false;
+			}
+		} else if (equals > 0 || !(is_ascii_alphanumeric_char(character) || character == '+' || character == '/')) {
+			return false;
+		}
+		++symbols;
+	}
+	return (symbols - equals) % 4 != 1 && symbols % 4 == 0;
+}
 } //namespace
 
 TextServer *rn_text_server() {
@@ -207,8 +240,12 @@ String rn_base64_encode(const uint8_t *p_bytes, int64_t p_size) {
 }
 
 bool rn_base64_decode(const char *p_base64, int64_t p_length, PackedByteArray &r_bytes) {
+	if (!is_base64(p_base64, p_length)) {
+		r_bytes.clear();
+		return false;
+	}
 	r_bytes = Marshalls::get_singleton()->base64_to_raw(String::utf8(p_base64, p_length));
-	return !r_bytes.is_empty() || p_length == 0;
+	return true;
 }
 
 ::Vector<::Vector<Point2>> rn_intersect_polygons(const ::Vector<Point2> &p_a, const ::Vector<Point2> &p_b) {
