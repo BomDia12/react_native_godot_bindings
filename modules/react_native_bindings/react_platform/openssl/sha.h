@@ -19,7 +19,11 @@ inline int SHA256_Init(SHA256_CTX *p_context) {
 	return p_context->context->start(HashingContext::HASH_SHA256) == OK;
 }
 
+// HashingContext rejects empty chunks, which OpenSSL accepts.
 inline int SHA256_Update(SHA256_CTX *p_context, const void *p_data, size_t p_length) {
+	if (p_length == 0) {
+		return 1;
+	}
 	PackedByteArray chunk;
 	chunk.resize(p_length);
 	memcpy(chunk.ptrw(), p_data, p_length);
