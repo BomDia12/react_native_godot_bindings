@@ -7,6 +7,7 @@ const path = require('path');
 const {spawnSync} = require('child_process');
 const {generateLibrary} = require('./codegen.cjs');
 const {cacheRoot, readPlatform} = require('./editor.cjs');
+const {linkNativeLibraries, staleNativeLibraries, usesExtension} = require('./native-libraries.cjs');
 const {readProjectSettings} = require('./project.cjs');
 
 const LOCK_FILE = 'godot-autolinking.lock.json';
@@ -54,6 +55,7 @@ function dependencyConfig(root, userConfig) {
     version: manifest.version,
     module: resolve(userConfig.module),
     addon: resolve(userConfig.addon),
+    binaries: resolve(userConfig.binaries),
     codegen: manifest.codegenConfig ? {name: manifest.codegenConfig.name, sources: path.resolve(root, manifest.codegenConfig.jsSrcsDir)} : null,
   };
 }
@@ -227,9 +229,16 @@ function staleOutputs(project, jsRoot, libraries, manifest, staging) {
   return problems;
 }
 
+// Whether the linked native modules wait for an editor built with them. A
+// project on React Native's GDExtension loads their binaries instead.
+function editorPending(project, manifest, godot) {
+  return manifest.hash != null && !usesExtension(project.godotRoot) && godot == null && process.env.GODOT_EDITOR == null && linkedEditor(manifest) == null;
+}
+
 // Links the project's React Native libraries into Godot: codegen and a
-// manifest for the native modules an editor build compiles, and copies of
-// their addons, enabled in project.godot.
+// manifest for the native modules an editor build compiles, or their binaries
+// when the project uses React Native's GDExtension, and copies of their
+// addons, enabled in project.godot.
 async function autolink(project, config, {check = false, godot} = {}) {
   const jsRoot = config.root;
   const outputDir = autolinkingDir(jsRoot);
@@ -239,7 +248,10 @@ async function autolink(project, config, {check = false, godot} = {}) {
     const manifest = nativeManifest(libraries, outputDir, staging);
     if (check) {
       const problems = staleOutputs(project, jsRoot, libraries, manifest, staging);
-      if (manifest.hash != null && godot == null && process.env.GODOT_EDITOR == null && linkedEditor(manifest) == null) {
+      if (usesExtension(project.godotRoot)) {
+        problems.push(...staleNativeLibraries(project.godotRoot, libraries));
+      }
+      if (editorPending(project, manifest, godot)) {
         problems.push('no editor is built for the linked native modules; run react-native build-godot-editor');
       }
       return problems;
@@ -249,6 +261,9 @@ async function autolink(project, config, {check = false, godot} = {}) {
       fs.mkdirSync(outputDir, {recursive: true});
       fs.cpSync(staging, path.join(outputDir, 'codegen'), {recursive: true});
       fs.writeFileSync(manifestPath(jsRoot), JSON.stringify(manifest, null, 2) + '\n');
+    }
+    if (usesExtension(project.godotRoot)) {
+      linkNativeLibraries(project.godotRoot, libraries);
     }
     await linkAddons(project, jsRoot, libraries, manifest, godot);
     return [];
@@ -266,8 +281,8 @@ async function linkAddons(project, jsRoot, libraries, manifest, godot) {
   const enabled = enabledPlugins(project.godotRoot);
   // A plugin of a library with a native module may use the module's classes,
   // so it waits for the editor built with them; build-godot-editor enables it.
-  const editorPending = manifest.hash != null && godot == null && process.env.GODOT_EDITOR == null && linkedEditor(manifest) == null;
-  const waiting = addons.filter(library => editorPending && library.module != null).map(addonDirectory);
+  const pending = editorPending(project, manifest, godot);
+  const waiting = addons.filter(library => pending && library.module != null).map(addonDirectory);
   // An updated addon goes through its plugin's lifecycle again, so changes to
   // what _enable_plugin sets up, such as autoloads, apply.
   const updated = addons

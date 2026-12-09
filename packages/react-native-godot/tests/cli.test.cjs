@@ -308,6 +308,67 @@ test('autolinking checks addon ownership, rejects colliding addons and waits for
   assert.match(console.info.mock.calls.at(-1).arguments[0], /build-godot-editor to enable meter/);
 });
 
+test('autolinking copies native library binaries into an installed extension and lists them', async t => {
+  const root = godotProject('config_version=5\n\n[react_native]\n\nproject/root="res://"\n');
+  const extension = '[configuration]\n\nentry_symbol = "react_native_library_init"\n\n[libraries]\n\nlinux.editor.x86_64 = "bin/libreact_native.linux.editor.x86_64.so"\n';
+  fs.mkdirSync(path.join(root, 'addons', 'react_native', 'bin'), {recursive: true});
+  fs.writeFileSync(path.join(root, 'addons', 'react_native', 'react_native.gdextension'), extension);
+  const project = loadGodotProject(root);
+  const withBinaries = (name, files, module = null) => {
+    const linked = library(root, name, {module, binaries: 'godot/bin'});
+    fs.mkdirSync(path.join(root, 'libraries', name, 'godot', 'bin'), {recursive: true});
+    for (const file of files) {
+      fs.writeFileSync(path.join(root, 'libraries', name, 'godot', 'bin', file), file);
+    }
+    return linked;
+  };
+  const meter = withBinaries('meter', ['librn_meter.linux.editor.x86_64.so', 'librn_meter.linux.template_debug.x86_64.so', 'README.md'], 'godot/rn_module');
+  const scores = withBinaries('scores', ['librn_scores.linux.editor.x86_64.so']);
+  const binary = file => path.join(root, 'addons', 'react_native', 'bin', file);
+  const gdextension = () => fs.readFileSync(path.join(root, 'addons', 'react_native', 'react_native.gdextension'), 'utf8');
+
+  await autolink(project, {root, dependencies: {meter, scores}});
+  assert.equal(fs.readFileSync(binary('librn_meter.linux.template_debug.x86_64.so'), 'utf8'), 'librn_meter.linux.template_debug.x86_64.so');
+  assert.ok(fs.existsSync(binary('librn_scores.linux.editor.x86_64.so')) && !fs.existsSync(binary('README.md')));
+  assert.equal(
+    gdextension(),
+    extension +
+      '\n[dependencies]\n\n' +
+      'linux.debug.x86_64 = {"bin/librn_meter.linux.template_debug.x86_64.so": ""}\n' +
+      'linux.editor.x86_64 = {"bin/librn_meter.linux.editor.x86_64.so": "", "bin/librn_scores.linux.editor.x86_64.so": ""}\n',
+  );
+  assert.equal(readProjectSettings(root)['react_native/native_libraries'], 'PackedStringArray("rn_meter", "rn_scores")');
+
+  const editorVariable = process.env.GODOT_EDITOR;
+  delete process.env.GODOT_EDITOR;
+  t.after(() => editorVariable != null && (process.env.GODOT_EDITOR = editorVariable));
+  assert.deepEqual(await autolink(project, {root, dependencies: {meter, scores}}, {check: true}), []);
+  fs.writeFileSync(path.join(root, 'libraries', 'scores', 'godot', 'bin', 'librn_scores.linux.editor.x86_64.so'), 'rebuilt');
+  assert.deepEqual(await autolink(project, {root, dependencies: {meter, scores}}, {check: true}), [
+    'res://addons/react_native/bin/librn_scores.linux.editor.x86_64.so differs from its native library',
+  ]);
+
+  await autolink(project, {root, dependencies: {meter}});
+  assert.ok(!fs.existsSync(binary('librn_scores.linux.editor.x86_64.so')));
+  assert.match(gdextension(), /linux\.editor\.x86_64 = \{"bin\/librn_meter\.linux\.editor\.x86_64\.so": ""\}\n$/);
+  assert.deepEqual(await autolink(project, {root, dependencies: {meter, scores}}, {check: true}), [
+    'res://addons/react_native/bin/librn_scores.linux.editor.x86_64.so differs from its native library',
+    "react_native.gdextension doesn't list the native libraries' binaries",
+    "the react_native/native_libraries setting doesn't list the native libraries",
+  ]);
+
+  await autolink(project, {root, dependencies: {}});
+  assert.equal(gdextension(), extension);
+  assert.ok(!fs.existsSync(binary('librn_meter.linux.editor.x86_64.so')));
+  assert.equal(readProjectSettings(root)['react_native/native_libraries'], undefined);
+
+  const twin = withBinaries('twin', ['librn_meter.linux.editor.x86_64.so']);
+  await assert.rejects(autolink(project, {root, dependencies: {meter, twin}}), /meter and twin both link a native library named rn_meter/);
+
+  const unbuilt = library(root, 'unbuilt', {module: 'godot/rn_module'});
+  await assert.rejects(autolink(project, {root, dependencies: {unbuilt}}), /unbuilt has a native module but no binaries/);
+});
+
 test('a segment leaves out its base bundle, the prelude and polyfills, but runs its entry', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-segment-'));
   const base = path.join(root, 'dist', 'index.bundle.js');
