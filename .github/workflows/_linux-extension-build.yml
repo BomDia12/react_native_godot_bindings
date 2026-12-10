@@ -1,0 +1,135 @@
+name: Linux extension build
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Linux extension build and smoke
+    runs-on: ubuntu-24.04
+    env:
+      CC: gcc-13
+      CXX: g++-13
+      SCONS_CACHE: ${{ github.workspace }}/.scons-cache
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/prepare-linux-build
+        with:
+          hermes-variant: linux-x86_64-debugger
+          extra-packages: xvfb xauth libgl1-mesa-dri
+
+      # template_release links the Hermes variant without the debugger, which
+      # the release build's template_release job caches under the same key.
+      - name: Restore release Hermes library cache
+        id: hermes-release-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            modules/react_native_bindings/engines/build/linux-x86_64
+            modules/react_native_bindings/engines/build/icu-linux-x86_64
+          key: hermes-linux-x86_64-gcc13-${{ env.HERMES_COMMIT }}-${{ hashFiles('scripts/build_hermes.sh', 'baseline.env') }}
+
+      - name: Build release Hermes
+        if: steps.hermes-release-cache.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          scripts/build_hermes.sh linux-x86_64 2>&1 | tee hermes-release-build.log
+
+      - name: Save release Hermes library cache
+        if: steps.hermes-release-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            modules/react_native_bindings/engines/build/linux-x86_64
+            modules/react_native_bindings/engines/build/icu-linux-x86_64
+          key: ${{ steps.hermes-release-cache.outputs.cache-primary-key }}
+
+      - name: Fetch the official Godot release
+        run: echo "GODOT_EDITOR=$(scripts/fetch_godot_release.sh | tail -n 1)" >> "$GITHUB_ENV"
+
+      - name: Install JavaScript packages
+        run: |
+          npm --prefix packages/react-native-godot ci
+          npm --prefix samples/view-text ci
+          npm --prefix samples/game-ui ci
+          (cd samples/view-text && npx react-native autolink-godot)
+          (cd samples/game-ui && npx react-native autolink-godot --check)
+
+      - name: Restore SCons cache
+        id: scons-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .scons-cache
+          key: scons-extension-${{ runner.os }}-gcc13-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'modules/react_native_bindings/**', '!modules/react_native_bindings/engines/**', '!modules/react_native_bindings/thirdparty/**', '!modules/react_native_bindings/tests/**', '.github/workflows/_linux-extension-build.yml') }}
+          restore-keys: |
+            scons-extension-${{ runner.os }}-gcc13-
+
+      - name: Build the extension
+        id: build
+        run: |
+          set -o pipefail
+          for target in editor template_debug template_release; do
+            JOBS=$(nproc) scripts/build_extension.sh "$target"
+          done 2>&1 | tee extension-build.log
+
+      - name: Save SCons cache
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .scons-cache
+          key: ${{ steps.build.outcome == 'success' && steps.scons-cache.outputs.cache-primary-key || format('{0}-failed-{1}-{2}', steps.scons-cache.outputs.cache-primary-key, github.run_id, github.run_attempt) }}
+
+      - name: Record the library sizes
+        run: |
+          {
+            echo "| Library | Size (bytes) |"
+            echo "|---|---|"
+            for library in extension/bin/libreact_native.*.so; do
+              echo "| $(basename "$library") | $(stat -c %s "$library") |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check native library plugins
+        run: python3 -u scripts/run_extension_library_check.py
+
+      - name: Run headless smoke tests
+        run: python3 -u scripts/run_smoke_tests.py --extension extension/bin
+
+      - name: Repeat the reload-quit smoke
+        run: python3 -u scripts/run_smoke_tests.py game-reload-quit --repeat 30 --extension extension/bin
+
+      - name: Run native component display checks
+        run: scripts/run_component_display.sh --extension extension/bin
+
+      - name: Run visual regression checks
+        run: scripts/run_visual_regression.sh --extension extension/bin
+
+      - name: Run the staged game demo
+        run: scripts/run_staged_game.sh --extension extension/bin
+
+      - name: Run a consumer project
+        run: scripts/run_consumer.sh --extension extension/bin
+
+      - name: Check the editor library
+        run: python3 -u scripts/run_extension_editor_check.py
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: linux-extension-failure
+          if-no-files-found: ignore
+          path: |
+            hermes-build.log
+            hermes-release-build.log
+            extension-build.log
+            artifacts/smoke-logs/**
+            artifacts/visual/**
+            artifacts/extension-editor-logs/**
+            artifacts/extension-libraries-logs/**

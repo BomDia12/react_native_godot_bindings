@@ -25,6 +25,10 @@ jobs:
     name: Linux baseline
     uses: ./.github/workflows/_linux-build.yml
 
+  extension:
+    name: Linux extension
+    uses: ./.github/workflows/_linux-extension-build.yml
+
   release:
     name: Linux release build
     if: github.event_name != 'pull_request'

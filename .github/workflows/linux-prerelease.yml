@@ -23,6 +23,54 @@ jobs:
     with:
       android: true
 
+  # A workflow artifact only: the release doesn't carry the extension yet.
+  android-extension:
+    name: Build the Android extension
+    runs-on: ubuntu-24.04
+    env:
+      CC: gcc-13
+      CXX: g++-13
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      # The Android Hermes build imports this variant's host compilers.
+      - uses: ./.github/actions/prepare-linux-build
+        with:
+          hermes-variant: linux-x86_64-debugger
+
+      - name: Install the Android NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION" > /dev/null
+
+      - name: Build Hermes for Android
+        run: |
+          set -o pipefail
+          scripts/build_hermes.sh android-arm64 2>&1 | tee hermes-android-build.log
+
+      # Android has no Hermes variant with the debugger, which template_debug links.
+      - name: Build the extension for Android
+        run: |
+          set -o pipefail
+          JOBS=$(nproc) scripts/build_extension.sh template_release --android 2>&1 | tee extension-build.log
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: react-native-extension-android-arm64
+          if-no-files-found: error
+          path: extension/bin/libreact_native.android.template_release.arm64.so
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: linux-extension-android-failure
+          if-no-files-found: ignore
+          path: |
+            hermes-build.log
+            hermes-android-build.log
+            extension-build.log
+
   # Sanitizer reports show on main without holding the prerelease back.
   sanitizers:
     name: Linux sanitizers
