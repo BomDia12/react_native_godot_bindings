@@ -91,11 +91,12 @@ def baseline_pin(name):
 with open(os.path.join(REPO_ROOT, "packages", "react-native-godot", "package.json"), encoding="utf-8") as package:
     version = json.load(package)["version"]
 compiler = subprocess.run([env_react_native.subst("$CXX"), "--version"], capture_output=True, text=True, check=True).stdout.splitlines()[0]
-abi_id = react_native_sdk.abi_id(REPO_ROOT, env, [version, baseline_pin("GODOT_CPP_COMMIT"), compiler, env["suffix"], asan])
+shipped_files = react_native_sdk.shipped_files_digest(REPO_ROOT)
+abi_id = react_native_sdk.abi_id(REPO_ROOT, env, [version, baseline_pin("GODOT_CPP_COMMIT"), compiler, env["suffix"], asan], shipped_files)
 abi_dir = os.path.join(EXTENSION_DIR, "build", "abi" + env["suffix"] + (".asan" if asan else ""))
 godot_shims.write_if_changed(os.path.join(abi_dir, "react_native_abi.h"), react_native_sdk.abi_header(abi_id))
-# What library.py checks a library's build against.
-abi_record = {"id": abi_id, "version": version, "options": react_native_sdk.abi_options(env)}
+# What library.py checks a library's build against, and package_extension_sdk.sh the SDK's files.
+abi_record = {"id": abi_id, "version": version, "options": react_native_sdk.abi_options(env), "shipped_files": shipped_files}
 godot_shims.write_if_changed(os.path.join(abi_dir, "react_native_abi.json"), json.dumps(abi_record, indent=2) + "\n")
 
 env_rn = env_react_native.Clone()

@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 import unittest
@@ -34,7 +35,7 @@ class ReactNativeSdkTests(unittest.TestCase):
         (self.root / path).write_text(content, encoding="utf-8")
 
     def abi_id(self, options=OPTIONS):
-        return react_native_sdk.abi_id(str(self.root), options, ["0.1.0", "linux.editor.x86_64"])
+        return react_native_sdk.abi_id(str(self.root), options, ["0.1.0", "linux.editor.x86_64"], react_native_sdk.shipped_files_digest(str(self.root)))
 
     def test_the_sdk_ships_the_headers_of_the_module_and_its_dependencies(self):
         self.assertEqual(
@@ -71,6 +72,13 @@ class ReactNativeSdkTests(unittest.TestCase):
         pinned = {}
         exec((Path(__file__).resolve().parents[2] / "extension/godot_cpp_options.py").read_text(encoding="utf-8"), pinned)
         self.assertLessEqual({name for name in pinned if not name.startswith("__")}, set(react_native_sdk.ABI_OPTIONS))
+
+    def test_packaging_finds_records_written_from_other_shipped_files(self):
+        record = self.root / "extension/build/abi.linux.editor.x86_64/react_native_abi.json"
+        self.write(str(record.relative_to(self.root)), json.dumps({"shipped_files": react_native_sdk.shipped_files_digest(str(self.root))}))
+        self.assertEqual(react_native_sdk.stale_records(str(self.root), [str(record)]), [])
+        self.write("modules/react_native_bindings/host/rn_host.h", "struct Host;\n")
+        self.assertEqual(react_native_sdk.stale_records(str(self.root), [str(record)]), [str(record)])
 
 
 if __name__ == "__main__":

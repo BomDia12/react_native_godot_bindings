@@ -1,7 +1,11 @@
 """What React Native's extension SDK holds, which its ABI id covers.
 
-Run as a script, it prints the headers the SDK ships, relative to the repository root and each
-followed by a NUL, for scripts/package_extension_sdk.sh.
+scripts/package_extension_sdk.sh runs it as a script:
+
+    react_native_sdk.py headers <root>             prints the headers the SDK ships, relative to
+                                                   the repository root and each followed by a NUL
+    react_native_sdk.py check <root> <record>...   fails when the files the SDK ships changed
+                                                   since a react_native_abi.json was written
 """
 import hashlib
 import json
@@ -49,14 +53,20 @@ def abi_options(env):
     return {name: str(env.get(name)) for name in ABI_OPTIONS}
 
 
-def abi_id(root, env, fields):
-    """Hashes what a library's binary depends on: the SDK's headers and build files, the
-    godot-cpp options that change its interface, and the given fields."""
+def shipped_files_digest(root):
+    """Hashes the headers and build files the SDK ships."""
     digest = hashlib.sha256()
     for path in headers(root) + BUILD_FILES:
         digest.update(path.encode("utf-8") + b"\0")
         with open(os.path.join(root, path), "rb") as file:
             digest.update(file.read())
+    return digest.hexdigest()
+
+
+def abi_id(root, env, fields, shipped_files):
+    """Hashes what a library's binary depends on: the digest of the SDK's shipped files, the
+    godot-cpp options that change its interface, and the given fields."""
+    digest = hashlib.sha256(shipped_files.encode("utf-8"))
     if env.get("build_profile"):
         with open(env["build_profile"], "rb") as profile:
             digest.update(profile.read())
@@ -88,5 +98,26 @@ def configure_asan(env):
     )
 
 
+def stale_records(root, records):
+    """The react_native_abi.json records written from other shipped files than root's."""
+    current = shipped_files_digest(root)
+    stale = []
+    for record in records:
+        with open(record, encoding="utf-8") as file:
+            if json.load(file).get("shipped_files") != current:
+                stale.append(record)
+    return stale
+
+
+def main(command, root, *records):
+    if command == "headers":
+        sys.stdout.write("".join(path + "\0" for path in headers(root)))
+        return 0
+    stale = stale_records(root, records)
+    for record in stale:
+        sys.stderr.write("%s hashes other headers or build files than the SDK would ship, so rebuild the extension with scripts/build_extension.sh.\n" % record)
+    return 1 if stale else 0
+
+
 if __name__ == "__main__":
-    sys.stdout.write("".join(path + "\0" for path in headers(sys.argv[1])))
+    sys.exit(main(*sys.argv[1:]))

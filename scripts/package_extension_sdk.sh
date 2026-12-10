@@ -22,6 +22,9 @@ if [[ ! -e ${binaries[0]} ]]; then
 	exit 1
 fi
 
+# The ABI ids in extension/build/abi.* cover the headers and build files as they were built.
+python3 extension/react_native_sdk.py check "$REPO_ROOT" extension/build/abi.*/react_native_abi.json
+
 copy() {
 	tar --exclude=__pycache__ -cf - "$@" | tar -xf - -C "$SDK"
 }
@@ -30,7 +33,7 @@ rm -rf "$SDK"
 mkdir -p "$SDK"
 
 # extension/react_native_sdk.py lists the headers, which React Native's ABI id hashes.
-python3 extension/react_native_sdk.py "$REPO_ROOT" | tar --null --dereference -cf - -T - | tar -xf - -C "$SDK"
+python3 extension/react_native_sdk.py headers "$REPO_ROOT" | tar --null --dereference -cf - -T - | tar -xf - -C "$SDK"
 copy baseline.env "$MODULE/react_native_sources.py"
 
 copy extension/engine_headers.py extension/godot_shims.py extension/godot_cpp_options.py extension/react_native_sdk.py
