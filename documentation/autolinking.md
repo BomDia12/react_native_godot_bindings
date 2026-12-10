@@ -287,7 +287,12 @@ When the project has `addons/react_native/react_native.gdextension`, `autolink-g
   removes the ones no linked library has anymore.
 
 Native modules then need no editor build: the official editor and export templates load
-their binaries. Changing the libraries takes an editor restart, as any GDExtension change
+their binaries. A library uses `libreact_native`'s godot-cpp, so when the setting lists
+libraries, React Native makes its own symbols global before it opens them. Each library
+then binds godot-cpp's inline statics, such as the construction info `memnew` passes to a
+class's constructor, to React Native's copy rather than its own: GCC merges those across
+libraries, but clang, which Android and AddressSanitizer builds use, doesn't. Another
+GDExtension built with godot-cpp's default hidden symbols keeps binding to its own. Changing the libraries takes an editor restart, as any GDExtension change
 does. `install_extension.py` replaces `react_native.gdextension`, so run `autolink-godot`
 after it. `--check` also reports binaries, `[dependencies]` entries, lock file entries or a
 setting that are out of date, and the binaries that keep autolinking from linking.

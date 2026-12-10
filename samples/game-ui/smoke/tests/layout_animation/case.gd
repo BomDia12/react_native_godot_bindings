@@ -10,12 +10,15 @@ func run() -> void:
 	if not await mount_probe():
 		return
 	var first := target("layout-first", probe)
+	var started := Time.get_ticks_msec()
 	await js("__animation.layoutStep('update')")
 	var widths: Array[float] = []
+	var times: Array[int] = []
 	while not (await steps()).has("update") and widths.size() < 600:
 		widths.append(first.size.x)
+		times.append(Time.get_ticks_msec() - started)
 		await get_tree().process_frame
-	check(widths.any(func(width): return width > 41 and width < 119), "LayoutAnimation did not interpolate the width: %s" % [widths])
+	check(widths.any(func(width): return width > 41 and width < 119), "LayoutAnimation did not interpolate the width: %s at %s ms" % [widths, times])
 	if not await wait_until(func(): return first.size.x == 120, "the update to reach its final width"):
 		return
 
