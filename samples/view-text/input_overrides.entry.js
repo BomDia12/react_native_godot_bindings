@@ -1,7 +1,7 @@
 import React from 'react';
 import {AppRegistry, Pressable, ScrollView, StyleSheet, TextInput, View} from 'react-native';
 
-const state = {phases: {snapping: [], momentum: []}, offsets: {snapping: 0, momentum: 0}, presses: 0, text: ''};
+const state = {phases: {snapping: [], momentum: []}, presses: 0, text: ''};
 global.__inputOverrides = state;
 
 const SNAP_INTERVAL = 100;
@@ -15,10 +15,6 @@ function Scroller({name}) {
       style={styles.scroller}
       snapToInterval={SNAP_INTERVAL}
       decelerationRate="fast"
-      scrollEventThrottle={0}
-      onScroll={event => {
-        state.offsets[name] = event.nativeEvent.contentOffset.y;
-      }}
       onScrollBeginDrag={phase('beginDrag')}
       onScrollEndDrag={phase('endDrag')}
       onMomentumScrollBegin={phase('momentumBegin')}
