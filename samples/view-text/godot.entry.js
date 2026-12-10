@@ -19,6 +19,7 @@ import './instrumentation.entry';
 import './stress.entry';
 import './frame_wait.entry';
 import './text_layout.entry';
+import './input_overrides.entry';
 
 const styles = StyleSheet.create({
   container: {
