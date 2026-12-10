@@ -42,3 +42,5 @@ fi
 run_display view-text res://smoke/tests/pressable_interaction/SmokeMain.tscn pressable-interaction
 # Frames wait for the React work they started before they draw.
 run_display view-text res://smoke/tests/frame_wait/SmokeMain.tscn frame-wait
+# Controls with their own minimum size take React's layout below and above it.
+run_display view-text res://smoke/tests/native_sizing/NativeSizing.tscn native-sizing
