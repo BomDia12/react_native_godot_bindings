@@ -2,7 +2,7 @@
 """Checks native libraries built against the extension SDK in the official Godot editor.
 
 Packages the SDK and builds the example library and the libraries in
-samples/engine-tests/native/ against it for the editor and template_debug, after checking
+samples/engine-tests/native/ against it for each target extension/bin holds, after checking
 that the build refuses godot-cpp options the ABI id covers and codegen from another
 react-native-godot. It links the example library, rn-provider and rn-consumer, which derives
 from rn-provider's class, reads its codegen spec and includes a header of rn-provider's that
@@ -13,10 +13,10 @@ autolinking's checks. There, the editor runs the component-registry and native-m
 smokes, which mount the example library's component and call its TurboModule, and so does a
 debug export made with the official template. Every run must skip rn_wrong_abi and
 rn_missing_entry with errors that name them, initialize rn-provider before rn-consumer at
-every level from CORE, and uninitialize them in reverse. Build the extension's editor and
-template_debug targets first with scripts/build_extension.sh. GODOT_EDITOR picks the editor,
-which defaults to the one scripts/fetch_godot_release.sh fetches. JOBS sets how many compiles
-run at once (8 by default).
+every level from CORE, and uninitialize them in reverse. Build at least the extension's
+editor and template_debug targets first with scripts/build_extension.sh. GODOT_EDITOR picks
+the editor, which defaults to the one scripts/fetch_godot_release.sh fetches. JOBS sets how
+many compiles run at once (8 by default).
 
 With --asan, the libraries build with asan=yes against the AddressSanitizer editor library
 that scripts/build_extension.sh editor --asan writes into extension/bin/asan/, with the pinned
@@ -60,8 +60,7 @@ CONSUMER_LINES = [
     "rn_consumer read the default size 7 from rn_provider's spec",
     "rn_consumer made a Timer through rn_provider",
 ]
-TARGETS = ("editor", "template_debug")
-ASAN_TARGETS = ("editor",)
+TARGETS = ("editor", "template_debug", "template_release")
 SMOKES = [SAMPLE / "smoke/tests" / name / "smoke_test.json" for name in ("component_registry", "native_module_interop")]
 ENTRY = "godot.entry"
 IMPORT_ATTEMPTS = 3
@@ -72,12 +71,17 @@ class Build:
     asan: bool
 
     @property
-    def targets(self) -> tuple[str, ...]:
-        return ASAN_TARGETS if self.asan else TARGETS
-
-    @property
     def extension_bin(self) -> Path:
         return REPO_ROOT / "extension/bin" / ("asan" if self.asan else "")
+
+    # Autolinking needs a library binary for each libreact_native binary the project holds.
+    @property
+    def targets(self) -> tuple[str, ...]:
+        return tuple(target for target in TARGETS if (self.extension_bin / f"libreact_native.linux.{target}.x86_64.so").is_file())
+
+    @property
+    def required_targets(self) -> tuple[str, ...]:
+        return ("editor",) if self.asan else ("editor", "template_debug")
 
     def scons(self, target: str, *arguments: str) -> list[str]:
         return ["scons", f"-j{os.environ.get('JOBS', '8')}", f"react_native_sdk={SDK}", f"target={target}", "platform=linux", "arch=x86_64", *(["asan=yes"] if self.asan else []), *arguments]
@@ -235,6 +239,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--asan", action="store_true", help="check libraries built against the AddressSanitizer editor library, in the editor only")
     build = Build(parser.parse_args().asan)
+    missing = [target for target in build.required_targets if target not in build.targets]
+    if missing:
+        sys.exit(f"{build.extension_bin} has no libreact_native binary for {', '.join(missing)}. Build it with scripts/build_extension.sh.")
     editor = str(release_editor())
     LOGS.mkdir(parents=True, exist_ok=True)
     build_libraries(build)
