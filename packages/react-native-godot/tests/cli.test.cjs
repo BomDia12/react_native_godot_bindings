@@ -352,19 +352,22 @@ function extensionProject(reactNative) {
   return root;
 }
 
-// A library whose godot/bin holds the given binaries, mapped to their ABI ids. A module
-// declares its dependencies in its config.py, as for engine builds.
-function nativeLibrary(root, name, binaries, {module = null, dependencies = []} = {}) {
+// A library whose godot/bin holds the given binaries, mapped to their ABI ids, and the
+// <name>.react_native.json in which ReactNativeLibrary records the packages each links against.
+function nativeLibrary(root, name, binaries, {module = null, dependencies = [], metadata = true} = {}) {
   const linked = library(root, name, {module: module && `godot/${module}`, binaries: 'godot/bin'});
   const directory = path.join(root, 'libraries', name, 'godot');
   if (module != null) {
     fs.mkdirSync(path.join(directory, module), {recursive: true});
-    const declared = ['react_native_bindings', ...dependencies].map(dependency => JSON.stringify(dependency)).join(', ');
-    fs.writeFileSync(path.join(directory, module, 'config.py'), `def can_build(env, platform):\n    env.module_add_dependencies("${module}", [${declared}])\n    return True\n`);
   }
-  fs.mkdirSync(path.join(directory, 'bin'), {recursive: true});
+  const bin = path.join(directory, 'bin');
+  fs.mkdirSync(bin, {recursive: true});
   for (const [file, abi] of Object.entries(binaries)) {
-    writeBinary(path.join(directory, 'bin', file), abi);
+    writeBinary(path.join(bin, file), abi);
+    const binaryName = /lib(\w+)\.linux\./.exec(file)?.[1];
+    if (metadata && binaryName != null) {
+      fs.writeFileSync(path.join(bin, `${binaryName}.react_native.json`), JSON.stringify({dependencies, engine_headers: {}}));
+    }
   }
   return linked;
 }
@@ -508,19 +511,36 @@ test('autolinking links only binaries built against the installed React Native',
   assert.match(linked(), /RN_ABI_ID=a1/);
 });
 
-test('native libraries load after the libraries their config.py depends on', async t => {
+test('native libraries load after the packages their builds link against', async t => {
   withoutEditorVariable(t);
   const root = extensionProject({[`libreact_native.${EDITOR}`]: 'e1'});
   const project = loadGodotProject(root);
-  const consumer = nativeLibrary(root, 'consumer', {[`librn_consumer.${EDITOR}`]: 'e1'}, {module: 'rn_consumer', dependencies: ['rn_provider']});
+  const consumer = nativeLibrary(root, 'consumer', {[`librn_consumer.${EDITOR}`]: 'e1'}, {dependencies: ['provider']});
   const provider = nativeLibrary(root, 'provider', {[`librn_provider.${EDITOR}`]: 'e1'}, {module: 'rn_provider'});
   const plain = nativeLibrary(root, 'a-plain', {[`librn_plain.${EDITOR}`]: 'e1'});
   await autolink(project, {root, dependencies: {consumer, provider, 'a-plain': plain}});
   assert.equal(readProjectSettings(root)['react_native/native_libraries'], 'PackedStringArray("rn_plain", "rn_provider", "rn_consumer")');
 
-  const cyclic = nativeLibrary(root, 'cyclic', {[`librn_cyclic.${EDITOR}`]: 'e1'}, {module: 'rn_cyclic', dependencies: ['rn_looped']});
-  const looped = nativeLibrary(root, 'looped', {[`librn_looped.${EDITOR}`]: 'e1'}, {module: 'rn_looped', dependencies: ['rn_cyclic']});
+  const cyclic = nativeLibrary(root, 'cyclic', {[`librn_cyclic.${EDITOR}`]: 'e1'}, {dependencies: ['looped']});
+  const looped = nativeLibrary(root, 'looped', {[`librn_looped.${EDITOR}`]: 'e1'}, {dependencies: ['cyclic']});
   await assert.rejects(autolink(project, {root, dependencies: {cyclic, looped}}), /depend on each other in a cycle: cyclic -> looped -> cyclic/);
+});
+
+test('autolinking needs the build record of each binary and links the packages it names', async t => {
+  withoutEditorVariable(t);
+  const root = extensionProject({[`libreact_native.${EDITOR}`]: 'e1'});
+  const project = loadGodotProject(root);
+  const consumer = nativeLibrary(root, 'consumer', {[`librn_consumer.${EDITOR}`]: 'e1'}, {dependencies: ['provider']});
+  const unrecorded = nativeLibrary(root, 'unrecorded', {[`librn_unrecorded.${EDITOR}`]: 'e1'}, {metadata: false});
+  const config = {root, dependencies: {consumer, unrecorded}};
+  const bin = name => path.join(root, 'libraries', name, 'godot', 'bin');
+  const expected = [
+    "consumer's librn_consumer links against provider, which this project doesn't link, so install provider here too.",
+    `unrecorded's librn_unrecorded has no rn_unrecorded.react_native.json beside it in ${bin('unrecorded')}, so rebuild it with ReactNativeLibrary.`,
+  ];
+  await assert.rejects(autolink(project, config), {message: expected.join('\n')});
+  assert.ok(!fs.existsSync(path.join(root, 'addons', 'react_native', 'bin', `librn_consumer.${EDITOR}`)));
+  assert.deepEqual((await autolink(project, config, {check: true})).slice(0, expected.length), expected);
 });
 
 test('a segment leaves out its base bundle, the prelude and polyfills, but runs its entry', () => {

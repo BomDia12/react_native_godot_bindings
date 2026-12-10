@@ -47,20 +47,38 @@ function reactNativeBinaries(godotRoot) {
   );
 }
 
-// The module names a library's config.py passes to env.module_add_dependencies(),
-// which Godot orders engine modules by.
-function declaredDependencies(library) {
-  const config = library.module == null ? null : path.join(library.module, 'config.py');
-  if (config == null || !fs.existsSync(config)) {
-    return [];
+// What ReactNativeLibrary records beside the binaries it builds: the packages a library
+// links against and the engine headers it maps.
+function metadataFile(library, name) {
+  return path.join(library.binaries, `${name}.react_native.json`);
+}
+
+// The linked libraries each library's binaries link against, and what keeps them from loading.
+function libraryDependencies(candidates, linked, names, errors) {
+  const dependencies = new Map();
+  for (const library of candidates.keys()) {
+    const packages = new Set();
+    for (const name of names(library)) {
+      const file = metadataFile(library, name);
+      if (!fs.existsSync(file)) {
+        errors.push(`${library.name}'s lib${name} has no ${path.basename(file)} beside it in ${library.binaries}, so rebuild it with ReactNativeLibrary.`);
+        continue;
+      }
+      for (const dependency of JSON.parse(fs.readFileSync(file, 'utf8')).dependencies) {
+        if (linked.has(dependency)) {
+          packages.add(linked.get(dependency));
+        } else {
+          errors.push(`${library.name}'s lib${name} links against ${dependency}, which this project doesn't link, so install ${dependency} here too.`);
+        }
+      }
+    }
+    dependencies.set(library, [...packages].filter(dependency => candidates.has(dependency)));
   }
-  const calls = fs.readFileSync(config, 'utf8').matchAll(/module_add_dependencies\(\s*["']\w+["']\s*,\s*\[([^\]]*)\]/g);
-  return [...calls].flatMap(call => [...call[1].matchAll(/["'](\w+)["']/g)].map(match => match[1]));
+  return dependencies;
 }
 
 // Puts each library after the libraries it depends on, and otherwise keeps their order.
-function dependencyOrder(libraries, provided) {
-  const providers = new Map(libraries.flatMap(library => provided(library).map(name => [name, library])));
+function dependencyOrder(libraries, dependencies) {
   const ordered = [];
   const visiting = [];
   const visit = library => {
@@ -72,10 +90,9 @@ function dependencyOrder(libraries, provided) {
       throw new Error(`The native libraries depend on each other in a cycle: ${cycle.join(' -> ')}.`);
     }
     visiting.push(library);
-    for (const dependency of declaredDependencies(library)) {
-      const provider = providers.get(dependency);
-      if (provider != null && provider !== library) {
-        visit(provider);
+    for (const dependency of dependencies.get(library)) {
+      if (dependency !== library) {
+        visit(dependency);
       }
     }
     visiting.pop();
@@ -117,7 +134,8 @@ function nativeBinaries(godotRoot, libraries) {
     }
   }
   const names = library => [...new Set(candidates.get(library).map(binary => binary.name))];
-  const ordered = dependencyOrder([...candidates.keys()], library => [...(library.module == null ? [] : [path.basename(library.module)]), ...names(library)]);
+  const linked = new Map(libraries.filter(library => library.binaries != null).map(library => [library.name, library]));
+  const ordered = dependencyOrder([...candidates.keys()], libraryDependencies(candidates, linked, names, errors));
   const binaries = [];
   const owners = {};
   for (const library of ordered) {

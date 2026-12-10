@@ -130,6 +130,9 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     and links against their binaries, which must be built first. engine_headers maps engine
     headers that React Native's SDK has no shim for to the godot-cpp headers that replace
     them. abi_id replaces the SDK's ABI id, which only tests do.
+
+    It records the dependencies and the engine header entries in godot/bin/<name>.react_native.json,
+    which autolinking orders libraries by.
     """
     source_dir = env.Dir("#").abspath
     root = package_root(source_dir)
@@ -187,6 +190,9 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     env_library.Replace(LIBS=linked)
     env_library.Append(LINKFLAGS=["-Wl,-soname," + os.path.basename(output), "-Wl,--no-undefined", "-Wl,-rpath,\\$$ORIGIN"])
     library = env_library.SharedLibrary(output, objects)
+    metadata = os.path.join(root, "godot", "bin", name + ".react_native.json")
+    godot_shims.write_if_changed(metadata, json.dumps({"dependencies": dependencies or [], "engine_headers": engine_headers}, indent=2, sort_keys=True) + "\n")
+    Clean(library, metadata)
     Default(library)
     return library
 

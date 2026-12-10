@@ -242,9 +242,12 @@ env.ReactNativeLibrary("rn_my_library", Glob("*.cpp"), dependencies=["react-nati
 - with `dependencies`, the package names of native libraries it uses, compiles against their
   module's headers and their codegen's, as an engine build does, and links against their
   binaries, which must be built first. They resolve from the library's package, as its
-  dependencies. Its `config.py` names their modules too, so autolinking loads them first;
+  dependencies. Its `config.py` names their modules too, for engine builds;
 - writes `godot/bin/lib<name>.<platform>.<target>.<arch>.so` in the package, and its build
-  files into `godot/build/`. Publish `godot/bin/`.
+  files into `godot/build/`;
+- records its `dependencies` and its engine header entries in
+  `godot/bin/<name>.react_native.json`. Autolinking loads libraries in the order these files
+  give. Publish `godot/bin/`.
 
 `binaries: 'godot/bin'` in `react-native.config.js` names the directory that holds them.
 
@@ -273,9 +276,10 @@ When the project has `addons/react_native/react_native.gdextension`, `autolink-g
 - lists them per feature tag under `[dependencies]` in `react_native.gdextension`, so Godot
   exports them next to `libreact_native`. Other entries there stay;
 - writes their names to the `react_native/native_libraries` project setting, in the order
-  React Native loads them: each library after the libraries its `config.py` passes to
-  `env.module_add_dependencies()`, as Godot orders engine modules, and otherwise by package
-  name. Autolinking reads the names written as string literals there;
+  React Native loads them: each library after the packages its binaries'
+  `<name>.react_native.json` names, and otherwise by package name. Autolinking stops when a
+  binary has no such file, when it names a package the project doesn't link, or when the
+  packages depend on each other in a cycle;
 - records the binaries it copied in `godot-autolinking.lock.json`, as it does addons, and
   removes the ones no linked library has anymore.
 
