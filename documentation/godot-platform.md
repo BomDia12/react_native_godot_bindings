@@ -195,9 +195,12 @@ therefore load asynchronously, as remote ones do.
 
 Upstream C++ logs through glog. The host routes it into Godot's output: errors print as
 Godot errors, and info and warnings only show with `--verbose`. glog writes no files.
-Debug builds include upstream's LeakChecker. It checks a stopped surface for live
-components when the next surface stops, so stopping several surfaces at once would report
-components whose React cleanup is still pending. Runtime teardown and roots that leave the
+Dev builds (`dev_build=yes`) include upstream's LeakChecker: upstream compiles it under
+`REACT_NATIVE_DEBUG`, which follows `!NDEBUG`, and Godot and godot-cpp define `NDEBUG` in
+every build but a dev build. The extension's libraries are not dev builds, so they leave it
+out, as the module's non-dev builds do. It checks a stopped surface for live components
+when the next surface stops, so stopping several surfaces at once would report components
+whose React cleanup is still pending. Runtime teardown and roots that leave the
 tree together therefore stop their surfaces one at a time, each after React has finished
 with the previous one. Before a root's surface stops, events and state updates its
 controls sent while leaving the tree are flushed, so they cannot keep its components
