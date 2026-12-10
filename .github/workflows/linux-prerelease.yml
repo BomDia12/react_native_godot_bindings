@@ -23,7 +23,13 @@ jobs:
     with:
       android: true
 
-  # A workflow artifact only: the release doesn't carry the extension yet.
+  # Workflow artifacts only: the release doesn't carry the extension yet.
+  extension:
+    name: Test and build the Linux extension
+    uses: ./.github/workflows/_linux-extension-build.yml
+    with:
+      upload-libraries: true
+
   android-extension:
     name: Build the Android extension
     runs-on: ubuntu-24.04

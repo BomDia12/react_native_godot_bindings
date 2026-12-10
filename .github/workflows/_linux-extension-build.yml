@@ -2,6 +2,11 @@ name: Linux extension build
 
 on:
   workflow_call:
+    inputs:
+      upload-libraries:
+        description: Upload the editor, template_debug and template_release libraries as a workflow artifact
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -99,6 +104,17 @@ jobs:
               echo "| $(basename "$library") | $(stat -c %s "$library") |"
             done
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the libraries
+        if: inputs.upload-libraries
+        uses: actions/upload-artifact@v5
+        with:
+          name: react-native-extension-linux-x86_64
+          if-no-files-found: error
+          path: |
+            extension/bin/libreact_native.linux.editor.x86_64.so
+            extension/bin/libreact_native.linux.template_debug.x86_64.so
+            extension/bin/libreact_native.linux.template_release.x86_64.so
 
       - name: Check native library plugins
         run: python3 -u scripts/run_extension_library_check.py
