@@ -1,5 +1,4 @@
 #include "register_types.h"
-
 #include "rn_native_libraries.h"
 
 static void initialize(ModuleInitializationLevel p_level) {
