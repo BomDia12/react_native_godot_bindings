@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Downloads the official Godot release's Linux x86_64 editor and export templates into
 # artifacts/godot-release/, checks them against the SHA-512 sums the release publishes and
-# pinned in baseline.env, and prints the editor's path.
+# pinned in baseline.env, copies the release template to where the HUD comparison exports with
+# it, and prints the editor's path.
 set -euo pipefail
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -37,5 +38,6 @@ if [[ $(cat "$STAMP" 2>/dev/null) != "$GODOT_RELEASE_EDITOR_SHA512 $GODOT_RELEAS
 	chmod +x "$RELEASE_DIR/$EDITOR_NAME" "$RELEASE_DIR"/templates/linux_*.x86_64
 	echo "$GODOT_RELEASE_EDITOR_SHA512 $GODOT_RELEASE_TEMPLATES_SHA512" > "$STAMP"
 fi
+install -C -D "$RELEASE_DIR/templates/linux_release.x86_64" "$REPO_ROOT/artifacts/hud-comparison/templates/official_template_release.x86_64"
 
 echo "$RELEASE_DIR/$EDITOR_NAME"
