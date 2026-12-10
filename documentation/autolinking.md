@@ -220,6 +220,12 @@ env.ReactNativeLibrary("rn_my_library", Glob("*.cpp"), engine_headers={
 })
 ```
 
+A library that uses another library's classes or codegen names its package:
+
+```python
+env.ReactNativeLibrary("rn_my_library", Glob("*.cpp"), dependencies=["react-native-godot-example"])
+```
+
 `ReactNativeLibrary(name, sources)`:
 
 - runs codegen for the package's `codegenConfig` and compiles its output with the sources.
@@ -229,6 +235,10 @@ env.ReactNativeLibrary("rn_my_library", Glob("*.cpp"), engine_headers={
   `uninitialize_<name>_module()`, as an engine build does;
 - links against `libreact_native`, with an `$ORIGIN` run path, and never against godot-cpp,
   whose only copy is in `libreact_native`;
+- with `dependencies`, the package names of native libraries it uses, compiles against their
+  module's headers and their codegen's, as an engine build does, and links against their
+  binaries, which must be built first. They resolve from the library's package, as its
+  dependencies. Its `config.py` names their modules too, so autolinking loads them first;
 - writes `godot/bin/lib<name>.<platform>.<target>.<arch>.so` in the package, and its build
   files into `godot/build/`. Publish `godot/bin/`.
 

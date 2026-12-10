@@ -100,18 +100,36 @@ def generate_codegen(root, output_dir):
     return react_native_sources.cpp_sources(output_dir)
 
 
+def dependency_library(root, package):
+    found = subprocess.run(["node", os.path.join(SDK_DIR, "library_dependency.cjs"), root, package], capture_output=True, text=True)
+    if found.returncode != 0:
+        raise UserError(found.stderr.strip())
+    return json.loads(found.stdout)
+
+
+def dependency_binaries(package, library):
+    directory = os.path.join(library["binaries"], "asan" if env["asan"] else "")
+    suffix = env["suffix"] + env["SHLIBSUFFIX"]
+    binaries = sorted(file for file in os.listdir(directory) if file.startswith("lib") and file.endswith(suffix)) if os.path.isdir(directory) else []
+    if not binaries:
+        raise UserError("%s has no lib*%s in %s to link against. Build it first." % (package, suffix, directory))
+    return [os.path.join(directory, file) for file in binaries]
+
+
 def object_path(object_dir, source, source_dir):
     return os.path.join(object_dir, os.path.splitext(os.path.relpath(source, source_dir))[0] + env["SHOBJSUFFIX"])
 
 
-def ReactNativeLibrary(env, name, sources, engine_headers=None, abi_id=None):
+def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=None, abi_id=None):
     """Builds godot/bin/lib<name>.<platform>.<target>.<arch>.<ext> in the library's package.
 
     It compiles the sources and the package's codegen output, links against libreact_native,
     and adds the entry points through which React Native calls initialize_<name>_module() and
-    uninitialize_<name>_module(). engine_headers maps engine headers that React Native's SDK
-    has no shim for to the godot-cpp headers that replace them. abi_id replaces the SDK's ABI
-    id, which only tests do.
+    uninitialize_<name>_module(). dependencies names the packages of the native libraries
+    this one uses: it sees their module's headers and their codegen's, as in an engine build,
+    and links against their binaries, which must be built first. engine_headers maps engine
+    headers that React Native's SDK has no shim for to the godot-cpp headers that replace
+    them. abi_id replaces the SDK's ABI id, which only tests do.
     """
     source_dir = env.Dir("#").abspath
     root = package_root(source_dir)
@@ -137,11 +155,27 @@ def ReactNativeLibrary(env, name, sources, engine_headers=None, abi_id=None):
     codegen_dir = os.path.join(build_dir, "codegen")
     codegen_sources = generate_codegen(root, codegen_dir)
 
+    # An engine build puts each module's directory, and the one holding it, on the include path.
+    include_dirs = [source_dir, os.path.dirname(source_dir)]
+    codegen_dirs = [codegen_dir]
+    linked = [env.File(react_native_binary)]
+    for package in dependencies or []:
+        library = dependency_library(root, package)
+        if library["module"] is not None:
+            include_dirs += [library["module"], os.path.dirname(library["module"])]
+        # The dependency's binary holds its codegen's objects, so only its headers are needed.
+        dependency_codegen_dir = os.path.join(build_dir, "dependencies", package, "codegen")
+        generate_codegen(library["root"], dependency_codegen_dir)
+        if os.path.isdir(dependency_codegen_dir):
+            codegen_dirs.append(dependency_codegen_dir)
+        linked += [env.File(binary) for binary in dependency_binaries(package, library)]
+
+    codegen_flags = ["-isystem" + directory for directory in codegen_dirs]
     env_library = env.Clone()
     env_library.Prepend(CPPPATH=[library_shim_dir])
-    env_library.Append(CXXFLAGS=["-isystem" + codegen_dir])
+    env_library.Append(CPPPATH=include_dirs, CXXFLAGS=codegen_flags)
     env_codegen = env_upstream.Clone()
-    env_codegen.Append(CXXFLAGS=["-isystem" + codegen_dir])
+    env_codegen.Append(CXXFLAGS=codegen_flags)
 
     object_dir = os.path.join(build_dir, "obj")
     objects = [env_library.SharedObject(object_path(object_dir, source, source_dir), source) for source in sources]
@@ -150,7 +184,7 @@ def ReactNativeLibrary(env, name, sources, engine_headers=None, abi_id=None):
 
     output = os.path.join(root, "godot", "bin", "asan" if env["asan"] else "", "lib%s%s%s" % (name, env["suffix"], env["SHLIBSUFFIX"]))
     # libreact_native holds the only copy of godot-cpp, which libraries reach through it.
-    env_library.Replace(LIBS=[env.File(react_native_binary)])
+    env_library.Replace(LIBS=linked)
     env_library.Append(LINKFLAGS=["-Wl,-soname," + os.path.basename(output), "-Wl,--no-undefined", "-Wl,-rpath,\\$$ORIGIN"])
     library = env_library.SharedLibrary(output, objects)
     Default(library)

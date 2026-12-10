@@ -162,8 +162,9 @@ extern "C" RN_LIBRARY_EXPORT void rn_library_uninitialize(ModuleInitializationLe
 
 React Native calls `rn_library_initialize()` at every level, after its own initializer, so
 library classes can derive from React Native's. Libraries initialize in the order of the
-`react_native/native_libraries` setting, and React Native calls `rn_library_uninitialize()`
-in reverse order at each level's termination, before its own. React Native never unloads a
+`react_native/native_libraries` setting, where autolinking puts each library after the ones
+its `config.py` depends on, and React Native calls `rn_library_uninitialize()` in reverse
+order at each level's termination, before its own. React Native never unloads a
 library.
 
 A component's view factory is keyed by its descriptor's name. A TurboModule registered

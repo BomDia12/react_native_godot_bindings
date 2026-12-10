@@ -41,6 +41,6 @@ if [[ -e ${asan_binaries[0]} ]]; then
 fi
 copy "$GODOT_CPP/gen/include" "$GODOT_CPP"/*.py
 cp -r "$GODOT_CPP/tools" "$SDK/tools"
-cp extension/library.py extension/library_codegen.cjs "$SDK"
+cp extension/library.py extension/library_codegen.cjs extension/library_dependency.cjs "$SDK"
 
 echo "Wrote the SDK for ${binaries[*]##*/} to $SDK"
