@@ -4,12 +4,14 @@ scripts/package_extension_sdk.sh runs it as a script:
 
     react_native_sdk.py headers <root>             prints the headers the SDK ships, relative to
                                                    the repository root and each followed by a NUL
-    react_native_sdk.py check <root> <record>...   fails when the files the SDK ships changed
-                                                   since a react_native_abi.json was written
+    react_native_sdk.py check <root> <binary>...   fails when a libreact_native binary isn't the
+                                                   build its react_native_abi.json records, or the
+                                                   files the SDK ships changed since that build
 """
 import hashlib
 import json
 import os
+import re
 import sys
 
 MODULE_DIR = "modules/react_native_bindings"
@@ -98,25 +100,52 @@ def configure_asan(env):
     )
 
 
-def stale_records(root, records):
-    """The react_native_abi.json records written from other shipped files than root's."""
+def library_record(dependencies, engine_headers, dependency_records):
+    """What ReactNativeLibrary records beside a library's binaries: the packages it depends on,
+    and the engine header entries it compiles with. Those include its dependencies' entries,
+    as their headers may include those engine headers, and its own take precedence."""
+    merged = {}
+    for record in dependency_records:
+        merged.update(record["engine_headers"])
+    merged.update(engine_headers)
+    return {"dependencies": dependencies, "engine_headers": merged}
+
+
+def binary_record(root, binary):
+    """The react_native_abi.json the build of a libreact_native binary wrote."""
+    suffix = os.path.splitext(os.path.basename(binary))[0][len("libreact_native") :]
+    asan = ".asan" if os.path.basename(os.path.dirname(binary)) == "asan" else ""
+    return os.path.join(root, "extension", "build", "abi" + suffix + asan, "react_native_abi.json")
+
+
+def stale_binaries(root, binaries):
+    """Why each libreact_native binary can't ship with its build's record, if it can't."""
     current = shipped_files_digest(root)
-    stale = []
-    for record in records:
-        with open(record, encoding="utf-8") as file:
-            if json.load(file).get("shipped_files") != current:
-                stale.append(record)
-    return stale
+    problems = []
+    for binary in binaries:
+        record_path = binary_record(root, binary)
+        if not os.path.isfile(record_path):
+            problems.append("%s has no %s, so rebuild it with scripts/build_extension.sh." % (binary, record_path))
+            continue
+        with open(record_path, encoding="utf-8") as file:
+            record = json.load(file)
+        with open(binary, "rb") as file:
+            tag = re.search(rb"%s(\w+)" % ABI_TAG_PREFIX.encode(), file.read())
+        if tag is None or tag.group(1).decode() != record["id"]:
+            problems.append("%s isn't the build %s records, so rebuild it with scripts/build_extension.sh." % (binary, record_path))
+        elif record.get("shipped_files") != current:
+            problems.append("%s was built from other headers or build files than the SDK would ship, so rebuild it with scripts/build_extension.sh." % binary)
+    return problems
 
 
-def main(command, root, *records):
+def main(command, root, *binaries):
     if command == "headers":
         sys.stdout.write("".join(path + "\0" for path in headers(root)))
         return 0
-    stale = stale_records(root, records)
-    for record in stale:
-        sys.stderr.write("%s hashes other headers or build files than the SDK would ship, so rebuild the extension with scripts/build_extension.sh.\n" % record)
-    return 1 if stale else 0
+    problems = stale_binaries(root, binaries)
+    for problem in problems:
+        sys.stderr.write(problem + "\n")
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

@@ -73,12 +73,37 @@ class ReactNativeSdkTests(unittest.TestCase):
         exec((Path(__file__).resolve().parents[2] / "extension/godot_cpp_options.py").read_text(encoding="utf-8"), pinned)
         self.assertLessEqual({name for name in pinned if not name.startswith("__")}, set(react_native_sdk.ABI_OPTIONS))
 
-    def test_packaging_finds_records_written_from_other_shipped_files(self):
-        record = self.root / "extension/build/abi.linux.editor.x86_64/react_native_abi.json"
-        self.write(str(record.relative_to(self.root)), json.dumps({"shipped_files": react_native_sdk.shipped_files_digest(str(self.root))}))
-        self.assertEqual(react_native_sdk.stale_records(str(self.root), [str(record)]), [])
+    def test_a_library_compiles_with_its_dependencies_engine_headers_and_its_own_first(self):
+        provider = react_native_sdk.library_record([], {"scene/main/timer.h": ["godot_cpp/classes/timer.hpp"]}, [])
+        consumer = react_native_sdk.library_record(
+            ["rn-provider"],
+            {"scene/main/timer.h": ["consumer/timer.hpp"], "scene/main/window.h": ["godot_cpp/classes/window.hpp"]},
+            [provider],
+        )
+        self.assertEqual(consumer["dependencies"], ["rn-provider"])
+        self.assertEqual(consumer["engine_headers"], {"scene/main/timer.h": ["consumer/timer.hpp"], "scene/main/window.h": ["godot_cpp/classes/window.hpp"]})
+        chained = react_native_sdk.library_record(["rn-consumer"], {}, [consumer])
+        self.assertEqual(chained["engine_headers"], consumer["engine_headers"])
+
+    def packaging_problems(self, binary_id, record_id, record_dir="abi.linux.editor.x86_64", binary_dir="extension/bin"):
+        binary = self.root / binary_dir / "libreact_native.linux.editor.x86_64.so"
+        self.write(str(binary.relative_to(self.root)), "\0RN_ABI_ID=%s\0" % binary_id)
+        record = {"id": record_id, "shipped_files": react_native_sdk.shipped_files_digest(str(self.root))}
+        self.write("extension/build/%s/react_native_abi.json" % record_dir, json.dumps(record))
+        return react_native_sdk.stale_binaries(str(self.root), [str(binary)])
+
+    def test_packaging_ships_a_binary_with_the_record_its_build_wrote(self):
+        self.assertEqual(self.packaging_problems("e1", "e1"), [])
+        self.assertEqual(self.packaging_problems("e1", "e1", "abi.linux.editor.x86_64.asan", "extension/bin/asan"), [])
+
+    def test_packaging_refuses_a_binary_its_record_does_not_describe(self):
+        self.assertRegex(self.packaging_problems("e0", "e1")[0], "isn't the build .* records")
+
+    def test_packaging_refuses_headers_changed_after_the_build(self):
+        self.packaging_problems("e1", "e1")
         self.write("modules/react_native_bindings/host/rn_host.h", "struct Host;\n")
-        self.assertEqual(react_native_sdk.stale_records(str(self.root), [str(record)]), [str(record)])
+        binary = self.root / "extension/bin/libreact_native.linux.editor.x86_64.so"
+        self.assertRegex(react_native_sdk.stale_binaries(str(self.root), [str(binary)])[0], "other headers or build files")
 
 
 if __name__ == "__main__":

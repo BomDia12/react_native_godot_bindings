@@ -22,8 +22,11 @@ if [[ ! -e ${binaries[0]} ]]; then
 	exit 1
 fi
 
-# The ABI ids in extension/build/abi.* cover the headers and build files as they were built.
-python3 extension/react_native_sdk.py check "$REPO_ROOT" extension/build/abi.*/react_native_abi.json
+packaged=("${binaries[@]}")
+if [[ -e ${asan_binaries[0]} ]]; then
+	packaged+=("${asan_binaries[@]}")
+fi
+python3 extension/react_native_sdk.py check "$REPO_ROOT" "${packaged[@]}"
 
 copy() {
 	tar --exclude=__pycache__ -cf - "$@" | tar -xf - -C "$SDK"
@@ -38,10 +41,7 @@ copy baseline.env "$MODULE/react_native_sources.py"
 
 copy extension/engine_headers.py extension/godot_shims.py extension/godot_cpp_options.py extension/react_native_sdk.py
 copy extension/build/include extension/build/abi.*
-copy "${binaries[@]}"
-if [[ -e ${asan_binaries[0]} ]]; then
-	copy "${asan_binaries[@]}"
-fi
+copy "${packaged[@]}"
 copy "$GODOT_CPP/gen/include" "$GODOT_CPP"/*.py
 cp -r "$GODOT_CPP/tools" "$SDK/tools"
 cp extension/library.py extension/library_codegen.cjs extension/library_dependency.cjs "$SDK"

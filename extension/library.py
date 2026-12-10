@@ -164,7 +164,7 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     include_dirs = [source_dir, os.path.dirname(source_dir)]
     codegen_dirs = [codegen_dir]
     linked = [env.File(react_native_binary)]
-    shimmed_headers = {}
+    dependency_records = []
     for package in dependencies:
         library = dependency_library(root, package)
         if library["module"] is not None:
@@ -176,8 +176,9 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
             codegen_dirs.append(dependency_codegen_dir)
         for binary in dependency_binaries(package, library):
             linked.append(env.File(binary))
-            shimmed_headers.update(dependency_metadata(package, library, binary)["engine_headers"])
-    shimmed_headers.update(engine_headers or {})
+            dependency_records.append(dependency_metadata(package, library, binary))
+    record = react_native_sdk.library_record(dependencies, engine_headers or {}, dependency_records)
+    shimmed_headers = record["engine_headers"]
 
     sources = [env.File(source).srcnode().abspath for source in Flatten(sources)]
     headers = [os.path.join(source_dir, file) for file in os.listdir(source_dir) if file.endswith(".h")]
@@ -208,7 +209,7 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     env_library.Append(LINKFLAGS=["-Wl,-soname," + os.path.basename(output), "-Wl,--no-undefined", "-Wl,-rpath,\\$$ORIGIN"])
     library = env_library.SharedLibrary(output, objects)
     metadata = metadata_path(os.path.join(root, "godot", "bin"), name)
-    godot_shims.write_if_changed(metadata, json.dumps({"dependencies": dependencies, "engine_headers": shimmed_headers}, indent=2, sort_keys=True) + "\n")
+    godot_shims.write_if_changed(metadata, json.dumps(record, indent=2, sort_keys=True) + "\n")
     Clean(library, metadata)
     Default(library)
     return library
