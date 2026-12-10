@@ -39,7 +39,10 @@ void RNNativeLibraries::open() {
 	// construction info memnew leaves for Wrapped's constructor, and binds to it
 	// first. GCC marks them unique, which merges them across libraries, but clang
 	// doesn't. Opened globally, React Native's copies come first for the libraries.
-	dlopen(own_path.utf8().get_data(), RTLD_NOW | RTLD_NOLOAD | RTLD_GLOBAL);
+	if (!dlopen(own_path.utf8().get_data(), RTLD_NOW | RTLD_NOLOAD | RTLD_GLOBAL)) {
+		ERR_PRINT(vformat("React Native couldn't make its symbols global for its native libraries, so it loads none of them: %s", String::utf8(dlerror())));
+		return;
+	}
 	// A library is named like React Native's own binary, whose platform, target and
 	// architecture it was built for.
 	const String suffix = own_path.get_file().trim_prefix("libreact_native");

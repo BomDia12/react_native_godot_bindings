@@ -287,15 +287,21 @@ When the project has `addons/react_native/react_native.gdextension`, `autolink-g
   removes the ones no linked library has anymore.
 
 Native modules then need no editor build: the official editor and export templates load
-their binaries. A library uses `libreact_native`'s godot-cpp, so when the setting lists
-libraries, React Native makes its own symbols global before it opens them. Each library
-then binds godot-cpp's inline statics, such as the construction info `memnew` passes to a
-class's constructor, to React Native's copy rather than its own: GCC merges those across
-libraries, but clang, which Android and AddressSanitizer builds use, doesn't. Another
-GDExtension built with godot-cpp's default hidden symbols keeps binding to its own. Changing the libraries takes an editor restart, as any GDExtension change
+their binaries. Changing the libraries takes an editor restart, as any GDExtension change
 does. `install_extension.py` replaces `react_native.gdextension`, so run `autolink-godot`
 after it. `--check` also reports binaries, `[dependencies]` entries, lock file entries or a
 setting that are out of date, and the binaries that keep autolinking from linking.
+
+A library uses `libreact_native`'s godot-cpp. When the setting lists libraries, React Native
+makes all of its exported symbols global for the process before it opens them, so each
+library binds godot-cpp's inline statics, such as the construction info `memnew` passes to a
+class's constructor, to React Native's copy rather than its own. GCC merges those statics
+across libraries without this, but clang, which AddressSanitizer and Android builds use,
+doesn't. React Native's exports, godot-cpp, Hermes, JSI, folly and the rest, then come first
+for every library opened later without `RTLD_DEEPBIND`, which Godot uses for GDExtensions on
+Linux but not on Android. A GDExtension built with godot-cpp's default hidden symbols keeps
+binding to its own. If React Native can't make its symbols global, it reports why and loads
+none of the libraries. No Android run loads a library yet, so this is verified on Linux only.
 
 In this repository, `scripts/run_extension_library_check.py` packages the SDK, checks that
 the build refuses the pinned godot-cpp options and codegen from another `react-native-godot`,
