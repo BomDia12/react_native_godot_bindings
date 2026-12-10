@@ -33,43 +33,46 @@ void check_spans(const LocalVector<RNJavaScriptSpan> &p_spans, std::initializer_
 
 TEST_CASE("[ReactNativeBindings][Editor] the JavaScript highlighter tells each token kind apart") {
 	const String line = "if (x) return new Map(a.b, f(), 'q', 1.5e-3); // done";
-	check_spans(tokenize(line, LineState::CODE, LineState::CODE), {
-			{ 0, Token::CONTROL_FLOW },
-			{ 3, Token::SYMBOL },
-			{ 4, Token::TEXT },
-			{ 5, Token::SYMBOL },
-			{ 7, Token::CONTROL_FLOW },
-			{ 14, Token::KEYWORD },
-			{ 18, Token::TYPE },
-			{ 21, Token::SYMBOL },
-			{ 22, Token::TEXT },
-			{ 23, Token::SYMBOL },
-			{ 24, Token::MEMBER },
-			{ 25, Token::SYMBOL },
-			{ 27, Token::FUNCTION },
-			{ 28, Token::SYMBOL },
-			{ 32, Token::STRING },
-			{ 35, Token::SYMBOL },
-			{ 37, Token::NUMBER },
-			{ 43, Token::SYMBOL },
-			{ 46, Token::COMMENT },
-	});
+	check_spans(tokenize(line, LineState::CODE, LineState::CODE),
+			{
+					{ 0, Token::CONTROL_FLOW },
+					{ 3, Token::SYMBOL },
+					{ 4, Token::TEXT },
+					{ 5, Token::SYMBOL },
+					{ 7, Token::CONTROL_FLOW },
+					{ 14, Token::KEYWORD },
+					{ 18, Token::TYPE },
+					{ 21, Token::SYMBOL },
+					{ 22, Token::TEXT },
+					{ 23, Token::SYMBOL },
+					{ 24, Token::MEMBER },
+					{ 25, Token::SYMBOL },
+					{ 27, Token::FUNCTION },
+					{ 28, Token::SYMBOL },
+					{ 32, Token::STRING },
+					{ 35, Token::SYMBOL },
+					{ 37, Token::NUMBER },
+					{ 43, Token::SYMBOL },
+					{ 46, Token::COMMENT },
+			});
 }
 
 TEST_CASE("[ReactNativeBindings][Editor] the JavaScript highlighter colors member calls and spreads apart from keywords") {
-	check_spans(tokenize("props.default.delete()", LineState::CODE, LineState::CODE), {
-			{ 0, Token::TEXT },
-			{ 5, Token::SYMBOL },
-			{ 6, Token::MEMBER },
-			{ 13, Token::SYMBOL },
-			{ 14, Token::FUNCTION },
-			{ 20, Token::SYMBOL },
-	});
-	check_spans(tokenize("{...rest}", LineState::CODE, LineState::CODE), {
-			{ 0, Token::SYMBOL },
-			{ 4, Token::TEXT },
-			{ 8, Token::SYMBOL },
-	});
+	check_spans(tokenize("props.default.delete()", LineState::CODE, LineState::CODE),
+			{
+					{ 0, Token::TEXT },
+					{ 5, Token::SYMBOL },
+					{ 6, Token::MEMBER },
+					{ 13, Token::SYMBOL },
+					{ 14, Token::FUNCTION },
+					{ 20, Token::SYMBOL },
+			});
+	check_spans(tokenize("{...rest}", LineState::CODE, LineState::CODE),
+			{
+					{ 0, Token::SYMBOL },
+					{ 4, Token::TEXT },
+					{ 8, Token::SYMBOL },
+			});
 }
 
 TEST_CASE("[ReactNativeBindings][Editor] the JavaScript highlighter carries block comments across lines") {
@@ -79,12 +82,13 @@ TEST_CASE("[ReactNativeBindings][Editor] the JavaScript highlighter carries bloc
 }
 
 TEST_CASE("[ReactNativeBindings][Editor] the JavaScript highlighter carries template strings across lines") {
-	check_spans(tokenize("const s = `one", LineState::CODE, LineState::TEMPLATE_STRING), {
-			{ 0, Token::KEYWORD },
-			{ 6, Token::TEXT },
-			{ 8, Token::SYMBOL },
-			{ 10, Token::STRING },
-	});
+	check_spans(tokenize("const s = `one", LineState::CODE, LineState::TEMPLATE_STRING),
+			{
+					{ 0, Token::KEYWORD },
+					{ 6, Token::TEXT },
+					{ 8, Token::SYMBOL },
+					{ 10, Token::STRING },
+			});
 	check_spans(tokenize("two // \\`", LineState::TEMPLATE_STRING, LineState::TEMPLATE_STRING), { { 0, Token::STRING } });
 	check_spans(tokenize("three\\``;", LineState::TEMPLATE_STRING, LineState::CODE), { { 0, Token::STRING }, { 8, Token::SYMBOL } });
 	check_spans(tokenize("'unclosed", LineState::CODE, LineState::CODE), { { 0, Token::STRING } });
