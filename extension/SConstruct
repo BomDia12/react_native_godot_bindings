@@ -124,7 +124,8 @@ env_upstream.Append(CCFLAGS=["-w"])
 env_glog = react_native_sources.glog_environment(env_upstream)
 
 objects = env_rn.SharedObject(in_object_dir(react_native_sources.module_sources()))
-objects += env_rn.SharedObject(os.path.join(object_dir, "extension", "entry" + env["SHOBJSUFFIX"]), "src/entry.cpp")
+for source in ("entry", "rn_native_libraries"):
+    objects += env_rn.SharedObject(os.path.join(object_dir, "extension", source + env["SHOBJSUFFIX"]), "src/%s.cpp" % source)
 objects += env_upstream.SharedObject(in_object_dir(react_native_sources.upstream_sources()))
 objects += env_glog.SharedObject(in_object_dir(react_native_sources.third_party_sources()["glog"]))
 env.Depends(objects, hermes_archives)

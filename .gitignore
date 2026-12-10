@@ -39,7 +39,7 @@ __pycache__/
 /samples/hud-comparison/react_ui/node_modules/
 /samples/hud-comparison/addons/
 
-# Native libraries' binaries and build files, which CI builds against the extension SDK.
+# Native libraries' binaries and build files, which builds against the extension SDK write.
 /samples/libraries/*/godot/bin/
 /samples/libraries/*/godot/build/
 /samples/engine-tests/native/*/godot/

@@ -150,8 +150,8 @@ void initialize_rn_godot_example_module(ModuleInitializationLevel p_level) {
 ```
 
 In a project that runs React Native's GDExtension, the library is a prebuilt binary that
-React Native loads at `MODULE_INITIALIZATION_LEVEL_SCENE`, after it registers its own
-classes, so library classes can derive from them ([autolinking](autolinking.md#gdextension-projects)).
+React Native loads at `MODULE_INITIALIZATION_LEVEL_CORE`, when Godot initializes its
+extensions, after the project settings load ([autolinking](autolinking.md#gdextension-projects)).
 `ReactNativeLibrary` adds three C entry points that forward to the module's initializers:
 
 ```cpp
@@ -160,10 +160,11 @@ extern "C" RN_LIBRARY_EXPORT void rn_library_initialize(ModuleInitializationLeve
 extern "C" RN_LIBRARY_EXPORT void rn_library_uninitialize(ModuleInitializationLevel p_level) { uninitialize_rn_godot_example_module(p_level); }
 ```
 
-React Native calls `rn_library_initialize()` for SCENE and each later level, in the order of
-the `react_native/native_libraries` setting, and `rn_library_uninitialize()` in reverse order
-at each level's termination. Libraries get no CORE or SERVERS level, so work at those levels
-doesn't run in GDExtension projects. React Native never unloads a library.
+React Native calls `rn_library_initialize()` at every level, after its own initializer, so
+library classes can derive from React Native's. Libraries initialize in the order of the
+`react_native/native_libraries` setting, and React Native calls `rn_library_uninitialize()`
+in reverse order at each level's termination, before its own. React Native never unloads a
+library.
 
 A component's view factory is keyed by its descriptor's name. A TurboModule registered
 under a built-in module's name replaces it. A name another library already registered

@@ -5,8 +5,8 @@
 #include <vector>
 
 // Native libraries that the extension loads itself, from the names in the
-// react_native/native_libraries project setting. They start at SCENE level,
-// after React Native's classes, so their classes can derive from them.
+// react_native/native_libraries project setting. Each level reaches them after
+// React Native, so their classes can derive from React Native's.
 class RNNativeLibraries {
 	struct Library {
 		void (*initialize)(ModuleInitializationLevel p_level);

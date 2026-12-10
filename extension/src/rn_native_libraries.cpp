@@ -1,7 +1,5 @@
 #include "rn_native_libraries.h"
 
-#ifdef RN_GDEXTENSION
-
 #include "react_native_abi.h"
 
 #include "core/config/project_settings.h"
@@ -16,8 +14,6 @@ std::vector<RNNativeLibraries::Library> RNNativeLibraries::libraries;
 
 static const char *NATIVE_LIBRARIES_SETTING = "react_native/native_libraries";
 
-// A library is named like React Native's own binary, whose platform, target and
-// architecture it was built for.
 static String own_library_path() {
 	Dl_info info;
 	dladdr(reinterpret_cast<void *>(&own_library_path), &info);
@@ -32,6 +28,8 @@ static T find_symbol(void *p_handle, const char *p_name) {
 void RNNativeLibraries::open() {
 	const PackedStringArray names = ProjectSettings::get_singleton()->get_setting(NATIVE_LIBRARIES_SETTING, PackedStringArray());
 	const String own_path = own_library_path();
+	// A library is named like React Native's own binary, whose platform, target and
+	// architecture it was built for.
 	const String suffix = own_path.get_file().trim_prefix("libreact_native");
 	for (const String &name : names) {
 		const String file = "lib" + name + suffix;
@@ -40,7 +38,8 @@ void RNNativeLibraries::open() {
 #else
 		const String path = own_path.get_base_dir().path_join(file);
 #endif
-		// Never closed: Godot frees a library's method binds after its terminators run.
+		// Never closed: godot-cpp frees the method binds of a library's classes in
+		// ClassDB::deinitialize, after the terminators run.
 		void *handle = dlopen(path.utf8().get_data(), RTLD_NOW);
 		if (!handle) {
 			ERR_PRINT(vformat("React Native couldn't load the native library %s: %s", name, String::utf8(dlerror())));
@@ -64,7 +63,7 @@ void RNNativeLibraries::open() {
 }
 
 void RNNativeLibraries::initialize(ModuleInitializationLevel p_level) {
-	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+	if (p_level == MODULE_INITIALIZATION_LEVEL_CORE) {
 		open();
 	}
 	for (const Library &library : libraries) {
@@ -76,9 +75,7 @@ void RNNativeLibraries::uninitialize(ModuleInitializationLevel p_level) {
 	std::for_each(libraries.rbegin(), libraries.rend(), [p_level](const Library &p_library) {
 		p_library.uninitialize(p_level);
 	});
-	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+	if (p_level == MODULE_INITIALIZATION_LEVEL_CORE) {
 		libraries.clear();
 	}
 }
-
-#endif // RN_GDEXTENSION

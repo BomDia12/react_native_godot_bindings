@@ -1,6 +1,6 @@
 #include "register_types.h"
 
-#include "host/rn_native_libraries.h"
+#include "rn_native_libraries.h"
 
 static void initialize(ModuleInitializationLevel p_level) {
 	initialize_react_native_bindings_module(p_level);
