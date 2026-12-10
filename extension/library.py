@@ -116,6 +116,19 @@ def dependency_binaries(package, library):
     return [os.path.join(directory, file) for file in binaries]
 
 
+def metadata_path(binaries_dir, name):
+    return os.path.join(binaries_dir, name + ".react_native.json")
+
+
+def dependency_metadata(package, library, binary):
+    name = os.path.basename(binary)[len("lib") : -len(env["suffix"] + env["SHLIBSUFFIX"])]
+    path = metadata_path(library["binaries"], name)
+    if not os.path.isfile(path):
+        raise UserError("%s has no %s beside lib%s. Rebuild it with ReactNativeLibrary." % (package, os.path.basename(path), name))
+    with open(path, encoding="utf-8") as metadata:
+        return json.load(metadata)
+
+
 def object_path(object_dir, source, source_dir):
     return os.path.join(object_dir, os.path.splitext(os.path.relpath(source, source_dir))[0] + env["SHOBJSUFFIX"])
 
@@ -129,29 +142,18 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     this one uses: it sees their module's headers and their codegen's, as in an engine build,
     and links against their binaries, which must be built first. engine_headers maps engine
     headers that React Native's SDK has no shim for to the godot-cpp headers that replace
-    them. abi_id replaces the SDK's ABI id, which only tests do.
+    them; the dependencies' entries apply too, as their headers may include those engine
+    headers. abi_id replaces the SDK's ABI id, which only tests do.
 
     It records the dependencies and the engine header entries in godot/bin/<name>.react_native.json,
-    which autolinking orders libraries by.
+    which autolinking orders libraries by and the libraries that depend on this one read.
     """
     source_dir = env.Dir("#").abspath
     root = package_root(source_dir)
     build_dir = os.path.join(root, "godot", "build", name + variant)
     SConsignFile(os.path.join(root, "godot", "build", "sconsign"))
 
-    engine_headers = engine_headers or {}
-    sources = [env.File(source).srcnode().abspath for source in Flatten(sources)]
-    library_headers = {**ENGINE_HEADERS, **engine_headers}
-    headers = [os.path.join(source_dir, file) for file in os.listdir(source_dir) if file.endswith(".h")]
-    missing = godot_shims.missing_engine_headers(sources + headers, library_headers, [])
-    if missing:
-        raise UserError(
-            "No shim for these engine headers. Pass ReactNativeLibrary(engine_headers=...) the godot-cpp headers that replace them:\n"
-            + "".join("  %s (included by %s)\n" % (header, os.path.relpath(path, source_dir)) for header, path in sorted(missing.items()))
-        )
-    library_shim_dir = os.path.join(build_dir, "include")
-    godot_shims.write_library_shims(library_shim_dir, engine_headers, ENGINE_HEADERS, GODOT_CPP_DIR)
-
+    dependencies = dependencies or []
     entry = os.path.join(build_dir, "rn_library_entry.cpp")
     abi_tag = 'RN_ABI_TAG_PREFIX "%s"' % abi_id if abi_id is not None else "RN_ABI_TAG"
     godot_shims.write_if_changed(entry, ENTRY_POINTS.format(name=name, abi_tag=abi_tag))
@@ -162,7 +164,8 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     include_dirs = [source_dir, os.path.dirname(source_dir)]
     codegen_dirs = [codegen_dir]
     linked = [env.File(react_native_binary)]
-    for package in dependencies or []:
+    shimmed_headers = {}
+    for package in dependencies:
         library = dependency_library(root, package)
         if library["module"] is not None:
             include_dirs += [library["module"], os.path.dirname(library["module"])]
@@ -171,7 +174,21 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
         generate_codegen(library["root"], dependency_codegen_dir)
         if os.path.isdir(dependency_codegen_dir):
             codegen_dirs.append(dependency_codegen_dir)
-        linked += [env.File(binary) for binary in dependency_binaries(package, library)]
+        for binary in dependency_binaries(package, library):
+            linked.append(env.File(binary))
+            shimmed_headers.update(dependency_metadata(package, library, binary)["engine_headers"])
+    shimmed_headers.update(engine_headers or {})
+
+    sources = [env.File(source).srcnode().abspath for source in Flatten(sources)]
+    headers = [os.path.join(source_dir, file) for file in os.listdir(source_dir) if file.endswith(".h")]
+    missing = godot_shims.missing_engine_headers(sources + headers, {**ENGINE_HEADERS, **shimmed_headers}, [])
+    if missing:
+        raise UserError(
+            "No shim for these engine headers. Pass ReactNativeLibrary(engine_headers=...) the godot-cpp headers that replace them:\n"
+            + "".join("  %s (included by %s)\n" % (header, os.path.relpath(path, source_dir)) for header, path in sorted(missing.items()))
+        )
+    library_shim_dir = os.path.join(build_dir, "include")
+    godot_shims.write_library_shims(library_shim_dir, shimmed_headers, ENGINE_HEADERS, GODOT_CPP_DIR)
 
     codegen_flags = ["-isystem" + directory for directory in codegen_dirs]
     env_library = env.Clone()
@@ -190,8 +207,8 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     env_library.Replace(LIBS=linked)
     env_library.Append(LINKFLAGS=["-Wl,-soname," + os.path.basename(output), "-Wl,--no-undefined", "-Wl,-rpath,\\$$ORIGIN"])
     library = env_library.SharedLibrary(output, objects)
-    metadata = os.path.join(root, "godot", "bin", name + ".react_native.json")
-    godot_shims.write_if_changed(metadata, json.dumps({"dependencies": dependencies or [], "engine_headers": engine_headers}, indent=2, sort_keys=True) + "\n")
+    metadata = metadata_path(os.path.join(root, "godot", "bin"), name)
+    godot_shims.write_if_changed(metadata, json.dumps({"dependencies": dependencies, "engine_headers": shimmed_headers}, indent=2, sort_keys=True) + "\n")
     Clean(library, metadata)
     Default(library)
     return library

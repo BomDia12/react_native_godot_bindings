@@ -216,7 +216,8 @@ the interface a library compiles against or how it links, `api_version`, `build_
 SDK's values, and the build stops when they're given others.
 Sources include the same headers as in an engine build; each engine header resolves to a
 shim of the godot-cpp headers that replace it. A library that includes an engine header
-React Native's table doesn't map passes its own entries:
+React Native's table doesn't map passes its own entries, which also apply to the libraries
+that depend on it, as its headers may include that engine header:
 
 ```python
 env.ReactNativeLibrary("rn_my_library", Glob("*.cpp"), engine_headers={
@@ -245,9 +246,10 @@ env.ReactNativeLibrary("rn_my_library", Glob("*.cpp"), dependencies=["react-nati
   dependencies. Its `config.py` names their modules too, for engine builds;
 - writes `godot/bin/lib<name>.<platform>.<target>.<arch>.so` in the package, and its build
   files into `godot/build/`;
-- records its `dependencies` and its engine header entries in
+- records its `dependencies`, and the engine header entries it and they pass, in
   `godot/bin/<name>.react_native.json`. Autolinking loads libraries in the order these files
-  give. Publish `godot/bin/`.
+  give, and the libraries that depend on this one compile with its entries. Publish
+  `godot/bin/`.
 
 `binaries: 'godot/bin'` in `react-native.config.js` names the directory that holds them.
 

@@ -5,7 +5,8 @@ Packages the SDK and builds the example library and the libraries in
 samples/engine-tests/native/ against it for the editor and template_debug, after checking
 that the build refuses godot-cpp options the ABI id covers and codegen from another
 react-native-godot. It links the example library, rn-provider and rn-consumer, which derives
-from rn-provider's class and reads its codegen spec, into a copy of samples/view-text in
+from rn-provider's class, reads its codegen spec and includes a header of rn-provider's that
+includes an engine header rn-provider maps, into a copy of samples/view-text in
 artifacts/extension-libraries/ that has the extension installed, and copies in rn_wrong_abi,
 built with another ABI id, and rn_missing_entry, which lacks an entry point, past
 autolinking's checks. There, the editor runs the component-registry and native-module-interop
@@ -49,6 +50,7 @@ LEVEL_LINE = re.compile(r"^(rn_provider|rn_consumer) (initialized|uninitialized)
 CONSUMER_LINES = [
     "rn_consumer made an RNConsumerNode that is an RNProviderNode: yes, and provides 42",
     "rn_consumer read the default size 7 from rn_provider's spec",
+    "rn_consumer made a Timer through rn_provider",
 ]
 TARGETS = ("editor", "template_debug")
 SMOKES = [SAMPLE / "smoke/tests" / name / "smoke_test.json" for name in ("component_registry", "native_module_interop")]
