@@ -10,9 +10,11 @@
 set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$SCRIPT_DIR")
-GODOT_BINARY=${GODOT_EDITOR:+$(realpath "$GODOT_EDITOR")}
 # shellcheck source=select_godot.sh
 source "$SCRIPT_DIR/select_godot.sh" "$@"
+if [[ -z $EXTENSION_BIN && -n ${GODOT_EDITOR:-} ]]; then
+	GODOT_BINARY=$(realpath "$GODOT_EDITOR")
+fi
 if [[ ! -x "$GODOT_BINARY" ]]; then
 	echo "Build the pinned dev editor or set GODOT_EDITOR before running the consumer check." >&2
 	exit 1
