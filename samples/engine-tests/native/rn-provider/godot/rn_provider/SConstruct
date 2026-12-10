@@ -1,0 +1,3 @@
+#!/usr/bin/env python
+env = SConscript(ARGUMENTS["react_native_sdk"] + "/library.py")
+env.ReactNativeLibrary("rn_provider", Glob("*.cpp"))

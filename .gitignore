@@ -42,4 +42,5 @@ __pycache__/
 # Native libraries' binaries and build files, which builds against the extension SDK write.
 /samples/libraries/*/godot/bin/
 /samples/libraries/*/godot/build/
-/samples/engine-tests/native/*/godot/
+/samples/engine-tests/native/*/godot/bin/
+/samples/engine-tests/native/*/godot/build/

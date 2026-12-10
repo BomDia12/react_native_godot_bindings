@@ -1,7 +1,7 @@
 module.exports = {
   dependency: {
     platforms: {
-      godot: {binaries: 'godot/bin'},
+      godot: {module: 'godot/rn_consumer', binaries: 'godot/bin'},
     },
   },
 };
