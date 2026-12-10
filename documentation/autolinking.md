@@ -121,7 +121,8 @@ Commit the addon copies, the lock file and `project.godot`. `--check` changes no
 and exits with an error when the manifest, the codegen, the addon copies, the lock file or
 the enabled plugins are out of date, or when native modules are linked and no editor is
 built for them. Enabling plugins uses the editor in `--godot` or
-`GODOT_EDITOR`, then the one built for the linked modules, then the prebuilt editor.
+`GODOT_EDITOR`, then the one built for the linked modules, then the prebuilt editor. A
+[GDExtension project](#gdextension-projects) always names its editor.
 
 ## Building the editor
 
@@ -176,7 +177,8 @@ A project that runs React Native's GDExtension, installed with `scripts/install_
 into `res://addons/react_native/`, runs on the official editor and export templates. Native
 code reaches it as a library's prebuilt binaries, which React Native's extension loads
 itself. A library builds them with each React Native for Godot release, against that
-release's SDK.
+release's SDK. The prebuilt editor has React Native compiled in, so the CLI's commands run
+such a project only in the official editor that `--godot` or `GODOT_EDITOR` names.
 
 ### The SDK
 

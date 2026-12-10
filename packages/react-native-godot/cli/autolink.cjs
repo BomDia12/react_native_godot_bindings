@@ -313,7 +313,8 @@ async function linkAddons(project, jsRoot, libraries, manifest, godot, binaries)
   // A plugin may use classes of the linked native modules, so their editor is
   // preferred; before it is built, the plugins load in the prebuilt editor.
   const {resolveEditor} = require('./editor.cjs');
-  const resolve = async () => (editor ??= await resolveEditor({godot, project}).catch(() => resolveEditor({godot})));
+  const fallback = error => (usesExtension(project.godotRoot) ? Promise.reject(error) : resolveEditor({godot}));
+  const resolve = async () => (editor ??= await resolveEditor({godot, project}).catch(fallback));
   if (toDisable.length > 0) {
     setPlugins(await resolve(), project.godotRoot, {disable: toDisable});
   }

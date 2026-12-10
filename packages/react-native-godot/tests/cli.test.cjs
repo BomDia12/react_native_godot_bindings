@@ -119,7 +119,7 @@ function writeBinary(file, abi) {
   fs.writeFileSync(file, `${path.basename(file)}\0${abi == null ? '' : `RN_ABI_ID=${abi}\0`}`);
 }
 
-test('only a project without the extension needs an editor built with its native modules', async t => {
+test('a project on the extension needs the official editor, not one built with its native modules', async t => {
   withoutEditorVariable(t);
   const root = godotProject('config_version=5\n\n[react_native]\n\nproject/root="res://"\n');
   const manifest = path.join(root, 'node_modules', '.cache', 'react-native-godot', 'autolinking', 'autolinking.json');
@@ -127,7 +127,10 @@ test('only a project without the extension needs an editor built with its native
   fs.writeFileSync(manifest, JSON.stringify({hash: 'f'.repeat(64), modules: [], codegen: []}));
   await assert.rejects(resolveEditor({project: loadGodotProject(root)}), /links native Godot modules. Run react-native build-godot-editor/);
   installExtension(root);
-  await assert.rejects(resolveEditor({project: loadGodotProject(root)}), /has no prebuilt editor/);
+  await assert.rejects(resolveEditor({project: loadGodotProject(root)}), /needs the official Godot editor/);
+  const editor = path.join(root, 'official-editor');
+  fs.writeFileSync(editor, '');
+  assert.equal(await resolveEditor({godot: editor, project: loadGodotProject(root)}), editor);
 });
 
 test('the prebuilt editor is downloaded once and checked against the package', async t => {

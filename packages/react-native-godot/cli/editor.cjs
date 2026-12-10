@@ -89,8 +89,8 @@ async function downloadEditor(platform) {
 
 // The editor a command runs: one named explicitly, then the editor built for
 // the project's linked native modules, then the prebuilt editor of this
-// package version. A project on React Native's GDExtension loads its native
-// libraries' binaries, so it needs no editor built with them.
+// package version. The prebuilt editor has React Native compiled in, so a
+// project on React Native's GDExtension names its official editor.
 async function resolveEditor({godot, project} = {}) {
   const explicit = godot ?? process.env.GODOT_EDITOR;
   if (explicit) {
@@ -99,9 +99,12 @@ async function resolveEditor({godot, project} = {}) {
     }
     return path.resolve(explicit);
   }
-  const {linkedEditor, readManifest} = require('./autolink.cjs');
   const {usesExtension} = require('./native-libraries.cjs');
-  const manifest = project && !usesExtension(project.godotRoot) ? readManifest(project.jsRoot) : null;
+  if (project && usesExtension(project.godotRoot)) {
+    throw new Error("This project runs React Native's GDExtension, which needs the official Godot editor. Pass --godot <editor> or set GODOT_EDITOR.");
+  }
+  const {linkedEditor, readManifest} = require('./autolink.cjs');
+  const manifest = project ? readManifest(project.jsRoot) : null;
   if (manifest?.hash != null) {
     const editor = linkedEditor(manifest);
     if (editor == null) {
