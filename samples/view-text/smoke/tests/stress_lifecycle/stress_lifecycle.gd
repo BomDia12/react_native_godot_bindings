@@ -149,6 +149,10 @@ func settled_reading() -> Dictionary:
 	for i in SETTLE_FRAMES:
 		await get_tree().process_frame
 		stats = ReactNativeHost.get_service_stats()
+		# Blobs are released once JavaScript collects their objects, which
+		# only dev builds force when a surface stops.
+		if int(stats.get("blob_count", 0)) > 0:
+			ReactNativeHost.collect_garbage()
 		var settled := int(stats.get("runtimes", 0)) == 1 and int(stats.http.active) == 0 and int(stats.get("timers", 0)) == idle_timers and ZERO_COUNTS.all(func(key): return int(stats.get(key, 0)) == 0)
 		steady = steady + 1 if settled else 0
 		if steady == STEADY_FRAMES:

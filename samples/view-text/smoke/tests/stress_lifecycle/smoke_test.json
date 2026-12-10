@@ -31,6 +31,5 @@
   "fixture": {
     "kind": "local_network",
     "config": "samples/view-text/fixtures/stress_network.json"
-  },
-  "extension_skip": "on the extension the fetch responses' Blobs from the first cycle are still held when the cycle settles, so blob_count stays at 4"
+  }
 }
