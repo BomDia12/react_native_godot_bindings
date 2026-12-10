@@ -1,5 +1,6 @@
 #include "rn_log_box_surface.h"
 
+#include "../godot_compat.h"
 #include "../root_view/react_native_root_view.h"
 #include "rn_main_thread_queue.h"
 

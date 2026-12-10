@@ -1,5 +1,6 @@
 #include "rn_style_box.h"
 
+#include "../godot_compat.h"
 #include "../mounting/rn_component_view.h"
 
 #include "core/math/geometry_2d.h"
@@ -122,7 +123,7 @@ void fill(RNStyleBox::Batch &r_batch, const RNRoundedRect &p_shape, const ::Colo
 	r_batch.ring(p_shape.grown(0.5).contour(), transparent(p_color), inner, p_color);
 }
 
-Ref<Gradient> gradient_resource(const ::Vector<float> &p_offsets, const ::Vector<::Color> &p_colors) {
+Ref<Gradient> gradient_resource(const PackedFloat32Array &p_offsets, const PackedColorArray &p_colors) {
 	Ref<Gradient> gradient;
 	gradient.instantiate();
 	gradient->set_offsets(p_offsets);
@@ -160,14 +161,13 @@ GradientMapping linear_gradient(const LinearGradient &p_gradient, const Size2 &p
 	const real_t radians = Math::deg_to_rad(angle);
 	const Vector2 direction(Math::sin(radians), -Math::cos(radians));
 	const real_t length = Math::abs(p_tile.x * direction.x) + Math::abs(p_tile.y * direction.y);
-	::Vector<float> offsets;
-	::Vector<::Color> colors;
+	PackedFloat32Array offsets;
+	PackedColorArray colors;
 	rn_resolve_color_stops(p_gradient.colorStops, length, offsets, colors);
 	Ref<GradientTexture1D> texture;
 	texture.instantiate();
 	texture->set_width(GRADIENT_RESOLUTION);
 	texture->set_gradient(gradient_resource(offsets, colors));
-	texture->update_now();
 	const Vector2 start = p_tile / 2 - direction * length / 2;
 	// u is the distance along the gradient line, as a fraction of its length.
 	const Vector2 u_axis = length > 0 ? direction / length : Vector2();
@@ -211,8 +211,8 @@ GradientMapping radial_gradient(const RadialGradient &p_gradient, const Size2 &p
 		}
 	}
 	radius = radius.maxf(0.001f);
-	::Vector<float> offsets;
-	::Vector<::Color> colors;
+	PackedFloat32Array offsets;
+	PackedColorArray colors;
 	rn_resolve_color_stops(p_gradient.colorStops, radius.x, offsets, colors);
 	Ref<GradientTexture2D> texture;
 	texture.instantiate();
@@ -222,7 +222,6 @@ GradientMapping radial_gradient(const RadialGradient &p_gradient, const Size2 &p
 	texture->set_fill_from(Vector2(0.5, 0.5));
 	texture->set_fill_to(Vector2(1, 0.5));
 	texture->set_gradient(gradient_resource(offsets, colors));
-	texture->update_now();
 	// The texture's circle of radius 0.5 is the gradient's ending shape.
 	const Vector2 scale = Vector2(0.5f, 0.5f) / radius;
 	return { texture, Transform2D(Vector2(scale.x, 0), Vector2(0, scale.y), Vector2(0.5f, 0.5f) - center * scale) };
@@ -316,7 +315,7 @@ void background_image(RNStyleBox::Batch &r_batch, const RNStyleBox::Paint &p_pai
 		for (real_t x : xs) {
 			const Rect2 rect(x, y, tile.x, tile.y);
 			const ::Vector<Point2> tile_polygon = { rect.position, Point2(rect.get_end().x, rect.position.y), rect.get_end(), Point2(rect.position.x, rect.get_end().y) };
-			for (const ::Vector<Point2> &polygon : Geometry2D::intersect_polygons(tile_polygon, p_clip)) {
+			for (const ::Vector<Point2> &polygon : rn_intersect_polygons(tile_polygon, p_clip)) {
 				const int first = r_batch.points.size();
 				for (const Point2 &point : polygon) {
 					r_batch.add(point, ::Color(1, 1, 1), mapping.tile_to_uv.xform(point - rect.position));
@@ -331,7 +330,7 @@ void background_image(RNStyleBox::Batch &r_batch, const RNStyleBox::Paint &p_pai
 
 } // namespace
 
-void rn_resolve_color_stops(const std::vector<ColorStop> &p_stops, real_t p_length, ::Vector<float> &r_offsets, ::Vector<::Color> &r_colors) {
+void rn_resolve_color_stops(const std::vector<ColorStop> &p_stops, real_t p_length, PackedFloat32Array &r_offsets, PackedColorArray &r_colors) {
 	std::vector<std::pair<::Color, std::optional<real_t>>> stops;
 	for (const ColorStop &stop : p_stops) {
 		if (!stop.color) {
@@ -477,22 +476,22 @@ void RNStyleBox::_build() {
 	batches.push_back(lines);
 }
 
-void RNStyleBox::draw(RID p_canvas_item, const Rect2 &p_rect) const {
+void RNStyleBox::draw_batches(RID p_canvas_item, const Rect2 &p_rect) const {
 	const bool offset = p_rect.position != Point2();
 	for (const Batch &batch : batches) {
 		if (batch.indices.is_empty()) {
 			continue;
 		}
-		::Vector<Point2> points = batch.points;
+		PackedVector2Array points = batch.points;
 		if (offset) {
 			for (Point2 &point : points) {
 				point += p_rect.position;
 			}
 		}
-		RS::get_singleton()->canvas_item_add_triangle_array(p_canvas_item, batch.indices, points, batch.colors, batch.uvs, ::Vector<int>(), ::Vector<float>(), batch.texture.is_valid() ? batch.texture->get_rid() : RID());
+		RS::get_singleton()->canvas_item_add_triangle_array(p_canvas_item, batch.indices, points, batch.colors, batch.uvs, PackedInt32Array(), PackedFloat32Array(), batch.texture.is_valid() ? batch.texture->get_rid() : RID());
 	}
 }
 
-Rect2 RNStyleBox::get_draw_rect(const Rect2 &p_rect) const {
+Rect2 RNStyleBox::RN_OVERRIDE(get_draw_rect)(const Rect2 &p_rect) const {
 	return p_rect.grow(paint.extent());
 }

@@ -5,6 +5,7 @@
 #include "../native_modules/rn_blob_service.h"
 #include "../native_modules/rn_cookie_jar.h"
 #include "../native_modules/rn_http_service.h"
+#include "../react_platform/openssl/sha.h"
 #include "../root_view/react_native_root_view.h"
 #include "../turbomodules/rn_godot_alerts.h"
 #include "../turbomodules/rn_godot_scene_module.h"
@@ -258,6 +259,15 @@ TEST_CASE("[ReactNativeBindings][Settings] developer server settings validate an
 	CHECK_FALSE(RNServiceSettings::snapshot(settings, error));
 	project->set_setting("react_native/dev_server/entry", "index");
 	project->set_setting("react_native/dev_server/enabled", false);
+}
+
+TEST_CASE("[ReactNativeBindings][DevServer] the device identity's SHA-256 accepts an empty update, as OpenSSL does") {
+	SHA256_CTX context;
+	REQUIRE(SHA256_Init(&context));
+	CHECK(SHA256_Update(&context, "", 0) == 1);
+	unsigned char digest[SHA256_DIGEST_LENGTH];
+	REQUIRE(SHA256_Final(digest, &context));
+	CHECK(String::hex_encode_buffer(digest, SHA256_DIGEST_LENGTH) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
 }
 
 TEST_CASE("[ReactNativeBindings][DevServer] Metro bundles are requested for the Godot platform and load from their download") {

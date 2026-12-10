@@ -1,10 +1,12 @@
 #include "rn_text_control.h"
 
+#include "../godot_compat.h"
 #include "rn_accessibility.h"
 #include "rn_view_control.h"
 
 #include "core/object/class_db.h"
 #include "core/os/os.h"
+#include "core/os/time.h"
 #include "servers/display/accessibility_server.h"
 #include "servers/display/display_server.h"
 
@@ -62,7 +64,7 @@ void RNTextControl::_notification(int p_what) {
 		} break;
 		case NOTIFICATION_ACCESSIBILITY_UPDATE: {
 			const RID element = get_accessibility_element();
-			ERR_FAIL_COND(element.is_null());
+			ERR_FAIL_COND(!element.is_valid());
 			AccessibilityServer *server = AccessibilityServer::get_singleton();
 			server->update_set_role(element, accessibility_role);
 			if (!accessibility_role_description.is_empty()) {
@@ -103,18 +105,18 @@ void RNTextControl::_notification(int p_what) {
 	}
 }
 
-void RNTextControl::gui_input(const Ref<InputEvent> &p_event) {
+void RNTextControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 	if (!is_selectable()) {
 		return;
 	}
 	Ref<InputEventMouseButton> button = p_event;
-	if (button.is_valid() && button->get_button_index() == MouseButton::LEFT) {
+	if (button.is_valid() && button->get_button_index() == MOUSE_BUTTON_LEFT) {
 		selecting = button->is_pressed() && !button->is_double_click();
 		if (!button->is_pressed()) {
 			return;
 		}
 		const int position = layout.hit_test(to_content(button->get_position()));
-		const uint64_t now = OS::get_singleton()->get_ticks_msec();
+		const uint64_t now = Time::get_singleton()->get_ticks_msec();
 		if (button->is_double_click()) {
 			last_double_click_msec = now;
 			_select_word(position);
@@ -131,6 +133,11 @@ void RNTextControl::gui_input(const Ref<InputEvent> &p_event) {
 		return;
 	}
 	Ref<InputEventMouseMotion> motion = p_event;
+	// The release that ends a selection can go elsewhere: when Godot drops mouse
+	// focus, an extension's handler doesn't receive the release it sends.
+	if (motion.is_valid() && !motion->get_button_mask().has_flag(MOUSE_BUTTON_MASK_LEFT)) {
+		selecting = false;
+	}
 	if (motion.is_valid() && selecting) {
 		const int position = layout.hit_test(to_content(motion->get_position()));
 		set_selection_range(MIN(selection_anchor, position), MAX(selection_anchor, position));

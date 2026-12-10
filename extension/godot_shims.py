@@ -7,7 +7,7 @@ build does. Using-declarations rather than a using-directive keep `::Vector` and
 naming Godot's, apart from React Native's own.
 
 rn_godot_names.h declares the global enums and their values, `Math`, and the engine's enum
-holders that godot-cpp keeps in their classes.
+holders that godot-cpp keeps in their classes, and a const `String + "literal"`.
 """
 
 import json
@@ -227,11 +227,23 @@ def _write(path, content):
 
 NAMES_HEADER = "rn_godot_names.h"
 NAMES_HEADER_INCLUDES = [
+    "godot_cpp/variant/string.hpp",
     "godot_cpp/classes/global_constants.hpp",
     "godot_cpp/core/math.hpp",
     "godot_cpp/classes/accessibility_server.hpp",
     "godot_cpp/classes/display_server.hpp",
 ]
+
+
+# godot-cpp's String::operator+(const char *) isn't const, so a const String plus a
+# literal is ambiguous between the String and StringName overloads. The engine's is const.
+CONST_STRING_CONCATENATION = """
+namespace godot {
+inline String operator+(const String &p_string, const char *p_suffix) {
+	return p_string + String(p_suffix);
+}
+} // namespace godot
+"""
 
 
 def _global_enum_names(api_file):
@@ -255,6 +267,7 @@ def names_header(api_file):
         + "\nnamespace Math = godot::Math;\n\n"
         + "using AccessibilityServerEnums = godot::AccessibilityServer;\n"
         + "using DisplayServerEnums = godot::DisplayServer;\n"
+        + CONST_STRING_CONCATENATION
     )
 
 

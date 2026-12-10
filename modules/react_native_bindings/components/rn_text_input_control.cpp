@@ -1,5 +1,6 @@
 #include "rn_text_input_control.h"
 
+#include "../godot_compat.h"
 #include "rn_accessibility.h"
 #include "rn_exact_rect.h"
 
@@ -46,6 +47,17 @@ int flat_offset(TextEdit *p_editor, int p_line, int p_column) {
 		index += p_editor->get_line(i).length() + 1;
 	}
 	return index;
+}
+String key_press_name(const Ref<InputEventKey> &p_key) {
+	switch (p_key->get_keycode()) {
+		case KEY_BACKSPACE:
+			return "Backspace";
+		case KEY_ENTER:
+		case KEY_KP_ENTER:
+			return "Enter";
+		default:
+			return p_key->get_unicode() ? String::chr(p_key->get_unicode()) : p_key->as_text_keycode();
+	}
 }
 } //namespace
 RNTextInputControl::RNTextInputControl() {
@@ -345,17 +357,16 @@ void RNTextInputControl::_focus_exited() {
 	_emit("topEndEditing");
 	_emit("topBlur");
 }
+
 void RNTextInputControl::_editor_input(const Ref<InputEvent> &p_event) {
 	Ref<InputEventKey> key = p_event;
 	if (key.is_null() || !key->is_pressed()) {
 		return;
 	}
 	Dictionary event;
-	event["key"] = key->get_keycode() == Key::BACKSPACE ? "Backspace" : key->get_keycode() == Key::ENTER || key->get_keycode() == Key::KP_ENTER ? "Enter"
-			: key->get_unicode()																												? String::chr(key->get_unicode())
-																																				: key->as_text_keycode();
+	event["key"] = key_press_name(key);
 	_emit("topKeyPress", event);
-	if (Object::cast_to<TextEdit>(editor) && (key->get_keycode() == Key::ENTER || key->get_keycode() == Key::KP_ENTER) && _submit_behavior() != "newline" && !is_composing()) {
+	if (Object::cast_to<TextEdit>(editor) && (key->get_keycode() == KEY_ENTER || key->get_keycode() == KEY_KP_ENTER) && _submit_behavior() != "newline" && !is_composing()) {
 		_submitted(get_text());
 		editor->accept_event();
 	}

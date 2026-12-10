@@ -1,4 +1,7 @@
 #pragma once
+
+#include "../godot_compat.h"
+
 #include "scene/gui/control.h"
 #include "scene/gui/panel.h"
 #include "scene/main/window.h"
@@ -42,10 +45,10 @@ class RNModalControl : public Control {
 
 protected:
 	static void _bind_methods() {}
-	void input(const Ref<InputEvent> &p_event) override;
 	void _notification(int p_what);
 
 public:
+	void RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) override;
 	RNModalControl();
 	~RNModalControl();
 	RNModalOverlay *get_overlay() const { return overlay; }

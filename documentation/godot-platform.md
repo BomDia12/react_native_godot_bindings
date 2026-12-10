@@ -90,39 +90,43 @@ of each physics step, at the end of its `process_frame` work, and once every nod
 processed, so input that Godot routes while the game processes reaches JavaScript before that
 frame draws instead of a frame later.
 
-When V-Sync that waits for the display (`enabled` or `adaptive`, on a window that can draw)
-or `Engine.max_fps` paces the loop, a frame also waits, once every node has processed, for
-the React work it started: JavaScript's handlers, renders and timers, and the mounts they post.
+When V-Sync that waits for the display (`enabled` or `adaptive`, on a window that can draw) or
+`Engine.max_fps` paces the loop, a frame also waits, once every node has processed, for the
+React work it started: JavaScript's handlers, renders and timers, and the mounts they post.
 Meanwhile it answers synchronous calls and applies mounts as they arrive, and it draws once
 JavaScript is idle or a deadline passes. A change the game makes in `_process` or
-`_physics_process`, or a press it routes then, therefore shows in the frame that made it.
-That includes contract writes and a root's resizes and moves: the host hands what changed in
-its roots to React before it waits. A change made from a timer, a tween or a deferred call
-shows a frame later.
-`react_native/rendering/max_frame_wait` (default 0.5, from 0 to 0.9) caps the wait at that
-share of the frame period, counted from the frame's start, and 0 turns it off. The deadline
-also leaves the frame the longest render time of its last 8 frames, measured on the root
-viewport and the SubViewports registered with `register_viewport`, so a game whose renders
-grow waits less. Godot reads those times back a few frames late, and SubViewports the game
-doesn't register aren't counted. With a separate rendering thread, no render time is left.
-The deadline also leaves the longest time of the last 8 frames from the drain to the render,
-plus 1 ms. That is what Godot runs between them: the redraws, resizes and container sorts that
-mounting queued, and the game's timers, tweens and deferred calls. When `max_fps` paces the
-loop, which sleeps to a fixed beat, a frame that draws late leaves the next one short, so the
-wait also stops at a limit it learns: the third-longest of the last 32 times the frame's own
-React work took to finish, plus 0.5 ms, never past the deadline and only once three are known.
-Only work that began after the frame started counts, and a wait that stops at the limit still
-learns how long its work took. Work slower than most recent work, such as a rare click in a UI
-that mostly updates on its own, therefore shows a frame later until it has been seen three
-times in the last 32, and so does a handler that makes its synchronous call only after the wait
-stopped. When V-Sync sets the period, the frame waits up to the deadline, as the display paces
-it. JavaScript that stays busy past the deadline draws a frame late, and with V-Sync off and no
-`max_fps`, frames don't wait at all. Whether the window can draw and the refresh rate are
-display readings, which follow window, focus and pause changes at once and any other change
-within a second (see [Application services](#application-services)). `get_service_stats()`
-reports the render time the deadline leaves as `frame_render_usec`, the time from the drain to
-the render it leaves as `frame_after_drain_usec`, the last frame's budget as
-`frame_wait_budget_usec`, and the third-longest recent time as `frame_answer_usec`.
+`_physics_process`, or a press it routes then, therefore shows in the frame that made it. That
+includes contract writes and a root's resizes and moves: the host hands what changed in its
+roots to React before it waits. A change made from a timer, a tween or a deferred call shows a
+frame later. `react_native/rendering/max_frame_wait` (default 0.5, from 0 to 0.9) caps the wait
+at that share of the frame period, counted from the frame's start, and 0 turns it off. A frame
+starts at the first of its input events, physics steps and process step: Godot routes buffered
+input right before the frame, or before each physics step with agile event flushing, so the
+JavaScript an input event wakes, such as an `onAction` handler, is the frame's own work. Only
+the root window's input counts: a frame whose input goes to a native subwindow, or arrives
+while the root shows an exclusive native child, starts at its first physics or process step.
+The deadline also leaves the frame the longest render time of its last 8 frames,
+measured on the root viewport and the SubViewports registered with `register_viewport`,
+so a game whose renders grow waits less. Godot reads those times back a few frames late, and
+SubViewports the game doesn't register aren't counted. With a separate rendering thread, no
+render time is left. The deadline also leaves the longest time of the last 8 frames from the
+drain to the render, plus 1 ms. That is what Godot runs between them: the redraws, resizes and
+container sorts that mounting queued, and the game's timers, tweens and deferred calls. When
+`max_fps` paces the loop, which sleeps to a fixed beat, a frame that draws late leaves the next
+one short, so the wait also stops at a limit it learns: the third-longest of the last 32 times
+the frame's own React work took to finish, plus 0.5 ms, never past the deadline and only once
+three are known. Only work that began after the frame started counts, and a wait that stops at
+the limit still learns how long its work took. Work slower than most recent work, such as a
+rare click in a UI that mostly updates on its own, therefore shows a frame later until it has
+been seen three times in the last 32, and so does a handler that makes its synchronous call
+only after the wait stopped. When V-Sync sets the period, the frame waits up to the deadline,
+as the display paces it. JavaScript that stays busy past the deadline draws a frame late, and
+with V-Sync off and no `max_fps`, frames don't wait at all. Whether the window can draw and the
+refresh rate are display readings, which follow window, focus and pause changes at once and any
+other change within a second (see [Application services](#application-services)).
+`get_service_stats()` reports the render time the deadline leaves as `frame_render_usec`, the
+time from the drain to the render it leaves as `frame_after_drain_usec`, the last frame's
+budget as `frame_wait_budget_usec`, and the third-longest recent time as `frame_answer_usec`.
 
 Apart from that bounded wait, the main thread waits on the JS thread only when the game quits,
 for up to 10 s; a runtime still blocked in native code is then reported and left running.
@@ -730,7 +734,8 @@ per line for selection. Switch, TextInput, ScrollView and Godot windows keep the
 roles, and Modal publishes a modal dialog.
 
 `AccessibilityInfo` uses the `AccessibilityManager` module that upstream's non-Android
-path calls. Announcements go through the root window's `accessibility_announcement`, and
+path calls. An announcement is an assertive live region on an internal control covering the
+root window from its back, as the window's own `accessibility_announcement` publishes it, and
 `setAccessibilityFocus` focuses the view's focus control. Tab and screen-reader order are
 Godot node order, which follows React order.
 

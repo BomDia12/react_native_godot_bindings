@@ -1,10 +1,12 @@
 #include "rn_resource_path.h"
 
+#include "../godot_compat.h"
+
 #include "core/variant/variant.h"
 
 bool rn_normalize_local_resource_path(const String &p_path, String &r_normalized, RNError &r_error, const String &p_operation) {
 	r_normalized = String();
-	if (p_path.contains_char('\0')) {
+	if (rn_has_char(p_path, '\0')) {
 		r_error = RNError::make(RNErrorCode::VALIDATION, "local resource path contains an embedded NUL", p_operation, "path");
 		return false;
 	}

@@ -6,6 +6,7 @@ Import("env_modules")
 
 import json
 import os
+import re
 import sys
 
 env_rn = env_modules.Clone()
@@ -36,6 +37,26 @@ Export("env_react_native")
 def relative_sources(paths):
 	return [os.path.relpath(path, module_dir) for path in paths]
 
+
+API_ENUM_CLASSES = ("MouseButton", "MouseButtonMask", "Key", "KeyModifierMask", "KeyLocation", "JoyButton", "JoyAxis", "MIDIMessage")
+API_ENUM_PATTERN = re.compile(r"^\s*BIND_CORE_(?:ENUM_CLASS_CONSTANT|BITFIELD_CLASS_FLAG)(_CUSTOM|_NO_VAL)?\((\w+), (\w+), (\w+)\);", re.MULTILINE)
+
+
+# The extension API names the members of these engine enum classes as plain
+# constants (MOUSE_BUTTON_LEFT, KEY_ENTER), so code spells them that way in both builds.
+def make_api_enum_names(target, source, env):
+	with open(str(source[0]), encoding="utf-8") as file:
+		bindings = API_ENUM_PATTERN.findall(file.read())
+	lines = ["#pragma once", "", '#include "core/input/input_enums.h"', '#include "core/os/keyboard.h"', ""]
+	for form, enum, prefix, member in bindings:
+		if enum in API_ENUM_CLASSES:
+			name = prefix if form == "_CUSTOM" else "%s_%s" % (prefix, member)
+			lines.append("constexpr %s %s = %s::%s;" % (enum, name, enum, member))
+	with open(str(target[0]), "w", encoding="utf-8") as file:
+		file.write("\n".join(lines) + "\n")
+
+
+env_rn.CommandNoCache("rn_api_enum_names.gen.h", "#core/core_constants.cpp", env.Run(make_api_enum_names))
 
 module_objects = []
 env_rn.add_source_files(module_objects, relative_sources(react_native_sources.module_sources()))

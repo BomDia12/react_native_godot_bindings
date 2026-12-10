@@ -1,5 +1,7 @@
 #include "rn_component_contract.h"
 
+#include "../godot_compat.h"
+
 #include "core/config/project_settings.h"
 #include "core/io/resource_loader.h"
 #include "core/object/class_db.h"
@@ -58,7 +60,7 @@ bool carries_plain_values(const RNValueSchema &p_schema) {
 }
 
 bool is_free_on_root(const StringName &p_name) {
-	return !ClassDB::has_property("ReactNativeRootView", p_name) && !ClassDB::has_signal("ReactNativeRootView", p_name) && !ClassDB::has_method("ReactNativeRootView", p_name);
+	return !rn_class_has_member("ReactNativeRootView", p_name);
 }
 
 } // namespace
@@ -119,7 +121,7 @@ bool RNComponentContract::resolve_schema(const Dictionary &p_definition, Diction
 		// A reference can modify how the type is used, but not its shape, which
 		// the generated TypeScript names once.
 		Dictionary named = Dictionary(types[type_name]).duplicate();
-		for (const KeyValue<Variant, Variant> &entry : resolved) {
+		for (const KeyValue<Variant, Variant> &entry : rn_entries(resolved)) {
 			const String key = entry.key;
 			if (key == "nullable" || key == "optional" || key == "default") {
 				named[key] = entry.value;
@@ -138,7 +140,7 @@ bool RNComponentContract::resolve_schema(const Dictionary &p_definition, Diction
 	}
 	if (resolved.get("fields", Variant()).get_type() == Variant::DICTIONARY) {
 		Dictionary fields = Dictionary(resolved["fields"]).duplicate();
-		for (const KeyValue<Variant, Variant> &entry : Dictionary(resolved["fields"])) {
+		for (const KeyValue<Variant, Variant> &entry : rn_entries(Dictionary(resolved["fields"]))) {
 			if (!is_member_name(entry.key)) {
 				return invalid(r_error, vformat("record field '%s' must be a snake_case name", entry.key), p_path);
 			}
@@ -286,7 +288,7 @@ Variant rn_contract_value_with_defaults(const Variant &p_value, const RNValueSch
 }
 
 bool rn_is_generating_contracts() {
-	return OS::get_singleton()->get_cmdline_args().find("--react-native-generate-contracts") != nullptr;
+	return rn_has_cmdline_arg("--react-native-generate-contracts");
 }
 
 String rn_contracts_directory() {
@@ -295,10 +297,10 @@ String rn_contracts_directory() {
 
 Ref<RNComponentContract> rn_load_contract(const String &p_component) {
 	const String path = rn_contracts_directory().path_join(p_component + ".tres");
-	if (p_component.is_empty() || !ResourceLoader::exists(path)) {
+	if (p_component.is_empty() || !rn_resource_exists(path)) {
 		return Ref<RNComponentContract>();
 	}
-	Ref<RNComponentContract> contract = ResourceLoader::load(path, "RNComponentContract");
+	Ref<RNComponentContract> contract = rn_load(path, "RNComponentContract");
 	if (contract.is_valid() && contract->get_component() != p_component) {
 		ERR_PRINT(vformat("%s declares the component '%s'; a contract file is named after its component.", path, contract->get_component()));
 		return Ref<RNComponentContract>();

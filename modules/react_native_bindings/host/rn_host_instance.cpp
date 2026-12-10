@@ -15,6 +15,7 @@
 #include "../components/rn_video_component_view.h"
 #include "../components/rn_view_component_view.h"
 #include "../components/rn_viewport_component_view.h"
+#include "../godot_compat.h"
 #include "../input/rn_input_router.h"
 #include "../interop/rn_dynamic.h"
 #include "../interop/rn_value_codec.h"
@@ -44,6 +45,7 @@
 #include "core/debugger/engine_debugger.h"
 #include "core/io/file_access.h"
 #include "core/os/os.h"
+#include "core/os/time.h"
 #include "core/profiling/profiling.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
@@ -164,7 +166,7 @@ void layout_for(ReactNativeRootView *p_root, const RNGodotApplication &p_applica
 // A game the editor runs sends its JavaScript errors to the editor's React
 // Native debugger tab, which symbolicates their frames.
 void send_error_to_editor(const JsErrorHandler::ProcessedError &p_error) {
-	if (!EngineDebugger::is_active()) {
+	if (!rn_debugger_active()) {
 		return;
 	}
 	Array frames;
@@ -191,7 +193,8 @@ String tail_of(const PackedByteArray &p_bytes) {
 			start = i + 1;
 		}
 	}
-	return String::latin1(Span<char>(reinterpret_cast<const char *>(p_bytes.ptr()) + start, p_bytes.size() - start));
+	const std::string tail(reinterpret_cast<const char *>(p_bytes.ptr()) + start, p_bytes.size() - start);
+	return String(tail.c_str());
 }
 
 String file_tail(const String &p_path) {
@@ -379,7 +382,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	};
 	auto logger = [](const std::string &p_message, unsigned int p_level) {
 		const String message = String::utf8(p_message.c_str());
-		if (EngineDebugger::is_active()) {
+		if (rn_debugger_active()) {
 			EngineDebugger::get_singleton()->send_message("react_native:log", { int(p_level), message });
 		}
 		if (p_level >= ReactNativeLogLevelError) {
@@ -451,7 +454,7 @@ bool RNHostInstance::load_script(const String &p_bundle) {
 		if (!p_downloaded) {
 			source_url->set(bundle_file);
 			bundle_fingerprint = build_mark(file_tail(p_bundle), "godotBundle");
-			if (!FileAccess::exists(p_bundle) || !runtime.react_host->loadScript(bundle_file, "")) {
+			if (!rn_file_exists(p_bundle) || !runtime.react_host->loadScript(bundle_file, "")) {
 				const String error = vformat("React Native bundle '%s' could not be loaded from Metro or from disk.", p_bundle);
 				on_error(error);
 				ERR_PRINT(error);
@@ -528,7 +531,7 @@ void RNHostInstance::load_segment(const String &p_path, std::function<void(bool)
 // The file is read on the main thread through FileAccess, so segments can come
 // from packs loaded later, such as DLC. A failing segment doesn't stop later ones.
 void RNHostInstance::_evaluate_segment(const Segment &p_segment) {
-	const PackedByteArray bytes = FileAccess::exists(p_segment.file) ? FileAccess::get_file_as_bytes(p_segment.file) : PackedByteArray();
+	const PackedByteArray bytes = rn_file_exists(p_segment.file) ? FileAccess::get_file_as_bytes(p_segment.file) : PackedByteArray();
 	// A segment lacks the modules its base bundle had, so another bundle can't
 	// run it. Metro serves bundles without a fingerprint, which skips the check.
 	const String base = build_mark(tail_of(bytes), "godotBase");
@@ -849,7 +852,7 @@ void RNHostInstance::_update_frame_reading(uint64_t p_main_thread_usec) {
 	frame_reading.frame_wait_ms = frame_wait_usec / 1000.0;
 	frame_wait_usec = 0;
 	frame_totals = totals;
-	const uint64_t now = OS::get_singleton()->get_ticks_usec();
+	const uint64_t now = Time::get_singleton()->get_ticks_usec();
 	if (now - second_started_usec >= 1000000) {
 		const uint64_t calls = totals.sync_call_count - second_totals.sync_call_count;
 		frame_reading.sync_call_wait_ms = calls ? (totals.sync_call_usec - second_totals.sync_call_usec) / 1000.0 / calls : 0;
@@ -875,7 +878,7 @@ void RNHostInstance::_run_animation_frame() {
 
 void RNHostInstance::process_frame() {
 	GodotProfileZone("RNHostInstance::process_frame");
-	const uint64_t started = OS::get_singleton()->get_ticks_usec();
+	const uint64_t started = Time::get_singleton()->get_ticks_usec();
 	if (!suspended) {
 		mounting->tick_layout_animations();
 	}
@@ -883,7 +886,7 @@ void RNHostInstance::process_frame() {
 	display = RNFrameClock::Display::from(display_readings->get(started), DisplayServer::get_singleton()->window_get_vsync_mode(DisplayServerEnums::MAIN_WINDOW_ID));
 	if (!suspended) {
 		_run_animation_frame();
-		frames->process_frame(OS::get_singleton()->get_ticks_usec(), display);
+		frames->process_frame(Time::get_singleton()->get_ticks_usec(), display);
 	}
 	application->poll();
 	websockets->process_frame();
@@ -892,7 +895,7 @@ void RNHostInstance::process_frame() {
 	blobs->drain_releases();
 	scenes->process_frame();
 	induce_events();
-	_update_frame_reading(OS::get_singleton()->get_ticks_usec() - started + drain_usec);
+	_update_frame_reading(Time::get_singleton()->get_ticks_usec() - started + drain_usec);
 	drain_usec = 0;
 }
 
@@ -905,36 +908,35 @@ void RNHostInstance::process_frame() {
 // also stops at how long JavaScript has recently needed to answer a frame, and
 // slow work shows a frame later instead of delaying this one. The queue runs in
 // order, so a call never overtakes what JavaScript posted before it.
-void RNHostInstance::drain_after_process(double p_max_frame_wait, uint64_t p_reserved_usec) {
-	const uint64_t started = OS::get_singleton()->get_ticks_usec();
-	const uint64_t frame_start = Engine::get_singleton()->get_frame_ticks();
+void RNHostInstance::drain_after_process(uint64_t p_frame_start_usec, double p_max_frame_wait, uint64_t p_reserved_usec) {
+	const uint64_t started = Time::get_singleton()->get_ticks_usec();
 	uint64_t waited_usec = 0;
 	const RNJSActivity activity = js_thread->get_activity();
 	answers.resolve(activity);
 	frame_wait_budget_usec = _frame_wait_budget_usec(p_max_frame_wait, p_reserved_usec);
 	if (frame_wait_budget_usec > 0) {
-		const bool owns = RNJavaScriptAnswers::owns(activity, frame_start);
+		const bool owns = RNJavaScriptAnswers::owns(activity, p_frame_start_usec);
 		const bool vsync_paces = RNFrameClock::vsync_paces(display, Engine::get_singleton()->get_max_fps());
 		const uint64_t limit = answers.wait_limit_usec(frame_wait_budget_usec, vsync_paces);
 		// Godot's tick clock and steady_clock differ, so only the time left carries over.
-		const uint64_t ends = frame_start + limit;
-		const uint64_t now = OS::get_singleton()->get_ticks_usec();
+		const uint64_t ends = p_frame_start_usec + limit;
+		const uint64_t now = Time::get_singleton()->get_ticks_usec();
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(ends > now ? ends - now : 0);
 		const bool settled = _wait_for_javascript(deadline, waited_usec);
-		const uint64_t ended = OS::get_singleton()->get_ticks_usec();
+		const uint64_t ended = Time::get_singleton()->get_ticks_usec();
 		if (owns && settled) {
-			answers.settled(ended - frame_start, frame_wait_budget_usec);
+			answers.settled(ended - p_frame_start_usec, frame_wait_budget_usec);
 		} else if (owns) {
 			const uint64_t sync_queued = main_thread->sync_queued_usec();
 			js_thread->mark();
-			answers.stopped_at_limit(frame_start, ended, frame_wait_budget_usec, sync_queued);
+			answers.stopped_at_limit(p_frame_start_usec, ended, frame_wait_budget_usec, sync_queued);
 		}
 		telemetry->record_frame_wait(waited_usec, settled);
 		frame_wait_usec += waited_usec;
 	} else {
 		main_thread->drain();
 	}
-	drain_usec += OS::get_singleton()->get_ticks_usec() - started - waited_usec;
+	drain_usec += Time::get_singleton()->get_ticks_usec() - started - waited_usec;
 }
 
 uint64_t RNHostInstance::_frame_wait_budget_usec(double p_max_frame_wait, uint64_t p_reserved_usec) const {
@@ -957,9 +959,9 @@ bool RNHostInstance::_wait_for_javascript(std::chrono::steady_clock::time_point 
 		if (std::chrono::steady_clock::now() >= p_deadline) {
 			return false;
 		}
-		const uint64_t sleeping = OS::get_singleton()->get_ticks_usec();
+		const uint64_t sleeping = Time::get_singleton()->get_ticks_usec();
 		main_thread->wait(p_deadline);
-		r_waited_usec += OS::get_singleton()->get_ticks_usec() - sleeping;
+		r_waited_usec += Time::get_singleton()->get_ticks_usec() - sleeping;
 	}
 }
 

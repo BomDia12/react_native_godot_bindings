@@ -1,5 +1,6 @@
 #include "rn_dev_server.h"
 
+#include "../godot_compat.h"
 #include "../native_modules/rn_http_service.h"
 
 #include "core/config/engine.h"

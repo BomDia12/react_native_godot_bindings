@@ -1,5 +1,6 @@
 #include "rn_slider_component_view.h"
 
+#include "../godot_compat.h"
 #include "rn_accessibility.h"
 #include "rn_exact_rect.h"
 
@@ -42,9 +43,9 @@ Ref<StyleBox> track_style(const Ref<Texture2D> &p_texture, const SharedColor &p_
 
 void override_style(Control *p_control, const StringName &p_name, const Ref<StyleBox> &p_style) {
 	if (p_style.is_valid()) {
-		p_control->add_theme_style_override(p_name, p_style);
+		rn_add_stylebox_override(p_control, p_name, p_style);
 	} else {
-		p_control->remove_theme_style_override(p_name);
+		rn_remove_stylebox_override(p_control, p_name);
 	}
 }
 
@@ -162,7 +163,7 @@ void RNSliderComponentView::_apply_appearance() {
 void RNSliderComponentView::_apply_thumb(Slider *p_slider, const RNCSliderProps &p_props) {
 	const ::Color no_tint(1, 1, 1);
 	const ::Color tint = rn_godot_color(p_props.thumbTintColor, no_tint);
-	if (p_slider->get_instance_id() == thumb_slider && thumb_texture == thumb_source && p_props.thumbSize == thumb_built_size && tint == thumb_built_tint) {
+	if (ObjectID(p_slider->get_instance_id()) == thumb_slider && thumb_texture == thumb_source && p_props.thumbSize == thumb_built_size && tint == thumb_built_tint) {
 		return;
 	}
 	thumb_slider = p_slider->get_instance_id();

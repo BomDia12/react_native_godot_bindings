@@ -1,9 +1,11 @@
 #include "rn_effect_host.h"
 
+#include "../godot_compat.h"
 #include "rn_accessibility.h"
 #include "rn_clip.h"
 #include "rn_shader_cache.h"
 
+#include "core/config/engine.h"
 #include "core/input/input.h"
 #include "core/object/callable_mp.h"
 #include "scene/main/window.h"
@@ -116,6 +118,10 @@ void fragment() {
 	COLOR.a *= rn_clip_coverage();
 }
 )";
+
+bool is_positional(const Ref<InputEvent> &p_event) {
+	return Object::cast_to<InputEventMouse>(*p_event) || Object::cast_to<InputEventScreenDrag>(*p_event) || Object::cast_to<InputEventScreenTouch>(*p_event) || Object::cast_to<InputEventGesture>(*p_event);
+}
 
 } // namespace
 
@@ -320,14 +326,14 @@ void RNEffectHost::_inner_focus_changed(Control *p_control) {
 	}
 }
 
-void RNEffectHost::input(const Ref<InputEvent> &p_event) {
-	const Control *focused = Object::cast_to<Control>(ObjectDB::get_instance(inner_focus));
+void RNEffectHost::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
+	Control *focused = Object::cast_to<Control>(ObjectDB::get_instance(inner_focus));
 	if (!focused || !focused->has_focus() || !is_ancestor_of(focused)) {
 		set_process_input(false);
 		set_process_unhandled_input(true);
 		return;
 	}
-	if (Object::cast_to<InputEventMouse>(*p_event) || Object::cast_to<InputEventScreenDrag>(*p_event) || Object::cast_to<InputEventScreenTouch>(*p_event) || Object::cast_to<InputEventGesture>(*p_event)) {
+	if (is_positional(p_event)) {
 		return;
 	}
 	// Children and neighbors change while focus is inside, so the paths out
@@ -344,6 +350,21 @@ void RNEffectHost::input(const Ref<InputEvent> &p_event) {
 	}
 	effect_viewport->push_input(p_event);
 }
+
+void RNEffectHost::RN_OVERRIDE(unhandled_input)(const Ref<InputEvent> &p_event) {
+	if (!is_positional(p_event) && !Engine::get_singleton()->is_editor_hint()) {
+		viewport->push_input(p_event);
+	}
+}
+
+#ifdef RN_GDEXTENSION
+// Godot runs SubViewportContainer's handlers after these virtuals. input and
+// unhandled_input above forward non-positional events themselves, so the base
+// class forwards only the positional ones, from gui_input.
+bool RNEffectHost::_propagate_input_event(const Ref<InputEvent> &p_event) const {
+	return is_positional(p_event);
+}
+#endif
 
 void RNEffectHost::_notification(int p_what) {
 	switch (p_what) {

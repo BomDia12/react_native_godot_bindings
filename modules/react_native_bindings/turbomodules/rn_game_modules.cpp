@@ -1,6 +1,7 @@
 #include "rn_game_modules.h"
 
 #include "../components/rn_resource_requests.h"
+#include "../godot_compat.h"
 #include "../host/rn_game_services.h"
 #include "../host/rn_main_thread_queue.h"
 #include "../input/rn_input_event_value.h"
@@ -180,7 +181,7 @@ jsi::Value RNGodotInputModule::getActionEvents(jsi::Runtime &rt, jsi::String nam
 	_require_action(rt, action);
 	Array events;
 	run_on_main(rt, *host.main_thread, [&](RNError &) {
-		for (const Ref<InputEvent> &event : *InputMap::get_singleton()->action_get_events(action)) {
+		for (const Ref<InputEvent> event : rn_action_events(action)) {
 			const Dictionary value = rn_input_event_to_value(event);
 			if (!value.is_empty()) {
 				events.push_back(value);
@@ -226,10 +227,6 @@ void RNGodotInputModule::resetAction(jsi::Runtime &rt, jsi::String name) {
 		if (settings->has_setting(setting)) {
 			const Array defaults = Dictionary(settings->get_setting(setting)).get("events", Array());
 			for (const Ref<InputEvent> event : defaults) {
-				map->action_add_event(action, event);
-			}
-		} else if (const List<Ref<InputEvent>> *builtin = map->get_builtins().getptr(action)) {
-			for (const Ref<InputEvent> &event : *builtin) {
 				map->action_add_event(action, event);
 			}
 		}

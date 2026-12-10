@@ -39,6 +39,23 @@ public:
 	bool tick(uint64_t p_now_usec, const Display &p_display);
 };
 
+// Godot routes buffered input right before a frame, or before each physics
+// step with agile event flushing, so a frame starts at the first of its input
+// events, physics steps and process step.
+class RNFrameStart {
+	uint64_t frame = UINT64_MAX;
+	uint64_t start_usec = 0;
+
+public:
+	void reached(uint64_t p_frame, uint64_t p_now_usec) {
+		if (p_frame != frame) {
+			frame = p_frame;
+			start_usec = p_now_usec;
+		}
+	}
+	uint64_t usec() const { return start_usec; }
+};
+
 // The last SIZE recorded times.
 template <int SIZE>
 class RNRecentTimes {

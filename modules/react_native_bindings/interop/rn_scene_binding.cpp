@@ -1,5 +1,7 @@
 #include "rn_scene_binding.h"
 
+#include "../godot_compat.h"
+
 #include "core/object/class_db.h"
 #include "core/os/thread.h"
 
@@ -22,7 +24,7 @@ bool keys_valid(const Dictionary &p_value, const Vector<String> &p_allowed, RNEr
 }
 bool method_valid(Object *p_target, const StringName &p_method, int p_count, RNError &r_error, const String &p_path) {
 	bool valid = false;
-	const int count = p_target->get_method_argument_count(p_method, &valid);
+	const int count = rn_method_argument_count(p_target, p_method, valid);
 	return (valid && count == p_count && !String(p_method).begins_with("_")) || invalid(r_error, "declared method is missing, private or has the wrong arity", p_path);
 }
 bool compatible(const PropertyInfo &p_info, const RNValueSchema &p_schema) {
@@ -73,9 +75,7 @@ bool argument_compatible(const PropertyInfo &p_info, const RNArgumentSchema &p_s
 	return compatible(p_info, p_schema.value);
 }
 bool signature_valid(Object *p_target, const StringName &p_method, const Vector<RNArgumentSchema> &p_arguments, const RNValueSchema &p_result, RNError &r_error) {
-	List<MethodInfo> methods;
-	p_target->get_method_list(&methods);
-	for (const MethodInfo &method : methods) {
+	for (const MethodInfo &method : rn_method_list(p_target)) {
 		if (method.name != p_method) {
 			continue;
 		}
@@ -119,7 +119,7 @@ void RNSceneBinding::_bind_methods() {
 }
 
 bool RNSceneBinding::compile(Object *p_target, RNSceneAttachment &r_attachment, RNError &r_error) const {
-	if (!Thread::is_main_thread() || !p_target || capability.is_empty() || schema_version <= 0) {
+	if (!rn_is_main_thread() || !p_target || capability.is_empty() || schema_version <= 0) {
 		return invalid(r_error, "live target, capability and positive version required on main thread", "binding");
 	}
 	RNSceneAttachment compiled;
@@ -214,8 +214,7 @@ bool RNSceneBinding::compile(Object *p_target, RNSceneAttachment &r_attachment, 
 		RNSceneSignal signal;
 		signal.event = StringName(definition["event"]);
 		const Array arguments = definition["arguments"];
-		List<MethodInfo> native_signals;
-		p_target->get_signal_list(&native_signals);
+		const List<MethodInfo> native_signals = rn_signal_list(p_target);
 		bool signature_valid = false;
 		for (const MethodInfo &info : native_signals) {
 			if (info.name == StringName(signal_name)) {

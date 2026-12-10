@@ -1,5 +1,6 @@
 #include "rn_clip.h"
 
+#include "../godot_compat.h"
 #include "../mounting/rn_component_view.h"
 #include "rn_accessibility.h"
 #include "rn_shader_cache.h"

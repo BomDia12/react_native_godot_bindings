@@ -1,5 +1,6 @@
 #include "rn_view_control.h"
 
+#include "../godot_compat.h"
 #include "rn_text_control.h"
 
 #include "core/object/callable_mp.h"
@@ -9,7 +10,7 @@
 
 RNViewControl::RNViewControl() {
 	style.instantiate();
-	add_theme_style_override(SNAME("panel"), style);
+	rn_add_stylebox_override(this, SNAME("panel"), style);
 }
 
 void RNViewControl::set_skin(const Ref<StyleBox> &p_skin, const StringName &p_theme_type) {
@@ -20,9 +21,9 @@ void RNViewControl::set_skin(const Ref<StyleBox> &p_skin, const StringName &p_th
 	set_theme_type_variation(p_theme_type);
 	skinned = p_skin.is_valid() || p_theme_type != StringName();
 	if (skinned && p_skin.is_null()) {
-		remove_theme_style_override(SNAME("panel"));
+		rn_remove_stylebox_override(this, SNAME("panel"));
 	} else {
-		add_theme_style_override(SNAME("panel"), skinned ? p_skin : Ref<StyleBox>(style));
+		rn_add_stylebox_override(this, SNAME("panel"), skinned ? p_skin : Ref<StyleBox>(style));
 	}
 	if (skinned && outline.is_null()) {
 		outline.instantiate();
@@ -41,9 +42,9 @@ void RNViewControl::set_drag_callbacks(std::function<void(const Variant &, const
 	drag_ended = std::move(p_ended);
 }
 
-Variant RNViewControl::get_drag_data(const Point2 &p_point) {
+Variant RNViewControl::RN_OVERRIDE(get_drag_data)(const Point2 &p_point) {
 	if (drag_data.is_empty()) {
-		return Panel::get_drag_data(p_point);
+		return RN_BASE_RESULT(Panel::get_drag_data(p_point), Variant());
 	}
 	drag_source = true;
 	if (drag_preview.is_valid()) {
@@ -60,14 +61,14 @@ Variant RNViewControl::get_drag_data(const Point2 &p_point) {
 	return drag_data;
 }
 
-bool RNViewControl::can_drop_data(const Point2 &p_point, const Variant &p_data) const {
+bool RNViewControl::RN_OVERRIDE(can_drop_data)(const Point2 &p_point, const Variant &p_data) const {
 	if (drop_types.is_empty() || p_data.get_type() != Variant::DICTIONARY) {
-		return Panel::can_drop_data(p_point, p_data);
+		return RN_BASE_RESULT(Panel::can_drop_data(p_point, p_data), false);
 	}
 	return drop_types.has(Dictionary(p_data).get("type", Variant()));
 }
 
-void RNViewControl::drop_data(const Point2 &p_point, const Variant &p_data) {
+void RNViewControl::RN_OVERRIDE(drop_data)(const Point2 &p_point, const Variant &p_data) {
 	if (dropped) {
 		dropped(p_data, p_point);
 	}
@@ -214,7 +215,7 @@ void RNViewControl::_notification(int p_what) {
 		} break;
 		case NOTIFICATION_ACCESSIBILITY_UPDATE: {
 			const RID element = get_accessibility_element();
-			ERR_FAIL_COND(element.is_null());
+			ERR_FAIL_COND(!element.is_valid());
 			rn_publish_accessibility(accessibility, element);
 			AccessibilityServer *server = AccessibilityServer::get_singleton();
 			if (accessibility.grouped && get_accessibility_name().is_empty()) {
@@ -248,22 +249,22 @@ void RNViewControl::_notification(int p_what) {
 	}
 }
 
-bool RNViewControl::has_point(const Point2 &p_point) const {
+bool RNViewControl::RN_OVERRIDE(has_point)(const Point2 &p_point) const {
 	return Rect2(Point2(), get_size()).grow_individual(hit_slop.x, hit_slop.y, hit_slop.z, hit_slop.w).has_point(p_point);
 }
 
-void RNViewControl::gui_input(const Ref<InputEvent> &p_event) {
-	Panel::gui_input(p_event);
+void RNViewControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
+	RN_BASE_HANDLER(Panel::gui_input(p_event));
 	if (!menu || published_entries.is_empty()) {
 		return;
 	}
 	Point2 position = get_screen_transform().xform(get_size() / 2);
 	bool open = false;
 	if (Ref<InputEventMouseButton> button = p_event; button.is_valid()) {
-		open = button->is_pressed() && button->get_button_index() == MouseButton::RIGHT;
+		open = button->is_pressed() && button->get_button_index() == MOUSE_BUTTON_RIGHT;
 		position = get_screen_transform().xform(button->get_position());
 	} else if (Ref<InputEventKey> key = p_event; key.is_valid()) {
-		open = key->is_pressed() && !key->is_echo() && (key->get_keycode() == Key::MENU || (key->get_keycode() == Key::F10 && key->is_shift_pressed()));
+		open = key->is_pressed() && !key->is_echo() && (key->get_keycode() == KEY_MENU || (key->get_keycode() == KEY_F10 && key->is_shift_pressed()));
 	}
 	if (open) {
 		if (menu_opening) {

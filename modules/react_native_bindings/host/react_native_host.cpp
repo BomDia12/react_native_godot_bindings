@@ -2,18 +2,21 @@
 
 #include "../components/rn_resource_requests.h"
 #include "../components/rn_theme_metrics.h"
+#include "../godot_compat.h"
 #include "../input/rn_touch_table.h"
 #include "../root_view/react_native_root_view.h"
 #include "../singletons/react_native_file_singleton.h"
 #include "../turbomodules/rn_async_storage_module.h"
 #include "rn_host_instance.h"
 
+#include "core/config/engine.h"
 #include "core/config/project_settings.h"
 #include "core/input/input.h"
 #include "core/io/resource_loader.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/os/os.h"
+#include "core/os/time.h"
 #include "main/performance.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
@@ -139,8 +142,9 @@ bool ReactNativeHost::_start() {
 		// Godot routes input and runs game code at several points of a frame, so
 		// the host hands JavaScript its events at each of them.
 		tree->connect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
+		tree->get_root()->connect("window_input", callable_mp(this, &ReactNativeHost::_window_input));
 		RenderingServer::get_singleton()->connect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_record_after_drain));
-		if (!OS::get_singleton()->is_separate_thread_rendering_enabled()) {
+		if (RenderingServer::get_singleton()->is_on_render_thread()) {
 			RenderingServer::get_singleton()->connect("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time));
 		}
 		frame_connected = true;
@@ -269,7 +273,7 @@ bool ReactNativeHost::_defer(std::function<void()> p_task) {
 }
 
 void ReactNativeHost::register_root(ReactNativeRootView *p_root) {
-	const ObjectID id = p_root->get_instance_id();
+	const ObjectID id(p_root->get_instance_id());
 	if (_defer([this, id] {
 			if (ReactNativeRootView *root = Object::cast_to<ReactNativeRootView>(ObjectDB::get_instance(id)); root && root->is_inside_tree()) {
 				register_root(root);
@@ -288,12 +292,12 @@ void ReactNativeHost::register_root(ReactNativeRootView *p_root) {
 
 void ReactNativeHost::unregister_root(ReactNativeRootView *p_root) {
 	_stop_surface(p_root);
-	roots.erase(p_root->get_instance_id());
+	roots.erase(ObjectID(p_root->get_instance_id()));
 	_update_suspension();
 }
 
 void ReactNativeHost::restart_root(ReactNativeRootView *p_root) {
-	const ObjectID id = p_root->get_instance_id();
+	const ObjectID id(p_root->get_instance_id());
 	if (_defer([this, id] {
 			if (ReactNativeRootView *root = Object::cast_to<ReactNativeRootView>(ObjectDB::get_instance(id)); root && root->is_inside_tree()) {
 				restart_root(root);
@@ -317,7 +321,7 @@ void ReactNativeHost::update_root_layout(ReactNativeRootView *p_root, bool p_the
 		return;
 	}
 	if (p_theme) {
-		if (!roots.is_empty() && roots[0] == p_root->get_instance_id()) {
+		if (!roots.is_empty() && roots[0] == ObjectID(p_root->get_instance_id())) {
 			theme->publish(_capture_theme(p_root, ++theme_revision));
 		}
 		_publish_theme(p_root, p_root->get_root_tag());
@@ -546,7 +550,16 @@ void ReactNativeHost::set_application_paused(bool p_paused) {
 	}
 }
 
+void ReactNativeHost::_start_frame() {
+	frame_start.reached(Engine::get_singleton()->get_process_frames(), Time::get_singleton()->get_ticks_usec());
+}
+
+void ReactNativeHost::_window_input(const Ref<InputEvent> &) {
+	_start_frame();
+}
+
 void ReactNativeHost::_physics_frame() {
+	_start_frame();
 	if (instance) {
 		instance->induce_events();
 	}
@@ -561,15 +574,15 @@ void ReactNativeHost::drain_after_process() {
 	_flush_roots();
 	if (instance) {
 		instance->induce_events();
-		instance->drain_after_process(settings.max_frame_wait, render_times.longest_usec() + after_drain_times.longest_usec());
+		instance->drain_after_process(frame_start.usec(), settings.max_frame_wait, render_times.longest_usec() + after_drain_times.longest_usec());
 		_measure_render_times();
-		drained_usec = OS::get_singleton()->get_ticks_usec();
+		drained_usec = Time::get_singleton()->get_ticks_usec();
 	}
 }
 
 void ReactNativeHost::_record_after_drain() {
 	if (drained_usec != 0) {
-		after_drain_times.record(OS::get_singleton()->get_ticks_usec() - drained_usec);
+		after_drain_times.record(Time::get_singleton()->get_ticks_usec() - drained_usec);
 		drained_usec = 0;
 	}
 }
@@ -588,7 +601,7 @@ void ReactNativeHost::_flush_roots() {
 // when the main thread renders. Measuring turns on again at each frame, so a
 // game that turns it off can't leave the reading stale.
 void ReactNativeHost::_measure_render_times() {
-	measuring_render = settings.max_frame_wait > 0 && !OS::get_singleton()->is_separate_thread_rendering_enabled();
+	measuring_render = settings.max_frame_wait > 0 && RenderingServer::get_singleton()->is_on_render_thread();
 	if (!measuring_render) {
 		return;
 	}
@@ -620,6 +633,7 @@ void ReactNativeHost::_record_render_time() {
 void ReactNativeHost::_process_frame() {
 	// A frame that drained but didn't draw leaves nothing to measure.
 	drained_usec = 0;
+	_start_frame();
 	std::deque<std::function<void()>> pending;
 	pending.swap(deferred);
 	for (const std::function<void()> &task : pending) {
@@ -633,8 +647,8 @@ void ReactNativeHost::_process_frame() {
 	_sync_back_press();
 	RNResourceRequests::poll();
 	for (int i = scene_loads.size() - 1; i >= 0; --i) {
-		if (ResourceLoader::load_threaded_get_status(scene_loads[i]) != ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
-			ResourceLoader::load_threaded_get(scene_loads[i]);
+		if (rn_load_threaded_get_status(scene_loads[i]) != ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
+			rn_load_threaded_get(scene_loads[i]);
 			scene_loads.remove_at(i);
 		}
 	}
@@ -789,7 +803,7 @@ void ReactNativeHost::shutdown() {
 	}
 	_sync_back_press();
 	for (const String &path : scene_loads) {
-		ResourceLoader::load_threaded_get(path);
+		rn_load_threaded_get(path);
 	}
 	scene_loads.clear();
 	RNResourceRequests::shutdown();
@@ -808,6 +822,7 @@ void ReactNativeHost::shutdown() {
 		if (SceneTree *tree = SceneTree::get_singleton()) {
 			tree->disconnect("process_frame", callable_mp(this, &ReactNativeHost::_process_frame));
 			tree->disconnect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
+			tree->get_root()->disconnect("window_input", callable_mp(this, &ReactNativeHost::_window_input));
 		}
 		RenderingServer::get_singleton()->disconnect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_record_after_drain));
 		if (RenderingServer::get_singleton()->is_connected("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time))) {

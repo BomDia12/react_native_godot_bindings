@@ -10,7 +10,9 @@
 #include "core/templates/hash_map.h"
 #include "core/templates/hash_set.h"
 #include "core/variant/variant.h"
+#include "scene/gui/control.h"
 #include "scene/main/node.h"
+#include "scene/main/viewport.h"
 
 #include <react/renderer/core/ReactPrimitives.h>
 
@@ -25,8 +27,6 @@ class RNHostInstance;
 class RNAsyncStorageState;
 class RNThemeMetricsStore;
 struct RNThemeMetrics;
-class Control;
-class SubViewport;
 
 // Forwards application pause and resume, which only nodes receive.
 class RNHostLifecycle : public Node {
@@ -74,6 +74,7 @@ class ReactNativeHost : public Object {
 	ObjectID lifecycle_node;
 	bool frame_connected = false;
 	bool processing_frame = false;
+	RNFrameStart frame_start;
 	RNRecentTimes<8> render_times;
 	RNRecentTimes<8> after_drain_times;
 	uint64_t drained_usec = 0;
@@ -109,6 +110,8 @@ class ReactNativeHost : public Object {
 	void _record_render_time();
 	void _record_after_drain();
 	void _physics_frame();
+	void _start_frame();
+	void _window_input(const Ref<InputEvent> &p_event);
 	void _theme_changed();
 	void _bundle_changed(const String &p_path, const PackedByteArray &p_content, bool p_exists);
 	void _record_error(uint64_t p_generation, const String &p_error);

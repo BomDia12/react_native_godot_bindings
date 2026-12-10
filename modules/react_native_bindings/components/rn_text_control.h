@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../godot_compat.h"
 #include "rn_paragraph_layout.h"
 
 #include "scene/gui/control.h"
@@ -42,9 +43,9 @@ class RNTextControl : public Control {
 protected:
 	static void _bind_methods();
 	void _notification(int p_what);
-	void gui_input(const Ref<InputEvent> &p_event) override;
 
 public:
+	void RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) override;
 	RNTextControl();
 	String get_text() const;
 	int get_font_size() const;

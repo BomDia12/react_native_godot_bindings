@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../godot_compat.h"
 #include "../input/rn_input_router.h"
 #include "../interop/rn_component_contract.h"
 #include "../interop/rn_scene_binding.h"
@@ -67,10 +68,10 @@ private:
 
 	void _connect_input(RNComponentView *p_view);
 	void _connect_control(Control *p_control);
-	void _route_unclaimed_motion(const Ref<InputEvent> &p_event, uint64_t p_serial, ObjectID p_viewport_id);
+	void _route_unclaimed_motion(const Ref<InputEvent> &p_event, uint64_t p_serial, uint64_t p_viewport_id);
 	void _route(const Ref<InputEvent> &p_event, RNComponentView *p_view, Viewport *p_viewport);
 	RNComponentView *_view_inside_clips(RNComponentView *p_view, const Point2 &p_canvas_point) const;
-	void _cancel_mouse_taken_by_popup(ObjectID p_viewport_id);
+	void _cancel_mouse_taken_by_popup(uint64_t p_viewport_id);
 	Control *_focusable_at(Control *p_pressed, const Point2 &p_viewport_position) const;
 	void _disconnect_scene_target();
 	void _scene_target_changed(bool p_available);
@@ -96,10 +97,10 @@ protected:
 	bool _set(const StringName &p_name, const Variant &p_value);
 	bool _get(const StringName &p_name, Variant &r_value) const;
 	void _get_property_list(List<PropertyInfo> *p_list) const;
-	void input(const Ref<InputEvent> &p_event) override;
-	void gui_input(const Ref<InputEvent> &p_event) override;
 
 public:
+	void RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) override;
+	void RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) override;
 	ReactNativeRootView();
 	~ReactNativeRootView() override;
 
@@ -113,10 +114,10 @@ public:
 	bool fits_height() const { return fit_content == FIT_CONTENT_HEIGHT || fit_content == FIT_CONTENT_BOTH; }
 	void set_editor_preview(bool p_preview);
 	bool is_editor_preview() const { return editor_preview; }
-	Size2 get_minimum_size() const override;
+	Size2 RN_OVERRIDE(get_minimum_size)() const override;
 	RNRootState get_state() const;
 	Node *get_native_node(const String &p_native_id) const;
-	PackedStringArray get_configuration_warnings() const override;
+	PackedStringArray RN_OVERRIDE(get_configuration_warnings)() const override;
 	void set_contract_values(const Dictionary &p_values);
 	Dictionary get_contract_values() const { return contract_values; }
 	bool has_contract() const { return contract != nullptr; }
@@ -136,8 +137,8 @@ public:
 
 	RNMountedSurface _attach_surface(facebook::react::SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories);
 	void _detach_surface();
-	void _begin_input(const Ref<InputEvent> &p_event, ObjectID p_viewport_id);
-	void _on_host_gui_input(const Ref<InputEvent> &p_event, ObjectID p_control_id);
+	void _begin_input(const Ref<InputEvent> &p_event, uint64_t p_viewport_id);
+	void _on_host_gui_input(const Ref<InputEvent> &p_event, uint64_t p_control_id);
 	RNComponentView *_box_only_target(RNComponentView *p_view) const;
 };
 

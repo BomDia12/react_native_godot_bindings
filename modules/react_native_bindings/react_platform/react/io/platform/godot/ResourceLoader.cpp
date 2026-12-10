@@ -1,3 +1,4 @@
+#include "godot_compat.h"
 #include "host/rn_dev_server.h"
 
 #include "core/config/project_settings.h"
@@ -27,15 +28,15 @@ String godot_file(const std::string &p_path) {
 } // namespace
 
 bool ResourceLoader::isResourceDirectory(const std::string &p_path) {
-	return is_godot_path(p_path) && DirAccess::exists(String::utf8(p_path.c_str()));
+	return is_godot_path(p_path) && DirAccess::dir_exists_absolute(String::utf8(p_path.c_str()));
 }
 
 bool ResourceLoader::isResourceFile(const std::string &p_path) {
-	return (is_godot_path(p_path) || is_url(p_path)) && FileAccess::exists(godot_file(p_path));
+	return (is_godot_path(p_path) || is_url(p_path)) && rn_file_exists(godot_file(p_path));
 }
 
 std::unique_ptr<const JSBigString> ResourceLoader::getResourceFileContents(const std::string &p_path) {
-	const Vector<uint8_t> bytes = FileAccess::get_file_as_bytes(godot_file(p_path));
+	const PackedByteArray bytes = FileAccess::get_file_as_bytes(godot_file(p_path));
 	return std::make_unique<JSBigStdString>(std::string(reinterpret_cast<const char *>(bytes.ptr()), bytes.size()));
 }
 

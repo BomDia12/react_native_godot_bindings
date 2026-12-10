@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/math/rect2.h"
+#include "scene/gui/control.h"
 #include "scene/resources/font.h"
 #include "scene/resources/style_box.h"
 
@@ -10,8 +11,6 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
-
-class Control;
 
 struct RNThemeTypeMetrics {
 	Ref<Font> font;

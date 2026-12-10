@@ -1,9 +1,10 @@
 #pragma once
 
+#include "core/object/object.h"
+
 #include <functional>
 #include <memory>
 
-class Object;
 class RNMainThreadQueue;
 
 // What Godot TurboModules need from the host: the main-thread queue, a

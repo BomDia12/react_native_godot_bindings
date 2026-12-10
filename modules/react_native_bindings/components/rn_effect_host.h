@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../godot_compat.h"
 #include "rn_filter.h"
 #include "rn_view_control.h"
 
@@ -55,10 +56,14 @@ class RNEffectHost : public SubViewportContainer {
 protected:
 	static void _bind_methods() {}
 	void _notification(int p_what);
-	void input(const Ref<InputEvent> &p_event) override;
 
 public:
 	RNEffectHost();
+	void RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) override;
+	void RN_OVERRIDE(unhandled_input)(const Ref<InputEvent> &p_event) override;
+#ifdef RN_GDEXTENSION
+	bool _propagate_input_event(const Ref<InputEvent> &p_event) const override;
+#endif
 
 	RNViewControl *get_painter() const { return painter; }
 	// The viewport the painter and the view's children render in.

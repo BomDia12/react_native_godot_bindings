@@ -376,6 +376,36 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] effect hosts render 
 	CHECK(child_control->get_focus_next() == NodePath("authored"));
 }
 
+class KeyCounter : public Node {
+public:
+	int keys = 0;
+	KeyCounter() { set_process_input(true); }
+	void input(const Ref<InputEvent> &p_event) override {
+		keys += Object::cast_to<InputEventKey>(*p_event) ? 1 : 0;
+	}
+};
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] an effect host forwards a key to its viewport once while focus is outside it") {
+	RNEffectHost *host = memnew(RNEffectHost);
+	SceneTree::get_singleton()->get_root()->add_child(host);
+	KeyCounter *counter = memnew(KeyCounter);
+	host->get_effect_viewport()->add_child(counter);
+	const auto press = [] {
+		Ref<InputEventKey> key;
+		key.instantiate();
+		key->set_keycode(Key::A);
+		key->set_pressed(true);
+		SceneTree::get_singleton()->get_root()->push_input(key);
+	};
+
+	press();
+	CHECK(counter->keys == 1);
+	host->get_effect_viewport()->set_disable_input(true);
+	press();
+	CHECK(counter->keys == 1);
+	memdelete(host);
+}
+
 TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] Tab leaves an effect host nested in another") {
 	Surface surface;
 	const auto filtered = [](const ShadowView &p_view) {

@@ -164,7 +164,7 @@ bool GodotAlerts::complete_for(ObjectID p_owner, const String &p_request, const 
 
 bool GodotAlerts::complete_alert(const String &p_request, const Dictionary &p_result) {
 	RNError error;
-	return complete_for(get_instance_id(), p_request, p_result, error);
+	return complete_for(ObjectID(get_instance_id()), p_request, p_result, error);
 }
 
 bool GodotAlerts::reply(int p_root_tag, const String &p_request, const Dictionary &p_result, RNError &r_error) {
@@ -192,7 +192,7 @@ void GodotAlerts::_selected(const String &p_request, int p_button) {
 	result["buttonId"] = p_button;
 	result["dismissed"] = false;
 	RNError error;
-	complete_for(get_instance_id(), p_request, result, error);
+	complete_for(ObjectID(get_instance_id()), p_request, result, error);
 }
 
 void GodotAlerts::_dismissed(const String &p_request) {
@@ -208,7 +208,7 @@ void GodotAlerts::_dismissed(const String &p_request) {
 	result["buttonId"] = Variant();
 	result["dismissed"] = true;
 	RNError error;
-	complete_for(get_instance_id(), p_request, result, error);
+	complete_for(ObjectID(get_instance_id()), p_request, result, error);
 }
 
 void GodotAlerts::_restore_dialog(const String &p_request) {

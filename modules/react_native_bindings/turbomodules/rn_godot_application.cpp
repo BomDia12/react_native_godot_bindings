@@ -3,6 +3,7 @@
 #include "core/config/project_settings.h"
 #include "core/io/config_file.h"
 #include "core/os/os.h"
+#include "core/os/time.h"
 #include "core/string/translation_server.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
@@ -93,7 +94,7 @@ RNApplicationSnapshot RNGodotApplication::get_snapshot() const {
 }
 
 void RNGodotApplication::poll() {
-	const RNApplicationSnapshot current = _capture(display_readings->get(OS::get_singleton()->get_ticks_usec()));
+	const RNApplicationSnapshot current = _capture(display_readings->get(Time::get_singleton()->get_ticks_usec()));
 	RNApplicationSnapshot previous;
 	bool first;
 	{

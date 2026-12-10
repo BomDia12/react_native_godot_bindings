@@ -1,5 +1,6 @@
 #include "rn_video_component_view.h"
 
+#include "../godot_compat.h"
 #include "rn_resource_requests.h"
 
 #include "core/object/callable_mp.h"

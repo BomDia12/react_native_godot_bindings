@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../godot_compat.h"
 #include "rn_rounded_rect.h"
 
 #include "scene/resources/style_box.h"
@@ -44,10 +45,10 @@ public:
 	};
 
 	struct Batch {
-		Vector<int> indices;
-		Vector<Point2> points;
-		Vector<Color> colors;
-		Vector<Point2> uvs;
+		PackedInt32Array indices;
+		PackedVector2Array points;
+		PackedColorArray colors;
+		PackedVector2Array uvs;
 		Ref<Texture2D> texture;
 
 		int add(const Point2 &p_point, const Color &p_color, const Point2 &p_uv = Point2());
@@ -73,10 +74,15 @@ public:
 	const Paint &get_paint() const { return paint; }
 	const Vector<Batch> &get_batches() const { return batches; }
 
-	void draw(RID p_canvas_item, const Rect2 &p_rect) const override;
-	Rect2 get_draw_rect(const Rect2 &p_rect) const override;
+	void draw_batches(RID p_canvas_item, const Rect2 &p_rect) const;
+#ifdef RN_GDEXTENSION
+	void _draw(const RID &p_canvas_item, const Rect2 &p_rect) const override { draw_batches(p_canvas_item, p_rect); }
+#else
+	void draw(RID p_canvas_item, const Rect2 &p_rect) const override { draw_batches(p_canvas_item, p_rect); }
+#endif
+	Rect2 RN_OVERRIDE(get_draw_rect)(const Rect2 &p_rect) const override;
 };
 
 // Resolves CSS color stops along a gradient line p_length long into offsets
 // between 0 and 1. Transition hints are ignored.
-void rn_resolve_color_stops(const std::vector<facebook::react::ColorStop> &p_stops, real_t p_length, Vector<float> &r_offsets, Vector<Color> &r_colors);
+void rn_resolve_color_stops(const std::vector<facebook::react::ColorStop> &p_stops, real_t p_length, PackedFloat32Array &r_offsets, PackedColorArray &r_colors);

@@ -1,5 +1,7 @@
 #include "rn_shader_cache.h"
 
+#include "../godot_compat.h"
+
 #include "core/os/thread.h"
 #include "core/templates/hash_map.h"
 
@@ -13,7 +15,7 @@ HashMap<String, Ref<Shader>> &shaders() {
 } // namespace
 
 Ref<Shader> rn_cached_shader(const String &p_code) {
-	ERR_FAIL_COND_V(!Thread::is_main_thread(), Ref<Shader>());
+	ERR_FAIL_COND_V(!rn_is_main_thread(), Ref<Shader>());
 	if (const Ref<Shader> *cached = shaders().getptr(p_code)) {
 		return *cached;
 	}

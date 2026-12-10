@@ -1,5 +1,6 @@
 #include "rn_godot_scene_component_view.h"
 
+#include "../godot_compat.h"
 #include "../host/react_native_host.h"
 #include "../root_view/react_native_root_view.h"
 #include "rn_accessibility.h"
@@ -33,7 +34,7 @@ void RNGodotSceneHost::set_source(const String &p_source) {
 	if (source.is_empty()) {
 		return;
 	}
-	if (ResourceLoader::load_threaded_request(source, "PackedScene") != OK) {
+	if (rn_load_threaded_request(source, "PackedScene") != OK) {
 		failed(vformat("Could not load the scene '%s'.", source));
 		return;
 	}
@@ -59,7 +60,7 @@ void RNGodotSceneHost::_cancel_load() {
 		if (ReactNativeHost *host_singleton = ReactNativeHost::get_singleton()) {
 			host_singleton->collect_scene_load(loading);
 		} else {
-			ResourceLoader::load_threaded_get(loading);
+			rn_load_threaded_get(loading);
 		}
 		loading = String();
 	}
@@ -67,12 +68,12 @@ void RNGodotSceneHost::_cancel_load() {
 }
 
 void RNGodotSceneHost::_poll() {
-	const ResourceLoader::ThreadLoadStatus status = ResourceLoader::load_threaded_get_status(loading);
+	const ResourceLoader::ThreadLoadStatus status = rn_load_threaded_get_status(loading);
 	if (status == ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
 		return;
 	}
 	set_process_internal(false);
-	const Ref<PackedScene> scene = ResourceLoader::load_threaded_get(loading);
+	const Ref<PackedScene> scene = rn_load_threaded_get(loading);
 	loading = String();
 	Node *created = scene.is_valid() ? scene->instantiate() : nullptr;
 	if (!created) {

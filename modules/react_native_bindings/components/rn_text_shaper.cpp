@@ -1,5 +1,6 @@
 #include "rn_text_shaper.h"
 
+#include "../godot_compat.h"
 #include "../host/rn_runtime_telemetry.h"
 #include "rn_font.h"
 

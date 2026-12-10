@@ -1,5 +1,7 @@
 #include "rn_theme_metrics.h"
 
+#include "../godot_compat.h"
+
 #include "scene/gui/check_button.h"
 #include "scene/gui/progress_bar.h"
 #include "scene/gui/rich_text_label.h"
@@ -30,10 +32,14 @@ Size2 native_minimum_size(Control *p_owner, const StringName &p_variation = Stri
 
 // Every variation of p_class in the themes p_owner resolves items from.
 Vector<StringName> theme_variations(Control *p_owner, const StringName &p_class) {
-	List<StringName> names;
+	Vector<StringName> variations = { StringName() };
 	const auto collect = [&](const Ref<Theme> &p_theme) {
 		if (p_theme.is_valid()) {
-			p_theme->get_type_variation_list(p_class, &names);
+			for (const StringName &name : rn_type_variation_list(p_theme, p_class)) {
+				if (!variations.has(name)) {
+					variations.push_back(name);
+				}
+			}
 		}
 	};
 	for (Node *node = p_owner; node; node = node->get_parent()) {
@@ -45,12 +51,6 @@ Vector<StringName> theme_variations(Control *p_owner, const StringName &p_class)
 	}
 	collect(ThemeDB::get_singleton()->get_project_theme());
 	collect(ThemeDB::get_singleton()->get_default_theme());
-	Vector<StringName> variations = { StringName() };
-	for (const StringName &name : names) {
-		if (!variations.has(name)) {
-			variations.push_back(name);
-		}
-	}
 	return variations;
 }
 

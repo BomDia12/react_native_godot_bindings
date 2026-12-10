@@ -1,5 +1,6 @@
 #include "rn_rich_text_component_view.h"
 
+#include "../godot_compat.h"
 #include "rn_accessibility.h"
 #include "rn_exact_rect.h"
 #include "rn_resource_requests.h"

@@ -1,5 +1,6 @@
 #include "rn_main_thread_queue.h"
 
+#include "../godot_compat.h"
 #include "rn_runtime_telemetry.h"
 
 #include "core/error/error_macros.h"

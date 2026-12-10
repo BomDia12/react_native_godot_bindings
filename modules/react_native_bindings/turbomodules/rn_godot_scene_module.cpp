@@ -1,5 +1,6 @@
 #include "rn_godot_scene_module.h"
 
+#include "../godot_compat.h"
 #include "../host/rn_main_thread_queue.h"
 #include "../host/rn_runtime_telemetry.h"
 #include "../interop/rn_value_codec.h"
@@ -10,7 +11,7 @@
 
 namespace {
 
-class SceneSignalCallable : public CallableCustom {
+class SceneSignalCallable : public RNCallableCustom {
 	ObjectID target;
 	std::function<void(const Variant **, int)> callback;
 	static bool equal(const CallableCustom *p_a, const CallableCustom *p_b) { return p_a == p_b; }
@@ -24,9 +25,8 @@ public:
 	CompareEqualFunc get_compare_equal_func() const override { return equal; }
 	CompareLessFunc get_compare_less_func() const override { return less; }
 	ObjectID get_object() const override { return target; }
-	void call(const Variant **p_arguments, int p_count, Variant &, Callable::CallError &r_error) const override {
-		r_error.error = Callable::CallError::CALL_OK;
-		ERR_FAIL_COND_MSG(!Thread::is_main_thread(), "Scene capability signals must be emitted on the main thread.");
+	void call_custom(const Variant **p_arguments, int p_count) const override {
+		ERR_FAIL_COND_MSG(!rn_is_main_thread(), "Scene capability signals must be emitted on the main thread.");
 		callback(p_arguments, p_count);
 	}
 };
@@ -79,17 +79,17 @@ bool convert_scene_value(const Variant &p_value, const RNValueSchema &p_schema, 
 			r_error = RNError::make(RNErrorCode::VALIDATION, "scene result requires an Object", "GodotScene", "value");
 			return false;
 		}
-		bool previously_freed = false;
-		Object *object = p_value.get_validated_object_with_check(previously_freed);
+		const ObjectID id = p_value;
+		Object *object = ObjectDB::get_instance(id);
 		if (!object) {
-			if (previously_freed) {
+			if (id.is_valid()) {
 				r_error = RNError::make(RNErrorCode::OBJECT_GONE, "scene result Object was destroyed", "GodotScene", "value");
 				return false;
 			}
 			r_value = Variant();
 			return true;
 		}
-		r_value = r_context.objects.register_object(r_context.scope, object->get_instance_id(), p_schema.capability, r_error);
+		r_value = r_context.objects.register_object(r_context.scope, ObjectID(object->get_instance_id()), p_schema.capability, r_error);
 		return !r_error.is_set();
 	}
 	if (p_schema.type == RNValueType::OBJECT && p_mode == SceneValueMode::TO_SCRIPT) {
@@ -503,14 +503,14 @@ bool RNSceneBindings::invoke(const RNBindingScope &p_scope, const String &p_hand
 	for (int i = 0; i < arguments.size(); ++i) {
 		pointers.push_back(&arguments[i]);
 	}
-	Callable::CallError call_error;
 	Variant value;
+	bool called = true;
 	if (emit) {
-		target->emit_signalp(method, pointers.ptrw(), pointers.size());
+		rn_emit_signalp(target, method, pointers.ptrw(), pointers.size());
 	} else {
-		value = target->callp(method, pointers.ptrw(), pointers.size(), call_error);
+		called = rn_callp(target, method, pointers.ptrw(), pointers.size(), value);
 	}
-	if (call_error.error != Callable::CallError::CALL_OK) {
+	if (!called) {
 		r_error = RNError::make(RNErrorCode::NATIVE, "script invocation failed", "GodotScene.call");
 		return false;
 	}

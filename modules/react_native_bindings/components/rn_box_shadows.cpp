@@ -1,5 +1,6 @@
 #include "rn_box_shadows.h"
 
+#include "../godot_compat.h"
 #include "../mounting/rn_component_view.h"
 #include "rn_shader_cache.h"
 
@@ -132,7 +133,7 @@ void RNBoxShadows::_update(Layer &r_layer, RID p_parent, bool p_inset, const RNS
 		_free(r_layer);
 		return;
 	}
-	if (r_layer.item.is_null()) {
+	if (!r_layer.item.is_valid()) {
 		r_layer.item = RS::get_singleton()->canvas_item_create();
 		r_layer.material.instantiate();
 		r_layer.material->set_shader(rn_cached_shader(vformat(SHADOW_SHADER, rn_clip_shader_code(), MAX_SHADOWS, MAX_SHADOWS, MAX_SHADOWS, MAX_SHADOWS, RN_CLIP_VERTEX)));

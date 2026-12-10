@@ -171,6 +171,14 @@ engine header they include to the godot-cpp headers that replace it, and the bui
 shim per entry, with `rn_godot_names.h`, into `extension/build/include/`. An engine header
 missing from that table stops the build with its name.
 
+Code uses what the engine and godot-cpp both have, which is the bound API. What has no shared
+form is in `modules/react_native_bindings/godot_compat.h`: the engine's `SNAME`,
+`SceneStringName`, `CoreStringName`, `GLOBAL_GET`, `RS`, `RSE` and `TS` macros for the
+extension, `RN_OVERRIDE` and `RN_BASE_HANDLER` for overrides of Godot's virtuals, and `rn_*`
+functions that pick the engine form or the extension form. Members of the engine's enum
+classes are spelled by their extension API names (`KEY_ENTER`, `MOUSE_BUTTON_LEFT`), which the
+module build generates into `rn_api_enum_names.gen.h` from `core/core_constants.cpp`.
+
 `fetch_godot_release.sh` downloads the official Linux x86_64 editor and export templates,
 checks them against the release's published SHA-512 sums, pinned in `baseline.env`, unpacks
 them into `artifacts/godot-release/` and prints only the editor's path, so

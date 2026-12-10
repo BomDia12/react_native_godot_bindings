@@ -2,6 +2,7 @@
 
 #include "../components/rn_clip.h"
 #include "../editor/rn_contract_codegen.h"
+#include "../godot_compat.h"
 #include "../host/react_native_host.h"
 #include "../host/rn_service_settings.h"
 #include "../input/rn_touch_table.h"
@@ -23,7 +24,7 @@ using namespace facebook::react;
 // Without the host, as when ClassDB builds a default instance, a root keeps
 // its contacts to itself.
 ReactNativeRootView::ReactNativeRootView() :
-		input_router(ReactNativeHost::get_singleton() ? ReactNativeHost::get_singleton()->get_touch_table() : std::make_shared<RNTouchTable>(), get_instance_id()) {
+		input_router(ReactNativeHost::get_singleton() ? ReactNativeHost::get_singleton()->get_touch_table() : std::make_shared<RNTouchTable>(), ObjectID(get_instance_id())) {
 	container = memnew(Control);
 	container->set_name("ReactNativeMountContainer");
 	container->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
@@ -237,7 +238,7 @@ void ReactNativeRootView::_content_size_changed(const Size2 &p_size) {
 	}
 }
 
-Size2 ReactNativeRootView::get_minimum_size() const {
+Size2 ReactNativeRootView::RN_OVERRIDE(get_minimum_size)() const {
 	return Size2(fits_width() ? content_size.x : 0, fits_height() ? content_size.y : 0);
 }
 
@@ -275,14 +276,16 @@ void ReactNativeRootView::set_editor_preview(bool p_preview) {
 	}
 }
 
-PackedStringArray ReactNativeRootView::get_configuration_warnings() const {
-	PackedStringArray warnings = Control::get_configuration_warnings();
+PackedStringArray ReactNativeRootView::RN_OVERRIDE(get_configuration_warnings)() const {
+	PackedStringArray warnings = RN_BASE_RESULT(Control::get_configuration_warnings(), PackedStringArray());
 	if (!contract_error.is_empty()) {
 		warnings.push_back(vformat("The contract of '%s' is invalid: %s", application_key, contract_error));
 	}
+#ifdef TOOLS_ENABLED
 	if (contract_resource.is_valid() && !rn_generated_contracts_current()) {
 		warnings.push_back("The generated contract TypeScript differs from the contracts; save the contract or build the bundle to regenerate it.");
 	}
+#endif
 	return warnings;
 }
 
@@ -367,6 +370,18 @@ PropertyInfo contract_property_info(const RNContractProperty &p_property) {
 	return PropertyInfo(type, p_property.name, PROPERTY_HINT_NONE, "", PROPERTY_USAGE_EDITOR | (type == Variant::NIL ? PROPERTY_USAGE_NIL_IS_VARIANT : 0));
 }
 
+// The first viewport above an embedded window that embeds subwindows, as
+// Window::get_embedder() finds it.
+Viewport *embedder_of(const Window *p_window) {
+	Node *parent = p_window->get_parent();
+	Viewport *viewport = parent ? parent->get_viewport() : nullptr;
+	while (viewport && !viewport->is_embedding_subwindows()) {
+		parent = viewport->get_parent();
+		viewport = parent ? parent->get_viewport() : nullptr;
+	}
+	return viewport;
+}
+
 } // namespace
 
 // The contract named after the application key, from the project's contracts
@@ -439,7 +454,10 @@ void ReactNativeRootView::_apply_contract() {
 		if (!has_signal(event.name)) {
 			Array arguments;
 			for (const RNArgumentSchema &argument : event.arguments) {
-				arguments.push_back(Dictionary({ { "name", argument.name }, { "type", Variant::NIL } }));
+				Dictionary info;
+				info["name"] = argument.name;
+				info["type"] = Variant::NIL;
+				arguments.push_back(info);
 			}
 			// Only signals added through the bound method can be removed again.
 			call(SNAME("add_user_signal"), event.name, arguments);
@@ -466,8 +484,7 @@ bool ReactNativeRootView::_contract_free_on_script(const RNCompiledContract &p_c
 	if (script.is_null()) {
 		return true;
 	}
-	List<PropertyInfo> script_properties;
-	script->get_script_property_list(&script_properties);
+	const List<PropertyInfo> script_properties = rn_script_property_list(script);
 	for (const RNContractProperty &property : p_contract.properties) {
 		for (const PropertyInfo &info : script_properties) {
 			if (info.name == property.name) {
@@ -587,7 +604,7 @@ void ReactNativeRootView::_detach_surface() {
 }
 
 void ReactNativeRootView::_connect_control(Control *p_control) {
-	const Callable observer = callable_mp(this, &ReactNativeRootView::_on_host_gui_input).bind(p_control->get_instance_id());
+	const Callable observer = callable_mp(this, &ReactNativeRootView::_on_host_gui_input).bind(uint64_t(p_control->get_instance_id()));
 	if (!p_control->is_connected(SceneStringName(gui_input), observer)) {
 		p_control->connect(SceneStringName(gui_input), observer);
 	}
@@ -600,7 +617,7 @@ void ReactNativeRootView::_connect_input(RNComponentView *p_view) {
 	}
 }
 
-void ReactNativeRootView::input(const Ref<InputEvent> &p_event) {
+void ReactNativeRootView::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
 	_begin_input(p_event, get_viewport()->get_instance_id());
 }
 
@@ -609,7 +626,7 @@ void ReactNativeRootView::input(const Ref<InputEvent> &p_event) {
 // claims it; motion nobody claims still moves hover off React targets.
 // Keys, back presses and gamepad presses go to the focused React view. Godot
 // controls inside a GodotScene keep theirs.
-void ReactNativeRootView::_begin_input(const Ref<InputEvent> &p_event, ObjectID p_viewport_id) {
+void ReactNativeRootView::_begin_input(const Ref<InputEvent> &p_event, uint64_t p_viewport_id) {
 	++input_serial;
 	// The release of a back press the root took goes with it, wherever focus is now.
 	if (took_back_press && p_event->is_action_released(SNAME("ui_cancel"))) {
@@ -641,15 +658,15 @@ void ReactNativeRootView::_begin_input(const Ref<InputEvent> &p_event, ObjectID 
 	}
 }
 
-void ReactNativeRootView::_route_unclaimed_motion(const Ref<InputEvent> &p_event, uint64_t p_serial, ObjectID p_viewport_id) {
-	Viewport *viewport = Object::cast_to<Viewport>(ObjectDB::get_instance(p_viewport_id));
+void ReactNativeRootView::_route_unclaimed_motion(const Ref<InputEvent> &p_event, uint64_t p_serial, uint64_t p_viewport_id) {
+	Viewport *viewport = Object::cast_to<Viewport>(ObjectDB::get_instance(ObjectID(p_viewport_id)));
 	if (viewport && claimed_input_serial != p_serial) {
 		_route(p_event, nullptr, viewport);
 	}
 }
 
-void ReactNativeRootView::_on_host_gui_input(const Ref<InputEvent> &p_event, ObjectID p_control_id) {
-	Control *control = Object::cast_to<Control>(ObjectDB::get_instance(p_control_id));
+void ReactNativeRootView::_on_host_gui_input(const Ref<InputEvent> &p_event, uint64_t p_control_id) {
+	Control *control = Object::cast_to<Control>(ObjectDB::get_instance(ObjectID(p_control_id)));
 	if (!control || !views || claimed_input_serial == input_serial || Ref<InputEventKey>(p_event).is_valid()) {
 		return;
 	}
@@ -676,7 +693,7 @@ void ReactNativeRootView::_on_host_gui_input(const Ref<InputEvent> &p_event, Obj
 // as a scrolling ScrollContainer, accepts it first. A press React claims for a
 // view stops here instead of reaching the game's _unhandled_input; motion goes
 // on, so game cursors and hover keep working.
-void ReactNativeRootView::gui_input(const Ref<InputEvent> &p_event) {
+void ReactNativeRootView::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 	const bool pointer = Ref<InputEventMouseButton>(p_event).is_valid() || Ref<InputEventScreenTouch>(p_event).is_valid() || Ref<InputEventScreenDrag>(p_event).is_valid();
 	if (pointer && claimed_input_serial == input_serial && claimed_target_valid) {
 		accept_event();
@@ -733,7 +750,7 @@ void ReactNativeRootView::_route(const Ref<InputEvent> &p_event, RNComponentView
 	const Point2 local = p_view ? p_view->get_control()->get_global_transform_with_canvas().affine_inverse().xform(viewport_position) : Point2();
 	Control *pressed = input_router.route_pointer(p_event, RNInputRouter::target_for(views.get(), p_view, local), position);
 	if (Ref<InputEventMouseButton> button = p_event; button.is_valid() && button->is_pressed()) {
-		callable_mp(this, &ReactNativeRootView::_cancel_mouse_taken_by_popup).call_deferred(p_viewport->get_instance_id());
+		callable_mp(this, &ReactNativeRootView::_cancel_mouse_taken_by_popup).call_deferred(uint64_t(p_viewport->get_instance_id()));
 	}
 	if (!pressed) {
 		return;
@@ -747,11 +764,11 @@ void ReactNativeRootView::_route(const Ref<InputEvent> &p_event, RNComponentView
 
 // A press can open a popup, such as a context menu, that then receives the
 // release instead of the pressed view.
-void ReactNativeRootView::_cancel_mouse_taken_by_popup(ObjectID p_viewport_id) {
-	Viewport *viewport = Object::cast_to<Viewport>(ObjectDB::get_instance(p_viewport_id));
+void ReactNativeRootView::_cancel_mouse_taken_by_popup(uint64_t p_viewport_id) {
+	Viewport *viewport = Object::cast_to<Viewport>(ObjectDB::get_instance(ObjectID(p_viewport_id)));
 	while (viewport && !viewport->is_embedding_subwindows()) {
 		Window *embedded = Object::cast_to<Window>(viewport);
-		viewport = embedded ? embedded->get_embedder() : nullptr;
+		viewport = embedded && embedded->is_embedded() ? embedder_of(embedded) : nullptr;
 	}
 	if (!viewport || !input_router.is_mouse_pressed()) {
 		return;
@@ -822,7 +839,7 @@ void ReactNativeRootView::detach_scene_binding() {
 
 bool ReactNativeRootView::complete_alert(const String &p_request, const Dictionary &p_result) {
 	RNError error;
-	return GodotAlerts::get_singleton() && GodotAlerts::get_singleton()->complete_for(get_instance_id(), p_request, p_result, error);
+	return GodotAlerts::get_singleton() && GodotAlerts::get_singleton()->complete_for(ObjectID(get_instance_id()), p_request, p_result, error);
 }
 
 void ReactNativeRootView::_disconnect_scene_target() {

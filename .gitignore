@@ -5,6 +5,7 @@ __pycache__/
 /.phase6a/
 /artifacts/
 /modules/react_native_bindings/engines/build*/
+/modules/react_native_bindings/*.gen.h
 /extension/godot-cpp/
 /extension/build/
 /extension/bin/

@@ -1,12 +1,15 @@
 #include "rn_image_service.h"
 
+#include "../godot_compat.h"
 #include "rn_image_probe.h"
 
 #include "core/config/project_settings.h"
-#include "core/crypto/crypto_core.h"
+#include "core/crypto/hashing_context.h"
+#include "core/io/config_file.h"
 #include "core/io/file_access.h"
 #include "core/io/resource_loader.h"
 #include "core/math/math_funcs.h"
+#include "core/os/os.h"
 #include "core/os/thread.h"
 #include "core/profiling/profiling.h"
 #include "scene/resources/image_texture.h"
@@ -14,6 +17,7 @@
 #include <react/renderer/imagemanager/primitives.h>
 
 #include <algorithm>
+#include <cstring>
 
 namespace {
 constexpr uint64_t WORKSPACE_BYTES = 32 * 1024 * 1024;
@@ -21,6 +25,21 @@ RNImageResult failure(const String &p_code, const String &p_message) {
 	RNImageResult result;
 	result.error = RNError::make(p_code, p_message, "image.load");
 	return result;
+}
+// The file Godot imported p_path into, read from its .import file as
+// ResourceFormatImporter reads it, or p_path when it isn't imported.
+String imported_path(const String &p_path) {
+	Ref<ConfigFile> config;
+	config.instantiate();
+	if (config->load(p_path + ".import") != OK) {
+		return p_path;
+	}
+	for (const String &key : config->get_section_keys("remap")) {
+		if (key.begins_with("path.") && OS::get_singleton()->has_feature(key.get_slicec('.', 1))) {
+			return config->get_value("remap", key);
+		}
+	}
+	return config->get_value("remap", "path", p_path);
 }
 } //namespace
 bool RNImageLimits::valid() const {
@@ -66,7 +85,7 @@ RNImageService::~RNImageService() {
 		WorkerThreadPool::get_singleton()->wait_for_task_completion(decode->task);
 	}
 	for (const ImportedLoad &load : imported_loads) {
-		ResourceLoader::load_threaded_get(load.path);
+		rn_load_threaded_get(load.path);
 	}
 }
 std::shared_ptr<RNImageService> RNImageService::for_generation(uint64_t p_generation) {
@@ -100,7 +119,7 @@ bool RNImageService::normalize(const Dictionary &p_source, RNImageSource &r_sour
 	}
 	r_source.uri = p_source["uri"];
 	r_source.scale = p_source.get("scale", 1.0);
-	if (r_source.uri.is_empty() || r_source.uri.find_char(0) >= 0 || r_source.uri.contains("\\") || !Math::is_finite(r_source.scale) || r_source.scale <= 0 || r_source.scale > 64) {
+	if (r_source.uri.is_empty() || rn_has_char(r_source.uri, '\0') || r_source.uri.contains("\\") || !Math::is_finite(r_source.scale) || r_source.scale <= 0 || r_source.scale > 64) {
 		r_error = RNError::make(RNErrorCode::VALIDATION, "Invalid image URI or scale", "image.source");
 		return false;
 	}
@@ -134,12 +153,13 @@ bool RNImageService::normalize(const Dictionary &p_source, RNImageSource &r_sour
 	}
 	Array keys = r_source.headers.keys();
 	keys.sort();
-	CryptoCore::SHA256Context identity;
-	identity.start();
+	PackedByteArray identity;
 	auto hash_part = [&identity](const String &part) {
 		const uint64_t length = part.length();
-		identity.update(reinterpret_cast<const uint8_t *>(&length), sizeof(length));
-		identity.update(reinterpret_cast<const uint8_t *>(part.ptr()), size_t(length) * sizeof(char32_t));
+		const int64_t start = identity.size();
+		identity.resize(start + sizeof(length) + length * sizeof(char32_t));
+		memcpy(identity.ptrw() + start, &length, sizeof(length));
+		memcpy(identity.ptrw() + start + sizeof(length), part.ptr(), length * sizeof(char32_t));
 	};
 	hash_part(r_source.uri);
 	for (const Variant &key : keys) {
@@ -170,14 +190,16 @@ bool RNImageService::normalize(const Dictionary &p_source, RNImageSource &r_sour
 		}
 	}
 	r_source.shared = !r_source.remote || r_source.stateless;
-	if (!r_source.remote && !r_source.uri.begins_with("data:") && FileAccess::exists(ResourceLoader::import_remap(r_source.uri))) {
-		const String imported = ResourceLoader::import_remap(r_source.uri);
+	const String imported = r_source.remote || r_source.uri.begins_with("data:") ? String() : imported_path(r_source.uri);
+	if (!imported.is_empty() && rn_file_exists(imported)) {
 		hash_part(String::num_uint64(FileAccess::get_modified_time(imported)));
 		hash_part(String::num_uint64(FileAccess::get_size(imported)));
 	}
-	unsigned char digest[32];
-	identity.finish(digest);
-	r_source.key = String::hex_encode_buffer(digest, 32);
+	Ref<HashingContext> hashing;
+	hashing.instantiate();
+	hashing->start(HashingContext::HASH_SHA256);
+	hashing->update(identity);
+	r_source.key = rn_hex_encode(hashing->finish());
 	return true;
 }
 bool RNImageService::evict(uint64_t p_required) {
@@ -256,7 +278,7 @@ void RNImageService::decode_task(void *p_decode) {
 
 // Checks the encoded image against the limits and queues its decode. The
 // decode's working memory is reserved only when it starts.
-RNError RNImageService::queue_decode(uint64_t p_pending, Vector<uint8_t> p_bytes, std::shared_ptr<RNImageReservation> p_reservation, bool p_cacheable) {
+RNError RNImageService::queue_decode(uint64_t p_pending, PackedByteArray p_bytes, std::shared_ptr<RNImageReservation> p_reservation, bool p_cacheable) {
 	if (p_bytes.size() <= 0 || uint64_t(p_bytes.size()) > limits.encoded_bytes) {
 		return failure(RNErrorCode::LIMIT, "Image encoded limit exceeded").error;
 	}
@@ -325,7 +347,7 @@ RNImageResult RNImageService::finish_decode(const Decode &p_decode) {
 }
 
 RNImageResult RNImageService::finish_imported(const String &p_path) {
-	Ref<Texture2D> texture = ResourceLoader::load_threaded_get(p_path);
+	Ref<Texture2D> texture = rn_load_threaded_get(p_path);
 	if (texture.is_null()) {
 		return failure(RNErrorCode::NATIVE, "Native imported texture load failed");
 	}
@@ -347,7 +369,7 @@ RNError RNImageService::load_local(uint64_t p_pending, const RNImageSource &p_so
 	if (!limits.valid()) {
 		return failure(RNErrorCode::VALIDATION, "Invalid react_native/images ProjectSettings").error;
 	}
-	Vector<uint8_t> bytes;
+	PackedByteArray bytes;
 	std::shared_ptr<RNImageReservation> reservation;
 	if (p_source.uri.begins_with("data:")) {
 		const int comma = p_source.uri.find(",");
@@ -364,16 +386,13 @@ RNError RNImageService::load_local(uint64_t p_pending, const RNImageSource &p_so
 			return failure(RNErrorCode::LIMIT, "Image data URL exceeds aggregate memory").error;
 		}
 		const CharString base64 = p_source.uri.substr(comma + 1).ascii();
-		bytes.resize(bound);
-		size_t decoded = 0;
-		if (CryptoCore::b64_decode(bytes.ptrw(), bytes.size(), &decoded, reinterpret_cast<const uint8_t *>(base64.get_data()), base64.length()) != OK) {
+		if (!rn_base64_decode(base64.get_data(), base64.length(), bytes)) {
 			return failure(RNErrorCode::VALIDATION, "Invalid image base64").error;
 		}
-		bytes.resize(decoded);
 	} else {
-		const String path = ResourceLoader::import_remap(p_source.uri);
+		const String path = imported_path(p_source.uri);
 		if (path != p_source.uri) {
-			if (ResourceLoader::load_threaded_request(p_source.uri, "Texture2D", false, ResourceLoader::CACHE_MODE_IGNORE) != OK) {
+			if (rn_load_threaded_request(p_source.uri, "Texture2D", ResourceLoader::CACHE_MODE_IGNORE) != OK) {
 				return failure(RNErrorCode::NATIVE, "Native imported texture load failed").error;
 			}
 			imported_loads.push_back({ p_pending, p_source.uri });
@@ -500,7 +519,7 @@ void RNImageService::process() {
 	}
 	for (size_t i = 0; i < imported_loads.size();) {
 		const ImportedLoad load = imported_loads[i];
-		const ResourceLoader::ThreadLoadStatus status = ResourceLoader::load_threaded_get_status(load.path);
+		const ResourceLoader::ThreadLoadStatus status = rn_load_threaded_get_status(load.path);
 		if (status == ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
 			++i;
 			continue;
@@ -557,6 +576,6 @@ bool rn_normalize_image_source(const facebook::react::ImageSource &p_source, RNI
 
 void rn_register_image_settings() {
 	for (const auto &entry : { std::pair<const char *, int64_t>("cache_bytes", 64 * 1024 * 1024), { "max_encoded_bytes", 8 * 1024 * 1024 }, { "max_decoded_bytes", 64 * 1024 * 1024 }, { "total_bytes", 256 * 1024 * 1024 }, { "max_concurrent_decodes", 2 } }) {
-		GLOBAL_DEF(PropertyInfo(Variant::INT, String("react_native/images/") + entry.first, PROPERTY_HINT_RANGE, String(entry.first) == "max_concurrent_decodes" ? "1,32,1" : "0,2147483647,1"), entry.second);
+		rn_global_def(PropertyInfo(Variant::INT, String("react_native/images/") + entry.first, PROPERTY_HINT_RANGE, String(entry.first) == "max_concurrent_decodes" ? "1,32,1" : "0,2147483647,1"), entry.second);
 	}
 }

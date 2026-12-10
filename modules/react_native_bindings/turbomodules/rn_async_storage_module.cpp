@@ -1,5 +1,6 @@
 #include "rn_async_storage_module.h"
 
+#include "../godot_compat.h"
 #include "../interop/rn_error.h"
 #include "rn_js_promise.h"
 
@@ -29,13 +30,12 @@ String RNStorageFile::load() {
 	if (loaded) {
 		return String();
 	}
-	if (FileAccess::exists(path)) {
-		Error error = OK;
-		const String text = FileAccess::get_file_as_string(path, &error);
-		if (error != OK) {
+	if (rn_file_exists(path)) {
+		const Ref<FileAccess> file = FileAccess::open(path, FileAccess::READ);
+		if (file.is_null()) {
 			return vformat("Could not read '%s'.", path);
 		}
-		const Variant parsed = JSON::parse_string(text);
+		const Variant parsed = JSON::parse_string(file->get_as_text());
 		if (parsed.get_type() != Variant::DICTIONARY) {
 			return vformat("'%s' is not a storage file.", path);
 		}
@@ -139,7 +139,7 @@ bool rn_storage_name_is_valid(const String &p_name) {
 
 Dictionary rn_storage_merge(const Dictionary &p_target, const Dictionary &p_source) {
 	Dictionary merged = p_target.duplicate();
-	for (const KeyValue<Variant, Variant> &entry : p_source) {
+	for (const KeyValue<Variant, Variant> &entry : rn_entries(p_source)) {
 		const Variant existing = merged.get(entry.key, Variant());
 		if (existing.get_type() == Variant::DICTIONARY && entry.value.get_type() == Variant::DICTIONARY) {
 			merged[entry.key] = rn_storage_merge(existing, entry.value);
