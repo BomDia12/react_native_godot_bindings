@@ -33,11 +33,7 @@ for CASE in component_contracts presentations theme_geometry; do
     run_display game-ui "res://smoke/tests/$CASE/SmokeMain.tscn" "game-${CASE//_/-}"
 done
 # Synchronous calls answered before each frame draws need frames that draw.
-# The scene holds a node from the example library's native module, which the
-# extension doesn't build in.
-if [[ -z $EXTENSION_BIN ]]; then
-    run_display view-text res://smoke/tests/js_thread/JSThread.tscn js-thread
-fi
+run_display view-text res://smoke/tests/js_thread/JSThread.tscn js-thread
 # Events reach JavaScript before each frame draws, which needs frames that draw.
 run_display view-text res://smoke/tests/pressable_interaction/SmokeMain.tscn pressable-interaction
 # Frames wait for the React work they started before they draw.

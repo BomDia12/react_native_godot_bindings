@@ -165,7 +165,6 @@ The module's doctest cases rely on Godot's `--test` runner, which the GDExtensio
 |---|---|
 | COMPONENT-REGISTRY-SMOKE | Needs the example library's native module, which the extension loads only as a native library plugin. `run_extension_library_check.py` builds that plugin and runs this smoke with it. |
 | NATIVE-MODULE-SMOKE | Same as COMPONENT-REGISTRY-SMOKE. |
-| JS-THREAD-SMOKE | Its scene holds `RNExampleCounter`, a node from the example library's native module. `run_component_display.sh --extension` leaves out its display run for the same reason. |
 
 ## Unit files that stay on the module
 

@@ -1,17 +1,25 @@
 extends "res://smoke/support/smoke_case.gd"
 
+# A node JavaScript reads synchronously through its scene binding.
+class Counter extends Node:
+	func read() -> Dictionary:
+		return {"value": 0.0, "position": Vector2()}
+
+var counter := Counter.new()
+
 func smoke_id() -> String:
 	return "js-thread"
 
 func counter_binding() -> RNSceneBinding:
 	var binding := RNSceneBinding.new()
-	binding.capability = "ExampleCounter"
+	binding.capability = "JSThreadCounter"
 	binding.snapshot_method = &"read"
 	binding.snapshot_schema = {"type": "record", "fields": {"value": {"type": "number"}, "position": {"type": "Vector2"}}}
 	return binding
 
 func _ready() -> void:
-	var error := attach_scene_binding($Counter, counter_binding())
+	add_child(counter)
+	var error := attach_scene_binding(counter, counter_binding())
 	if not error.is_empty():
 		fail_smoke("scene binding did not attach: %s" % [error])
 		return
