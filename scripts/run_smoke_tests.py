@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from check_baseline_log import validate_log
+from godot_release import release_editor
 from install_extension import install, uninstall
 from smoke_manifest import BundleGroup, ManifestError, SmokeManifest, discover_manifests, group_bundles
 
@@ -52,15 +53,6 @@ def find_godot_binary(godot_source_dir: Path) -> Path:
         f"expected one Godot dev editor executable, found {len(dev_candidates)} "
         f"among {len(candidates)} editor binaries"
     )
-
-
-# The official release editor that the GDExtension build runs on: GODOT_EDITOR, or
-# the one scripts/fetch_godot_release.sh downloads.
-def release_editor() -> Path:
-    if "GODOT_EDITOR" in os.environ:
-        return Path(os.environ["GODOT_EDITOR"]).resolve()
-    fetched = subprocess.run([str(REPO_ROOT / "scripts/fetch_godot_release.sh")], check=True, capture_output=True, text=True)
-    return Path(fetched.stdout.splitlines()[-1])
 
 
 # Godot's crash handler starts addr2line, which keeps the output pipes open after

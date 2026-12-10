@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 
 from check_baseline_log import validate_log
+from godot_release import release_editor
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = REPO_ROOT / "samples/view-text"
@@ -56,13 +57,6 @@ TARGETS = ("editor", "template_debug")
 SMOKES = [SAMPLE / "smoke/tests" / name / "smoke_test.json" for name in ("component_registry", "native_module_interop")]
 ENTRY = "godot.entry"
 IMPORT_ATTEMPTS = 3
-
-
-def godot_editor() -> str:
-    if "GODOT_EDITOR" in os.environ:
-        return os.environ["GODOT_EDITOR"]
-    fetched = subprocess.run([str(REPO_ROOT / "scripts/fetch_godot_release.sh")], check=True, capture_output=True, text=True)
-    return fetched.stdout.splitlines()[-1]
 
 
 def attempt(name: str, command: list[str], cwd: Path = PROJECT, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -205,7 +199,7 @@ def check_export(editor: str, smoke: dict) -> None:
 
 
 def main() -> int:
-    editor = godot_editor()
+    editor = str(release_editor())
     LOGS.mkdir(parents=True, exist_ok=True)
     build_libraries()
     copy_sample()
