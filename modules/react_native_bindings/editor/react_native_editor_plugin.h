@@ -2,6 +2,7 @@
 
 #ifdef TOOLS_ENABLED
 
+#include "../godot_editor_compat.h"
 #include "rn_debugger_plugin.h"
 #include "rn_editor_panel.h"
 #include "rn_export_plugin.h"
