@@ -20,6 +20,10 @@ from smoke_manifest import BundleGroup, ManifestError, SmokeManifest, discover_m
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 IMPORT_TIMEOUT_SECONDS = 300
+# Godot's documentation thread can still be starting when --import quits, and
+# then reads the editor singleton after it is gone.
+IMPORT_QUIT_RACE = 'Parameter "singleton" is null.\n   at: is_cmdline_mode'
+IMPORT_ATTEMPTS = 3
 LOG_TAIL_LINES = 30
 
 
@@ -133,13 +137,16 @@ def prepare_project_imports(
         ]
         safe_name = project_dir.as_posix().replace("/", "-")
         log_path = log_dir / f"import-{safe_name}.log"
-        try:
-            completed = run_captured(command, IMPORT_TIMEOUT_SECONDS)
-        except subprocess.TimeoutExpired as error:
-            log_path.write_text((error.stdout or "") + (error.stderr or ""), encoding="utf-8")
-            raise RuntimeError(f"Godot import timed out for {project_dir.as_posix()}; see {log_path}") from error
-        log = completed.stdout + completed.stderr
-        log_path.write_text(log, encoding="utf-8")
+        for _ in range(IMPORT_ATTEMPTS):
+            try:
+                completed = run_captured(command, IMPORT_TIMEOUT_SECONDS)
+            except subprocess.TimeoutExpired as error:
+                log_path.write_text((error.stdout or "") + (error.stderr or ""), encoding="utf-8")
+                raise RuntimeError(f"Godot import timed out for {project_dir.as_posix()}; see {log_path}") from error
+            log = completed.stdout + completed.stderr
+            log_path.write_text(log, encoding="utf-8")
+            if IMPORT_QUIT_RACE not in log:
+                break
         import_errors = [
             line
             for line in log.splitlines()
