@@ -212,7 +212,9 @@ example library, `rn-provider` and `rn-consumer`, copies in `rn_wrong_abi` and
 `rn_missing_entry` past autolinking, and checks in the official editor and in a debug export
 that the smokes pass, that the libraries load in dependency order and that React Native
 skips the two broken ones; [documentation/autolinking.md](documentation/autolinking.md#gdextension-projects)
-describes both.
+describes both. With `--asan`, it builds them with `asan=yes` against the editor library in
+`extension/bin/asan/` and checks only the editor, which `GODOT_EDITOR` must then run with
+clang's AddressSanitizer runtime preloaded, as the sanitizer workflow does.
 
 Supported versions are defined in `baseline.env` and explained in
 `documentation/supported-versions.md`.

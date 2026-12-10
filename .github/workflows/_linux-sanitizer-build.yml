@@ -122,13 +122,19 @@ jobs:
       # The official editor opens extensions with RTLD_DEEPBIND, which
       # AddressSanitizer refuses, and carries no sanitizer runtime. The smokes
       # run it through a wrapper that preloads a dlopen without that flag ahead
-      # of the runtime the library links. The editor is stripped, so its own
-      # leaks can't be told apart or suppressed: leaks stay on the module lane.
+      # of clang's shared runtime, which the library links. The editor is
+      # stripped, so its own leaks can't be told apart or suppressed: leaks stay
+      # on the module lane.
       - name: Run the official editor under AddressSanitizer
         if: matrix.sanitizer == 'extension-asan'
         run: |
+          source baseline.env
           RELEASE_EDITOR=$(scripts/fetch_godot_release.sh | tail -n 1)
-          ASAN_RUNTIME=$(ldd extension/bin/asan/libreact_native.linux.editor.x86_64.so | awk '/libclang_rt.asan/ { print $3 }')
+          ASAN_RUNTIME=$("clang++-$CLANG_VERSION" -print-file-name=libclang_rt.asan-x86_64.so)
+          if [[ ! -f $ASAN_RUNTIME ]]; then
+            echo "clang++-$CLANG_VERSION has no shared AddressSanitizer runtime: it named $ASAN_RUNTIME." >&2
+            exit 1
+          fi
           SHIM="$RUNNER_TEMP/dlopen_without_deepbind.so"
           gcc -shared -fPIC -o "$SHIM" scripts/sanitizers/dlopen_without_deepbind.c -ldl
           printf '#!/bin/sh\nLD_PRELOAD="%s:%s" exec "%s" "$@"\n' "$SHIM" "$ASAN_RUNTIME" "$RELEASE_EDITOR" > "$RUNNER_TEMP/godot-asan"
@@ -149,6 +155,10 @@ jobs:
         if: matrix.sanitizer == 'asan'
         run: python3 -u scripts/run_smoke_tests.py game-reload-quit --repeat 30
 
+      - name: Check native library plugins
+        if: matrix.sanitizer == 'extension-asan'
+        run: python3 -u scripts/run_extension_library_check.py --asan
+
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v5
@@ -159,3 +169,4 @@ jobs:
             godot-build.log
             extension-build.log
             artifacts/smoke-logs/**
+            artifacts/extension-libraries-logs/**
