@@ -66,8 +66,9 @@ Glyph to_glyph(const Dictionary &p_glyph) {
 	glyph.count = int(p_glyph["count"]);
 	glyph.repeat = int(p_glyph["repeat"]);
 	glyph.flags = int(p_glyph["flags"]);
-	glyph.x_off = p_glyph["x_off"];
-	glyph.y_off = p_glyph["y_off"];
+	const Vector2 offset = p_glyph["offset"];
+	glyph.x_off = offset.x;
+	glyph.y_off = offset.y;
 	glyph.advance = p_glyph["advance"];
 	glyph.font_rid = p_glyph["font_rid"];
 	glyph.font_size = p_glyph["font_size"];
