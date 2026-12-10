@@ -5,6 +5,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 
@@ -13,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "hud_comparison"))
 import analyze  # noqa: E402
 import export  # noqa: E402
 import report_page  # noqa: E402
+import run as hud_run  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROTOCOL = json.loads((REPO_ROOT / "samples/hud-comparison/protocol.json").read_text(encoding="utf-8"))
@@ -276,6 +278,39 @@ class ExtensionExportTests(unittest.TestCase):
         self.assertEqual(export.native_library("D"), export.REACT_UI_LIBRARY)
         for name in ("A", "C", "A-official", "B-official", "check-js"):
             self.assertIsNone(export.native_library(name))
+
+
+class CampaignExportsTests(unittest.TestCase):
+    MANIFEST = {"exports": {name: {"arm": name[0], "binary": {"sha256": name}} for name in ("A", "B", "C", "A-control", "A-official", "B-official", "C-extension")}}
+
+    def test_extension_runs_replace_only_the_arms_the_protocol_names(self):
+        self.assertEqual(hud_run.export_binaries(["A", "B", "C", "A-control"], True), {"A": "A-official", "B": "B-official", "C": "C-extension", "A-control": "A-control"})
+        self.assertEqual(hud_run.export_binaries(["A", "B", "C"], False), {"A": "A", "B": "B", "C": "C"})
+        self.assertEqual(hud_run.export_binaries(["A", "C", "D", "A-js"], True), {"A": "A-official", "C": "C-extension", "D": "D", "A-js": "A-js"})
+
+    def test_the_campaign_records_each_export_by_its_protocol_name(self):
+        recorded = hud_run.campaign_exports(self.MANIFEST, hud_run.export_binaries(["A", "B", "C"], True))
+        self.assertEqual(recorded["exports"]["C"], {"export": "C-extension", "arm": "C", "binary": {"sha256": "C-extension"}})
+        self.assertEqual(set(recorded["exports"]), {"A", "B", "C"})
+
+    def test_a_missing_export_stops_the_campaign(self):
+        with self.assertRaises(SystemExit):
+            hud_run.campaign_exports({"exports": {"A": {}}}, hud_run.export_binaries(["A", "B"], True))
+
+    def test_a_resumed_campaign_keeps_its_exports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            (output / "exports.json").write_text(json.dumps(self.MANIFEST), encoding="utf-8")
+            campaign = output / "campaign"
+            campaign.mkdir()
+            module, extension = hud_run.export_binaries(["A", "B", "C"], False), hud_run.export_binaries(["A", "B", "C"], True)
+            with mock.patch.object(hud_run, "OUTPUT", output):
+                hud_run.record_exports(campaign, module, False)
+                hud_run.record_exports(campaign, module, True)
+                with self.assertRaises(SystemExit):
+                    hud_run.record_exports(campaign, extension, True)
+                hud_run.record_exports(campaign, extension, False)
+            self.assertEqual(json.loads((campaign / "exports.json").read_text(encoding="utf-8"))["exports"]["A"]["export"], "A-official")
 
 
 class ReportPageTests(unittest.TestCase):
