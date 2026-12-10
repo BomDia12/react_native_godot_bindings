@@ -2,6 +2,8 @@
 
 #ifdef TOOLS_ENABLED
 
+#include "../godot_compat.h"
+
 #include "core/config/project_settings.h"
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"
@@ -53,7 +55,7 @@ public:
 
 	String record(const Dictionary &p_fields) {
 		String result = "{";
-		for (const KeyValue<Variant, Variant> &field : p_fields) {
+		for (const KeyValue<Variant, Variant> &field : rn_entries(p_fields)) {
 			const Dictionary definition = field.value;
 			result += vformat(" %s%s: %s;", rn_contract_prop_name(field.key), bool(definition.get("optional", false)) ? "?" : "", type_of(definition));
 		}
@@ -61,7 +63,7 @@ public:
 	}
 
 	String imports() const {
-		Vector<String> names;
+		PackedStringArray names;
 		for (const String &name : godot_types) {
 			names.push_back(name);
 		}
@@ -71,7 +73,7 @@ public:
 };
 
 bool write_if_changed(const String &p_path, const String &p_content, RNError &r_error) {
-	if (FileAccess::exists(p_path) && FileAccess::get_file_as_string(p_path) == p_content) {
+	if (rn_file_exists(p_path) && FileAccess::get_file_as_string(p_path) == p_content) {
 		return true;
 	}
 	DirAccess::make_dir_recursive_absolute(p_path.get_base_dir());
@@ -99,7 +101,7 @@ bool rn_contract_sources(const Vector<Ref<RNComponentContract>> &p_contracts, RN
 			r_error.message = vformat("%s: %s", contract->get_component(), r_error.message);
 			return false;
 		}
-		for (const KeyValue<Variant, Variant> &entry : contract->get_types()) {
+		for (const KeyValue<Variant, Variant> &entry : rn_entries(contract->get_types())) {
 			const String name = entry.key;
 			if (named_types.has(name) && named_types[name] != Dictionary(entry.value)) {
 				r_error = RNError::make(RNErrorCode::VALIDATION, vformat("contracts declare the type '%s' differently", name), "contracts.generate");
@@ -119,7 +121,7 @@ bool rn_contract_sources(const Vector<Ref<RNComponentContract>> &p_contracts, RN
 		String events;
 		for (const Variant &event : contract->get_events()) {
 			const Dictionary definition = event;
-			Vector<String> arguments;
+			PackedStringArray arguments;
 			for (const Variant &argument : Array(definition.get("arguments", Array()))) {
 				const Dictionary argument_definition = argument;
 				arguments.push_back(vformat("%s: %s", rn_contract_prop_name(argument_definition["name"]), writer.type_of(argument_definition["value"])));
@@ -147,7 +149,7 @@ namespace {
 
 bool load_contracts(Vector<Ref<RNComponentContract>> &r_contracts, RNError &r_error) {
 	const String directory = rn_contracts_directory();
-	PackedStringArray files = DirAccess::exists(directory) ? DirAccess::get_files_at(directory) : PackedStringArray();
+	PackedStringArray files = DirAccess::dir_exists_absolute(directory) ? DirAccess::get_files_at(directory) : PackedStringArray();
 	files.sort();
 	for (const String &file : files) {
 		if (file.get_extension() == "tres") {
@@ -163,7 +165,7 @@ bool load_contracts(Vector<Ref<RNComponentContract>> &r_contracts, RNError &r_er
 }
 
 bool file_holds(const String &p_path, const String &p_content) {
-	return FileAccess::exists(p_path) && FileAccess::get_file_as_string(p_path) == p_content;
+	return rn_file_exists(p_path) && FileAccess::get_file_as_string(p_path) == p_content;
 }
 
 } // namespace
@@ -192,7 +194,7 @@ bool rn_generate_contracts(RNError &r_error) {
 	}
 	for (const Ref<RNComponentContract> &contract : contracts) {
 		const String path = root.path_join("components").path_join(contract->get_component() + ".tsx");
-		if (!FileAccess::exists(path) && !write_if_changed(path, rn_contract_component_source(contract), r_error)) {
+		if (!rn_file_exists(path) && !write_if_changed(path, rn_contract_component_source(contract), r_error)) {
 			return false;
 		}
 	}

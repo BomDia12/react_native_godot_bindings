@@ -5,11 +5,14 @@
 #include "core/io/file_access.h"
 #include "core/io/json.h"
 
+#include <string_view>
+
 namespace {
 
 int base64_digit(char32_t p_char) {
-	static const String DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-	return DIGITS.find_char(p_char);
+	static const std::u32string_view DIGITS = U"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	const size_t digit = DIGITS.find(p_char);
+	return digit == std::u32string_view::npos ? -1 : int(digit);
 }
 
 // One base64 VLQ value from p_text at r_position, which it advances.

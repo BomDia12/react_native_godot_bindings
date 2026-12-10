@@ -32,6 +32,8 @@
 #include "turbomodules/rn_godot_alerts.h"
 
 #ifdef TOOLS_ENABLED
+#include "godot_editor_compat.h"
+
 #include "editor/react_native_editor_plugin.h"
 #endif
 
@@ -103,11 +105,23 @@ void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) 
 		ClassDB::register_class<RNSceneBinding>();
 		ClassDB::register_class<RNComponentContract>();
 		ClassDB::register_class<ReactNativeRootView>();
+#ifdef TOOLS_ENABLED
+		rn_register_javascript_language();
+#endif
 		return;
 	}
 
 #ifdef TOOLS_ENABLED
 	if (p_level == MODULE_INITIALIZATION_LEVEL_EDITOR) {
+		ClassDB::register_internal_class<RNContractDialog>();
+		ClassDB::register_internal_class<RNComponentPicker>();
+		ClassDB::register_internal_class<RNRootInspectorPlugin>();
+		ClassDB::register_internal_class<RNExportPlugin>();
+		ClassDB::register_internal_class<RNDebuggerTab>();
+		ClassDB::register_internal_class<RNDebuggerPlugin>();
+		ClassDB::register_internal_class<RNEditorPanel>();
+		ClassDB::register_internal_class<RNJavaScriptSyntaxHighlighter>();
+		ClassDB::register_internal_class<ReactNativeEditorPlugin>();
 		EditorPlugins::add_by_type<ReactNativeEditorPlugin>();
 	}
 #endif
@@ -115,6 +129,9 @@ void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) 
 
 void uninitialize_react_native_bindings_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+#ifdef TOOLS_ENABLED
+		rn_unregister_javascript_language();
+#endif
 		rn_clear_shader_cache();
 		if (react_native_host) {
 			rn_unregister_singleton("ReactNativeHost");

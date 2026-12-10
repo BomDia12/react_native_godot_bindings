@@ -2,6 +2,7 @@
 
 #ifdef TOOLS_ENABLED
 
+#include "../godot_editor_compat.h"
 #include "../host/react_native_host.h"
 #include "../interop/rn_component_contract.h"
 #include "../root_view/react_native_root_view.h"
@@ -12,15 +13,8 @@
 #include "core/io/resource_saver.h"
 #include "core/object/callable_mp.h"
 #include "editor/editor_interface.h"
-#include "editor/editor_node.h"
-#include "editor/file_system/editor_file_system.h"
-#include "editor/settings/project_settings_editor.h"
-#include "scene/gui/box_container.h"
 #include "scene/gui/button.h"
 #include "scene/gui/check_box.h"
-#include "scene/gui/label.h"
-#include "scene/gui/line_edit.h"
-#include "scene/gui/option_button.h"
 
 namespace {
 
@@ -32,14 +26,21 @@ enum PickerItem {
 const char *TYPES[] = { "boolean", "integer", "number", "string", "Color", "Vector2", "Vector3" };
 
 Variant default_for(const String &p_type) {
-	const HashMap<String, Variant> defaults = { { "boolean", false }, { "integer", 0 }, { "number", 0.0 }, { "string", "" }, { "Color", Color(1, 1, 1) }, { "Vector2", Vector2() }, { "Vector3", Vector3() } };
-	return defaults.has(p_type) ? defaults[p_type] : Variant();
+	Dictionary defaults;
+	defaults["boolean"] = false;
+	defaults["integer"] = 0;
+	defaults["number"] = 0.0;
+	defaults["string"] = "";
+	defaults["Color"] = Color(1, 1, 1);
+	defaults["Vector2"] = Vector2();
+	defaults["Vector3"] = Vector3();
+	return defaults.get(p_type, Variant());
 }
 
 PackedStringArray contract_components() {
 	PackedStringArray components;
 	const String directory = rn_contracts_directory();
-	for (const String &file : DirAccess::exists(directory) ? DirAccess::get_files_at(directory) : PackedStringArray()) {
+	for (const String &file : DirAccess::dir_exists_absolute(directory) ? DirAccess::get_files_at(directory) : PackedStringArray()) {
 		if (file.get_extension() == "tres") {
 			components.push_back(file.get_basename());
 		}
@@ -152,11 +153,16 @@ void RNContractDialog::_create() {
 		}
 		const String type = Object::cast_to<OptionButton>(row->get_child(1))->get_item_text(Object::cast_to<OptionButton>(row->get_child(1))->get_selected());
 		const bool nullable = Object::cast_to<CheckBox>(row->get_child(2))->is_pressed();
-		Dictionary value({ { "type", type } });
+		Dictionary value;
+		value["type"] = type;
 		if (nullable) {
 			value["nullable"] = true;
 		}
-		property_list.push_back(Dictionary({ { "name", Object::cast_to<LineEdit>(row->get_child(0))->get_text().strip_edges() }, { "value", value }, { "default", nullable ? Variant() : default_for(type) } }));
+		Dictionary property;
+		property["name"] = Object::cast_to<LineEdit>(row->get_child(0))->get_text().strip_edges();
+		property["value"] = value;
+		property["default"] = nullable ? Variant() : default_for(type);
+		property_list.push_back(property);
 	}
 	contract->set_properties(property_list);
 	Array event_list;
@@ -166,10 +172,18 @@ void RNContractDialog::_create() {
 			continue;
 		}
 		Array arguments;
-		for (const String &argument : Object::cast_to<LineEdit>(row->get_child(1))->get_text().split(",", false)) {
-			arguments.push_back(Dictionary({ { "name", argument.get_slicec(':', 0).strip_edges() }, { "value", Dictionary({ { "type", argument.get_slicec(':', 1).strip_edges() } }) } }));
+		for (const String &text : Object::cast_to<LineEdit>(row->get_child(1))->get_text().split(",", false)) {
+			Dictionary value;
+			value["type"] = text.get_slicec(':', 1).strip_edges();
+			Dictionary argument;
+			argument["name"] = text.get_slicec(':', 0).strip_edges();
+			argument["value"] = value;
+			arguments.push_back(argument);
 		}
-		event_list.push_back(Dictionary({ { "name", Object::cast_to<LineEdit>(row->get_child(0))->get_text().strip_edges() }, { "arguments", arguments } }));
+		Dictionary event;
+		event["name"] = Object::cast_to<LineEdit>(row->get_child(0))->get_text().strip_edges();
+		event["arguments"] = arguments;
+		event_list.push_back(event);
 	}
 	contract->set_events(event_list);
 
@@ -180,16 +194,16 @@ void RNContractDialog::_create() {
 		error->set_text(compile_error.describe());
 		return;
 	}
-	if (FileAccess::exists(path)) {
+	if (rn_file_exists(path)) {
 		error->set_text(vformat("%s already exists.", path));
 		return;
 	}
 	DirAccess::make_dir_recursive_absolute(ProjectSettings::get_singleton()->globalize_path(rn_contracts_directory()));
-	if (ResourceSaver::save(contract, path) != OK || !rn_generate_contracts(compile_error)) {
+	if (rn_save(contract, path) != OK || !rn_generate_contracts(compile_error)) {
 		error->set_text(compile_error.is_set() ? compile_error.describe() : vformat("Could not save %s.", path));
 		return;
 	}
-	EditorFileSystem::get_singleton()->scan_changes();
+	rn_scan_file_system_changes();
 	hide();
 	emit_signal(SNAME("created"), contract->get_component());
 }
@@ -226,7 +240,7 @@ void RNComponentPicker::_keys_received(const Variant &p_keys) {
 	_list();
 }
 
-void RNComponentPicker::update_property() {
+void RNComponentPicker::RN_OVERRIDE(update_property)() {
 	_list();
 }
 
@@ -254,9 +268,9 @@ void RNComponentPicker::_list() {
 		}
 	}
 	options->add_separator();
-	options->add_item("Create new…", CREATE_CONTRACT);
+	options->add_item(U"Create new…", CREATE_CONTRACT);
 	if (contracts.has(current)) {
-		options->add_item("Edit contract…", EDIT_CONTRACT);
+		options->add_item(U"Edit contract…", EDIT_CONTRACT);
 	}
 }
 
@@ -277,11 +291,11 @@ void RNComponentPicker::_created(const String &p_component) {
 	emit_changed(get_edited_property(), p_component);
 }
 
-bool RNRootInspectorPlugin::can_handle(Object *p_object) {
+bool RNRootInspectorPlugin::_is_root(Object *p_object) {
 	return Object::cast_to<ReactNativeRootView>(p_object) != nullptr;
 }
 
-void RNRootInspectorPlugin::parse_begin(Object *) {
+void RNRootInspectorPlugin::RN_OVERRIDE(parse_begin)(Object *) {
 	HBoxContainer *summary = memnew(HBoxContainer);
 	Label *runtime = memnew(Label);
 	runtime->set_h_size_flags(Control::SIZE_EXPAND_FILL);
@@ -290,13 +304,13 @@ void RNRootInspectorPlugin::parse_begin(Object *) {
 	runtime->set_text(vformat("Bundle %s\n%s", GLOBAL_GET("react_native/bundle/path"), development ? vformat("Development: Metro on %s:%d", GLOBAL_GET("react_native/dev_server/host"), int(GLOBAL_GET("react_native/dev_server/port"))) : String("Release bundle; the developer server is off")));
 	summary->add_child(runtime);
 	Button *settings = memnew(Button);
-	settings->set_text("Project Settings…");
-	settings->connect(SceneStringName(pressed), callable_mp(EditorNode::get_singleton()->get_project_settings(), &ProjectSettingsEditor::popup_project_settings).bind(false));
+	settings->set_text(U"Project Settings…");
+	settings->connect(SceneStringName(pressed), callable_mp_static(&rn_open_project_settings));
 	summary->add_child(settings);
 	add_custom_control(summary);
 }
 
-bool RNRootInspectorPlugin::parse_property(Object *, const Variant::Type, const String &p_path, const PropertyHint, const String &, const BitField<PropertyUsageFlags>, const bool) {
+bool RNRootInspectorPlugin::RN_OVERRIDE(parse_property)(Object *, Variant::Type, const String &p_path, PropertyHint, const String &, BitField<PropertyUsageFlags>, bool) {
 	if (p_path != "application_key") {
 		return false;
 	}

@@ -49,8 +49,9 @@ file at the line. `node` comes from the editor setting `react_native/tooling/nod
 
 The plugin adds `js`, `jsx`, `ts`, `tsx`, `mjs` and `cjs` to the editor setting
 `docks/filesystem/textfile_extensions`, so the FileSystem dock lists React files and the
-script editor opens them. They are highlighted with the editor theme's colors: keywords,
-control flow, built-in types, numbers, strings, template literals and comments. JSX has no
+script editor opens them with its **JavaScript** highlighter. It colors them with the editor
+theme's colors: keywords, control flow, built-in types, function names, member access,
+numbers, strings, and template literals and comments that may span lines. JSX has no
 highlighting of its own. Godot's editor has no JavaScript completion; use the
 **Problems** tab or an external editor for type checking.
 
@@ -77,3 +78,21 @@ the developer server.
 
 A failed build or a missing segment is reported as an export error. Command-line exports
 then exit with a non-zero status.
+
+## GDExtension editor
+
+The [GDExtension build](../README.md#gdextension-build) works through the API Godot exposes to
+extensions, so its editor differs from the module's:
+
+- **JavaScript is a script language.** React files load as scripts of a "JavaScript" language
+  that holds their source, so they open in the script editor and save from it as in the
+  module. JavaScript appears in **Attach Script**, but React Native runs it from the bundle:
+  choosing it saves the new, empty file and then reports that it can't be attached. Don't
+  attach it.
+- **Project Settings.** The root inspector's **Project Settings…** button shows the project
+  settings in the inspector instead of the Project Settings dialog; React Native's are in its
+  **React Native** section. Edits there are saved to `project.godot` as they are made, until
+  the inspector shows something else.
+- **Exports** see the project's `js`, `jsx`, `ts`, `tsx`, `mjs` and `cjs` files as scripts,
+  and leave them out unless the preset's "Filters to export non-resource files/folders"
+  names them, so the same files ship as from the module's editor.

@@ -7,6 +7,7 @@
 #include "core/input/input_event.h"
 #include "core/input/input_map.h"
 #include "core/io/file_access.h"
+#include "core/io/resource_saver.h"
 #include "core/math/geometry_2d.h"
 #include "core/object/class_db.h"
 #include "core/object/script_language.h"
@@ -179,6 +180,17 @@ bool rn_has_cmdline_arg(const String &p_argument) {
 	return OS::get_singleton()->get_cmdline_args().has(p_argument);
 }
 
+int rn_execute(const String &p_path, const PackedStringArray &p_arguments, String &r_output) {
+	Array output;
+	const int exit_code = OS::get_singleton()->execute(p_path, p_arguments, output, true);
+	r_output = output.is_empty() ? String() : String(output[0]);
+	return exit_code;
+}
+
+Dictionary rn_execute_with_pipe(const String &p_path, const PackedStringArray &p_arguments) {
+	return OS::get_singleton()->execute_with_pipe(p_path, p_arguments, false);
+}
+
 String rn_keycode_string(Key p_keycode) {
 	return OS::get_singleton()->get_keycode_string(p_keycode);
 }
@@ -197,6 +209,10 @@ bool rn_resource_exists(const String &p_path) {
 
 Ref<Resource> rn_load(const String &p_path, const String &p_type_hint) {
 	return ResourceLoader::get_singleton()->load(p_path, p_type_hint);
+}
+
+Error rn_save(const Ref<Resource> &p_resource, const String &p_path) {
+	return ResourceSaver::get_singleton()->save(p_resource, p_path);
 }
 
 Error rn_load_threaded_request(const String &p_path, const String &p_type_hint, ResourceLoader::CacheMode p_cache_mode) {
@@ -385,6 +401,23 @@ bool rn_has_cmdline_arg(const String &p_argument) {
 	return OS::get_singleton()->get_cmdline_args().find(p_argument) != nullptr;
 }
 
+int rn_execute(const String &p_path, const PackedStringArray &p_arguments, String &r_output) {
+	List<String> arguments;
+	for (const String &argument : p_arguments) {
+		arguments.push_back(argument);
+	}
+	int exit_code = -1;
+	return OS::get_singleton()->execute(p_path, arguments, &r_output, &exit_code, true) == OK ? exit_code : -1;
+}
+
+Dictionary rn_execute_with_pipe(const String &p_path, const PackedStringArray &p_arguments) {
+	List<String> arguments;
+	for (const String &argument : p_arguments) {
+		arguments.push_back(argument);
+	}
+	return OS::get_singleton()->execute_with_pipe(p_path, arguments, false);
+}
+
 String rn_keycode_string(Key p_keycode) {
 	return keycode_get_string(p_keycode);
 }
@@ -403,6 +436,10 @@ bool rn_resource_exists(const String &p_path) {
 
 Ref<Resource> rn_load(const String &p_path, const String &p_type_hint) {
 	return ResourceLoader::load(p_path, p_type_hint);
+}
+
+Error rn_save(const Ref<Resource> &p_resource, const String &p_path) {
+	return ResourceSaver::save(p_resource, p_path);
 }
 
 Error rn_load_threaded_request(const String &p_path, const String &p_type_hint, ResourceLoader::CacheMode p_cache_mode) {
