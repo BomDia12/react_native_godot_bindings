@@ -21,6 +21,7 @@ namespace {
 RNJavaScriptLanguage *javascript_language = nullptr;
 Ref<RNJavaScriptLoader> javascript_loader;
 Ref<RNJavaScriptSaver> javascript_saver;
+bool started_without_window = false;
 
 void save_project_settings(const String &) {
 	ProjectSettings::get_singleton()->save();
@@ -89,14 +90,19 @@ void rn_update_files(const PackedStringArray &p_files) {
 	}
 }
 
-// As EditorNode::is_cmdline_mode().
+// As EditorNode::is_cmdline_mode(), which reads whether the window can draw once,
+// as the editor starts: a minimized window can't draw either.
+void rn_capture_editor_window() {
+	started_without_window = !DisplayServer::get_singleton()->window_can_draw();
+}
+
 bool rn_is_command_line_editor() {
 	for (const char *flag : { "--export-release", "--export-debug", "--export-pack", "--export-patch" }) {
 		if (rn_has_cmdline_arg(flag)) {
 			return true;
 		}
 	}
-	return !DisplayServer::get_singleton()->window_can_draw();
+	return started_without_window;
 }
 
 // Clearing the documentation of a class Godot doesn't have waits for the
@@ -148,6 +154,8 @@ void rn_scan_file_system_changes() {
 void rn_update_files(const PackedStringArray &p_files) {
 	EditorFileSystem::get_singleton()->update_files(p_files);
 }
+
+void rn_capture_editor_window() {}
 
 bool rn_is_command_line_editor() {
 	return EditorNode::is_cmdline_mode();

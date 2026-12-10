@@ -32,6 +32,7 @@ EditorFileSystem *editor_file_system() {
 } // namespace
 
 ReactNativeEditorPlugin::ReactNativeEditorPlugin() {
+	rn_capture_editor_window();
 	const Ref<EditorSettings> settings = EditorInterface::get_singleton()->get_editor_settings();
 	if (!settings->has_setting(NODE_PATH_SETTING)) {
 		settings->set_setting(NODE_PATH_SETTING, "node");

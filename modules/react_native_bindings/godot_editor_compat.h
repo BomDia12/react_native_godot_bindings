@@ -31,8 +31,9 @@ void rn_scan_file_system_changes();
 // Has the editor's file system read the given files again.
 void rn_update_files(const PackedStringArray &p_files);
 
-// Whether the editor runs from the command line: exporting, or with no window
-// to draw in.
+// Whether the editor runs from the command line: exporting, or started with no
+// window to draw in, which rn_capture_editor_window() reads as the editor starts.
+void rn_capture_editor_window();
 bool rn_is_command_line_editor();
 
 // Waits for the editor's documentation thread.

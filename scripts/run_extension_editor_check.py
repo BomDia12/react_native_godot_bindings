@@ -4,9 +4,10 @@
 Runs on a copy of samples/game-ui in artifacts/extension-editor/: imports it,
 builds its bundle, runs scripts/extension_editor_check.gd in the editor,
 starts and quits the editor, and exports a pack that must hold no JavaScript
-source apart from the bundle and a segment its non-resource filter names. Build the editor library first with
-scripts/build_extension.sh editor. GODOT_EDITOR picks the editor, which
-defaults to the one scripts/fetch_godot_release.sh fetches.
+source apart from the bundle and a segment its non-resource filter names.
+Build the editor library first with scripts/build_extension.sh editor.
+GODOT_EDITOR picks the editor, which defaults to the one
+scripts/fetch_godot_release.sh fetches.
 """
 import os
 import shutil
