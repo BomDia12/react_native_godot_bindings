@@ -9,6 +9,8 @@
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"
 #include "core/os/os.h"
+#include "editor/settings/editor_settings.h"
+#include "scene/gui/code_edit.h"
 
 namespace TestRNEditor {
 
@@ -180,6 +182,43 @@ TEST_CASE("[ReactNativeBindings][Editor] exports leave out build listings and Ja
 	CHECK_FALSE(RNExportPlugin::is_tooling_file("res://react_native/dist/assets/abc/1.png", root, output));
 	CHECK_FALSE(RNExportPlugin::is_tooling_file("res://react_native/contracts/Bar.tres", root, output));
 	CHECK_FALSE(RNExportPlugin::is_tooling_file("res://data/package.json", root, output));
+}
+
+TEST_CASE("[ReactNativeBindings][Editor] exports keep the JavaScript sources the non-resource filter names") {
+	CHECK(RNExportPlugin::is_unlisted_source("res://react_native/App.tsx", ""));
+	CHECK(RNExportPlugin::is_unlisted_source("res://react_native/dist/shop.segment.js", "*.json, *.txt"));
+	CHECK_FALSE(RNExportPlugin::is_unlisted_source("res://react_native/dist/shop.segment.js", "*.txt, *.segment.js"));
+	CHECK_FALSE(RNExportPlugin::is_unlisted_source("res://react_native/dist/shop.segment.js", "react_native/dist/shop.segment.js"));
+	CHECK_FALSE(RNExportPlugin::is_unlisted_source("res://data/notes.txt", ""));
+}
+
+TEST_CASE("[ReactNativeBindings][Editor] the JavaScript highlighter colors a line from the lines above it") {
+	CodeEdit *code_edit = memnew(CodeEdit);
+	code_edit->set_text("/* a\nb\n*/ if");
+	Ref<RNJavaScriptSyntaxHighlighter> highlighter;
+	highlighter.instantiate();
+	code_edit->set_syntax_highlighter(highlighter);
+	const Color comment = EDITOR_GET("text_editor/theme/highlighting/comment_color");
+	const Color symbol = EDITOR_GET("text_editor/theme/highlighting/symbol_color");
+	const Color control_flow = EDITOR_GET("text_editor/theme/highlighting/control_flow_keyword_color");
+	const auto color_at = [&](int p_line, int p_column) {
+		return Color(Dictionary(highlighter->get_line_syntax_highlighting(p_line)[p_column])["color"]);
+	};
+
+	CHECK(color_at(2, 0) == comment);
+	CHECK(color_at(2, 3) == control_flow);
+
+	code_edit->set_line(0, "a");
+	for (int line = 0; line < 2; line++) {
+		highlighter->get_line_syntax_highlighting(line);
+	}
+	CHECK(color_at(2, 0) == symbol);
+
+	code_edit->set_line(0, "/* a");
+	highlighter->clear_highlighting_cache();
+	CHECK(color_at(2, 0) == comment);
+
+	memdelete(code_edit);
 }
 
 } // namespace TestRNEditor
