@@ -108,7 +108,7 @@ Error RNJavaScriptSaver::_save(const Ref<Resource> &p_resource, const String &p_
 		return FileAccess::get_open_error();
 	}
 	output->store_string(file->_get_source_code());
-	return OK;
+	return output->get_error() == OK || output->get_error() == ERR_FILE_EOF ? OK : ERR_CANT_CREATE;
 }
 
 bool RNJavaScriptSaver::_recognize(const Ref<Resource> &p_resource) const {
