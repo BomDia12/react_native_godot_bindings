@@ -20,6 +20,7 @@ import './stress.entry';
 import './frame_wait.entry';
 import './text_layout.entry';
 import './input_overrides.entry';
+import './frame_drain.entry';
 
 const styles = StyleSheet.create({
   container: {
