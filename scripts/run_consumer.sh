@@ -4,15 +4,16 @@
 # the source tree otherwise, then runs it from a bundle file and from Metro.
 # GODOT_EDITOR picks the editor, which defaults to the development editor.
 # RN_CONSUMER_TEMPLATES names a templates .tpz that the project is also
-# exported and run with.
+# exported and run with. With --extension <bin dir>, the project runs on the
+# official editor with React Native's GDExtension and is also exported and run
+# with the official templates that fetch_godot_release.sh downloads.
 set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$SCRIPT_DIR")
-GODOT_SOURCE_DIR=${GODOT_SOURCE_DIR:-"$REPO_ROOT/godot"}
-if [[ -n "${GODOT_EDITOR:-}" ]]; then
+# shellcheck source=select_godot.sh
+source "$SCRIPT_DIR/select_godot.sh" "$@"
+if [[ -z $EXTENSION_BIN && -n "${GODOT_EDITOR:-}" ]]; then
 	GODOT_BINARY=$(realpath "$GODOT_EDITOR")
-else
-	GODOT_BINARY=$(find "$GODOT_SOURCE_DIR/bin" -maxdepth 1 -type f -name 'godot.linuxbsd.editor.dev.*.react_native' -perm -u+x -print -quit)
 fi
 if [[ ! -x "$GODOT_BINARY" ]]; then
 	echo "Build the pinned dev editor or set GODOT_EDITOR before running the consumer check." >&2
@@ -61,6 +62,7 @@ if [[ -f "$PUBLISHED_PACKAGE" && ! -f "$PROJECT_DIR/react_native/node_modules/re
 	exit 1
 fi
 cp "$SCRIPT_DIR/consumer_check.gd" "$PROJECT_DIR/"
+install_extension "$PROJECT_DIR"
 # Autolinking copies and enables a script library's addon, whose autoload
 # registers the module that consumer_check.gd calls from JavaScript.
 (cd "$PROJECT_DIR/react_native" && npm install --silent "$REPO_ROOT/samples/libraries/react-native-godot-script-example" && npx react-native autolink-godot) > "$LOG_DIR/consumer-autolink.log" 2>&1
@@ -107,6 +109,12 @@ if grep -q "BUG: File queued for import" "$LOG_DIR/consumer-export.log"; then
 	echo "The consumer export reported problems; see $LOG_DIR/consumer-export.log." >&2
 	exit 1
 fi
+# A pack holds no native libraries, and the editor looks for the extension's
+# below the directory it runs the pack from.
+if [[ -n $EXTENSION_BIN ]]; then
+	mkdir -p "$PACKAGE_DIR/addons/react_native"
+	cp -r "$PROJECT_DIR/addons/react_native/bin" "$PACKAGE_DIR/addons/react_native/"
+fi
 set +e
 (cd "$PACKAGE_DIR" && timeout 300s "$GODOT_BINARY" --headless --audio-driver Dummy --main-pack game.pck --react-native-no-dev-server --script res://consumer_check.gd) > "$LOG_DIR/consumer-export-run.log" 2>&1
 RUN_EXIT=$?
@@ -115,9 +123,13 @@ python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-export-run.
 
 # Export templates ignore --script, so the exported game starts the check as
 # its main loop. Editor runs don't read the .template override.
-if [[ -n "${RN_CONSUMER_TEMPLATES:-}" ]]; then
+if [[ -n "${RN_CONSUMER_TEMPLATES:-}" || -n $EXTENSION_BIN ]]; then
 	export XDG_DATA_HOME="$PACKAGE_DIR/data"
-	if ! (cd "$PROJECT_DIR/react_native" && npx react-native install-godot-templates --file "$RN_CONSUMER_TEMPLATES") > "$LOG_DIR/consumer-templates.log" 2>&1; then
+	if [[ -n $EXTENSION_BIN ]]; then
+		mkdir -p "$XDG_DATA_HOME/godot/export_templates"
+		OFFICIAL_TEMPLATES="$REPO_ROOT/artifacts/godot-release/templates"
+		cp -r "$OFFICIAL_TEMPLATES" "$XDG_DATA_HOME/godot/export_templates/$(cat "$OFFICIAL_TEMPLATES/version.txt")"
+	elif ! (cd "$PROJECT_DIR/react_native" && npx react-native install-godot-templates --file "$RN_CONSUMER_TEMPLATES") > "$LOG_DIR/consumer-templates.log" 2>&1; then
 		echo "Installing the export templates failed; see $LOG_DIR/consumer-templates.log." >&2
 		exit 1
 	fi
@@ -129,8 +141,12 @@ if [[ -n "${RN_CONSUMER_TEMPLATES:-}" ]]; then
 			echo "The $template export failed; see $LOG_DIR/consumer-export-$template.log." >&2
 			exit 1
 		fi
-		if [[ $(ls "$EXPORT_DIR") != $'game.pck\ngame.x86_64' ]]; then
-			echo "The $template export should hold exactly game.x86_64 and game.pck; see $LOG_DIR/consumer-export-$template.log." >&2
+		EXPECTED_FILES=$'game.pck\ngame.x86_64'
+		if [[ -n $EXTENSION_BIN ]]; then
+			EXPECTED_FILES+=$'\n'"libreact_native.linux.template_$template.x86_64.so"
+		fi
+		if [[ $(ls "$EXPORT_DIR") != "$EXPECTED_FILES" ]]; then
+			echo "The $template export should hold exactly ${EXPECTED_FILES//$'\n'/, }; see $LOG_DIR/consumer-export-$template.log." >&2
 			exit 1
 		fi
 		set +e

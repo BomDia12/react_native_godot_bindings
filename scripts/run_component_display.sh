@@ -2,13 +2,16 @@
 set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$SCRIPT_DIR")
-GODOT_SOURCE_DIR=${GODOT_SOURCE_DIR:-"$REPO_ROOT/godot"}
-GODOT_BINARY=$(find "$GODOT_SOURCE_DIR/bin" -maxdepth 1 -type f -name 'godot.linuxbsd.editor.dev.*.react_native' -perm -u+x -print -quit)
+# shellcheck source=select_godot.sh
+source "$SCRIPT_DIR/select_godot.sh" "$@"
 if [[ -z "$GODOT_BINARY" ]]; then
     echo "Build the pinned dev editor before running display checks." >&2
     exit 1
 fi
 mkdir -p "$REPO_ROOT/artifacts/smoke-logs"
+trap 'uninstall_extension "$REPO_ROOT/samples/game-ui"; uninstall_extension "$REPO_ROOT/samples/view-text"' EXIT
+install_extension "$REPO_ROOT/samples/game-ui"
+install_extension "$REPO_ROOT/samples/view-text"
 # Runs one smoke scene with a display: Xvfb unless one is ready.
 run_display() {
     local PROJECT=$1 SCENE=$2 TEST_ID=$3
@@ -30,7 +33,11 @@ for CASE in component_contracts presentations theme_geometry; do
     run_display game-ui "res://smoke/tests/$CASE/SmokeMain.tscn" "game-${CASE//_/-}"
 done
 # Synchronous calls answered before each frame draws need frames that draw.
-run_display view-text res://smoke/tests/js_thread/JSThread.tscn js-thread
+# The scene holds a node from the example library's native module, which the
+# extension doesn't build in.
+if [[ -z $EXTENSION_BIN ]]; then
+    run_display view-text res://smoke/tests/js_thread/JSThread.tscn js-thread
+fi
 # Events reach JavaScript before each frame draws, which needs frames that draw.
 run_display view-text res://smoke/tests/pressable_interaction/SmokeMain.tscn pressable-interaction
 # Frames wait for the React work they started before they draw.

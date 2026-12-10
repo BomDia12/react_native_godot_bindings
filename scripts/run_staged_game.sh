@@ -2,8 +2,8 @@
 set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$SCRIPT_DIR")
-GODOT_SOURCE_DIR=${GODOT_SOURCE_DIR:-"$REPO_ROOT/godot"}
-GODOT_BINARY=$(find "$GODOT_SOURCE_DIR/bin" -maxdepth 1 -type f -name 'godot.linuxbsd.editor.dev.*.react_native' -perm -u+x -print -quit)
+# shellcheck source=select_godot.sh
+source "$SCRIPT_DIR/select_godot.sh" "$@"
 if [[ -z "$GODOT_BINARY" ]]; then
     echo "Build the pinned dev editor before running the staged game." >&2
     exit 1
@@ -16,6 +16,7 @@ mkdir -p "$LOG_DIR"
 
 python3 "$SCRIPT_DIR/stage_game_demo.py" --destination "$PROJECT_DIR"
 cp "$SCRIPT_DIR/staged_game_check.gd" "$PROJECT_DIR/"
+install_extension "$PROJECT_DIR"
 timeout 300s "$GODOT_BINARY" --headless --editor --path "$PROJECT_DIR" --import > "$LOG_DIR/$TEST_ID-import.log" 2>&1
 set +e
 timeout 90s "$GODOT_BINARY" --headless --audio-driver Dummy --path "$PROJECT_DIR" --script res://staged_game_check.gd > "$LOG_DIR/$TEST_ID.log" 2>&1

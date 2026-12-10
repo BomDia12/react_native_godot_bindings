@@ -38,5 +38,6 @@
     "samples/libraries/react-native-godot-example/godot/rn_godot_example/rn_example_meter_component_view.h",
     "samples/libraries/react-native-godot-example/godot/rn_godot_example/rn_example_scene_module.cpp",
     "samples/libraries/react-native-godot-example/godot/rn_godot_example/rn_example_scene_module.h"
-  ]
+  ],
+  "extension_skip": "its scene holds RNExampleCounter, a node from the example library's native module, which the extension loads only as a native library plugin"
 }
