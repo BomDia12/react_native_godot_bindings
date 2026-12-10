@@ -31,10 +31,18 @@ void rn_scan_file_system_changes();
 // Has the editor's file system read the given files again.
 void rn_update_files(const PackedStringArray &p_files);
 
-// Whether the editor runs from the command line: exporting, or started with no
-// window to draw in, which rn_capture_editor_window() reads as the editor starts.
-void rn_capture_editor_window();
-bool rn_is_command_line_editor();
+// Whether the editor runs from the command line, as EditorNode::is_cmdline_mode():
+// exporting, or started with no window to draw in. Construct it as the editor
+// starts, when EditorNode reads whether its window can draw.
+class RNCommandLineEditor {
+#ifdef RN_GDEXTENSION
+	bool started_without_window = false;
+#endif
+
+public:
+	RNCommandLineEditor();
+	bool is_active() const;
+};
 
 // Waits for the editor's documentation thread.
 void rn_wait_for_editor_documentation();

@@ -15,6 +15,7 @@ class ReactNativeEditorPlugin : public EditorPlugin {
 
 	String monitored_path;
 	Ref<RNExportPlugin> export_plugin;
+	RNCommandLineEditor command_line_editor;
 	Ref<RNDebuggerPlugin> debugger_plugin;
 	Ref<RNRootInspectorPlugin> inspector_plugin;
 	Ref<RNJavaScriptSyntaxHighlighter> javascript_highlighter;
