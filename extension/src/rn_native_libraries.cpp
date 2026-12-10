@@ -25,6 +25,10 @@ static T find_symbol(void *p_handle, const char *p_name) {
 	return reinterpret_cast<T>(dlsym(p_handle, p_name));
 }
 
+static String abi_id(const char *p_tag) {
+	return String::utf8(p_tag).trim_prefix(RN_ABI_TAG_PREFIX);
+}
+
 void RNNativeLibraries::open() {
 	const PackedStringArray names = ProjectSettings::get_singleton()->get_setting(NATIVE_LIBRARIES_SETTING, PackedStringArray());
 	const String own_path = own_library_path();
@@ -54,8 +58,8 @@ void RNNativeLibraries::open() {
 			ERR_PRINT(vformat("React Native skipped the native library %s: it has no React Native library entry points. Build it with ReactNativeLibrary.", name));
 			continue;
 		}
-		if (std::strcmp(abi(), RN_ABI_ID) != 0) {
-			ERR_PRINT(vformat("React Native skipped the native library %s: it was built for React Native ABI %s, but this build's ABI is %s. Rebuild it against this release's SDK.", name, String::utf8(abi()), RN_ABI_ID));
+		if (std::strcmp(abi(), RN_ABI_TAG) != 0) {
+			ERR_PRINT(vformat("React Native skipped the native library %s: it was built for React Native ABI %s, but this build's ABI is %s. Rebuild it against this release's SDK.", name, abi_id(abi()), RN_ABI_ID));
 			continue;
 		}
 		libraries.push_back(library);

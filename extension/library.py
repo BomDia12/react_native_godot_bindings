@@ -8,7 +8,8 @@ SConstruct reads it and builds with the environment it returns:
     env.ReactNativeLibrary("rn_my_library", Glob("*.cpp"))
 
 scons takes the SDK directory as react_native_sdk=<dir>, and the platform, target and arch
-of the libreact_native binary the library loads into.
+of the libreact_native binary the library loads into. asan=yes builds against the
+AddressSanitizer build of libreact_native, into godot/bin/asan/.
 """
 import json
 import os
@@ -25,12 +26,14 @@ SHIM_DIR = os.path.join(EXTENSION_DIR, "build", "include")
 sys.path[:0] = [EXTENSION_DIR, MODULE_DIR, GODOT_CPP_DIR]
 
 import godot_shims
+import react_native_sdk
 import react_native_sources
 from engine_headers import ENGINE_HEADERS
 
 env = Environment(tools=["default"], PLATFORM="")
 env.PrependENVPath("PATH", os.getenv("PATH"))
 options = Variables([os.path.join(EXTENSION_DIR, "godot_cpp_options.py")], ARGUMENTS)
+options.Add(BoolVariable("asan", "Build against React Native's AddressSanitizer build", False))
 # godot-cpp's tool looks for its platform tools in tools/ beside the SConscript that loads it,
 # so the SDK keeps them at its root.
 godot_cpp = Tool("godotcpp", toolpath=[os.path.join(SDK_DIR, "tools")])
@@ -39,13 +42,25 @@ options.Update(env)
 godot_cpp.generate(env)
 env.Append(CPPPATH=[os.path.join(GODOT_CPP_DIR, "include"), os.path.join(GODOT_CPP_DIR, "gen", "include")])
 
-react_native_binary = os.path.join(EXTENSION_DIR, "bin", "libreact_native%s%s" % (env["suffix"], env["SHLIBSUFFIX"]))
+variant = env["suffix"] + (".asan" if env["asan"] else "")
+react_native_binary = os.path.join(EXTENSION_DIR, "bin", "asan" if env["asan"] else "", "libreact_native%s%s" % (env["suffix"], env["SHLIBSUFFIX"]))
 if not os.path.isfile(react_native_binary):
-    raise UserError("This SDK has no %s to build against." % os.path.basename(react_native_binary))
+    raise UserError("This SDK has no %s to build against." % os.path.relpath(react_native_binary, EXTENSION_DIR))
+
+abi_dir = os.path.join(EXTENSION_DIR, "build", "abi" + variant)
+with open(os.path.join(abi_dir, "react_native_abi.json"), encoding="utf-8") as record:
+    abi = json.load(record)
+overridden = [name for name, value in react_native_sdk.abi_options(env).items() if value != abi["options"][name]]
+if overridden:
+    raise UserError(
+        "React Native's ABI id covers these godot-cpp options, so a library builds with the SDK's values:\n"
+        + "".join("  %s=%s\n" % (name, abi["options"][name]) for name in overridden)
+    )
 
 env_react_native = env.Clone()
 env_react_native.Append(CPPDEFINES=["RN_GDEXTENSION"])
-abi_dir = os.path.join(EXTENSION_DIR, "build", "abi" + env["suffix"])
+if env["asan"]:
+    react_native_sdk.configure_asan(env_react_native)
 
 env_upstream = env_react_native.Clone()
 react_native_sources.configure_upstream_environment(env_upstream, env.debug_features, [])
@@ -62,7 +77,7 @@ ENTRY_POINTS = """#include "modules/register_module_types.h"
 void initialize_{name}_module(ModuleInitializationLevel p_level);
 void uninitialize_{name}_module(ModuleInitializationLevel p_level);
 
-extern "C" RN_LIBRARY_EXPORT const char *rn_library_abi() {{ return {abi_id}; }}
+extern "C" RN_LIBRARY_EXPORT const char *rn_library_abi() {{ return {abi_tag}; }}
 extern "C" RN_LIBRARY_EXPORT void rn_library_initialize(ModuleInitializationLevel p_level) {{ initialize_{name}_module(p_level); }}
 extern "C" RN_LIBRARY_EXPORT void rn_library_uninitialize(ModuleInitializationLevel p_level) {{ uninitialize_{name}_module(p_level); }}
 """
@@ -80,7 +95,8 @@ def generate_codegen(root, output_dir):
     with open(os.path.join(root, "package.json"), encoding="utf-8") as package:
         if "codegenConfig" not in json.load(package):
             return []
-    subprocess.run(["node", os.path.join(SDK_DIR, "library_codegen.cjs"), root, output_dir], check=True)
+    if subprocess.run(["node", os.path.join(SDK_DIR, "library_codegen.cjs"), root, output_dir, abi["version"]]).returncode != 0:
+        raise UserError("Codegen failed for %s." % root)
     return react_native_sources.cpp_sources(output_dir)
 
 
@@ -99,7 +115,7 @@ def ReactNativeLibrary(env, name, sources, engine_headers=None, abi_id=None):
     """
     source_dir = env.Dir("#").abspath
     root = package_root(source_dir)
-    build_dir = os.path.join(root, "godot", "build", name + env["suffix"])
+    build_dir = os.path.join(root, "godot", "build", name + variant)
     SConsignFile(os.path.join(root, "godot", "build", "sconsign"))
 
     engine_headers = engine_headers or {}
@@ -116,7 +132,8 @@ def ReactNativeLibrary(env, name, sources, engine_headers=None, abi_id=None):
     godot_shims.write_library_shims(library_shim_dir, engine_headers, ENGINE_HEADERS, GODOT_CPP_DIR)
 
     entry = os.path.join(build_dir, "rn_library_entry.cpp")
-    godot_shims.write_if_changed(entry, ENTRY_POINTS.format(name=name, abi_id='"%s"' % abi_id if abi_id is not None else "RN_ABI_ID"))
+    abi_tag = 'RN_ABI_TAG_PREFIX "%s"' % abi_id if abi_id is not None else "RN_ABI_TAG"
+    godot_shims.write_if_changed(entry, ENTRY_POINTS.format(name=name, abi_tag=abi_tag))
     codegen_dir = os.path.join(build_dir, "codegen")
     codegen_sources = generate_codegen(root, codegen_dir)
 
@@ -131,7 +148,7 @@ def ReactNativeLibrary(env, name, sources, engine_headers=None, abi_id=None):
     objects += env_library.SharedObject(object_path(object_dir, entry, build_dir), entry)
     objects += [env_codegen.SharedObject(object_path(os.path.join(object_dir, "codegen"), source, codegen_dir), source) for source in codegen_sources]
 
-    output = os.path.join(root, "godot", "bin", "lib%s%s%s" % (name, env["suffix"], env["SHLIBSUFFIX"]))
+    output = os.path.join(root, "godot", "bin", "asan" if env["asan"] else "", "lib%s%s%s" % (name, env["suffix"], env["SHLIBSUFFIX"]))
     # libreact_native holds the only copy of godot-cpp, which libraries reach through it.
     env_library.Replace(LIBS=[env.File(react_native_binary)])
     env_library.Append(LINKFLAGS=["-Wl,-soname," + os.path.basename(output), "-Wl,--no-undefined", "-Wl,-rpath,\\$$ORIGIN"])

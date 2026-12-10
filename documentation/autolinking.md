@@ -181,10 +181,11 @@ release's SDK.
 ### The SDK
 
 `scripts/package_extension_sdk.sh [dir]` writes the SDK into `extension/sdk/` from the
-targets `build_extension.sh` has built. It holds React Native's headers and the React
-Native, folly, glog, fmt, double-conversion, boost and JSI headers they include, the engine
-header shims, godot-cpp's headers and SCons tools, the `libreact_native` binaries with each
-one's ABI id, and `library.py`.
+targets `build_extension.sh` has built, `--asan` ones included. It holds React Native's
+headers and the React Native, folly, glog, fmt, double-conversion, boost and JSI headers they
+include, which `extension/react_native_sdk.py` lists, the engine header shims, godot-cpp's
+headers and SCons tools, the `libreact_native` binaries with each one's ABI id, and
+`library.py`.
 
 ### Building a library
 
@@ -203,8 +204,12 @@ scons react_native_sdk=<sdk> target=template_debug platform=linux arch=x86_64
 ```
 
 Build each target the project uses: `editor` for the editor and the games it runs,
-`template_debug` and `template_release` for exports. `env` is the environment of React
-Native's own sources: their include paths, defines and flags, and godot-cpp's for the target.
+`template_debug` and `template_release` for exports. `asan=yes` builds against the SDK's
+`--asan` `libreact_native` instead, with the same sanitizers and clang, into
+`godot/bin/asan/`. `env` is the environment of React Native's own sources: their include
+paths, defines and flags, and godot-cpp's for the target. The godot-cpp options that change
+the interface a library compiles against, `api_version`, `build_profile`, `use_hot_reload` and
+`disable_exceptions`, keep the SDK's values, and the build stops when they're given others.
 Sources include the same headers as in an engine build; each engine header resolves to a
 shim of the godot-cpp headers that replace it. A library that includes an engine header
 React Native's table doesn't map passes its own entries:
@@ -219,7 +224,7 @@ env.ReactNativeLibrary("rn_my_library", Glob("*.cpp"), engine_headers={
 
 - runs codegen for the package's `codegenConfig` and compiles its output with the sources.
   Codegen comes from the `react-native-godot` that the package resolves, as a dev dependency
-  does;
+  does, which must be the SDK's version;
 - adds the entry points through which React Native calls `initialize_<name>_module()` and
   `uninitialize_<name>_module()`, as an engine build does;
 - links against `libreact_native`, with an `$ORIGIN` run path, and never against godot-cpp,
@@ -232,11 +237,15 @@ env.ReactNativeLibrary("rn_my_library", Glob("*.cpp"), engine_headers={
 ### ABI ids
 
 A library binary only loads into the React Native build it was built against. The SDK's
-`react_native_abi.h` defines `RN_ABI_ID`, a hash of React Native for Godot's version and
-commit, `GODOT_CPP_COMMIT`, the compiler and its version, the platform and the target. The
-library's `rn_library_abi()` returns it, and React Native skips a library whose id isn't its
-own, with an error that names the library and both ids. Rebuild libraries against each
-release's SDK.
+`react_native_abi.h` defines `RN_ABI_ID`, a hash of the contents of the headers the SDK ships
+and of the scripts that pick their shims, defines and flags, the godot-cpp options above,
+React Native for Godot's version, `GODOT_CPP_COMMIT`, the compiler and its version, the
+platform, target and architecture, and whether the build is `--asan`. The library's
+`rn_library_abi()` returns it, behind `RN_ABI_ID=`, and so does a string in
+`libreact_native`. `autolink-godot` refuses to link a binary whose id differs from that of
+the `libreact_native` it loads into. React Native also skips such a library as it loads,
+with an error that names the library and both ids. Rebuild libraries against each release's
+SDK.
 
 ### Linking
 

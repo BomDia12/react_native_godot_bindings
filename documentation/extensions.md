@@ -155,7 +155,7 @@ extensions, after the project settings load ([autolinking](autolinking.md#gdexte
 `ReactNativeLibrary` adds three C entry points that forward to the module's initializers:
 
 ```cpp
-extern "C" RN_LIBRARY_EXPORT const char *rn_library_abi() { return RN_ABI_ID; }
+extern "C" RN_LIBRARY_EXPORT const char *rn_library_abi() { return RN_ABI_TAG; }
 extern "C" RN_LIBRARY_EXPORT void rn_library_initialize(ModuleInitializationLevel p_level) { initialize_rn_godot_example_module(p_level); }
 extern "C" RN_LIBRARY_EXPORT void rn_library_uninitialize(ModuleInitializationLevel p_level) { uninitialize_rn_godot_example_module(p_level); }
 ```
