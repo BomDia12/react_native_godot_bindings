@@ -99,6 +99,28 @@ test('an explicit editor takes precedence and must exist', async () => {
   await assert.rejects(resolveEditor({godot: editor + '-missing'}), /not found/);
 });
 
+function withoutEditorVariable(t) {
+  const editorVariable = process.env.GODOT_EDITOR;
+  delete process.env.GODOT_EDITOR;
+  t.after(() => editorVariable != null && (process.env.GODOT_EDITOR = editorVariable));
+}
+
+function installExtension(root) {
+  fs.mkdirSync(path.join(root, 'addons', 'react_native', 'bin'), {recursive: true});
+  fs.writeFileSync(path.join(root, 'addons', 'react_native', 'react_native.gdextension'), '[configuration]\n\nentry_symbol = "react_native_library_init"\n');
+}
+
+test('only a project without the extension needs an editor built with its native modules', async t => {
+  withoutEditorVariable(t);
+  const root = godotProject('config_version=5\n\n[react_native]\n\nproject/root="res://"\n');
+  const manifest = path.join(root, 'node_modules', '.cache', 'react-native-godot', 'autolinking', 'autolinking.json');
+  fs.mkdirSync(path.dirname(manifest), {recursive: true});
+  fs.writeFileSync(manifest, JSON.stringify({hash: 'f'.repeat(64), modules: [], codegen: []}));
+  await assert.rejects(resolveEditor({project: loadGodotProject(root)}), /links native Godot modules. Run react-native build-godot-editor/);
+  installExtension(root);
+  await assert.rejects(resolveEditor({project: loadGodotProject(root)}), /has no prebuilt editor/);
+});
+
 test('the prebuilt editor is downloaded once and checked against the package', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-download-'));
   const packageDir = path.join(root, 'react-native-godot-linux-x86_64');
