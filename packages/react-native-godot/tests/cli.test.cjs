@@ -494,8 +494,8 @@ test('autolinking links only binaries built against the installed React Native',
   const unmarked = nativeLibrary(root, 'scores', {[`librn_scores.${EDITOR}`]: null});
   const config = {root, dependencies: {meter: stale, scores: unmarked}};
   const expected = [
-    `meter's librn_meter.${EDITOR} was built for React Native ABI e0, but res://addons/react_native/bin/libreact_native.${EDITOR} is ABI e1. Rebuild it against that React Native's SDK.`,
-    `scores's librn_scores.${EDITOR} has no React Native ABI id; build it with ReactNativeLibrary, but res://addons/react_native/bin/libreact_native.${EDITOR} is ABI e1. Rebuild it against that React Native's SDK.`,
+    `meter's librn_meter.${EDITOR} was built for React Native ABI e0, not ABI e1 of res://addons/react_native/bin/libreact_native.${EDITOR}, so rebuild it against that React Native's SDK.`,
+    `scores's librn_scores.${EDITOR} has no React Native ABI id, so build it with ReactNativeLibrary against the SDK of res://addons/react_native/bin/libreact_native.${EDITOR}.`,
   ];
   await assert.rejects(autolink(project, config), {message: expected.join('\n')});
   assert.ok(!fs.existsSync(path.join(root, 'addons', 'react_native', 'bin', `librn_meter.${EDITOR}`)));

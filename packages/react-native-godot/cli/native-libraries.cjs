@@ -110,9 +110,14 @@ function pickBinary(library, candidates, reactNative, errors) {
   }
   const binary = candidates.find(candidate => abiId(candidate.source) === reactNative.abi);
   if (binary == null) {
-    const abi = abiId(candidates[0].source);
-    const built = abi == null ? 'has no React Native ABI id; build it with ReactNativeLibrary' : `was built for React Native ABI ${abi}`;
-    errors.push(`${library.name}'s ${candidates[0].file} ${built}, but res://addons/react_native/bin/${reactNative.file} is ABI ${reactNative.abi}. Rebuild it against that React Native's SDK.`);
+    const {file, source} = candidates[0];
+    const abi = abiId(source);
+    const installed = `res://addons/react_native/bin/${reactNative.file}`;
+    errors.push(
+      abi == null
+        ? `${library.name}'s ${file} has no React Native ABI id, so build it with ReactNativeLibrary against the SDK of ${installed}.`
+        : `${library.name}'s ${file} was built for React Native ABI ${abi}, not ABI ${reactNative.abi} of ${installed}, so rebuild it against that React Native's SDK.`,
+    );
   }
   return binary;
 }
