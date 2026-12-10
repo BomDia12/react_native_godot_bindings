@@ -78,6 +78,11 @@ jobs:
             JOBS=$(nproc) scripts/build_extension.sh "$target"
           done 2>&1 | tee extension-build.log
 
+      # godot-cpp's cache has no size limit, unlike Godot's cache_limit.
+      - name: Prune SCons cache
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
+        run: python3 scripts/prune_scons_cache.py .scons-cache 6
+
       - name: Save SCons cache
         if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v5
