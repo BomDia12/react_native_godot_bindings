@@ -40,3 +40,5 @@ run_display view-text res://smoke/tests/pressable_interaction/SmokeMain.tscn pre
 run_display view-text res://smoke/tests/frame_wait/SmokeMain.tscn frame-wait
 # Controls with their own minimum size take React's layout below and above it.
 run_display view-text res://smoke/tests/native_sizing/NativeSizing.tscn native-sizing
+# Text in several spans draws glyph by glyph, which only a display run draws.
+run_display view-text res://smoke/tests/glyph_offsets/GlyphOffsets.tscn glyph-offsets
