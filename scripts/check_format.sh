@@ -7,12 +7,14 @@ MODULE_DIR="$REPO_ROOT/modules/react_native_bindings"
 
 command -v clang-format >/dev/null
 
-# Third-party submodules, Hermes and codegen output keep their upstream formatting.
+# Third-party submodules, Hermes, codegen output and what library builds generate
+# keep their own formatting.
 mapfile -t SOURCES < <(
 	find "$MODULE_DIR" "$REPO_ROOT/samples/libraries" \( -name '*.cpp' -o -name '*.h' \) \
 		-not -path "$MODULE_DIR/thirdparty/*" \
 		-not -path "$MODULE_DIR/engines/*" \
 		-not -path "$MODULE_DIR/generated/*" \
+		-not -path "$REPO_ROOT/samples/libraries/*/godot/build/*" \
 		-not -path '*/node_modules/*' \
 		-print | sort
 )
