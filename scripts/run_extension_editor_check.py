@@ -4,7 +4,7 @@
 Runs on a copy of samples/game-ui in artifacts/extension-editor/: imports it,
 builds its bundle, runs scripts/extension_editor_check.gd in the editor,
 starts and quits the editor, and exports a pack that must hold no JavaScript
-source apart from the bundle. Build the editor library first with
+source apart from the bundle and a segment its non-resource filter names. Build the editor library first with
 scripts/build_extension.sh editor. GODOT_EDITOR picks the editor, which
 defaults to the one scripts/fetch_godot_release.sh fetches.
 """
@@ -24,6 +24,8 @@ LOGS = REPO_ROOT / "artifacts/extension-editor-logs"
 SOURCE_EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
 ENTRY = "gallery.entry"
 BUNDLE_FILES = {"dist/godot.bundle.js"}
+# A segment that ships only because the preset's non-resource filter names it.
+LISTED_SEGMENT = "dlc/shop.segment.js"
 IMPORT_ATTEMPTS = 3
 
 
@@ -51,7 +53,10 @@ def copy_sample() -> None:
     shutil.rmtree(PROJECT, ignore_errors=True)
     shutil.copytree(SAMPLE, PROJECT, symlinks=True, ignore=lambda directory, names: [name for name in names if directory == str(SAMPLE) and (name in {".godot", "dist"} or name.startswith(".dist-build-"))])
     shutil.copy2(REPO_ROOT / "scripts/extension_editor_check.gd", PROJECT)
-    shutil.copy2(REPO_ROOT / "scripts/consumer_export_presets.cfg", PROJECT / "export_presets.cfg")
+    presets = (REPO_ROOT / "scripts/consumer_export_presets.cfg").read_text(encoding="utf-8")
+    (PROJECT / "export_presets.cfg").write_text(presets.replace('include_filter=""', f'include_filter="{LISTED_SEGMENT}"'), encoding="utf-8")
+    (PROJECT / LISTED_SEGMENT).parent.mkdir()
+    (PROJECT / LISTED_SEGMENT).write_text("globalThis.shop = true;\n", encoding="utf-8")
     settings = PROJECT / "project.godot"
     settings.write_text(settings.read_text(encoding="utf-8").replace("[react_native]\n", f'[react_native]\n\ndev_server/entry="{ENTRY}"\n'), encoding="utf-8")
     subprocess.run([sys.executable, str(REPO_ROOT / "scripts/install_extension.py"), str(PROJECT)], check=True)
@@ -105,7 +110,9 @@ def main() -> int:
     files = pack_files(pack)
     if not BUNDLE_FILES <= set(files):
         sys.exit(f"The export doesn't hold the bundle: {', '.join(sorted(BUNDLE_FILES))}")
-    sources = [file for file in files if Path(file).suffix in SOURCE_EXTENSIONS and file not in BUNDLE_FILES]
+    if LISTED_SEGMENT not in files:
+        sys.exit(f"The export doesn't hold {LISTED_SEGMENT}, which its non-resource filter names")
+    sources = [file for file in files if Path(file).suffix in SOURCE_EXTENSIONS and file not in BUNDLE_FILES | {LISTED_SEGMENT}]
     if sources:
         sys.exit(f"The export holds JavaScript sources: {', '.join(sources)}")
     print("The extension's editor passed its checks.")

@@ -86,11 +86,13 @@ extensions, so its editor differs from the module's:
 
 - **JavaScript is a script language.** React files load as scripts of a "JavaScript" language
   that holds their source, so they open in the script editor and save from it as in the
-  module. JavaScript appears in **Attach Script**, but React Native runs it from the bundle,
-  and attaching it to a node only reports that it can't be attached. Don't attach it.
-- **Project Settings.** The root inspector's **Project Settings…** button shows React
-  Native's settings in the inspector instead of the Project Settings dialog. Edits there are
-  saved to `project.godot` as they are made, until the inspector shows something else.
-- **Exports** skip the project's `js`, `jsx`, `ts`, `tsx`, `mjs` and `cjs` files, which the
-  extension's editor would otherwise export as scripts. The bundle and its segments are
-  added as in the module.
+  module. JavaScript appears in **Attach Script**, but React Native runs it from the bundle:
+  choosing it saves the new, empty file and then reports that it can't be attached. Don't
+  attach it.
+- **Project Settings.** The root inspector's **Project Settings…** button shows the project
+  settings in the inspector instead of the Project Settings dialog; React Native's are in its
+  **React Native** section. Edits there are saved to `project.godot` as they are made, until
+  the inspector shows something else.
+- **Exports** see the project's `js`, `jsx`, `ts`, `tsx`, `mjs` and `cjs` files as scripts,
+  and leave them out unless the preset's "Filters to export non-resource files/folders"
+  names them, so the same files ship as from the module's editor.

@@ -14,6 +14,7 @@
 #include "editor/inspector/editor_inspector.h"
 #include "editor/rn_javascript_language.h"
 #include "editor/script/script_editor_plugin.h"
+#include "servers/display/display_server.h"
 
 namespace {
 
@@ -80,6 +81,24 @@ void rn_scan_file_system_changes() {
 	EditorInterface::get_singleton()->get_resource_filesystem()->scan_sources();
 }
 
+// The extension API binds only update_file().
+void rn_update_files(const PackedStringArray &p_files) {
+	EditorFileSystem *file_system = EditorInterface::get_singleton()->get_resource_filesystem();
+	for (const String &file : p_files) {
+		file_system->update_file(file);
+	}
+}
+
+// As EditorNode::is_cmdline_mode().
+bool rn_is_command_line_editor() {
+	for (const char *flag : { "--export-release", "--export-debug", "--export-pack", "--export-patch" }) {
+		if (rn_has_cmdline_arg(flag)) {
+			return true;
+		}
+	}
+	return !DisplayServer::get_singleton()->window_can_draw();
+}
+
 // Clearing the documentation of a class Godot doesn't have waits for the
 // documentation thread and removes nothing.
 void rn_wait_for_editor_documentation() {
@@ -89,10 +108,10 @@ void rn_wait_for_editor_documentation() {
 	EditorInterface::get_singleton()->get_script_editor()->clear_docs_from_script(file);
 }
 
-// The extension can't open the Project Settings dialog, so React Native's
-// settings open in the inspector, which doesn't save them as the dialog does.
+// The extension can't open the Project Settings dialog, so the settings open in
+// the inspector, which doesn't save them as the dialog does.
 void rn_open_project_settings() {
-	EditorInterface::get_singleton()->inspect_object(ProjectSettings::get_singleton(), "react_native/");
+	EditorInterface::get_singleton()->inspect_object(ProjectSettings::get_singleton());
 	EditorInspector *inspector = EditorInterface::get_singleton()->get_inspector();
 	const Callable save = callable_mp_static(&save_project_settings);
 	if (!inspector->is_connected("property_edited", save)) {
@@ -124,6 +143,14 @@ bool rn_is_importable(const String &p_file) {
 
 void rn_scan_file_system_changes() {
 	EditorFileSystem::get_singleton()->scan_changes();
+}
+
+void rn_update_files(const PackedStringArray &p_files) {
+	EditorFileSystem::get_singleton()->update_files(p_files);
+}
+
+bool rn_is_command_line_editor() {
+	return EditorNode::is_cmdline_mode();
 }
 
 void rn_wait_for_editor_documentation() {

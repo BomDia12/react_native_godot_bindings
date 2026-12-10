@@ -33,13 +33,4 @@ bool rn_open_source(const String &p_path, int p_line, int p_column) {
 	return rn_edit_text_file(path, MAX(p_line, 1), MAX(p_column, 1));
 }
 
-bool rn_is_command_line_export() {
-	for (const char *flag : { "--export-release", "--export-debug", "--export-pack", "--export-patch" }) {
-		if (rn_has_cmdline_arg(flag)) {
-			return true;
-		}
-	}
-	return false;
-}
-
 #endif // TOOLS_ENABLED

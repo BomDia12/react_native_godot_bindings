@@ -172,7 +172,8 @@ shim per entry, with `rn_godot_names.h`, into `extension/build/include/`. An eng
 missing from that table stops the build with its name.
 
 Code uses what the engine and godot-cpp both have, which is the bound API. What has no shared
-form is in `modules/react_native_bindings/godot_compat.h`: the engine's `SNAME`,
+form is in `modules/react_native_bindings/godot_compat.h`, and for the editor in
+`godot_editor_compat.h`, with each build's version in the matching `.cpp`: the engine's `SNAME`,
 `SceneStringName`, `CoreStringName`, `GLOBAL_GET`, `RS`, `RSE` and `TS` macros for the
 extension, `RN_OVERRIDE` and `RN_BASE_HANDLER` for overrides of Godot's virtuals, and `rn_*`
 functions that pick the engine form or the extension form. Members of the engine's enum
@@ -192,8 +193,9 @@ still loads it.
 `GODOT_EDITOR`) on a copy of `samples/game-ui` in `artifacts/extension-editor/`: it imports
 the copy, builds its bundle, runs `scripts/extension_editor_check.gd` through the
 `editor_smoke` addon, starts and quits the editor, and exports a pack that must hold the
-bundle and no JavaScript source. Logs go to `artifacts/extension-editor-logs/`. The editor's
-own differences are in [documentation/editor.md](documentation/editor.md#gdextension-editor).
+bundle and a segment the preset's non-resource filter names, and no other JavaScript source.
+Logs go to `artifacts/extension-editor-logs/`. The editor's own differences are in
+[documentation/editor.md](documentation/editor.md#gdextension-editor).
 
 Supported versions are defined in `baseline.env` and explained in
 `documentation/supported-versions.md`.

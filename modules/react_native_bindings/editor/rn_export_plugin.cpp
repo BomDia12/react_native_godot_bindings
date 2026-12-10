@@ -76,15 +76,14 @@ void RNExportPlugin::_export_begin(const RNExportFeatures &p_features, bool p_de
 	// imported now to be included.
 	PackedStringArray files;
 	collect_files(output_directory, files);
-	EditorFileSystem *file_system = EditorInterface::get_singleton()->get_resource_filesystem();
+	rn_update_files(files);
 	PackedStringArray assets;
 	for (const String &file : files) {
-		file_system->update_file(file);
 		if (rn_is_importable(file) && file != bundle && !is_tooling_file(file, project_root, output_directory)) {
 			assets.push_back(file);
 		}
 	}
-	file_system->reimport_files(assets);
+	EditorInterface::get_singleton()->get_resource_filesystem()->reimport_files(assets);
 	add_file(bundle, FileAccess::get_file_as_bytes(bundle), false);
 	for (const String &entry : PackedStringArray(GLOBAL_GET("react_native/bundle/segments"))) {
 		const String segment = output_directory.path_join(entry.get_file() + ".segment.js");
@@ -109,10 +108,27 @@ void RNExportPlugin::_check_native_templates(bool p_debug) {
 	}
 }
 
+// Matches filters as Godot's export does, with and without the res:// prefix.
+bool RNExportPlugin::is_unlisted_source(const String &p_path, const String &p_include_filter) {
+	if (!rn_javascript_extensions().has(p_path.get_extension().to_lower())) {
+		return false;
+	}
+	for (const String &filter : p_include_filter.split(",", false)) {
+		const String pattern = filter.strip_edges();
+		if (!pattern.is_empty() && (p_path.matchn(pattern) || p_path.trim_prefix("res://").matchn(pattern))) {
+			return false;
+		}
+	}
+	return true;
+}
+
 // The extension's editor loads the React project's sources as scripts, which
-// export would then include. _export_begin adds the bundle files itself.
+// export would then include. Only the sources the preset's non-resource filter
+// names reach the module's export, and _export_begin adds the bundle files.
 void RNExportPlugin::_export_file(const String &p_path, const String &p_type, const RNExportFeatures &p_features) {
-	if (is_tooling_file(p_path, project_root, output_directory) || rn_javascript_extensions().has(p_path.get_extension().to_lower())) {
+	const Ref<EditorExportPreset> preset = get_export_preset();
+	const String include_filter = preset.is_valid() ? preset->get_include_filter() : String();
+	if (is_tooling_file(p_path, project_root, output_directory) || is_unlisted_source(p_path, include_filter)) {
 		skip();
 	}
 }

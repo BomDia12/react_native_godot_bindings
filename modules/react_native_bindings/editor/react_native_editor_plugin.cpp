@@ -99,7 +99,7 @@ void ReactNativeEditorPlugin::_notification(int p_what) {
 		} break;
 		case NOTIFICATION_EXIT_TREE: {
 			// Godot's command-line export exits successfully after export plugin errors.
-			if (export_plugin->has_failed() && rn_is_command_line_export()) {
+			if (export_plugin->has_failed() && rn_is_command_line_editor()) {
 				get_tree()->quit(EXIT_FAILURE);
 			}
 			EditorInterface::get_singleton()->get_script_editor()->unregister_syntax_highlighter(javascript_highlighter);

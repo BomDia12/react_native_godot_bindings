@@ -33,6 +33,8 @@ public:
 	// Files that only tools read: what a build writes beside the bundle, and
 	// the JavaScript project's own configuration, which Godot imports as JSON.
 	static bool is_tooling_file(const String &p_path, const String &p_project_root, const String &p_output_directory);
+	// A JavaScript source the preset's non-resource filter, p_include_filter, doesn't name.
+	static bool is_unlisted_source(const String &p_path, const String &p_include_filter);
 };
 
 #endif // TOOLS_ENABLED

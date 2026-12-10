@@ -28,10 +28,17 @@ bool rn_is_importable(const String &p_file);
 // Scans the project for changed sources and resources.
 void rn_scan_file_system_changes();
 
+// Has the editor's file system read the given files again.
+void rn_update_files(const PackedStringArray &p_files);
+
+// Whether the editor runs from the command line: exporting, or with no window
+// to draw in.
+bool rn_is_command_line_editor();
+
 // Waits for the editor's documentation thread.
 void rn_wait_for_editor_documentation();
 
-// Shows React Native's project settings.
+// Shows the project settings, React Native's among them.
 void rn_open_project_settings();
 
 #endif // TOOLS_ENABLED
