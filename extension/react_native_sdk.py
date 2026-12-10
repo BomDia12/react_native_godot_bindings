@@ -26,9 +26,9 @@ HEADER_DIRS = [
 ]
 HEADER_EXTENSIONS = (".h", ".hpp", ".ipp", ".inc", ".def")
 # The build scripts that decide the shims, defines and flags a library compiles with.
-BUILD_FILES = ["extension/engine_headers.py", "extension/godot_shims.py", MODULE_DIR + "/react_native_sources.py"]
-# godot-cpp options that change the interface a library compiles against.
-ABI_OPTIONS = ("api_version", "build_profile", "use_hot_reload", "disable_exceptions")
+BUILD_FILES = ["extension/engine_headers.py", "extension/godot_shims.py", "extension/godot_cpp_options.py", MODULE_DIR + "/react_native_sources.py"]
+# godot-cpp options that change the interface a library compiles against, or how it links.
+ABI_OPTIONS = ("api_version", "build_profile", "use_hot_reload", "disable_exceptions", "use_static_cpp", "symbols_visibility")
 ABI_TAG_PREFIX = "RN_ABI_ID="
 
 

@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "extension"))
 
 import react_native_sdk
 
-OPTIONS = {"api_version": "4.7", "build_profile": None, "use_hot_reload": False, "disable_exceptions": False}
+OPTIONS = {"api_version": "4.7", "build_profile": None, "use_hot_reload": False, "disable_exceptions": False, "use_static_cpp": False, "symbols_visibility": "visible"}
 
 
 class ReactNativeSdkTests(unittest.TestCase):
@@ -60,10 +60,17 @@ class ReactNativeSdkTests(unittest.TestCase):
         self.assertEqual(self.abi_id(), original)
 
     def test_the_abi_id_changes_with_the_godot_cpp_options_that_change_the_interface(self):
-        ids = {self.abi_id(OPTIONS | {name: value}) for name, value in [("use_hot_reload", True), ("disable_exceptions", True), ("api_version", "4.6")]}
+        changes = [("use_hot_reload", True), ("disable_exceptions", True), ("api_version", "4.6"), ("use_static_cpp", True), ("symbols_visibility", "hidden")]
+        ids = {self.abi_id(OPTIONS | {name: value}) for name, value in changes}
         self.write("profile.json", '{"enabled_classes": ["Node"]}')
         ids.add(self.abi_id(OPTIONS | {"build_profile": str(self.root / "profile.json")}))
-        self.assertEqual(len(ids | {self.abi_id()}), 5)
+        self.assertEqual(len(ids | {self.abi_id()}), len(changes) + 2)
+
+    def test_the_abi_id_covers_the_godot_cpp_options_the_sdk_pins(self):
+        self.assertIn("extension/godot_cpp_options.py", react_native_sdk.BUILD_FILES)
+        pinned = {}
+        exec((Path(__file__).resolve().parents[2] / "extension/godot_cpp_options.py").read_text(encoding="utf-8"), pinned)
+        self.assertLessEqual({name for name in pinned if not name.startswith("__")}, set(react_native_sdk.ABI_OPTIONS))
 
 
 if __name__ == "__main__":

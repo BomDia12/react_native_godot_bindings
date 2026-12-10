@@ -210,8 +210,9 @@ Build each target the project uses: `editor` for the editor and the games it run
 `--asan` `libreact_native` instead, with the same sanitizers and clang, into
 `godot/bin/asan/`. `env` is the environment of React Native's own sources: their include
 paths, defines and flags, and godot-cpp's for the target. The godot-cpp options that change
-the interface a library compiles against, `api_version`, `build_profile`, `use_hot_reload` and
-`disable_exceptions`, keep the SDK's values, and the build stops when they're given others.
+the interface a library compiles against or how it links, `api_version`, `build_profile`,
+`use_hot_reload`, `disable_exceptions`, `use_static_cpp` and `symbols_visibility`, keep the
+SDK's values, and the build stops when they're given others.
 Sources include the same headers as in an engine build; each engine header resolves to a
 shim of the godot-cpp headers that replace it. A library that includes an engine header
 React Native's table doesn't map passes its own entries:
