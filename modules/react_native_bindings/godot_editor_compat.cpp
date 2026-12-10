@@ -6,6 +6,7 @@
 
 #include "godot_compat.h"
 
+#include "core/config/engine.h"
 #include "core/config/project_settings.h"
 #include "core/io/resource_saver.h"
 #include "editor/editor_interface.h"
