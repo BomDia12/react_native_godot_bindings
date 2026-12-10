@@ -11,6 +11,10 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+import godot_release  # noqa: E402
+import install_extension  # noqa: E402
+
 SAMPLE = REPO_ROOT / "samples/hud-comparison"
 GAME = REPO_ROOT / "samples/game-ui/game"
 OUTPUT = REPO_ROOT / "artifacts/hud-comparison"
@@ -24,6 +28,8 @@ GODOTJS_EDITOR = OUTPUT / "editors/godotjs_editor.x86_64"
 REACT_UI_BUNDLE = b"GodotJS/react_ui/hud.js"
 REACT_UI_LIBRARY = "libgodot_react_ui.linux.x86_64.so"
 REACT_UI_EXTENSION = "res://addons/godot-react-ui/react_ui.gdextension"
+OFFICIAL_TEMPLATE = "official_template_release.x86_64"
+EXTENSION_LIBRARY = "libreact_native.linux.template_release.x86_64.so"
 # Each export: its arm, and the template it runs on.
 EXPORTS = {
     "A": ("A", "module_template_release.x86_64"),
@@ -35,9 +41,13 @@ EXPORTS = {
     "B-js": ("B", GODOTJS_TEMPLATE),
     "D": ("D", GODOTJS_TEMPLATE),
     "check-js": ("check", GODOTJS_TEMPLATE),
+    "A-official": ("A", OFFICIAL_TEMPLATE),
+    "B-official": ("B", OFFICIAL_TEMPLATE),
+    "C-extension": ("C", OFFICIAL_TEMPLATE),
 }
 # The godot-react-ui comparison's exports need the GodotJS engine, so only --only makes them.
 DEFAULT_EXPORTS = ["A", "B", "C", "A-control", "check"]
+EXTENSION_EXPORTS = ["A-official", "B-official", "C-extension"]
 PRESET = """[preset.0]
 
 name="Linux"
@@ -91,6 +101,28 @@ def find_editor() -> Path:
     if not candidates:
         raise SystemExit("Build the development editor first: scripts/build_godot.sh")
     return candidates[0]
+
+
+def exports_to_make(only: list[str] | None, extension: bool) -> list[str]:
+    exports = only or (EXTENSION_EXPORTS if extension else DEFAULT_EXPORTS)
+    if "C-extension" in exports and not extension:
+        raise SystemExit("The C-extension export needs --extension <bin dir>.")
+    return exports
+
+
+def native_library(name: str) -> str | None:
+    """The native library an export ships beside its binary, if any."""
+    if name == "C-extension":
+        return EXTENSION_LIBRARY
+    return REACT_UI_LIBRARY if EXPORTS[name][0] == "D" else None
+
+
+def editor_for(template_name: str, editor: Path | None) -> Path:
+    if template_name == GODOTJS_TEMPLATE:
+        return GODOTJS_EDITOR
+    if template_name == OFFICIAL_TEMPLATE:
+        return godot_release.release_editor()
+    return (editor or find_editor()).resolve()
 
 
 def stage(arm: str, destination: Path) -> None:
@@ -172,21 +204,26 @@ def file_entry(path: Path) -> dict:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--editor", type=Path, default=None)
-    parser.add_argument("--only", nargs="*", choices=sorted(EXPORTS), help=f"exports to make; {' '.join(DEFAULT_EXPORTS)} by default")
+    parser.add_argument("--only", nargs="*", choices=sorted(EXPORTS),
+                        help=f"exports to make; {' '.join(DEFAULT_EXPORTS)} by default, or {' '.join(EXTENSION_EXPORTS)} with --extension")
+    parser.add_argument("--extension", type=Path, metavar="BIN_DIR", help="the libreact_native binaries C-extension installs")
     arguments = parser.parse_args(argv)
+    exports = exports_to_make(arguments.only, arguments.extension is not None)
     manifest_file = OUTPUT / "exports.json"
     manifest = json.loads(manifest_file.read_text(encoding="utf-8")) if manifest_file.is_file() else {"exports": {}}
     manifest.pop("editor", None)
-    for name in arguments.only or DEFAULT_EXPORTS:
+    for name in exports:
         arm, template_name = EXPORTS[name]
+        editor = editor_for(template_name, arguments.editor)
+        if not editor.is_file():
+            raise SystemExit(f"Missing editor {editor}; build it with scripts/hud_comparison/build_godotjs.sh.")
         template = TEMPLATES / template_name
         if not template.is_file():
             raise SystemExit(f"Missing template {template}; build it as documentation/performance/README.md describes.")
-        editor = GODOTJS_EDITOR if template_name == GODOTJS_TEMPLATE else (arguments.editor or find_editor()).resolve()
-        if not editor.is_file():
-            raise SystemExit(f"Missing editor {editor}; build it with scripts/hud_comparison/build_godotjs.sh.")
         staged = OUTPUT / "stage" / name
         stage(arm, staged)
+        if name == "C-extension":
+            install_extension.install(staged, arguments.extension)
         binary = OUTPUT / "exports" / name / "game.x86_64"
         if binary.parent.exists():
             shutil.rmtree(binary.parent)
@@ -195,9 +232,12 @@ def main(argv: list[str]) -> int:
         bundled = holds_bundle(pck)
         if bundled != (arm == "C"):
             raise SystemExit(f"The {name} export {'holds' if bundled else 'lacks'} the React Native bundle.")
-        library = binary.parent / REACT_UI_LIBRARY
-        if (REACT_UI_BUNDLE in pck.read_bytes()) != (arm == "D") or library.is_file() != (arm == "D"):
-            raise SystemExit(f"Only D's export may hold, and it must hold, the godot-react-ui bundle and {REACT_UI_LIBRARY}.")
+        if (REACT_UI_BUNDLE in pck.read_bytes()) != (arm == "D"):
+            raise SystemExit("Only D's export may hold, and it must hold, the godot-react-ui bundle.")
+        library = native_library(name)
+        for candidate in (REACT_UI_LIBRARY, EXTENSION_LIBRARY):
+            if (binary.parent / candidate).is_file() != (candidate == library):
+                raise SystemExit(f"The {name} export must {'ship' if candidate == library else 'not ship'} {candidate}.")
         manifest["exports"][name] = {
             "arm": arm,
             "editor": {"sha256": sha256(editor)},
@@ -205,8 +245,8 @@ def main(argv: list[str]) -> int:
             "binary": file_entry(binary),
             "pck": file_entry(pck),
         }
-        if arm == "D":
-            manifest["exports"][name]["library"] = file_entry(library)
+        if library:
+            manifest["exports"][name]["library"] = file_entry(binary.parent / library)
         print(f"Exported {name}: {binary}")
     manifest_file.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return 0

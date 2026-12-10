@@ -259,6 +259,25 @@ class ModuleFreeTests(unittest.TestCase):
             self.assertEqual(export.script_identifiers(script) & export.module_identifiers(), set())
 
 
+class ExtensionExportTests(unittest.TestCase):
+    def test_extension_runs_export_every_arm_on_the_official_template(self):
+        self.assertEqual(export.exports_to_make(None, True), ["A-official", "B-official", "C-extension"])
+        self.assertEqual(export.exports_to_make(None, False), export.DEFAULT_EXPORTS)
+        self.assertEqual({export.EXPORTS[name][1] for name in export.EXTENSION_EXPORTS}, {export.OFFICIAL_TEMPLATE})
+        self.assertEqual([export.EXPORTS[name][0] for name in export.EXTENSION_EXPORTS], ["A", "B", "C"])
+
+    def test_the_extension_export_needs_its_binaries(self):
+        with self.assertRaises(SystemExit):
+            export.exports_to_make(["A", "C-extension"], False)
+        self.assertEqual(export.exports_to_make(["C-extension"], True), ["C-extension"])
+
+    def test_only_the_extension_and_react_ui_exports_ship_a_library(self):
+        self.assertEqual(export.native_library("C-extension"), export.EXTENSION_LIBRARY)
+        self.assertEqual(export.native_library("D"), export.REACT_UI_LIBRARY)
+        for name in ("A", "C", "A-official", "B-official", "check-js"):
+            self.assertIsNone(export.native_library(name))
+
+
 class ReportPageTests(unittest.TestCase):
     def write_run(self, run_dir: Path, frame_ms: float, latency_ms: float) -> None:
         run_dir.mkdir(parents=True)
