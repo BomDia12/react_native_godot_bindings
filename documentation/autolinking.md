@@ -187,8 +187,9 @@ targets `build_extension.sh` has built, `--asan` ones included. It holds React N
 headers and the React Native, folly, glog, fmt, double-conversion, boost and JSI headers they
 include, which `extension/react_native_sdk.py` lists, the engine header shims, godot-cpp's
 headers and SCons tools, the `libreact_native` binaries with each one's ABI id, and
-`library.py`. Packaging stops when the headers or build files changed after the build, as
-the ABI ids would no longer cover what the SDK ships.
+`library.py`. Packaging stops when the headers or build files changed after the build, or
+when a `libreact_native` binary isn't the build its ABI record describes, as the ABI ids
+would no longer cover what the SDK ships.
 
 ### Building a library
 
