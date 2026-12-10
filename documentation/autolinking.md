@@ -291,7 +291,13 @@ does. `install_extension.py` replaces `react_native.gdextension`, so run `autoli
 after it. `--check` also reports binaries, `[dependencies]` entries, lock file entries or a
 setting that are out of date, and the binaries that keep autolinking from linking.
 
-In this repository, `scripts/run_extension_library_check.py` packages the SDK, builds the
-example library and `samples/engine-tests/native/rn_wrong_abi` against it, links them into a
-copy of `samples/view-text`, and runs the smokes that use the example library in the
-official editor and in a debug export.
+In this repository, `scripts/run_extension_library_check.py` packages the SDK, checks that
+the build refuses the pinned godot-cpp options and codegen from another `react-native-godot`,
+and builds the example library and the libraries in `samples/engine-tests/native/` against
+it. It links the example library, `rn-provider` and `rn-consumer`, which derives from
+`rn-provider`'s class, reads its codegen and includes a header for which `rn-provider` maps
+an engine header, into a copy of `samples/view-text`. It copies in `rn_wrong_abi`, built with
+another ABI id, and `rn_missing_entry`, which lacks an entry point, past autolinking's
+checks. Then it runs the smokes that use the example library in the official editor and in a
+debug export, and checks that React Native skips `rn_wrong_abi` and `rn_missing_entry` with
+errors naming them and loads `rn-provider` before `rn-consumer` at every level.

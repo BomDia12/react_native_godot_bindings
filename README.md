@@ -198,9 +198,12 @@ Logs go to `artifacts/extension-editor-logs/`. The editor's own differences are 
 [documentation/editor.md](documentation/editor.md#gdextension-editor).
 
 Native libraries reach the extension as prebuilt binaries. `package_extension_sdk.sh` writes
-the SDK they build against into `extension/sdk/`, and `run_extension_library_check.py` builds
-the example library against it and runs its smokes in the official editor and in a debug
-export; [documentation/autolinking.md](documentation/autolinking.md#gdextension-projects)
+the SDK they build against into `extension/sdk/`. `run_extension_library_check.py` builds the
+example library and the libraries in `samples/engine-tests/native/` against it, links the
+example library, `rn-provider` and `rn-consumer`, copies in `rn_wrong_abi` and
+`rn_missing_entry` past autolinking, and checks in the official editor and in a debug export
+that the smokes pass, that the libraries load in dependency order and that React Native
+skips the two broken ones; [documentation/autolinking.md](documentation/autolinking.md#gdextension-projects)
 describes both.
 
 Supported versions are defined in `baseline.env` and explained in
