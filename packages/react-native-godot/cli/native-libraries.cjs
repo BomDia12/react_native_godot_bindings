@@ -9,6 +9,8 @@ const EXTENSION = path.join(ADDON, 'react_native.gdextension');
 const SETTING = 'react_native/native_libraries';
 // lib<name>.<platform>.<target>.<arch>.<extension>, as ReactNativeLibrary names them.
 const BINARY = /^lib(\w+)\.(\w+)\.(editor|template_debug|template_release)\.(\w+)\.\w+$/;
+// react_native_abi.h's RN_ABI_TAG, which React Native's binaries and ReactNativeLibrary's hold.
+const ABI_TAG = /RN_ABI_ID=(\w+)/;
 
 // Projects that run React Native's GDExtension load native libraries from
 // their binaries instead of from an engine build.
@@ -20,31 +22,129 @@ function featureTag(platform, target, arch) {
   return [platform, target === 'editor' ? 'editor' : target.replace('template_', ''), arch].join('.');
 }
 
-// The binaries of the linked libraries, each with the feature tag that picks it.
-function nativeBinaries(libraries) {
-  const binaries = [];
-  const owners = {};
+function binariesIn(directory) {
+  if (!fs.existsSync(directory)) {
+    return [];
+  }
+  return fs
+    .readdirSync(directory)
+    .sort()
+    .map(file => [file, BINARY.exec(file)])
+    .filter(([, match]) => match != null)
+    .map(([file, [, name, platform, target, arch]]) => ({name, file, source: path.join(directory, file), tag: featureTag(platform, target, arch)}));
+}
+
+function abiId(file) {
+  return ABI_TAG.exec(fs.readFileSync(file).toString('latin1'))?.[1] ?? null;
+}
+
+// React Native's binaries in the project, by the feature tag that picks each one.
+function reactNativeBinaries(godotRoot) {
+  return Object.fromEntries(
+    binariesIn(path.join(godotRoot, ADDON, 'bin'))
+      .filter(binary => binary.name === 'react_native')
+      .map(binary => [binary.tag, {...binary, abi: abiId(binary.source)}]),
+  );
+}
+
+// The module names a library's config.py passes to env.module_add_dependencies(),
+// which Godot orders engine modules by.
+function declaredDependencies(library) {
+  const config = library.module == null ? null : path.join(library.module, 'config.py');
+  if (config == null || !fs.existsSync(config)) {
+    return [];
+  }
+  const calls = fs.readFileSync(config, 'utf8').matchAll(/module_add_dependencies\(\s*["']\w+["']\s*,\s*\[([^\]]*)\]/g);
+  return [...calls].flatMap(call => [...call[1].matchAll(/["'](\w+)["']/g)].map(match => match[1]));
+}
+
+// Puts each library after the libraries it depends on, and otherwise keeps their order.
+function dependencyOrder(libraries, provided) {
+  const providers = new Map(libraries.flatMap(library => provided(library).map(name => [name, library])));
+  const ordered = [];
+  const visiting = [];
+  const visit = library => {
+    if (ordered.includes(library)) {
+      return;
+    }
+    if (visiting.includes(library)) {
+      const cycle = [...visiting.slice(visiting.indexOf(library)), library].map(candidate => candidate.name);
+      throw new Error(`The native libraries depend on each other in a cycle: ${cycle.join(' -> ')}.`);
+    }
+    visiting.push(library);
+    for (const dependency of declaredDependencies(library)) {
+      const provider = providers.get(dependency);
+      if (provider != null && provider !== library) {
+        visit(provider);
+      }
+    }
+    visiting.pop();
+    ordered.push(library);
+  };
+  libraries.forEach(visit);
+  return ordered;
+}
+
+// The binary of a library for one feature tag. When React Native's binary for the tag is
+// installed, it is the build, ASan or not, whose ABI id matches React Native's.
+function pickBinary(library, candidates, reactNative, errors) {
+  if (reactNative == null) {
+    return candidates[0];
+  }
+  const binary = candidates.find(candidate => abiId(candidate.source) === reactNative.abi);
+  if (binary == null) {
+    const abi = abiId(candidates[0].source);
+    const built = abi == null ? 'has no React Native ABI id; build it with ReactNativeLibrary' : `was built for React Native ABI ${abi}`;
+    errors.push(`${library.name}'s ${candidates[0].file} ${built}, but res://addons/react_native/bin/${reactNative.file} is ABI ${reactNative.abi}. Rebuild it against that React Native's SDK.`);
+  }
+  return binary;
+}
+
+// The binaries of the linked libraries in loading order, each with the feature tag that picks
+// it, and what keeps them from linking.
+function nativeBinaries(godotRoot, libraries) {
+  const errors = [];
+  const reactNative = reactNativeBinaries(godotRoot);
+  const candidates = new Map();
   for (const library of libraries.filter(candidate => candidate.binaries != null || candidate.module != null)) {
     if (library.binaries == null) {
-      throw new Error(`${library.name} has a native module but no binaries, which React Native's GDExtension needs. Set binaries in its react-native.config.js.`);
-    }
-    if (!fs.existsSync(library.binaries)) {
-      throw new Error(`${library.name} has no ${library.binaries}. Build its native library against React Native's extension SDK.`);
-    }
-    for (const file of fs.readdirSync(library.binaries).sort()) {
-      const match = BINARY.exec(file);
-      if (match == null) {
-        continue;
-      }
-      const [, name, platform, target, arch] = match;
-      if (name in owners && owners[name] !== library.name) {
-        throw new Error(`${owners[name]} and ${library.name} both link a native library named ${name}.`);
-      }
-      owners[name] = library.name;
-      binaries.push({name, file, source: path.join(library.binaries, file), tag: featureTag(platform, target, arch)});
+      errors.push(`${library.name} has a native module but no binaries, which React Native's GDExtension needs. Set binaries in its react-native.config.js.`);
+    } else if (!fs.existsSync(library.binaries)) {
+      errors.push(`${library.name} has no ${library.binaries}. Build its native library against React Native's extension SDK.`);
+    } else {
+      // ReactNativeLibrary writes ASan builds into asan/.
+      candidates.set(library, [...binariesIn(library.binaries), ...binariesIn(path.join(library.binaries, 'asan'))]);
     }
   }
-  return binaries;
+  const names = library => [...new Set(candidates.get(library).map(binary => binary.name))];
+  const ordered = dependencyOrder([...candidates.keys()], library => [...(library.module == null ? [] : [path.basename(library.module)]), ...names(library)]);
+  const binaries = [];
+  const owners = {};
+  for (const library of ordered) {
+    if (names(library).length === 0) {
+      errors.push(...Object.keys(reactNative).sort().map(tag => reactNative[tag]).map(binary => `${library.name} has no binary in ${library.binaries} for ${binary.tag}, where React Native loads ${binary.file}. Build it against React Native's extension SDK.`));
+    }
+    for (const name of names(library)) {
+      if (name in owners && owners[name] !== library.name) {
+        errors.push(`${owners[name]} and ${library.name} both link a native library named ${name}.`);
+        continue;
+      }
+      owners[name] = library.name;
+      const builds = candidates.get(library).filter(binary => binary.name === name);
+      for (const tag of [...new Set([...builds.map(binary => binary.tag), ...Object.keys(reactNative)])].sort()) {
+        const tagged = builds.filter(binary => binary.tag === tag);
+        if (tagged.length === 0) {
+          errors.push(`${library.name} has no lib${name} binary in ${library.binaries} for ${tag}, where React Native loads ${reactNative[tag].file}. Build it against React Native's extension SDK.`);
+          continue;
+        }
+        const binary = pickBinary(library, tagged, reactNative[tag], errors);
+        if (binary != null) {
+          binaries.push({...binary, library: library.name});
+        }
+      }
+    }
+  }
+  return {binaries, errors};
 }
 
 function libraryNames(binaries) {
@@ -53,20 +153,6 @@ function libraryNames(binaries) {
 
 function settingValue(names) {
   return names.length === 0 ? null : `PackedStringArray(${names.map(name => JSON.stringify(name)).join(', ')})`;
-}
-
-// Godot exports the files listed under [dependencies] with the extension's own library.
-function dependenciesSection(binaries) {
-  const tags = [...new Set(binaries.map(binary => binary.tag))].sort();
-  if (tags.length === 0) {
-    return '';
-  }
-  const entry = tag =>
-    `${tag} = {${binaries
-      .filter(binary => binary.tag === tag)
-      .map(binary => `"bin/${binary.file}": ""`)
-      .join(', ')}}`;
-  return '[dependencies]\n\n' + tags.map(entry).join('\n') + '\n';
 }
 
 function splitExtension(text) {
@@ -79,22 +165,71 @@ function splitExtension(text) {
   return {rest: text.slice(0, start) + text.slice(end), dependencies: text.slice(start, end)};
 }
 
-function listedFiles(dependencies) {
-  return [...dependencies.matchAll(/"bin\/([^"]+)"/g)].map(match => match[1]);
+// The files listed for each feature tag, as [path, destination] pairs, and the lines that
+// list none.
+function parseDependencies(dependencies) {
+  const tags = {};
+  const others = [];
+  for (const line of dependencies.split('\n').slice(1)) {
+    const match = /^(\S+)\s*=\s*\{(.*)\}\s*$/.exec(line);
+    if (match == null) {
+      if (line.trim() !== '') {
+        others.push(line);
+      }
+      continue;
+    }
+    tags[match[1]] = [...match[2].matchAll(/"([^"]*)"\s*:\s*"([^"]*)"/g)].map(entry => [entry[1], entry[2]]);
+  }
+  return {tags, others};
+}
+
+// Godot exports the files listed under [dependencies] with the extension's own library. The
+// section keeps the entries autolinking didn't write.
+function dependenciesSection(existing, binaries, owned) {
+  const {tags, others} = parseDependencies(existing);
+  for (const tag of Object.keys(tags)) {
+    tags[tag] = tags[tag].filter(([file]) => !owned.has(file));
+  }
+  for (const binary of binaries) {
+    (tags[binary.tag] ??= []).push([`bin/${binary.file}`, '']);
+  }
+  const lines = Object.keys(tags)
+    .sort()
+    .filter(tag => tags[tag].length > 0)
+    .map(tag => `${tag} = {${tags[tag].map(([file, destination]) => `${JSON.stringify(file)}: ${JSON.stringify(destination)}`).join(', ')}}`);
+  return lines.length + others.length === 0 ? '' : '[dependencies]\n\n' + [...others, ...lines].join('\n') + '\n';
 }
 
 function sameFile(a, b) {
   return fs.existsSync(b) && fs.readFileSync(a).equals(fs.readFileSync(b));
 }
 
+function binaryOwners(binaries) {
+  return Object.fromEntries(binaries.map(binary => [binary.file, binary.library]));
+}
+
+function ownedFiles(binaries, locked) {
+  return new Set([...binaries.map(binary => binary.file), ...Object.keys(locked)].map(file => `bin/${file}`));
+}
+
 // Lists what differs from linking the libraries' binaries, without changing anything.
-function staleNativeLibraries(godotRoot, libraries) {
-  const binaries = nativeBinaries(libraries);
-  const problems = binaries
-    .filter(binary => !sameFile(binary.source, path.join(godotRoot, ADDON, 'bin', binary.file)))
-    .map(binary => `res://addons/react_native/bin/${binary.file} differs from its native library`);
+// locked maps the binaries autolinking linked before to their libraries.
+function staleNativeLibraries(godotRoot, libraries, locked, lockFile) {
+  const {binaries, errors} = nativeBinaries(godotRoot, libraries);
+  const bin = path.join(godotRoot, ADDON, 'bin');
+  const problems = [...errors];
+  problems.push(...binaries.filter(binary => !sameFile(binary.source, path.join(bin, binary.file))).map(binary => `res://addons/react_native/bin/${binary.file} differs from its native library`));
+  const current = binaryOwners(binaries);
+  if (JSON.stringify(locked) !== JSON.stringify(current)) {
+    problems.push(`${lockFile} doesn't record the linked native library binaries`);
+  }
+  problems.push(
+    ...Object.keys(locked)
+      .filter(file => !(file in current) && fs.existsSync(path.join(bin, file)))
+      .map(file => `res://addons/react_native/bin/${file} belongs to a library that is no longer installed`),
+  );
   const {dependencies} = splitExtension(fs.readFileSync(path.join(godotRoot, EXTENSION), 'utf8'));
-  if (dependencies.trim() !== dependenciesSection(binaries).trim()) {
+  if (dependencies.trim() !== dependenciesSection(dependencies, binaries, ownedFiles(binaries, locked)).trim()) {
     problems.push("react_native.gdextension doesn't list the native libraries' binaries");
   }
   const setting = readProjectSettings(godotRoot)[SETTING];
@@ -104,27 +239,33 @@ function staleNativeLibraries(godotRoot, libraries) {
   return problems;
 }
 
-// Copies the libraries' binaries next to libreact_native, which loads them in the
-// order the setting lists them, and lists them for export.
-function linkNativeLibraries(godotRoot, libraries) {
-  const binaries = nativeBinaries(libraries);
-  const extension = path.join(godotRoot, EXTENSION);
-  const {rest, dependencies} = splitExtension(fs.readFileSync(extension, 'utf8'));
-  const linked = new Set(binaries.map(binary => binary.file));
-  for (const file of listedFiles(dependencies).filter(file => !linked.has(file))) {
-    fs.rmSync(path.join(godotRoot, ADDON, 'bin', file), {force: true});
+// Copies the libraries' binaries next to libreact_native, which loads them in the order the
+// setting lists them, lists them for export, and removes the locked ones no library links
+// anymore. Returns the binaries it linked, with their libraries, for the lock file.
+function linkNativeLibraries(godotRoot, libraries, locked) {
+  const {binaries, errors} = nativeBinaries(godotRoot, libraries);
+  if (errors.length > 0) {
+    throw new Error(errors.join('\n'));
+  }
+  const current = binaryOwners(binaries);
+  const bin = path.join(godotRoot, ADDON, 'bin');
+  for (const file of Object.keys(locked).filter(file => !(file in current))) {
+    fs.rmSync(path.join(bin, file), {force: true});
   }
   for (const binary of binaries) {
-    const destination = path.join(godotRoot, ADDON, 'bin', binary.file);
+    const destination = path.join(bin, binary.file);
     // A running editor maps the old binary, which a rename leaves intact.
     if (!sameFile(binary.source, destination)) {
       fs.copyFileSync(binary.source, destination + '.tmp');
       fs.renameSync(destination + '.tmp', destination);
     }
   }
-  const section = dependenciesSection(binaries);
+  const extension = path.join(godotRoot, EXTENSION);
+  const {rest, dependencies} = splitExtension(fs.readFileSync(extension, 'utf8'));
+  const section = dependenciesSection(dependencies, binaries, ownedFiles(binaries, locked));
   fs.writeFileSync(extension, rest.replace(/\n*$/, '\n') + (section ? '\n' + section : ''));
   setProjectSetting(godotRoot, SETTING, settingValue(libraryNames(binaries)));
+  return current;
 }
 
 module.exports = {linkNativeLibraries, staleNativeLibraries, usesExtension};

@@ -24,6 +24,16 @@ function readJson(file, fallback) {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : fallback;
 }
 
+// What autolinking copied into the Godot project, by the library that owns each: addon
+// directories and native library binaries.
+function readLock(jsRoot) {
+  return {addons: {}, binaries: {}, ...readJson(path.join(jsRoot, LOCK_FILE), {})};
+}
+
+function writeLock(jsRoot, {addons, binaries}) {
+  fs.writeFileSync(path.join(jsRoot, LOCK_FILE), JSON.stringify({addons, ...(Object.keys(binaries).length > 0 ? {binaries} : {})}, null, 2) + '\n');
+}
+
 // A project that never linked a native module has no manifest.
 function readManifest(jsRoot) {
   return readJson(manifestPath(jsRoot), {hash: null, modules: [], codegen: []});
@@ -207,7 +217,7 @@ function staleOutputs(project, jsRoot, libraries, manifest, staging) {
     problems.push('the native module manifest or its codegen is out of date');
   }
   const addons = libraries.filter(library => library.addon != null);
-  const locked = readJson(path.join(jsRoot, LOCK_FILE), {addons: {}}).addons;
+  const locked = readLock(jsRoot).addons;
   if (addons.length > 0 && JSON.stringify(locked) !== JSON.stringify(addonOwners(libraries))) {
     problems.push(`${LOCK_FILE} doesn't record the linked addons`);
   }
@@ -249,7 +259,7 @@ async function autolink(project, config, {check = false, godot} = {}) {
     if (check) {
       const problems = staleOutputs(project, jsRoot, libraries, manifest, staging);
       if (usesExtension(project.godotRoot)) {
-        problems.push(...staleNativeLibraries(project.godotRoot, libraries));
+        problems.push(...staleNativeLibraries(project.godotRoot, libraries, readLock(jsRoot).binaries, LOCK_FILE));
       }
       if (editorPending(project, manifest, godot)) {
         problems.push('no editor is built for the linked native modules; run react-native build-godot-editor');
@@ -262,19 +272,17 @@ async function autolink(project, config, {check = false, godot} = {}) {
       fs.cpSync(staging, path.join(outputDir, 'codegen'), {recursive: true});
       fs.writeFileSync(manifestPath(jsRoot), JSON.stringify(manifest, null, 2) + '\n');
     }
-    if (usesExtension(project.godotRoot)) {
-      linkNativeLibraries(project.godotRoot, libraries);
-    }
-    await linkAddons(project, jsRoot, libraries, manifest, godot);
+    const binaries = usesExtension(project.godotRoot) ? linkNativeLibraries(project.godotRoot, libraries, readLock(jsRoot).binaries) : {};
+    await linkAddons(project, jsRoot, libraries, manifest, godot, binaries);
     return [];
   } finally {
     fs.rmSync(staging, {recursive: true, force: true});
   }
 }
 
-async function linkAddons(project, jsRoot, libraries, manifest, godot) {
-  const lockPath = path.join(jsRoot, LOCK_FILE);
-  const locked = readJson(lockPath, {addons: {}}).addons;
+async function linkAddons(project, jsRoot, libraries, manifest, godot, binaries) {
+  const lock = readLock(jsRoot);
+  const locked = lock.addons;
   const addons = libraries.filter(library => library.addon != null);
   const current = addonOwners(libraries);
   const removed = Object.keys(locked).filter(directory => !(directory in current));
@@ -318,8 +326,8 @@ async function linkAddons(project, jsRoot, libraries, manifest, godot) {
       copyAddon(library.addon, destination);
     }
   }
-  if (Object.keys(current).length > 0 || Object.keys(locked).length > 0) {
-    fs.writeFileSync(lockPath, JSON.stringify({addons: current}, null, 2) + '\n');
+  if ([current, locked, binaries, lock.binaries].some(owners => Object.keys(owners).length > 0)) {
+    writeLock(jsRoot, {addons: current, binaries});
   }
   if (toEnable.length > 0) {
     setPlugins(await resolve(), project.godotRoot, {enable: toEnable});

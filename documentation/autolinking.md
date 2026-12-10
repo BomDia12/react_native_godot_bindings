@@ -253,18 +253,23 @@ When the project has `addons/react_native/react_native.gdextension`, `autolink-g
 
 - copies each linked library's binaries into `addons/react_native/bin/`, next to
   `libreact_native`, so they load the same way in the editor, in games run from it and in
-  exports;
+  exports. A library needs a binary for each target whose `libreact_native` is installed
+  there, built against it: autolinking stops when one is missing or its ABI id differs.
+  When `libreact_native` is an `--asan` build, it takes the libraries' `asan/` binaries;
 - lists them per feature tag under `[dependencies]` in `react_native.gdextension`, so Godot
-  exports them next to `libreact_native`;
-- writes their names, in the order it links the libraries, to the
-  `react_native/native_libraries` project setting, which is the order React Native loads
-  them in.
+  exports them next to `libreact_native`. Other entries there stay;
+- writes their names to the `react_native/native_libraries` project setting, in the order
+  React Native loads them: each library after the libraries its `config.py` passes to
+  `env.module_add_dependencies()`, as Godot orders engine modules, and otherwise by package
+  name. Autolinking reads the names written as string literals there;
+- records the binaries it copied in `godot-autolinking.lock.json`, as it does addons, and
+  removes the ones no linked library has anymore.
 
 Native modules then need no editor build: the official editor and export templates load
 their binaries. Changing the libraries takes an editor restart, as any GDExtension change
 does. `install_extension.py` replaces `react_native.gdextension`, so run `autolink-godot`
-after it. `--check` also reports binaries, `[dependencies]` entries or a setting that are out
-of date.
+after it. `--check` also reports binaries, `[dependencies]` entries, lock file entries or a
+setting that are out of date, and the binaries that keep autolinking from linking.
 
 In this repository, `scripts/run_extension_library_check.py` packages the SDK, builds the
 example library and `samples/engine-tests/native/rn_wrong_abi` against it, links them into a
