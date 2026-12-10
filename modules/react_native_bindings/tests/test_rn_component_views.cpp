@@ -134,6 +134,24 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] stock-based controls
 	memdelete(container);
 }
 
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a control laid out twice out of the tree enters it at the second, larger frame") {
+	Control *container = memnew(Control);
+	SceneTree::get_singleton()->get_root()->add_child(container);
+	RNProgressBarComponentView progress(2);
+	RNSwitchComponentView toggle(3);
+	for (RNComponentView *view : { static_cast<RNComponentView *>(&progress), static_cast<RNComponentView *>(&toggle) }) {
+		Control *control = view->get_control();
+		view->update_layout(frame_metrics(Rect2(3, 5, 4, 4)));
+		view->update_layout(frame_metrics(Rect2(1, 2, 120, 30)));
+		container->add_child(control);
+		MessageQueue::get_singleton()->flush();
+		CHECK(control->get_position() == Point2(1, 2));
+		CHECK(control->get_size() == Size2(120, 30));
+		container->remove_child(control);
+	}
+	memdelete(container);
+}
+
 TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a slider follows its host's size at once, below its own minimum") {
 	RNSliderHost *host = memnew(RNSliderHost);
 	host->set_vertical(true);
