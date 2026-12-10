@@ -30,8 +30,10 @@ jobs:
     with:
       upload-libraries: true
 
+  # Waits for the release build, which builds Hermes for Android, to reuse it.
   android-extension:
     name: Build the Android extension
+    needs: release
     runs-on: ubuntu-24.04
     env:
       CC: gcc-13
@@ -41,18 +43,17 @@ jobs:
         with:
           submodules: recursive
 
-      # The Android Hermes build imports this variant's host compilers.
       - uses: ./.github/actions/prepare-linux-build
-        with:
-          hermes-variant: linux-x86_64-debugger
 
       - name: Install the Android NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION" > /dev/null
 
-      - name: Build Hermes for Android
-        run: |
-          set -o pipefail
-          scripts/build_hermes.sh android-arm64 2>&1 | tee hermes-android-build.log
+      - name: Restore Android Hermes library cache
+        uses: actions/cache/restore@v5
+        with:
+          path: modules/react_native_bindings/engines/build/android-arm64
+          key: hermes-android-arm64-${{ env.HERMES_COMMIT }}-${{ env.ANDROID_NDK_VERSION }}-${{ hashFiles('scripts/build_hermes.sh', 'baseline.env') }}
+          fail-on-cache-miss: true
 
       # Android has no Hermes variant with the debugger, which template_debug links.
       - name: Build the extension for Android
@@ -72,10 +73,7 @@ jobs:
         with:
           name: linux-extension-android-failure
           if-no-files-found: ignore
-          path: |
-            hermes-build.log
-            hermes-android-build.log
-            extension-build.log
+          path: extension-build.log
 
   # Sanitizer reports show on main without holding the prerelease back.
   sanitizers:
