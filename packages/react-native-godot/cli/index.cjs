@@ -25,7 +25,7 @@ const commands = [
       {name: '--minify [boolean]', description: 'Minify the bundle', parse: parseBoolean, default: false},
       {name: '--bytecode [boolean]', description: 'Compile a release bundle to Hermes bytecode; on by default', parse: parseBoolean},
       {name: '--segment <entry>', description: 'Build the entry as a segment of the bundle in --out, beside it as <entry>.segment.js'},
-      {name: '--godot <editor>', description: 'Godot editor that regenerates component contracts; defaults to GODOT_EDITOR, then the prebuilt editor'},
+      {name: '--godot <editor>', description: 'Godot editor that regenerates component contracts; defaults to GODOT_EDITOR, then the editor built for the linked native modules, then the prebuilt editor. GDExtension projects must name their official editor'},
     ],
     func: async (_argv, config, args) => {
       const project = requireProject(config);
@@ -67,7 +67,7 @@ const commands = [
     options: [
       {name: '--no-packager', description: 'Build the bundle file instead of serving it from Metro'},
       {name: '--editor', description: 'Open the Godot editor instead of running the game'},
-      {name: '--godot <editor>', description: 'Godot editor binary; defaults to GODOT_EDITOR, then the prebuilt editor'},
+      {name: '--godot <editor>', description: 'Godot editor binary; defaults to GODOT_EDITOR, then the editor built for the linked native modules, then the prebuilt editor. GDExtension projects must name their official editor'},
     ],
     func: async ([godotArgs], config, args) => {
       const {runGodot} = require('./run.cjs');
@@ -79,7 +79,7 @@ const commands = [
     description: 'Links the native modules and addons of installed React Native Godot libraries into the project',
     options: [
       {name: '--check', description: 'Exit with an error when the linked outputs are out of date, without changing them'},
-      {name: '--godot <editor>', description: 'Godot editor that enables linked plugins; defaults to GODOT_EDITOR, then the prebuilt editor'},
+      {name: '--godot <editor>', description: 'Godot editor that enables linked plugins; defaults to GODOT_EDITOR, then the editor built for the linked native modules, then the prebuilt editor. GDExtension projects must name their official editor'},
     ],
     func: async (_argv, config, args) => {
       const {autolink} = require('./autolink.cjs');

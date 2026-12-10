@@ -2,7 +2,8 @@
 
 React Native Godot libraries are npm packages. Their JavaScript installs like any other
 dependency, and `react-native autolink-godot` links their Godot side into the project:
-native modules into the editor build, and addons into `res://addons/`.
+native modules into the editor build, or their prebuilt binaries into React Native's
+[GDExtension](#gdextension-projects), and addons into `res://addons/`.
 
 ```sh
 npm install <library>
@@ -15,10 +16,11 @@ npx react-native build-godot-editor   # only when a library has a native module
 ```text
 react-native-godot-example/
   package.json             codegenConfig: {name: "RNGodotExampleSpec", type: "all", jsSrcsDir: "specs"}
-  react-native.config.js   dependency.platforms.godot: {module: "godot/rn_godot_example"}
+  react-native.config.js   dependency.platforms.godot: {module: "godot/rn_godot_example", binaries: "godot/bin"}
   specs/                   codegen specs, as for other React Native platforms
   src/                     the library's JavaScript API
-  godot/rn_godot_example/  a Godot module
+  godot/rn_godot_example/  a Godot module, with an SConstruct for its prebuilt binaries
+  godot/bin/               the binaries ReactNativeLibrary builds
   godot/addons/<name>/     a Godot addon
 ```
 
@@ -28,7 +30,7 @@ react-native-godot-example/
 module.exports = {
   dependency: {
     platforms: {
-      godot: {module: 'godot/rn_godot_example', addon: 'godot/addons/godot_example'},
+      godot: {module: 'godot/rn_godot_example', binaries: 'godot/bin', addon: 'godot/addons/godot_example'},
     },
   },
 };
@@ -119,7 +121,8 @@ Commit the addon copies, the lock file and `project.godot`. `--check` changes no
 and exits with an error when the manifest, the codegen, the addon copies, the lock file or
 the enabled plugins are out of date, or when native modules are linked and no editor is
 built for them. Enabling plugins uses the editor in `--godot` or
-`GODOT_EDITOR`, then the one built for the linked modules, then the prebuilt editor.
+`GODOT_EDITOR`, then the one built for the linked modules, then the prebuilt editor. A
+[GDExtension project](#gdextension-projects) always names its editor.
 
 ## Building the editor
 
@@ -167,3 +170,135 @@ Then set `godot/bin/godot.linuxbsd.template_debug.x86_64.react_native` and
 custom templates. An export warns when the project
 links native modules and the preset uses the default templates. Libraries without native
 modules need nothing more: their addons are ordinary project files.
+
+## GDExtension projects
+
+A project that runs React Native's GDExtension, installed with `scripts/install_extension.py`
+into `res://addons/react_native/`, runs on the official editor and export templates. Native
+code reaches it as a library's prebuilt binaries, which React Native's extension loads
+itself. A library builds them with each React Native for Godot release, against that
+release's SDK. The prebuilt editor has React Native compiled in, so the CLI's commands run
+such a project only in the official editor that `--godot` or `GODOT_EDITOR` names.
+
+### The SDK
+
+`scripts/package_extension_sdk.sh [dir]` writes the SDK into `extension/sdk/` from the
+targets `build_extension.sh` has built, `--asan` ones included. It holds React Native's
+headers and the React Native, folly, glog, fmt, double-conversion, boost and JSI headers they
+include, which `extension/react_native_sdk.py` lists, the engine header shims, godot-cpp's
+headers and SCons tools, the `libreact_native` binaries with each one's ABI id, and
+`library.py`. Packaging stops when the headers or build files changed after the build, or
+when a `libreact_native` binary isn't the build its ABI record describes, as the ABI ids
+would no longer cover what the SDK ships.
+
+### Building a library
+
+The module directory keeps its `config.py` and `SCsub` for engine builds, and adds an
+`SConstruct`:
+
+```python
+# godot/rn_godot_example/SConstruct
+env = SConscript(ARGUMENTS["react_native_sdk"] + "/library.py")
+env.ReactNativeLibrary("rn_godot_example", Glob("*.cpp"))
+```
+
+```sh
+cd godot/rn_godot_example
+scons react_native_sdk=<sdk> target=template_debug platform=linux arch=x86_64
+```
+
+Build each target the project uses: `editor` for the editor and the games it runs,
+`template_debug` and `template_release` for exports. `asan=yes` builds against the SDK's
+`--asan` `libreact_native` instead, with the same sanitizers and clang, into
+`godot/bin/asan/`. `env` is the environment of React Native's own sources: their include
+paths, defines and flags, and godot-cpp's for the target. The godot-cpp options that change
+the interface a library compiles against or how it links, `api_version`, `build_profile`,
+`use_hot_reload`, `disable_exceptions`, `use_static_cpp` and `symbols_visibility`, keep the
+SDK's values, and the build stops when they're given others.
+Sources include the same headers as in an engine build; each engine header resolves to a
+shim of the godot-cpp headers that replace it. A library that includes an engine header
+React Native's table doesn't map passes its own entries, which also apply to the libraries
+that depend on it, as its headers may include that engine header:
+
+```python
+env.ReactNativeLibrary("rn_my_library", Glob("*.cpp"), engine_headers={
+    "scene/3d/camera_3d.h": ["godot_cpp/classes/camera3d.hpp"],
+})
+```
+
+A library that uses another library's classes or codegen names its package:
+
+```python
+env.ReactNativeLibrary("rn_my_library", Glob("*.cpp"), dependencies=["react-native-godot-example"])
+```
+
+`ReactNativeLibrary(name, sources)`:
+
+- runs codegen for the package's `codegenConfig` and compiles its output with the sources.
+  Codegen comes from the `react-native-godot` that the package resolves, as a dev dependency
+  does, which must be the SDK's version;
+- adds the entry points through which React Native calls `initialize_<name>_module()` and
+  `uninitialize_<name>_module()`, as an engine build does;
+- links against `libreact_native`, with an `$ORIGIN` run path, and never against godot-cpp,
+  whose only copy is in `libreact_native`;
+- with `dependencies`, the package names of native libraries it uses, compiles against their
+  module's headers and their codegen's, as an engine build does, and links against their
+  binaries, which must be built first. They resolve from the library's package, as its
+  dependencies. Its `config.py` names their modules too, for engine builds;
+- writes `godot/bin/lib<name>.<platform>.<target>.<arch>.so` in the package, and its build
+  files into `godot/build/`;
+- records its `dependencies`, and the engine header entries it and they pass, in
+  `godot/bin/<name>.react_native.json`. Autolinking loads libraries in the order these files
+  give, and the libraries that depend on this one compile with its entries. Publish
+  `godot/bin/`.
+
+`binaries: 'godot/bin'` in `react-native.config.js` names the directory that holds them.
+
+### ABI ids
+
+A library binary only loads into the React Native build it was built against. The SDK's
+`react_native_abi.h` defines `RN_ABI_ID`, a hash of the contents of the headers the SDK ships
+and of the scripts that pick their shims, defines and flags, the godot-cpp options above,
+React Native for Godot's version, `GODOT_CPP_COMMIT`, the compiler and its version, the
+platform, target and architecture, and whether the build is `--asan`. The library's
+`rn_library_abi()` returns it, behind `RN_ABI_ID=`, and so does a string in
+`libreact_native`. `autolink-godot` refuses to link a binary whose id differs from that of
+the `libreact_native` it loads into. React Native also skips such a library as it loads,
+with an error that names the library and both ids. Rebuild libraries against each release's
+SDK.
+
+### Linking
+
+When the project has `addons/react_native/react_native.gdextension`, `autolink-godot` also:
+
+- copies each linked library's binaries into `addons/react_native/bin/`, next to
+  `libreact_native`, so they load the same way in the editor, in games run from it and in
+  exports. A library needs a binary for each target whose `libreact_native` is installed
+  there, built against it: autolinking stops when one is missing or its ABI id differs.
+  When `libreact_native` is an `--asan` build, it takes the libraries' `asan/` binaries;
+- lists them per feature tag under `[dependencies]` in `react_native.gdextension`, so Godot
+  exports them next to `libreact_native`. Other entries there stay;
+- writes their names to the `react_native/native_libraries` project setting, in the order
+  React Native loads them: each library after the packages its binaries'
+  `<name>.react_native.json` names, and otherwise by package name. Autolinking stops when a
+  binary has no such file, when it names a package the project doesn't link, or when the
+  packages depend on each other in a cycle;
+- records the binaries it copied in `godot-autolinking.lock.json`, as it does addons, and
+  removes the ones no linked library has anymore.
+
+Native modules then need no editor build: the official editor and export templates load
+their binaries. Changing the libraries takes an editor restart, as any GDExtension change
+does. `install_extension.py` replaces `react_native.gdextension`, so run `autolink-godot`
+after it. `--check` also reports binaries, `[dependencies]` entries, lock file entries or a
+setting that are out of date, and the binaries that keep autolinking from linking.
+
+In this repository, `scripts/run_extension_library_check.py` packages the SDK, checks that
+the build refuses the pinned godot-cpp options and codegen from another `react-native-godot`,
+and builds the example library and the libraries in `samples/engine-tests/native/` against
+it. It links the example library, `rn-provider` and `rn-consumer`, which derives from
+`rn-provider`'s class, reads its codegen and includes a header for which `rn-provider` maps
+an engine header, into a copy of `samples/view-text`. It copies in `rn_wrong_abi`, built with
+another ABI id, and `rn_missing_entry`, which lacks an entry point, past autolinking's
+checks. Then it runs the smokes that use the example library in the official editor and in a
+debug export, and checks that React Native skips `rn_wrong_abi` and `rn_missing_entry` with
+errors naming them and loads `rn-provider` before `rn-consumer` at every level.

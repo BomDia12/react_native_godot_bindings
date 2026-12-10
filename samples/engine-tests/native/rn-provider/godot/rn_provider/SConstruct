@@ -1,0 +1,4 @@
+#!/usr/bin/env python
+env = SConscript(ARGUMENTS["react_native_sdk"] + "/library.py")
+# rn_provider_node.h includes it, so rn-consumer's build needs its shim too.
+env.ReactNativeLibrary("rn_provider", Glob("*.cpp"), engine_headers={"scene/main/timer.h": ["godot_cpp/classes/timer.hpp"]})

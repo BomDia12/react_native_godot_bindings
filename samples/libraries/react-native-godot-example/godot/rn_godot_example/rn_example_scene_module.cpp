@@ -31,12 +31,12 @@ void RNExampleCounter::_bind_methods() {
 void RNExampleCounter::_notification(int p_what) {
 	if (p_what == NOTIFICATION_READY) {
 		if (Node *root = get_node_or_null(root_view_path)) {
-			counters_by_root[root->get_instance_id()] = get_instance_id();
+			counters_by_root[ObjectID(root->get_instance_id())] = ObjectID(get_instance_id());
 		}
 	} else if (p_what == NOTIFICATION_EXIT_TREE) {
 		Vector<ObjectID> roots;
 		for (const KeyValue<ObjectID, ObjectID> &entry : counters_by_root) {
-			if (entry.value == get_instance_id()) {
+			if (entry.value == ObjectID(get_instance_id())) {
 				roots.push_back(entry.key);
 			}
 		}
@@ -47,7 +47,7 @@ void RNExampleCounter::_notification(int p_what) {
 }
 
 RNExampleCounter *RNExampleCounter::for_root(Object *p_root) {
-	const ObjectID *counter = p_root ? counters_by_root.getptr(p_root->get_instance_id()) : nullptr;
+	const ObjectID *counter = p_root ? counters_by_root.getptr(ObjectID(p_root->get_instance_id())) : nullptr;
 	return counter ? Object::cast_to<RNExampleCounter>(ObjectDB::get_instance(*counter)) : nullptr;
 }
 

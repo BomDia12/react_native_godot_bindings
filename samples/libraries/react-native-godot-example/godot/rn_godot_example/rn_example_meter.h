@@ -17,12 +17,12 @@ protected:
 			rn_hide_inside_grouped_view(this);
 		}
 	}
+
+public:
 	void _value_changed(double p_value) override {
 		if (value_changed) {
 			value_changed(p_value);
 		}
 	}
-
-public:
 	void set_value_changed_callback(std::function<void(double)> p_callback) { value_changed = std::move(p_callback); }
 };
