@@ -78,6 +78,9 @@ hermes_archives = react_native_sources.link_archives(platform, env["arch"], env.
 
 env_react_native = env.Clone()
 env_react_native.Append(CPPDEFINES=["RN_GDEXTENSION"])
+# Native libraries call this library's functions but never replace them, so its own
+# calls can bind locally and inline as they do in the engine build.
+env_react_native.Append(CCFLAGS=["-fno-semantic-interposition"])
 if asan:
     # godot-cpp keeps its unsanitized build.
     react_native_sdk.configure_asan(env_react_native)
