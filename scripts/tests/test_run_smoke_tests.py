@@ -113,6 +113,17 @@ class RunSmokeTestsTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Godot import failed"):
                 prepare_project_imports(root, Path("/godot"), [mock.Mock(project_dir=Path("sample"))], log_dir)
 
+    @mock.patch("run_smoke_tests.run_captured")
+    def test_import_preparation_reruns_the_quit_race(self, run):
+        race = mock.Mock(returncode=0, stdout='ERROR: Parameter "singleton" is null.\n   at: is_cmdline_mode (editor/editor_node.cpp:6618)\n', stderr="")
+        run.side_effect = [race, mock.Mock(returncode=0, stdout="", stderr="")]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            log_dir = root / "logs"
+            log_dir.mkdir()
+            prepare_project_imports(root, Path("/godot"), [mock.Mock(project_dir=Path("sample"))], log_dir)
+            self.assertEqual(run.call_count, 2)
+
     def _create_binary(self, godot_dir: Path, name: str) -> Path:
         binary = godot_dir / "bin" / name
         binary.parent.mkdir(parents=True, exist_ok=True)

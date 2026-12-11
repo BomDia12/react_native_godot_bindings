@@ -1,6 +1,7 @@
 extends "res://smoke/game_test.gd"
 
 var death_count := 0
+var timed := OS.get_environment("RN_SMOKE_TIMEOUT_SCALE") in ["", "1"]
 
 func smoke_id() -> String:
 	return "game-direct-sync"
@@ -54,7 +55,7 @@ func check_snapshots_without_sync_calls() -> void:
 		await get_tree().process_frame
 	check(int(ReactNativeHost.get_service_stats().telemetry.sync_call_wait.count) == waits_before, "Scene snapshots made synchronous calls into Godot")
 	var last_signal := Engine.get_process_frames()
-	if await wait_until(func(): return await enemy_health(2) == enemies[2].health, "the panel to show the last health"):
+	if await wait_until(func(): return await enemy_health(2) == enemies[2].health, "the panel to show the last health") and timed:
 		check(Engine.get_process_frames() - last_signal <= 10, "The panel took %d frames to show the last health" % [Engine.get_process_frames() - last_signal])
 	var conversions := scene_conversions() - conversions_before
 	check(conversions <= 60, "60 enemy changes converted %d scene changes for JavaScript" % conversions)

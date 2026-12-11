@@ -16,6 +16,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from godot_release import release_editor
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = REPO_ROOT / "samples/game-ui"
 # Two levels below the repository, as the sample is, so the relative links
@@ -28,13 +30,6 @@ BUNDLE_FILES = {"dist/godot.bundle.js"}
 # A segment that ships only because the preset's non-resource filter names it.
 LISTED_SEGMENT = "dlc/shop.segment.js"
 IMPORT_ATTEMPTS = 3
-
-
-def godot_editor() -> str:
-    if "GODOT_EDITOR" in os.environ:
-        return os.environ["GODOT_EDITOR"]
-    fetched = subprocess.run([str(REPO_ROOT / "scripts/fetch_godot_release.sh")], check=True, capture_output=True, text=True)
-    return fetched.stdout.splitlines()[-1]
 
 
 def attempt(name: str, command: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -92,7 +87,7 @@ def pack_files(pack: Path) -> list[str]:
 
 
 def main() -> int:
-    editor = godot_editor()
+    editor = str(release_editor())
     LOGS.mkdir(parents=True, exist_ok=True)
     copy_sample()
     import_project(editor)

@@ -95,7 +95,7 @@ RNThemedFontFamily RNThemedFontFamily::parse(const std::string &p_font_family) {
 }
 
 const RNThemeTypeMetrics &RNThemeMetrics::get_type(const char *p_class, const std::string &p_variation) const {
-	static const RNThemeTypeMetrics no_metrics;
+	static const RNThemeTypeMetrics no_metrics{};
 	auto found = types.find({ p_class, p_variation });
 	if (found == types.end()) {
 		found = types.find({ p_class, "" });

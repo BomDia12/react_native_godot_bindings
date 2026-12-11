@@ -187,7 +187,15 @@ them into `artifacts/godot-release/` and prints only the editor's path, so
 [--bin extension/bin]` copies `extension/react_native.gdextension` and the binaries, or those of
 `extension/bin/asan` with `--bin extension/bin/asan`, into the project's `addons/react_native/`,
 and lists the extension in `.godot/extension_list.cfg` so that a run that doesn't import first
-still loads it.
+still loads it. `--uninstall` takes it out again, since an editor with the module built in
+can't register React Native's classes a second time.
+
+`run_smoke_tests.py`, `run_component_display.sh`, `run_visual_regression.sh`,
+`run_staged_game.sh` and `run_consumer.sh` take `--extension <bin dir>`: they run the official
+editor (or `GODOT_EDITOR`), install the extension from that directory into each project they
+run and take it out of the repository's samples afterwards, and `run_consumer.sh` exports with
+the official templates. Smokes whose manifest sets `extension_skip` to a reason are skipped
+there.
 
 `run_extension_editor_check.py` checks the editor library in the official editor (or
 `GODOT_EDITOR`) on a copy of `samples/game-ui` in `artifacts/extension-editor/`: it imports
@@ -204,7 +212,9 @@ example library, `rn-provider` and `rn-consumer`, copies in `rn_wrong_abi` and
 `rn_missing_entry` past autolinking, and checks in the official editor and in a debug export
 that the smokes pass, that the libraries load in dependency order and that React Native
 skips the two broken ones; [documentation/autolinking.md](documentation/autolinking.md#gdextension-projects)
-describes both.
+describes both. With `--asan`, it builds them with `asan=yes` against the editor library in
+`extension/bin/asan/` and checks only the editor, which `GODOT_EDITOR` must then run with
+clang's AddressSanitizer runtime preloaded, as the sanitizer workflow does.
 
 Supported versions are defined in `baseline.env` and explained in
 `documentation/supported-versions.md`.

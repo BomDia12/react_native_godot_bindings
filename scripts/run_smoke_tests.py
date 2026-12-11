@@ -15,11 +15,17 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from check_baseline_log import validate_log
+from godot_release import release_editor
+from install_extension import install, uninstall
 from smoke_manifest import BundleGroup, ManifestError, SmokeManifest, discover_manifests, group_bundles
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 IMPORT_TIMEOUT_SECONDS = 300
+# Godot's documentation thread can still be starting when --import quits, and
+# then reads the editor singleton after it is gone.
+IMPORT_QUIT_RACE = 'Parameter "singleton" is null.\n   at: is_cmdline_mode'
+IMPORT_ATTEMPTS = 3
 LOG_TAIL_LINES = 30
 
 
@@ -133,13 +139,16 @@ def prepare_project_imports(
         ]
         safe_name = project_dir.as_posix().replace("/", "-")
         log_path = log_dir / f"import-{safe_name}.log"
-        try:
-            completed = run_captured(command, IMPORT_TIMEOUT_SECONDS)
-        except subprocess.TimeoutExpired as error:
-            log_path.write_text((error.stdout or "") + (error.stderr or ""), encoding="utf-8")
-            raise RuntimeError(f"Godot import timed out for {project_dir.as_posix()}; see {log_path}") from error
-        log = completed.stdout + completed.stderr
-        log_path.write_text(log, encoding="utf-8")
+        for _ in range(IMPORT_ATTEMPTS):
+            try:
+                completed = run_captured(command, IMPORT_TIMEOUT_SECONDS)
+            except subprocess.TimeoutExpired as error:
+                log_path.write_text((error.stdout or "") + (error.stderr or ""), encoding="utf-8")
+                raise RuntimeError(f"Godot import timed out for {project_dir.as_posix()}; see {log_path}") from error
+            log = completed.stdout + completed.stderr
+            log_path.write_text(log, encoding="utf-8")
+            if IMPORT_QUIT_RACE not in log:
+                break
         import_errors = [
             line
             for line in log.splitlines()
@@ -239,6 +248,7 @@ def parse_arguments(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Builds the smoke bundles and runs the headless smoke tests.")
     parser.add_argument("ids", nargs="*", help="test ids to run; all tests when none are given")
     parser.add_argument("--repeat", type=int, default=1, help="run each test this many times, failing on the first failure")
+    parser.add_argument("--extension", type=Path, metavar="BIN_DIR", help="run on the official Godot editor with React Native's GDExtension from this directory")
     arguments = parser.parse_args(argv)
     if arguments.repeat < 1:
         parser.error("--repeat must be at least 1")
@@ -253,6 +263,13 @@ def select_manifests(manifests: list[SmokeManifest], ids: list[str]) -> list[Smo
     if unknown:
         raise ValueError(f"unknown smoke test ids: {', '.join(unknown)}")
     return [manifest for manifest in manifests if manifest.id in ids]
+
+
+def skipped_on_extension(manifests: list[SmokeManifest]) -> list[SmokeManifest]:
+    skipped = [manifest for manifest in manifests if manifest.extension_skip]
+    for manifest in skipped:
+        print(f"Skipped {manifest.id} on the extension: {manifest.extension_skip}")
+    return skipped
 
 
 def summarize(results: list[SmokeResult]) -> bool:
@@ -272,25 +289,45 @@ def summarize(results: list[SmokeResult]) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
+    projects: list[Path] = []
     try:
         manifests = select_manifests(discover_manifests(REPO_ROOT), arguments.ids)
+        if arguments.extension:
+            skipped = skipped_on_extension(manifests)
+            manifests = [manifest for manifest in manifests if manifest not in skipped]
+            if not manifests:
+                print("No smoke tests left to run on the extension.")
+                return 0
         timeout_scale()
         groups = group_bundles(manifests)
         jobs = int(os.environ.get("SMOKE_JOBS", "2"))
         if jobs < 1:
             raise ValueError("SMOKE_JOBS must be at least 1")
-        godot_dir = Path(os.environ.get("GODOT_SOURCE_DIR", REPO_ROOT / "godot")).resolve()
-        godot_binary = find_godot_binary(godot_dir)
+        if arguments.extension:
+            godot_binary = release_editor()
+        else:
+            godot_dir = Path(os.environ.get("GODOT_SOURCE_DIR", REPO_ROOT / "godot")).resolve()
+            godot_binary = find_godot_binary(godot_dir)
         log_dir = Path(os.environ.get("SMOKE_LOG_DIR", REPO_ROOT / "artifacts/smoke-logs")).resolve()
         log_dir.mkdir(parents=True, exist_ok=True)
         # Bundles of projects with component contracts regenerate them with the editor.
         os.environ.setdefault("GODOT_EDITOR", str(godot_binary))
+        if arguments.extension:
+            for project_dir in sorted({manifest.project_dir for manifest in manifests}):
+                projects.append(REPO_ROOT / project_dir)
+                install(REPO_ROOT / project_dir, arguments.extension.resolve())
         build_bundles(REPO_ROOT, groups)
         prepare_project_imports(REPO_ROOT, godot_binary, manifests, log_dir)
+        return 0 if summarize(run_all(manifests, godot_binary, log_dir, jobs, arguments.repeat)) else 1
     except (ManifestError, OSError, RuntimeError, subprocess.CalledProcessError, ValueError) as error:
         print(f"Smoke setup failed: {error}", file=sys.stderr)
         return 1
+    finally:
+        for project in projects:
+            uninstall(project)
 
+
+def run_all(manifests: list[SmokeManifest], godot_binary: Path, log_dir: Path, jobs: int, repeat: int) -> list[SmokeResult]:
     results: list[SmokeResult] = []
     project_locks: dict[Path, threading.Lock] = defaultdict(threading.Lock)
     with ThreadPoolExecutor(max_workers=min(jobs, len(manifests))) as executor:
@@ -302,7 +339,7 @@ def main(argv: list[str] | None = None) -> int:
                 manifest,
                 log_dir,
                 project_locks[manifest.project_dir],
-                arguments.repeat,
+                repeat,
             ): manifest.id
             for manifest in manifests
         }
@@ -322,8 +359,7 @@ def main(argv: list[str] | None = None) -> int:
                         failures=(f"runner error: {error}",),
                     )
                 )
-
-    return 0 if summarize(results) else 1
+    return results
 
 
 if __name__ == "__main__":

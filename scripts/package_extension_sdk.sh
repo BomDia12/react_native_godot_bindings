@@ -15,17 +15,14 @@ MODULE=modules/react_native_bindings
 GODOT_CPP=extension/godot-cpp
 
 cd "$REPO_ROOT"
-binaries=(extension/bin/libreact_native.*)
-asan_binaries=(extension/bin/asan/libreact_native.*)
-if [[ ! -e ${binaries[0]} ]]; then
-	echo "extension/bin has no libreact_native binaries. Run scripts/build_extension.sh." >&2
+shopt -s nullglob
+packaged=(extension/bin/libreact_native.* extension/bin/asan/libreact_native.*)
+shopt -u nullglob
+if [[ ${#packaged[@]} -eq 0 ]]; then
+	echo "Neither extension/bin nor extension/bin/asan has libreact_native binaries. Run scripts/build_extension.sh." >&2
 	exit 1
 fi
 
-packaged=("${binaries[@]}")
-if [[ -e ${asan_binaries[0]} ]]; then
-	packaged+=("${asan_binaries[@]}")
-fi
 python3 extension/react_native_sdk.py check "$REPO_ROOT" "${packaged[@]}"
 
 copy() {
@@ -46,4 +43,4 @@ copy "$GODOT_CPP/gen/include" "$GODOT_CPP"/*.py
 cp -r "$GODOT_CPP/tools" "$SDK/tools"
 cp extension/library.py extension/library_codegen.cjs extension/library_dependency.cjs "$SDK"
 
-echo "Wrote the SDK for ${binaries[*]##*/} to $SDK"
+echo "Wrote the SDK for ${packaged[*]#extension/bin/} to $SDK"

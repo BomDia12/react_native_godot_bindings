@@ -18,6 +18,8 @@ public:
 class RNActivityIndicatorComponentView : public RNComponentView {
 	RNActivityIndicatorControl *indicator;
 
+	void _update_visibility();
+
 public:
 	bool has_native_minimum() const override { return true; }
 	explicit RNActivityIndicatorComponentView(facebook::react::Tag p_tag);
