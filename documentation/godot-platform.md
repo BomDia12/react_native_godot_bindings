@@ -304,8 +304,8 @@ In both builds, a root's script can use `_unhandled_input`, `_unhandled_key_inpu
 
 In the GDExtension, Godot calls a script's `_input`, `_gui_input`, `_get_minimum_size` or
 `_get_configuration_warnings` instead of the root's own. A script's `_input` stops React
-receiving keys, back presses and, after the first event, pointer input from the root's
-viewport, and the game then gets either all or none of the presses over the root. A script's
+receiving keys, back presses (see [Gamepads and focus](#gamepads-and-focus)), gamepad presses
+and, after the first event, pointer input from the root's viewport, and the game then gets either all or none of the presses over the root. A script's
 `_gui_input` lets presses React claims reach the game's `_unhandled_input`. A script's
 `_get_minimum_size` replaces the size `fit_content` sets, and a `@tool` script's warnings
 replace the root's.
