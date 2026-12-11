@@ -75,32 +75,30 @@ bool argument_compatible(const PropertyInfo &p_info, const RNArgumentSchema &p_s
 	return compatible(p_info, p_schema.value);
 }
 bool signature_valid(Object *p_target, const StringName &p_method, const Vector<RNArgumentSchema> &p_arguments, const RNValueSchema &p_result, RNError &r_error) {
-	for (const MethodInfo &method : rn_method_list(p_target)) {
-		if (method.name != p_method) {
-			continue;
-		}
-		if (method.arguments.size() != p_arguments.size() || !compatible(method.return_val, p_result)) {
-			return invalid(r_error, "method signature does not match its schema", "method.signature");
-		}
-		int index = 0;
-		bool optional_seen = false;
-		for (const PropertyInfo &argument : method.arguments) {
-			if (!argument_compatible(argument, p_arguments[index])) {
-				return invalid(r_error, "argument type does not match its schema", "method.signature");
-			}
-			const bool optional = p_arguments[index].optional || p_arguments[index].has_default;
-			if (optional_seen && !optional) {
-				return invalid(r_error, "required arguments must precede optional arguments", "method.signature");
-			}
-			optional_seen = optional_seen || optional;
-			if (p_arguments[index].optional && !p_arguments[index].has_default && index < method.arguments.size() - method.default_arguments.size()) {
-				return invalid(r_error, "optional argument requires a script or schema default", "method.signature");
-			}
-			++index;
-		}
-		return true;
+	MethodInfo method;
+	if (!rn_method_info(p_target, p_method, method)) {
+		return invalid(r_error, "method signature is missing", "method.signature");
 	}
-	return invalid(r_error, "method signature is missing", "method.signature");
+	if (method.arguments.size() != p_arguments.size() || !compatible(method.return_val, p_result)) {
+		return invalid(r_error, "method signature does not match its schema", "method.signature");
+	}
+	int index = 0;
+	bool optional_seen = false;
+	for (const PropertyInfo &argument : method.arguments) {
+		if (!argument_compatible(argument, p_arguments[index])) {
+			return invalid(r_error, "argument type does not match its schema", "method.signature");
+		}
+		const bool optional = p_arguments[index].optional || p_arguments[index].has_default;
+		if (optional_seen && !optional) {
+			return invalid(r_error, "required arguments must precede optional arguments", "method.signature");
+		}
+		optional_seen = optional_seen || optional;
+		if (p_arguments[index].optional && !p_arguments[index].has_default && index < method.arguments.size() - method.default_arguments.size()) {
+			return invalid(r_error, "optional argument requires a script or schema default", "method.signature");
+		}
+		++index;
+	}
+	return true;
 }
 } //namespace
 
@@ -214,13 +212,8 @@ bool RNSceneBinding::compile(Object *p_target, RNSceneAttachment &r_attachment, 
 		RNSceneSignal signal;
 		signal.event = StringName(definition["event"]);
 		const Array arguments = definition["arguments"];
-		const List<MethodInfo> native_signals = rn_signal_list(p_target);
-		bool signature_valid = false;
-		for (const MethodInfo &info : native_signals) {
-			if (info.name == StringName(signal_name)) {
-				signature_valid = info.arguments.size() == arguments.size();
-			}
-		}
+		MethodInfo declared;
+		const bool signature_valid = rn_signal_info(p_target, StringName(signal_name), declared) && declared.arguments.size() == arguments.size();
 		if (!signature_valid || signal.event.is_empty() || !rn_parse_value_schema(definition["payload"], signal.payload, r_error, "signals.payload") || signal.payload.type != RNValueType::RECORD) {
 			return invalid(r_error, "signal arity and record payload must match", "signals");
 		}
@@ -242,19 +235,14 @@ bool RNSceneBinding::compile(Object *p_target, RNSceneAttachment &r_attachment, 
 				return invalid(r_error, "required payload field lacks a signal argument", "signals");
 			}
 		}
-		for (const MethodInfo &info : native_signals) {
-			if (info.name != StringName(signal_name)) {
-				continue;
-			}
-			int index = 0;
-			for (const PropertyInfo &argument : info.arguments) {
-				for (const RNRecordFieldSchema &field : signal.payload.fields) {
-					if (field.name == signal.arguments[index] && !compatible(argument, *field.value)) {
-						return invalid(r_error, "signal type does not match payload field", "signals.signature");
-					}
+		int index = 0;
+		for (const PropertyInfo &argument : declared.arguments) {
+			for (const RNRecordFieldSchema &field : signal.payload.fields) {
+				if (field.name == signal.arguments[index] && !compatible(argument, *field.value)) {
+					return invalid(r_error, "signal type does not match payload field", "signals.signature");
 				}
-				++index;
 			}
+			++index;
 		}
 		compiled.signals[StringName(signal_name)] = signal;
 	}

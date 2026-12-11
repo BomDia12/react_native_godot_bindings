@@ -301,12 +301,41 @@ bool rn_debugger_active() {
 	return EngineDebugger::get_singleton()->is_active();
 }
 
-List<MethodInfo> rn_method_list(const Object *p_object) {
-	return from_dictionaries<MethodInfo>(p_object->get_method_list());
+static bool find_named(const TypedArray<Dictionary> &p_infos, const StringName &p_name, MethodInfo &r_info) {
+	for (int64_t i = 0; i < p_infos.size(); ++i) {
+		const Dictionary info = p_infos[i];
+		if (StringName(info["name"]) == p_name) {
+			r_info = MethodInfo::from_dict(info);
+			return true;
+		}
+	}
+	return false;
 }
 
-List<MethodInfo> rn_signal_list(const Object *p_object) {
-	return from_dictionaries<MethodInfo>(p_object->get_signal_list());
+// An object's full method and signal lists cross the API as a Dictionary for
+// every inherited entry, so the lookups read only the class or script that
+// declares the name, in the order the full lists give.
+bool rn_method_info(const Object *p_object, const StringName &p_method, MethodInfo &r_info) {
+	for (StringName level = p_object->get_class(); !level.is_empty(); level = ClassDB::get_parent_class(level)) {
+		if (ClassDB::class_has_method(level, p_method, true)) {
+			return find_named(ClassDB::class_get_method_list(level, true), p_method, r_info);
+		}
+	}
+	const Ref<Script> script = p_object->get_script();
+	return (script.is_valid() && find_named(script->get_script_method_list(), p_method, r_info)) || find_named(p_object->get_method_list(), p_method, r_info);
+}
+
+bool rn_signal_info(const Object *p_object, const StringName &p_signal, MethodInfo &r_info) {
+	const Ref<Script> script = p_object->get_script();
+	if (script.is_valid() && find_named(script->get_script_signal_list(), p_signal, r_info)) {
+		return true;
+	}
+	const Dictionary native = ClassDB::class_get_signal(p_object->get_class(), p_signal);
+	if (!native.is_empty()) {
+		r_info = MethodInfo::from_dict(native);
+		return true;
+	}
+	return find_named(p_object->get_signal_list(), p_signal, r_info);
 }
 
 List<PropertyInfo> rn_script_property_list(const Ref<Script> &p_script) {
@@ -521,16 +550,26 @@ bool rn_debugger_active() {
 	return EngineDebugger::is_active();
 }
 
-List<MethodInfo> rn_method_list(const Object *p_object) {
-	List<MethodInfo> methods;
-	p_object->get_method_list(&methods);
-	return methods;
+static bool find_named(const List<MethodInfo> &p_infos, const StringName &p_name, MethodInfo &r_info) {
+	for (const MethodInfo &info : p_infos) {
+		if (info.name == p_name) {
+			r_info = info;
+			return true;
+		}
+	}
+	return false;
 }
 
-List<MethodInfo> rn_signal_list(const Object *p_object) {
+bool rn_method_info(const Object *p_object, const StringName &p_method, MethodInfo &r_info) {
+	List<MethodInfo> methods;
+	p_object->get_method_list(&methods);
+	return find_named(methods, p_method, r_info);
+}
+
+bool rn_signal_info(const Object *p_object, const StringName &p_signal, MethodInfo &r_info) {
 	List<MethodInfo> signals;
 	p_object->get_signal_list(&signals);
-	return signals;
+	return find_named(signals, p_signal, r_info);
 }
 
 List<PropertyInfo> rn_script_property_list(const Ref<Script> &p_script) {

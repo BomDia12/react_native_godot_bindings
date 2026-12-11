@@ -116,8 +116,8 @@ void rn_copy_glyphs(RID p_shaped, LocalVector<Glyph> &r_glyphs, LocalVector<Glyp
 bool rn_callp(Object *p_target, const StringName &p_method, const Variant **p_arguments, int p_count, Variant &r_result);
 void rn_emit_signalp(Object *p_target, const StringName &p_signal, const Variant **p_arguments, int p_count);
 bool rn_debugger_active();
-List<MethodInfo> rn_method_list(const Object *p_object);
-List<MethodInfo> rn_signal_list(const Object *p_object);
+bool rn_method_info(const Object *p_object, const StringName &p_method, MethodInfo &r_info);
+bool rn_signal_info(const Object *p_object, const StringName &p_signal, MethodInfo &r_info);
 List<PropertyInfo> rn_script_property_list(const Ref<Script> &p_script);
 int rn_method_argument_count(const Object *p_object, const StringName &p_method, bool &r_valid);
 TypedArray<InputEvent> rn_action_events(const StringName &p_action);
