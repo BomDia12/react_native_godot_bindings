@@ -57,12 +57,13 @@ second instead of V-Sync, so its numbers aren't comparable with the display camp
 [`report.html`](hud-comparison-gamescope/report.html) charts them,
 [`report.json`](hud-comparison-gamescope/report.json) and
 [`campaign.tar.gz`](hud-comparison-gamescope/campaign.tar.gz) hold the analysis and the raw
-campaign, and [`exports.json`](hud-comparison-gamescope/exports.json) records the SHA-256 of each
-export and its template.
+campaign, [`parity.json`](hud-comparison-gamescope/parity.json) its parity, and
+[`exports.json`](hud-comparison-gamescope/exports.json) records the SHA-256 of each export and its
+template.
 
 | Measure | B (GDScript) | C (React Native) | C − B |
 |---|---|---|---|
-| p95 frame time (primary) | 0.901 ms | 0.815 ms | −8.5% (−10.5 to −6.0) |
+| p95 frame time (primary) | 0.901 ms | 0.816 ms | −8.5% (−10.5 to −6.0) |
 | median frame time | 0.723 ms | 0.633 ms | −12.5% (−12.6 to −12.1) |
 | p99 frame time | 1.14 ms | 1.02 ms | −10.5% (−13.9 to −7.5) |
 | share of long frames | 0 | 0 | 0 (0 to 0) |
@@ -86,14 +87,17 @@ exclude zero. Its threads other than the main thread use 16.3 ms/s against the G
 on the [GDExtension build](../../README.md#gdextension-build) on the same day, also under
 gamescope: A, B and C exported by the official Godot 4.7.2 editor onto its official release
 template, C with React Native's GDExtension built from the same commit. All 72 runs were valid,
-none redone. [`exports.json`](hud-comparison-gdextension/exports.json) records the exports as
-`A-official`, `B-official` and `C-extension`, and
-[`report.html`](hud-comparison-gdextension/report.html) charts them.
+none redone. [`report.html`](hud-comparison-gdextension/report.html) charts them,
+[`report.json`](hud-comparison-gdextension/report.json) and
+[`campaign.tar.gz`](hud-comparison-gdextension/campaign.tar.gz) hold the analysis and the raw
+campaign, [`parity.json`](hud-comparison-gdextension/parity.json) its parity, and
+[`exports.json`](hud-comparison-gdextension/exports.json) records the exports as `A-official`,
+`B-official` and `C-extension`.
 
 | Measure | B (GDScript) | C (React Native) | C − B |
 |---|---|---|---|
-| p95 frame time (primary) | 0.887 ms | 0.867 ms | −2.0% (−3.7 to −0.2) |
-| median frame time | 0.717 ms | 0.635 ms | −11.5% (−12.2 to −10.9) |
+| p95 frame time (primary) | 0.887 ms | 0.868 ms | −2.0% (−3.7 to −0.2) |
+| median frame time | 0.717 ms | 0.636 ms | −11.5% (−12.2 to −10.9) |
 | p99 frame time | 1.11 ms | 1.09 ms | −1.7% (−5.0 to 1.6) |
 | share of long frames | 0 | 0 | 0 (0 to 0) |
 | process CPU | 57.0 ms/s | 56.9 ms/s | −0.3% (−0.6 to 0.4) |
@@ -111,9 +115,9 @@ Each build runs its arms on its own engine, so the builds compare through C's ra
 
 | Measure | Engine module C / A | GDExtension C / A | Difference |
 |---|---|---|---|
-| p95 frame time | 0.815 / 0.371 = 2.198 | 0.868 / 0.354 = 2.454 | +11.6% |
-| median frame time | 0.633 / 0.312 = 2.027 | 0.636 / 0.301 = 2.111 | +4.2% |
-| main-thread CPU | 39.4 / 20.7 = 1.901 | 40.3 / 20.2 = 1.994 | +4.9% |
+| p95 frame time | 0.8155 / 0.3710 = 2.198 | 0.8675 / 0.3535 = 2.454 | +11.6% |
+| median frame time | 0.6325 / 0.3120 = 2.027 | 0.6355 / 0.3010 = 2.111 | +4.1% |
+| main-thread CPU | 39.39 / 20.72 = 1.901 | 40.28 / 20.20 = 1.994 | +4.9% |
 
 The official template runs A faster than the module's template, so part of the p95 difference
 is the engine's. C itself has 6.4% longer p95 frames and 0.5% longer median frames on the
@@ -126,7 +130,8 @@ scripts/build_extension.sh editor
 python3 scripts/hud_comparison/export.py --extension extension/bin
 python3 scripts/hud_comparison/run.py --extension parity
 python3 scripts/hud_comparison/run.py --output gamescope --extension campaign gdextension
-python3 scripts/hud_comparison/analyze.py artifacts/hud-comparison/campaigns/gdextension
+C=artifacts/hud-comparison/campaigns/gdextension
+python3 scripts/hud_comparison/analyze.py $C --exports $C/exports.json
 ```
 
 ### godot-react-ui

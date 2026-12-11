@@ -216,14 +216,18 @@ def main(argv: list[str]) -> int:
         arm, template_name = EXPORTS[name]
         editor = editor_for(template_name, arguments.editor)
         if not editor.is_file():
-            raise SystemExit(f"Missing editor {editor}; build it with scripts/hud_comparison/build_godotjs.sh.")
+            source = "fetch it with scripts/fetch_godot_release.sh" if template_name == OFFICIAL_TEMPLATE else "build it with scripts/hud_comparison/build_godotjs.sh"
+            raise SystemExit(f"Missing editor {editor}; {source}.")
         template = TEMPLATES / template_name
         if not template.is_file():
             raise SystemExit(f"Missing template {template}; build it as documentation/performance/README.md describes.")
         staged = OUTPUT / "stage" / name
         stage(arm, staged)
         if name == "C-extension":
-            install_extension.install(staged, arguments.extension)
+            try:
+                install_extension.install(staged, arguments.extension)
+            except ValueError as error:
+                raise SystemExit(str(error)) from error
         binary = OUTPUT / "exports" / name / "game.x86_64"
         if binary.parent.exists():
             shutil.rmtree(binary.parent)
