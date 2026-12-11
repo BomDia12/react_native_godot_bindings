@@ -294,8 +294,9 @@ protocol names A, B and C, in `parity`, `campaign` and `check-budgets`, keeps it
 `exports.json` and has no control arm.
 `run.py parity`, `self-check` and `campaign <name>` run the rest of the protocol, and
 `analyze.py <campaign>` writes `report.json`, `report.md` and `report.html`, a self-contained
-page of charts, into the campaign, with the export sizes from `export.py`'s `exports.json`
-(`--exports` names another). Runs appear on the display by default; `--output gamescope` renders
+page of charts, into the campaign, with the export sizes from `export.py`'s `exports.json`.
+`--exports <campaign>/exports.json` takes them from the exports the campaign ran instead, as both
+campaigns above were analyzed, since `export.py`'s file also holds exports of other builds. Runs appear on the display by default; `--output gamescope` renders
 them off-screen on the GPU, and `--output xvfb` in Xvfb, both with the presented lane limited to
 60 frames per second instead of V-Sync.
 

@@ -103,6 +103,9 @@ func run() -> void:
 	bad = probe.binding()
 	bad.signals = {"pinged": {"event": "ping", "arguments": [], "payload": {"type": "record", "fields": {}}}}
 	check(not lookup_root.attach_scene_binding(probe, bad).is_empty(), "Wrong user signal arity accepted")
+	bad = probe.binding()
+	bad.signals = {"pinged": {"event": "ping", "arguments": ["count"], "payload": {"type": "record", "fields": {"count": {"type": "string"}}}}}
+	check(not lookup_root.attach_scene_binding(probe, bad).is_empty(), "Wrong user signal type accepted")
 	lookup_root.free()
 	probe.malformed = true
 	check(await js("(()=>{try{probeModule.read(probeTag,probeHandle);return false;}catch(e){return e.code==='E_VALIDATION';}})()"), "Malformed return bypassed its schema")
