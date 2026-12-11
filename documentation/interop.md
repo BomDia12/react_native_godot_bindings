@@ -151,7 +151,8 @@ Commands map a public name to `{method, mode, arguments, result}`. `mode` is `sy
 omitted trailing arguments can use native script defaults. Required arguments must
 precede optional/defaulted arguments. Nullable primitive and collection parameters
 require untyped `Variant` script parameters; Object parameters may accept null. Signals map a native signal
-to `{event, arguments, payload}`: argument names zip to a record payload. Methods,
+to `{event, arguments, payload}`: argument names zip to a record payload. A name that both the
+script and `add_user_signal()` declare is checked against the script's declaration. Methods,
 arity, typed signatures, defaults and mapped signal fields are checked on attachment;
 arguments/returns/emitted values are checked on every call. Only declared public methods
 are callable; there is no unrestricted reflection from JS. Object-typed arguments

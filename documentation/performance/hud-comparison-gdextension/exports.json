@@ -1,0 +1,65 @@
+{
+  "exports": {
+    "A": {
+      "export": "A-official",
+      "arm": "A",
+      "editor": {
+        "sha256": "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e"
+      },
+      "template": {
+        "file": "official_template_release.x86_64",
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "binary": {
+        "bytes": 73519416,
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "pck": {
+        "bytes": 35032,
+        "sha256": "7231e13d09dd586746b1b68bc945da4c76d59bd799a619f9e7d9cf92c098e624"
+      }
+    },
+    "B": {
+      "export": "B-official",
+      "arm": "B",
+      "editor": {
+        "sha256": "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e"
+      },
+      "template": {
+        "file": "official_template_release.x86_64",
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "binary": {
+        "bytes": 73519416,
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "pck": {
+        "bytes": 35032,
+        "sha256": "a2af19e21be4a2cdf2943017e5b2b98fdb6af17a8deea4b16278fdfb5923b1b1"
+      }
+    },
+    "C": {
+      "export": "C-extension",
+      "arm": "C",
+      "editor": {
+        "sha256": "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e"
+      },
+      "template": {
+        "file": "official_template_release.x86_64",
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "binary": {
+        "bytes": 73519416,
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "pck": {
+        "bytes": 1010224,
+        "sha256": "ab0c12270a9db1a0a574b3d142f0a9cc5439c2ac1a7793909d851b67a256b521"
+      },
+      "library": {
+        "bytes": 71870832,
+        "sha256": "acf8e16cc1d86e9b3f15b8666d0c8cc9a832328aed5f53bc0b376909ac2624c2"
+      }
+    }
+  }
+}
