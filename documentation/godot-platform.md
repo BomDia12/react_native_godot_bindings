@@ -297,6 +297,26 @@ before calling its `gui_input()` and stops once the event is handled.
 `box-none` view's control ignores the mouse, so Godot picks its children or whatever is behind
 it, and a press inside a `box-only` view goes to that view instead of its children.
 
+### Scripts on a root
+
+In both builds, a root's script can use `_unhandled_input`, `_unhandled_key_input`,
+`_shortcut_input` and the `gui_input` signal, which also sees the presses React claims.
+
+In the GDExtension, Godot calls a script's `_input`, `_gui_input`, `_get_minimum_size` or
+`_get_configuration_warnings` instead of the root's own. A script's `_input` stops React
+receiving keys, back presses (see [Gamepads and focus](#gamepads-and-focus)), gamepad presses
+and, after the first event, pointer input from the root's viewport. The game then gets either
+all or none of the presses over the root. A script's `_gui_input` lets presses React claims
+reach the game's `_unhandled_input`. A script's `_get_minimum_size` replaces the size
+`fit_content` sets, and a `@tool` script's warnings replace the root's.
+
+In the engine module, the root's `_input` and `_gui_input` run after the script's unless the
+script marks the event handled, the root's warnings follow the script's, and the script's
+`_get_minimum_size` is ignored.
+
+Size a root with `custom_minimum_size`, and read every event in the `_input` of a node below
+the root in the Scene dock.
+
 ### State and pausing
 
 `useGodotRootState()` from `react-native-godot/root` returns the calling root's
