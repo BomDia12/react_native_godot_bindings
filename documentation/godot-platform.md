@@ -275,6 +275,14 @@ controls, in `SubViewport`s and in other windows.
   held responder, any touch end releases it.
 - **Editor preview.** With `editor_preview` off, the editor doesn't run the root and draws
   its application key instead. Running games ignore it.
+- **Scripts.** A script that extends `ReactNativeRootView` in the GDExtension must not define
+  `_input`, `_gui_input`, `_get_minimum_size` or `_get_configuration_warnings`. Godot calls a
+  script's method instead of the extension's, so the root would stop sending keys to the
+  focused React view and claiming pointer events, `fit_content` would stop sizing it, and the
+  root's own warnings would disappear. The engine module calls the root's methods as well as
+  the script's `_input`, `_gui_input` and `_get_configuration_warnings`, and ignores the
+  script's `_get_minimum_size`. Handle input in a `gui_input` signal handler or in another
+  node instead.
 
 ### Pointer input and the game
 
