@@ -51,7 +51,7 @@ calls to the GDScript HUD's 182.
 
 [`hud-comparison-gamescope/`](hud-comparison-gamescope/report.md) holds a later campaign of
 `protocol.json` on the reference machine, rendering off-screen in gamescope. It ran 12 slots of
-both lanes, A, B and C, on `main` at a175d21, with the template and the exporting editor built from
+both lanes, A, B and C, at f2ba2ef, with the template and the exporting editor built from
 that commit. All 72 runs were valid, none redone. Its presented lane is limited to 60 frames per
 second instead of V-Sync, so its numbers aren't comparable with the display campaign above.
 [`report.html`](hud-comparison-gamescope/report.html) charts them,
@@ -62,23 +62,72 @@ export and its template.
 
 | Measure | B (GDScript) | C (React Native) | C − B |
 |---|---|---|---|
-| p95 frame time (primary) | 0.881 ms | 0.800 ms | −9.0% (−9.4 to −8.5) |
-| median frame time | 0.722 ms | 0.633 ms | −12.5% (−12.9 to −12.1) |
-| p99 frame time | 1.11 ms | 0.991 ms | −10.6% (−11.3 to −10.0) |
+| p95 frame time (primary) | 0.901 ms | 0.815 ms | −8.5% (−10.5 to −6.0) |
+| median frame time | 0.723 ms | 0.633 ms | −12.5% (−12.6 to −12.1) |
+| p99 frame time | 1.14 ms | 1.02 ms | −10.5% (−13.9 to −7.5) |
 | share of long frames | 0 | 0 | 0 (0 to 0) |
-| process CPU | 57.1 ms/s | 55.2 ms/s | −3.0% (−3.8 to −0.5) |
-| main-thread CPU | 44.0 ms/s | 38.9 ms/s | −11.1% (−11.9 to −9.5) |
-| median input latency | 1.12 ms | 1.57 ms | +0.46 ms (0.43 to 0.50) |
-| peak RSS | 224 MB | 249 MB | +24 MB (23 to 25) |
-| startup | 700 ms | 720 ms | +15 ms (5 to 35) |
+| process CPU | 57.4 ms/s | 55.7 ms/s | −3.3% (−4.1 to −2.6) |
+| main-thread CPU | 44.4 ms/s | 39.4 ms/s | −11.1% (−12.0 to −10.7) |
+| median input latency | 1.16 ms | 1.79 ms | +0.63 ms (0.60 to 0.67) |
+| peak RSS | 223 MB | 248 MB | +25 MB (25 to 28) |
+| startup | 780 ms | 805 ms | +25 ms (5 to 45) |
 | draw calls | 159 | 110 | −49 in every slot |
 
 Each C − B cell is the Hodges–Lehmann estimate across slots, with its 95% interval; every verdict
 is non-inferior. React Native's HUD has shorter median, p95 and p99 frames than the GDScript HUD,
 uses less CPU in all and on its main thread, and issues fewer draw calls, with intervals that
-exclude zero. Its threads other than the main thread use 16.4 ms/s against the GDScript HUD's
-13.2, by the medians, less than its main thread saves. It answers a press 0.46 ms later, uses
-24 MB more memory and starts 15 ms later, all well within the margins.
+exclude zero. Its threads other than the main thread use 16.3 ms/s against the GDScript HUD's
+13.0, by the medians, less than its main thread saves. It answers a press 0.63 ms later, uses
+25 MB more memory and starts 25 ms later, all well within the margins.
+
+### On the GDExtension
+
+[`hud-comparison-gdextension/`](hud-comparison-gdextension/report.md) holds the same protocol run
+on the [GDExtension build](../../README.md#gdextension-build) on the same day, also under
+gamescope: A, B and C exported by the official Godot 4.7.2 editor onto its official release
+template, C with React Native's GDExtension built from the same commit. All 72 runs were valid,
+none redone. [`exports.json`](hud-comparison-gdextension/exports.json) records the exports as
+`A-official`, `B-official` and `C-extension`, and
+[`report.html`](hud-comparison-gdextension/report.html) charts them.
+
+| Measure | B (GDScript) | C (React Native) | C − B |
+|---|---|---|---|
+| p95 frame time (primary) | 0.887 ms | 0.867 ms | −2.0% (−3.7 to −0.2) |
+| median frame time | 0.717 ms | 0.635 ms | −11.5% (−12.2 to −10.9) |
+| p99 frame time | 1.11 ms | 1.09 ms | −1.7% (−5.0 to 1.6) |
+| share of long frames | 0 | 0 | 0 (0 to 0) |
+| process CPU | 57.0 ms/s | 56.9 ms/s | −0.3% (−0.6 to 0.4) |
+| main-thread CPU | 43.9 ms/s | 40.3 ms/s | −8.4% (−9.0 to −7.6) |
+| median input latency | 1.14 ms | 1.98 ms | +0.86 ms (0.83 to 0.91) |
+| peak RSS | 210 MB | 259 MB | +48 MB (45 to 49) |
+| startup | 780 ms | 810 ms | +35 ms (20 to 50) |
+| draw calls | 159 | 110 | −49 in every slot |
+
+Every verdict is non-inferior. React Native's HUD on the GDExtension still has shorter median
+frames and uses less main-thread CPU than the GDScript HUD, but its p95 and p99 frames and its
+process CPU are now close to the GDScript HUD's, and it uses 48 MB more memory.
+
+Each build runs its arms on its own engine, so the builds compare through C's ratio to A:
+
+| Measure | Engine module C / A | GDExtension C / A | Difference |
+|---|---|---|---|
+| p95 frame time | 0.815 / 0.371 = 2.198 | 0.868 / 0.354 = 2.454 | +11.6% |
+| median frame time | 0.633 / 0.312 = 2.027 | 0.636 / 0.301 = 2.111 | +4.2% |
+| main-thread CPU | 39.4 / 20.7 = 1.901 | 40.3 / 20.2 = 1.994 | +4.9% |
+
+The official template runs A faster than the module's template, so part of the p95 difference
+is the engine's. C itself has 6.4% longer p95 frames and 0.5% longer median frames on the
+GDExtension than in the engine module.
+
+```sh
+scripts/fetch_godot_release.sh
+scripts/build_extension.sh template_release
+scripts/build_extension.sh editor
+python3 scripts/hud_comparison/export.py --extension extension/bin
+python3 scripts/hud_comparison/run.py --extension parity
+python3 scripts/hud_comparison/run.py --output gamescope --extension campaign gdextension
+python3 scripts/hud_comparison/analyze.py artifacts/hud-comparison/campaigns/gdextension
+```
 
 ### godot-react-ui
 
@@ -198,6 +247,27 @@ python3 scripts/hud_comparison/export.py            # stage and export the arms
 python3 scripts/hud_comparison/run.py check-budgets
 ```
 
+Changes to the GDExtension record the same check on it, with the same budgets, as each arm
+there is compared with A on the official engine:
+
+```sh
+python3 scripts/hud_comparison/export.py --extension extension/bin
+python3 scripts/hud_comparison/run.py --extension parity
+python3 scripts/hud_comparison/run.py --extension check-budgets
+```
+
+At f2ba2ef both builds pass, each in its first round:
+
+| Quantity | Budget | Engine module | GDExtension |
+|---|---|---|---|
+| p95 frame time of C over A, as a log ratio | 1.190 | 1.031 | 1.144 |
+| share of long frames of C over A | 0.00069 | −0.00028 | 0 |
+| median input latency of C | 17.57 ms | 1.63 ms | 1.80 ms |
+| peak RSS of C | 90.1 MB over A | 64.2 MB over A | 85.2 MB over A |
+| startup of C | 75 ms over A | 55 ms | 70 ms |
+| p95 commit, layout and mount durations | 0.0501, 0.0437 and 0.0497 ms | 0.0362, 0.0317 and 0.0301 ms | 0.0457, 0.0395 and 0.0470 ms |
+| draw calls of C over B | −72 | −72 | −72 |
+
 A check also prints two quantities that have no budget yet. M16 is the share of presented-lane
 frame intervals longer than 1.2 periods, C − A: at 60 frames per second, times the 3,600 measured
 frames, it counts the intervals over 20 ms, which the long-frame share's 1.5 periods misses when a
@@ -210,6 +280,13 @@ The exports need `artifacts/hud-comparison/templates/module_template_release.x86
 `godot/bin/godot.linuxbsd.template_release.x86_64.react_native`, and
 `control_template_release.x86_64` from `--release template_release --no-module`, copied from
 `godot/bin/godot.linuxbsd.template_release.x86_64`, for arm A on the control template.
+`export.py --extension <bin dir>` exports `A-official`, `B-official` and `C-extension` instead,
+with the official editor, onto the official release template that `fetch_godot_release.sh` copies
+to `artifacts/hud-comparison/templates/official_template_release.x86_64`; C-extension installs
+React Native's GDExtension from the bin directory. `run.py --extension` runs them wherever the
+protocol names A, B and C, in `parity`, `campaign` and `check-budgets`, keeps its parity in
+`artifacts/hud-comparison/parity-extension/`, records the exports in each campaign's
+`exports.json` and has no control arm.
 `run.py parity`, `self-check` and `campaign <name>` run the rest of the protocol, and
 `analyze.py <campaign>` writes `report.json`, `report.md` and `report.html`, a self-contained
 page of charts, into the campaign, with the export sizes from `export.py`'s `exports.json`

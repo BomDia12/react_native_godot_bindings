@@ -1,0 +1,9 @@
+{
+  "stateHash": "7efe84b4e3ed9725f52878c5fe9efabf35eac98d260231f82aa1ce2d8de812e8",
+  "exports": {
+    "A": "A-official",
+    "B": "B-official",
+    "C": "C-extension"
+  },
+  "failures": []
+}
