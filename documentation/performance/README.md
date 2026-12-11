@@ -286,19 +286,19 @@ The exports need `artifacts/hud-comparison/templates/module_template_release.x86
 `control_template_release.x86_64` from `--release template_release --no-module`, copied from
 `godot/bin/godot.linuxbsd.template_release.x86_64`, for arm A on the control template.
 `export.py --extension <bin dir>` exports `A-official`, `B-official` and `C-extension` instead,
-with the official editor, onto the official release template that `fetch_godot_release.sh` copies
-to `artifacts/hud-comparison/templates/official_template_release.x86_64`; C-extension installs
-React Native's GDExtension from the bin directory. `run.py --extension` runs them wherever the
-protocol names A, B and C, in `parity`, `campaign` and `check-budgets`, keeps its parity in
+with the official editor, onto the official release template that `fetch_godot_release.sh` copies to
+`artifacts/hud-comparison/templates/official_template_release.x86_64`; C-extension installs React
+Native's GDExtension from the bin directory. `run.py --extension` runs them wherever the protocol
+names A, B and C, in `parity`, `campaign` and `check-budgets`, keeps its parity in
 `artifacts/hud-comparison/parity-extension/`, records the exports in each campaign's
-`exports.json` and has no control arm.
-`run.py parity`, `self-check` and `campaign <name>` run the rest of the protocol, and
-`analyze.py <campaign>` writes `report.json`, `report.md` and `report.html`, a self-contained
-page of charts, into the campaign, with the export sizes from `export.py`'s `exports.json`.
-`--exports <campaign>/exports.json` takes them from the exports the campaign ran instead, as both
-campaigns above were analyzed, since `export.py`'s file also holds exports of other builds. Runs appear on the display by default; `--output gamescope` renders
-them off-screen on the GPU, and `--output xvfb` in Xvfb, both with the presented lane limited to
-60 frames per second instead of V-Sync.
+`exports.json` and has no control arm. `run.py parity`, `self-check` and `campaign <name>` run
+the rest of the protocol, and `analyze.py <campaign>` writes `report.json`, `report.md` and
+`report.html`, a self-contained page of charts, into the campaign, with the export sizes from
+`export.py`'s `exports.json`. `--exports <campaign>/exports.json` takes them from the exports the
+campaign ran instead, as the gamescope and GDExtension campaigns were analyzed, since
+`export.py`'s file also holds exports of other builds. Runs appear on the display by default;
+`--output gamescope` renders them off-screen on the GPU, and `--output xvfb` in Xvfb, both with
+the presented lane limited to 60 frames per second instead of V-Sync.
 
 ### Stress budgets
 
