@@ -275,14 +275,17 @@ controls, in `SubViewport`s and in other windows.
   held responder, any touch end releases it.
 - **Editor preview.** With `editor_preview` off, the editor doesn't run the root and draws
   its application key instead. Running games ignore it.
-- **Scripts.** A script that extends `ReactNativeRootView` in the GDExtension must not define
-  `_input`, `_gui_input`, `_get_minimum_size` or `_get_configuration_warnings`. Godot calls a
-  script's method instead of the extension's, so the root would stop sending keys to the
-  focused React view and claiming pointer events, `fit_content` would stop sizing it, and the
-  root's own warnings would disappear. The engine module calls the root's methods as well as
-  the script's `_input`, `_gui_input` and `_get_configuration_warnings`, and ignores the
-  script's `_get_minimum_size`. Handle input in a `gui_input` signal handler or in another
-  node instead.
+- **Scripts.** A root's script can use `_unhandled_input`, `_unhandled_key_input`,
+  `_shortcut_input` and the `gui_input` signal in both builds. In the GDExtension, Godot calls
+  a script's `_input`, `_gui_input`, `_get_minimum_size` or `_get_configuration_warnings`
+  instead of the root's own: `_input` stops React receiving keys, back presses and, after the
+  first event, pointer input; `_gui_input` lets presses React claims reach the game's
+  `_unhandled_input` (see [Pointer input and the game](#pointer-input-and-the-game));
+  `_get_minimum_size` replaces the size `fit_content` sets; and a `@tool` script's warnings
+  replace the root's. In the engine module, the root's `_input` and `_gui_input` run after the
+  script's unless it marks the event handled, its warnings follow the script's, and the
+  script's `_get_minimum_size` is ignored. Size a root with `custom_minimum_size`, and read
+  every event in another node's `_input`.
 
 ### Pointer input and the game
 
