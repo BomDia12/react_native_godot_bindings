@@ -276,16 +276,19 @@ controls, in `SubViewport`s and in other windows.
 - **Editor preview.** With `editor_preview` off, the editor doesn't run the root and draws
   its application key instead. Running games ignore it.
 - **Scripts.** A root's script can use `_unhandled_input`, `_unhandled_key_input`,
-  `_shortcut_input` and the `gui_input` signal in both builds. In the GDExtension, Godot calls
-  a script's `_input`, `_gui_input`, `_get_minimum_size` or `_get_configuration_warnings`
-  instead of the root's own: `_input` stops React receiving keys, back presses and, after the
-  first event, pointer input; `_gui_input` lets presses React claims reach the game's
-  `_unhandled_input` (see [Pointer input and the game](#pointer-input-and-the-game));
-  `_get_minimum_size` replaces the size `fit_content` sets; and a `@tool` script's warnings
+  `_shortcut_input` and the `gui_input` signal, which also sees the presses React takes, in
+  both builds. In the GDExtension, Godot calls a script's `_input`, `_gui_input`,
+  `_get_minimum_size` or `_get_configuration_warnings` instead of the root's own. A script's
+  `_input` stops the root's viewport sending React keys, back presses and, after the first
+  event, pointer input, and the game then gets either all or none of the presses over the
+  root. A script's `_gui_input` lets presses React claims reach the game's `_unhandled_input`
+  (see [Pointer input and the game](#pointer-input-and-the-game)). A script's
+  `_get_minimum_size` replaces the size `fit_content` sets, and a `@tool` script's warnings
   replace the root's. In the engine module, the root's `_input` and `_gui_input` run after the
-  script's unless it marks the event handled, its warnings follow the script's, and the
-  script's `_get_minimum_size` is ignored. Size a root with `custom_minimum_size`, and read
-  every event in another node's `_input`.
+  script's unless the script marks the event handled, the root's warnings follow the
+  script's, and the script's `_get_minimum_size` is ignored. Size a root with
+  `custom_minimum_size`, and read every event in the `_input` of a node after the root in the
+  scene tree.
 
 ### Pointer input and the game
 
