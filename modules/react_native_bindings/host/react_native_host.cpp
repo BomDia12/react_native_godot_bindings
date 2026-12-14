@@ -38,6 +38,10 @@ void RNHostLifecycle::_notification(int p_what) {
 	if (RNDisplayReadings::invalidated_by(p_what)) {
 		host->display_changed();
 	}
+	// The locale can change in the frame React Native starts, before this node is in the tree.
+	if (p_what == NOTIFICATION_TRANSLATION_CHANGED || p_what == NOTIFICATION_ENTER_TREE) {
+		host->locale_changed();
+	}
 	if (p_what == NOTIFICATION_APPLICATION_PAUSED || p_what == NOTIFICATION_APPLICATION_RESUMED) {
 		host->set_application_paused(p_what == NOTIFICATION_APPLICATION_PAUSED);
 	} else if (p_what == NOTIFICATION_OS_MEMORY_WARNING) {
@@ -144,7 +148,9 @@ bool ReactNativeHost::_start() {
 		tree->connect("physics_frame", callable_mp(this, &ReactNativeHost::_physics_frame));
 		tree->get_root()->connect("window_input", callable_mp(this, &ReactNativeHost::_window_input));
 		RenderingServer::get_singleton()->connect("frame_pre_draw", callable_mp(this, &ReactNativeHost::_record_after_drain));
-		if (RenderingServer::get_singleton()->is_on_render_thread()) {
+		renders_on_main_thread = RenderingServer::get_singleton()->is_on_render_thread();
+		root_viewport = tree->get_root()->get_viewport_rid();
+		if (renders_on_main_thread) {
 			RenderingServer::get_singleton()->connect("frame_post_draw", callable_mp(this, &ReactNativeHost::_record_render_time));
 		}
 		frame_connected = true;
@@ -446,6 +452,9 @@ void ReactNativeHost::_settings_changed() {
 	if (!RNServiceSettings::read_max_frame_wait(settings.max_frame_wait, error)) {
 		ERR_PRINT(error.describe());
 	}
+	if (instance) {
+		instance->settings_changed();
+	}
 	const bool fast_refresh = GLOBAL_GET("react_native/dev_server/fast_refresh");
 	if (instance && fast_refresh != settings.dev_server.fast_refresh) {
 		settings.dev_server.fast_refresh = fast_refresh;
@@ -601,12 +610,12 @@ void ReactNativeHost::_flush_roots() {
 // when the main thread renders. Measuring turns on again at each frame, so a
 // game that turns it off can't leave the reading stale.
 void ReactNativeHost::_measure_render_times() {
-	measuring_render = settings.max_frame_wait > 0 && RenderingServer::get_singleton()->is_on_render_thread();
+	measuring_render = settings.max_frame_wait > 0 && renders_on_main_thread;
 	if (!measuring_render) {
 		return;
 	}
 	RenderingServer *rendering = RenderingServer::get_singleton();
-	rendering->viewport_set_measure_render_time(SceneTree::get_singleton()->get_root()->get_viewport_rid(), true);
+	rendering->viewport_set_measure_render_time(root_viewport, true);
 	for (const KeyValue<String, ObjectID> &entry : viewports) {
 		if (const SubViewport *viewport = Object::cast_to<SubViewport>(ObjectDB::get_instance(entry.value))) {
 			rendering->viewport_set_measure_render_time(viewport->get_viewport_rid(), true);
@@ -621,7 +630,7 @@ void ReactNativeHost::_record_render_time() {
 	}
 	measuring_render = false;
 	const RenderingServer *rendering = RenderingServer::get_singleton();
-	double render_ms = rendering->get_frame_setup_time_cpu() + rendering->viewport_get_measured_render_time_cpu(SceneTree::get_singleton()->get_root()->get_viewport_rid());
+	double render_ms = rendering->get_frame_setup_time_cpu() + rendering->viewport_get_measured_render_time_cpu(root_viewport);
 	for (const KeyValue<String, ObjectID> &entry : viewports) {
 		if (const SubViewport *viewport = Object::cast_to<SubViewport>(ObjectDB::get_instance(entry.value))) {
 			render_ms += rendering->viewport_get_measured_render_time_cpu(viewport->get_viewport_rid());
@@ -789,6 +798,12 @@ void ReactNativeHost::notify_memory_pressure() {
 void ReactNativeHost::display_changed() {
 	if (instance) {
 		instance->display_changed();
+	}
+}
+
+void ReactNativeHost::locale_changed() {
+	if (instance) {
+		instance->locale_changed();
 	}
 }
 

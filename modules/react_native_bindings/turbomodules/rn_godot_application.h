@@ -44,8 +44,17 @@ class RNGodotApplication {
 	bool swap_left_and_right = true;
 	bool polled = false;
 	std::function<void(const std::string &, folly::dynamic)> emit_event;
+	// What changes only with the project settings, the locale or the display
+	// server, read again when they change instead of every frame.
+	double font_scale = 1;
+	bool follow_system_scheme = false;
+	std::string project_color_scheme = "light";
+	bool headless = true;
+	bool virtual_keyboard = false;
+	std::string locale_utf8;
+	bool locale_rtl = false;
 
-	RNApplicationSnapshot _capture(const RNDisplayReadings::Values &p_display) const;
+	RNApplicationSnapshot _capture(const RNDisplayReadings::Values &p_display);
 	void _emit(const std::string &p_name, folly::dynamic p_payload) const;
 
 public:
@@ -54,6 +63,8 @@ public:
 	explicit RNGodotApplication(std::shared_ptr<RNDisplayReadings> p_display_readings);
 	void set_event_emitter(std::function<void(const std::string &, folly::dynamic)> p_emit) { emit_event = std::move(p_emit); }
 	RNApplicationSnapshot get_snapshot() const;
+	void read_settings();
+	void read_locale();
 	// I18nManager.forceRTL from the previous run, which lays every surface out right to left.
 	bool forces_rtl() const { return force_rtl; }
 	void poll();

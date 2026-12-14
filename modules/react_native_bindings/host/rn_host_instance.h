@@ -193,6 +193,7 @@ public:
 	void send_message(std::optional<int> p_root_tag, const String &p_name, const Variant &p_payload);
 	void back_pressed();
 	void set_fast_refresh(bool p_enabled);
+	void settings_changed();
 	void evaluate(const String &p_code, std::function<void(const Variant &p_result)> p_done);
 	Dictionary stats() const;
 	double monitor(RNMonitor p_monitor) const;
@@ -202,6 +203,7 @@ public:
 	void stop_js_profiler(const String &p_path, std::function<void(const String &p_error)> p_done);
 	void notify_memory_pressure();
 	void display_changed() { display_readings->invalidate(); }
+	void locale_changed();
 	void open_debugger();
 	void process_frame();
 	void induce_events();

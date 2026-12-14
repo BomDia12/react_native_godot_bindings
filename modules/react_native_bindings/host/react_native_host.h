@@ -79,6 +79,9 @@ class ReactNativeHost : public Object {
 	RNRecentTimes<8> after_drain_times;
 	uint64_t drained_usec = 0;
 	bool measuring_render = false;
+	// Whether the main thread renders, and so can time the render, which is fixed at startup.
+	bool renders_on_main_thread = false;
+	RID root_viewport;
 	std::deque<std::function<void()>> deferred;
 	HashMap<uint64_t, Ref<RNEvaluation>> evaluations;
 	HashSet<uint64_t> segment_loads;
@@ -150,6 +153,7 @@ public:
 	Signal stop_js_profiler(const String &p_path);
 	void notify_memory_pressure();
 	void display_changed();
+	void locale_changed();
 
 	void register_root(ReactNativeRootView *p_root);
 	void unregister_root(ReactNativeRootView *p_root);

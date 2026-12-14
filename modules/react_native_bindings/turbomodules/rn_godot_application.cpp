@@ -34,13 +34,31 @@ RNGodotApplication::RNGodotApplication(std::shared_ptr<RNDisplayReadings> p_disp
 	force_rtl = direction->get_value("direction", "force_rtl", settings->get_setting("react_native/i18n/force_rtl", false));
 	allow_rtl = direction->get_value("direction", "allow_rtl", settings->get_setting("react_native/i18n/allow_rtl", true));
 	swap_left_and_right = direction->get_value("direction", "swap_rtl", settings->get_setting("react_native/i18n/swap_rtl", true));
+	DisplayServer *display = DisplayServer::get_singleton();
+	headless = !display || display->get_name() == "headless";
+	virtual_keyboard = display && display->has_feature(DisplayServerEnums::FEATURE_VIRTUAL_KEYBOARD);
+	read_settings();
+	read_locale();
+}
+
+void RNGodotApplication::read_settings() {
+	ProjectSettings *settings = ProjectSettings::get_singleton();
+	font_scale = settings->get_setting("react_native/text/font_scale", 1.0);
+	follow_system_scheme = settings->get_setting("react_native/appearance/follow_system", false);
+	project_color_scheme = String(settings->get_setting("react_native/appearance/color_scheme", "light")).utf8().get_data();
+}
+
+void RNGodotApplication::read_locale() {
+	const String locale = TranslationServer::get_singleton()->get_locale();
+	locale_utf8 = locale.utf8().get_data();
+	locale_rtl = TextServerManager::get_singleton()->get_primary_interface()->is_locale_right_to_left(locale);
 }
 
 folly::dynamic RNGodotApplication::dimensions(const RNApplicationSnapshot &p_snapshot) {
 	return folly::dynamic::object("window", metrics(p_snapshot.window))("screen", metrics(p_snapshot.screen));
 }
 
-RNApplicationSnapshot RNGodotApplication::_capture(const RNDisplayReadings::Values &p_display) const {
+RNApplicationSnapshot RNGodotApplication::_capture(const RNDisplayReadings::Values &p_display) {
 	std::string color_scheme;
 	bool active;
 	{
@@ -49,16 +67,14 @@ RNApplicationSnapshot RNGodotApplication::_capture(const RNDisplayReadings::Valu
 		active = !paused;
 	}
 	RNApplicationSnapshot captured;
-	ProjectSettings *settings = ProjectSettings::get_singleton();
-	const double font_scale = settings->get_setting("react_native/text/font_scale", 1.0);
 	SceneTree *tree = SceneTree::get_singleton();
 	Window *window = tree ? tree->get_root() : nullptr;
+	ProjectSettings *settings = ProjectSettings::get_singleton();
 	const Size2 size = window ? window->get_visible_rect().size : Size2(settings->get_setting("display/window/size/viewport_width", 1152), settings->get_setting("display/window/size/viewport_height", 648));
 	const double scale = finite_scale(window ? window->get_final_transform().get_scale().x : 1);
 	captured.window = { size.x, size.y, scale, font_scale };
 	captured.screen = captured.window;
 	DisplayServer *display = DisplayServer::get_singleton();
-	const bool headless = !display || display->get_name() == "headless";
 	if (!headless) {
 		const double screen_scale = finite_scale(display->screen_get_scale());
 		const Size2 screen = p_display.screen_size / screen_scale;
@@ -66,19 +82,18 @@ RNApplicationSnapshot RNGodotApplication::_capture(const RNDisplayReadings::Valu
 	}
 	if (!color_scheme.empty()) {
 		captured.color_scheme = color_scheme;
-	} else if (bool(settings->get_setting("react_native/appearance/follow_system", false)) && p_display.dark_mode.has_value()) {
+	} else if (follow_system_scheme && p_display.dark_mode.has_value()) {
 		captured.color_scheme = *p_display.dark_mode ? "dark" : "light";
 	} else {
-		captured.color_scheme = String(settings->get_setting("react_native/appearance/color_scheme", "light")).utf8().get_data();
+		captured.color_scheme = project_color_scheme;
 	}
 	captured.active = active;
 	captured.focused = headless || display->window_is_focused();
 	captured.swap_left_and_right = swap_left_and_right;
-	const String locale = TranslationServer::get_singleton()->get_locale();
-	captured.locale = locale.utf8().get_data();
-	captured.is_rtl = force_rtl || (allow_rtl && TextServerManager::get_singleton()->get_primary_interface()->is_locale_right_to_left(locale));
+	captured.locale = locale_utf8;
+	captured.is_rtl = force_rtl || (allow_rtl && locale_rtl);
 	captured.screen_reader = display && display->accessibility_screen_reader_active() == 1;
-	captured.keyboard_height = display && display->has_feature(DisplayServerEnums::FEATURE_VIRTUAL_KEYBOARD) ? display->virtual_keyboard_get_height() / scale : 0;
+	captured.keyboard_height = virtual_keyboard ? display->virtual_keyboard_get_height() / scale : 0;
 	return captured;
 }
 
