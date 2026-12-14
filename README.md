@@ -156,10 +156,12 @@ python3 scripts/install_extension.py path/to/godot-project
 `bootstrap.sh` checks godot-cpp out into `extension/godot-cpp` at `GODOT_CPP_COMMIT`.
 `build_extension.sh <editor|template_debug|template_release> [--android] [--asan]` runs
 `extension/SConstruct` with `JOBS` parallel compiles (8 by default) and writes
-`extension/bin/libreact_native.<platform>.<target>.<arch>.so`. The editor and `template_debug`
-use the `-debugger` Hermes variant, `template_release` uses `linux-x86_64`, `--android` builds
-arm64 with the `ANDROID_NDK_VERSION` NDK from `ANDROID_HOME` and the `android-arm64` Hermes
-variants. `--asan` builds the Linux editor or `template_debug` with clang, like
+`extension/bin/libreact_native.<platform>.<target>.<arch>.so`. Like the engine's production
+builds, Linux libraries other than `--asan` ones link with link-time optimization (`lto=auto`,
+which godot-cpp leaves off on Android; pass `lto=none` to link faster). The editor and
+`template_debug` use the `-debugger` Hermes variant, `template_release` uses `linux-x86_64`,
+`--android` builds arm64 with the `ANDROID_NDK_VERSION` NDK from `ANDROID_HOME` and the
+`android-arm64` Hermes variants. `--asan` builds the Linux editor or `template_debug` with clang, like
 `scripts/build_hermes.sh linux-x86_64-debugger-asan`, under AddressSanitizer and
 UndefinedBehaviorSanitizer into `extension/bin/asan/`. That library links the shared sanitizer
 runtime of the same clang, so Godot runs with it in `LD_PRELOAD`: the path that

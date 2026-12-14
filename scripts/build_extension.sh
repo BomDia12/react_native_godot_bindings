@@ -33,6 +33,10 @@ for arg in "$@"; do
 done
 
 BUILD_ARGS=(target="$TARGET" platform="$PLATFORM" arch="$ARCH")
+# Link-time optimization, as the engine's production builds have.
+if [[ $ASAN == false ]]; then
+	BUILD_ARGS+=(lto=auto)
+fi
 OUTPUT_DIR="$REPO_ROOT/extension/bin"
 if [[ $PLATFORM == android ]]; then
 	BUILD_ARGS+=("ndk_version=$ANDROID_NDK_VERSION")
