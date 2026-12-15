@@ -1,5 +1,6 @@
 #include "rn_view_control.h"
 
+#include "../godot_compat.h"
 #include "rn_text_control.h"
 
 #include "core/object/callable_mp.h"
@@ -9,7 +10,7 @@
 
 RNViewControl::RNViewControl() {
 	style.instantiate();
-	add_theme_style_override(SNAME("panel"), style);
+	rn_add_stylebox_override(this, SNAME("panel"), style);
 }
 
 void RNViewControl::set_skin(const Ref<StyleBox> &p_skin, const StringName &p_theme_type) {
@@ -20,9 +21,9 @@ void RNViewControl::set_skin(const Ref<StyleBox> &p_skin, const StringName &p_th
 	set_theme_type_variation(p_theme_type);
 	skinned = p_skin.is_valid() || p_theme_type != StringName();
 	if (skinned && p_skin.is_null()) {
-		remove_theme_style_override(SNAME("panel"));
+		rn_remove_stylebox_override(this, SNAME("panel"));
 	} else {
-		add_theme_style_override(SNAME("panel"), skinned ? p_skin : Ref<StyleBox>(style));
+		rn_add_stylebox_override(this, SNAME("panel"), skinned ? p_skin : Ref<StyleBox>(style));
 	}
 	if (skinned && outline.is_null()) {
 		outline.instantiate();
@@ -41,9 +42,9 @@ void RNViewControl::set_drag_callbacks(std::function<void(const Variant &, const
 	drag_ended = std::move(p_ended);
 }
 
-Variant RNViewControl::get_drag_data(const Point2 &p_point) {
+Variant RNViewControl::RN_OVERRIDE(get_drag_data)(const Point2 &p_point) {
 	if (drag_data.is_empty()) {
-		return Panel::get_drag_data(p_point);
+		return RN_BASE_RESULT(Panel::get_drag_data(p_point), Variant());
 	}
 	drag_source = true;
 	if (drag_preview.is_valid()) {
@@ -60,14 +61,14 @@ Variant RNViewControl::get_drag_data(const Point2 &p_point) {
 	return drag_data;
 }
 
-bool RNViewControl::can_drop_data(const Point2 &p_point, const Variant &p_data) const {
+bool RNViewControl::RN_OVERRIDE(can_drop_data)(const Point2 &p_point, const Variant &p_data) const {
 	if (drop_types.is_empty() || p_data.get_type() != Variant::DICTIONARY) {
-		return Panel::can_drop_data(p_point, p_data);
+		return RN_BASE_RESULT(Panel::can_drop_data(p_point, p_data), false);
 	}
 	return drop_types.has(Dictionary(p_data).get("type", Variant()));
 }
 
-void RNViewControl::drop_data(const Point2 &p_point, const Variant &p_data) {
+void RNViewControl::RN_OVERRIDE(drop_data)(const Point2 &p_point, const Variant &p_data) {
 	if (dropped) {
 		dropped(p_data, p_point);
 	}
@@ -93,13 +94,14 @@ void RNViewControl::set_paint(const RNStyleBox::Paint &p_paint, bool p_visible) 
 }
 
 void RNViewControl::set_accessibility(const RNAccessibility &p_accessibility) {
-	// Elements can't be freed during an accessibility update, so this happens here.
-	if (!p_accessibility.grouped && hidden_children.is_valid()) {
-		AccessibilityServer::get_singleton()->free_element(hidden_children);
-		hidden_children = RID();
-	}
+	const bool regrouped = p_accessibility.grouped != accessibility.grouped;
 	accessibility = p_accessibility;
 	queue_accessibility_update();
+	if (regrouped) {
+		for (int i = 0; i < get_child_count(); ++i) {
+			get_child(i)->queue_accessibility_update();
+		}
+	}
 }
 
 void RNViewControl::set_accessibility_callbacks(std::function<void()> p_click, std::function<void(const String &)> p_action) {
@@ -213,26 +215,11 @@ void RNViewControl::_notification(int p_what) {
 		} break;
 		case NOTIFICATION_ACCESSIBILITY_UPDATE: {
 			const RID element = get_accessibility_element();
-			ERR_FAIL_COND(element.is_null());
+			ERR_FAIL_COND(!element.is_valid());
 			rn_publish_accessibility(accessibility, element);
 			AccessibilityServer *server = AccessibilityServer::get_singleton();
 			if (accessibility.grouped && get_accessibility_name().is_empty()) {
 				server->update_set_name(element, _descendant_text());
-			}
-			if (accessibility.grouped) {
-				if (hidden_children.is_null()) {
-					hidden_children = server->create_sub_element(element, AccessibilityServerEnums::ROLE_CONTAINER);
-				}
-				server->update_set_flag(hidden_children, AccessibilityServerEnums::FLAG_HIDDEN, true);
-				for (int i = 0; i < get_child_count(); ++i) {
-					// The windows Node itself leaves out, such as a hidden context menu.
-					const Window *child_window = Object::cast_to<Window>(get_child(i));
-					if (child_window && !(child_window->is_visible() && (child_window->is_embedded() || child_window->is_popup()))) {
-						continue;
-					}
-					// An open popup, such as the context menu, stays readable.
-					server->update_add_child(child_window ? element : hidden_children, get_child(i)->get_accessibility_element());
-				}
 			}
 			if (accessibility.clickable) {
 				server->update_add_action(element, AccessibilityServerEnums::ACTION_CLICK, callable_mp(this, &RNViewControl::_accessibility_activate));
@@ -249,11 +236,7 @@ void RNViewControl::_notification(int p_what) {
 			if (!accessibility.custom_names.is_empty()) {
 				server->update_add_action(element, AccessibilityServerEnums::ACTION_CUSTOM, callable_mp(this, &RNViewControl::_accessibility_custom));
 			}
-		} break;
-		case NOTIFICATION_EXIT_TREE:
-		case NOTIFICATION_ACCESSIBILITY_INVALIDATE: {
-			// Freed with the view's own element.
-			hidden_children = RID();
+			rn_hide_inside_grouped_view(this);
 		} break;
 		case NOTIFICATION_ENTER_TREE:
 		case NOTIFICATION_TRANSFORM_CHANGED:
@@ -266,22 +249,22 @@ void RNViewControl::_notification(int p_what) {
 	}
 }
 
-bool RNViewControl::has_point(const Point2 &p_point) const {
+bool RNViewControl::RN_OVERRIDE(has_point)(const Point2 &p_point) const {
 	return Rect2(Point2(), get_size()).grow_individual(hit_slop.x, hit_slop.y, hit_slop.z, hit_slop.w).has_point(p_point);
 }
 
-void RNViewControl::gui_input(const Ref<InputEvent> &p_event) {
-	Panel::gui_input(p_event);
+void RNViewControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
+	RN_BASE_HANDLER(Panel::gui_input(p_event));
 	if (!menu || published_entries.is_empty()) {
 		return;
 	}
 	Point2 position = get_screen_transform().xform(get_size() / 2);
 	bool open = false;
 	if (Ref<InputEventMouseButton> button = p_event; button.is_valid()) {
-		open = button->is_pressed() && button->get_button_index() == MouseButton::RIGHT;
+		open = button->is_pressed() && button->get_button_index() == MOUSE_BUTTON_RIGHT;
 		position = get_screen_transform().xform(button->get_position());
 	} else if (Ref<InputEventKey> key = p_event; key.is_valid()) {
-		open = key->is_pressed() && !key->is_echo() && (key->get_keycode() == Key::MENU || (key->get_keycode() == Key::F10 && key->is_shift_pressed()));
+		open = key->is_pressed() && !key->is_echo() && (key->get_keycode() == KEY_MENU || (key->get_keycode() == KEY_F10 && key->is_shift_pressed()));
 	}
 	if (open) {
 		if (menu_opening) {

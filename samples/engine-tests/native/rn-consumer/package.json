@@ -1,0 +1,10 @@
+{
+  "name": "rn-consumer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A native library that derives from rn-provider's class and reads its codegen spec",
+  "license": "MIT",
+  "peerDependencies": {
+    "rn-provider": "*"
+  }
+}

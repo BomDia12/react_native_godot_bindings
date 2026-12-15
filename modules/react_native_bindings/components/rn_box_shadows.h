@@ -22,5 +22,5 @@ public:
 	~RNBoxShadows();
 	void update(RID p_parent, const RNStyleBox::Paint &p_paint);
 	void update_clip(const Vector<RNClip> &p_stack);
-	bool is_empty() const { return outset.item.is_null() && inset.item.is_null(); }
+	bool is_empty() const { return !outset.item.is_valid() && !inset.item.is_valid(); }
 };

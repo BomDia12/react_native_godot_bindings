@@ -1,5 +1,9 @@
 #include "rn_text_input_control.h"
 
+#include "../godot_compat.h"
+#include "rn_accessibility.h"
+#include "rn_exact_rect.h"
+
 #include "core/math/math_funcs.h"
 #include "core/object/callable_mp.h"
 #include "scene/main/viewport.h"
@@ -44,6 +48,17 @@ int flat_offset(TextEdit *p_editor, int p_line, int p_column) {
 	}
 	return index;
 }
+String key_press_name(const Ref<InputEventKey> &p_key) {
+	switch (p_key->get_keycode()) {
+		case KEY_BACKSPACE:
+			return "Backspace";
+		case KEY_ENTER:
+		case KEY_KP_ENTER:
+			return "Enter";
+		default:
+			return p_key->get_unicode() ? String::chr(p_key->get_unicode()) : p_key->as_text_keycode();
+	}
+}
 } //namespace
 RNTextInputControl::RNTextInputControl() {
 	set_mouse_filter(MOUSE_FILTER_PASS);
@@ -59,13 +74,13 @@ RNTextInputControl::~RNTextInputControl() {
 Control *RNTextInputControl::_create_editor(bool p_multiline) {
 	Control *result;
 	if (p_multiline) {
-		auto *edit = memnew(RNTextEditor);
+		auto *edit = memnew(TextEdit);
 		edit->set_line_wrapping_mode(TextEdit::LINE_WRAPPING_BOUNDARY);
 		edit->connect("text_changed", callable_mp(this, &RNTextInputControl::_native_changed));
 		edit->connect("caret_changed", callable_mp(this, &RNTextInputControl::_selection_changed));
 		result = edit;
 	} else {
-		auto *line = memnew(RNLineEditor);
+		auto *line = memnew(LineEdit);
 		line->connect("text_changed", callable_mp(this, &RNTextInputControl::_line_changed));
 		line->connect("text_submitted", callable_mp(this, &RNTextInputControl::_submitted));
 		result = line;
@@ -73,6 +88,7 @@ Control *RNTextInputControl::_create_editor(bool p_multiline) {
 	// Anchored, because Godot reports no resize to a control outside the tree,
 	// where the wrapper takes its first layout.
 	result->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
+	rn_fill_exactly(result, this);
 	result->connect("focus_entered", callable_mp(this, &RNTextInputControl::_focus_entered));
 	result->connect("focus_exited", callable_mp(this, &RNTextInputControl::_focus_exited));
 	result->connect("gui_input", callable_mp(this, &RNTextInputControl::_editor_input));
@@ -341,17 +357,16 @@ void RNTextInputControl::_focus_exited() {
 	_emit("topEndEditing");
 	_emit("topBlur");
 }
+
 void RNTextInputControl::_editor_input(const Ref<InputEvent> &p_event) {
 	Ref<InputEventKey> key = p_event;
 	if (key.is_null() || !key->is_pressed()) {
 		return;
 	}
 	Dictionary event;
-	event["key"] = key->get_keycode() == Key::BACKSPACE ? "Backspace" : key->get_keycode() == Key::ENTER || key->get_keycode() == Key::KP_ENTER ? "Enter"
-			: key->get_unicode()																												? String::chr(key->get_unicode())
-																																				: key->as_text_keycode();
+	event["key"] = key_press_name(key);
 	_emit("topKeyPress", event);
-	if (Object::cast_to<TextEdit>(editor) && (key->get_keycode() == Key::ENTER || key->get_keycode() == Key::KP_ENTER) && _submit_behavior() != "newline" && !is_composing()) {
+	if (Object::cast_to<TextEdit>(editor) && (key->get_keycode() == KEY_ENTER || key->get_keycode() == KEY_KP_ENTER) && _submit_behavior() != "newline" && !is_composing()) {
 		_submitted(get_text());
 		editor->accept_event();
 	}
@@ -371,6 +386,16 @@ void RNTextInputControl::_font_changed() {
 	}
 }
 void RNTextInputControl::_notification(int p_what) {
+	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+		rn_hide_inside_grouped_view(this);
+	}
+	// Before the editors enter the tree and lay themselves out against this control.
+	if (p_what == NOTIFICATION_ENTER_TREE || p_what == NOTIFICATION_RESIZED) {
+		rn_fill_exactly(editor, this);
+		if (staged_editor) {
+			rn_fill_exactly(staged_editor, this);
+		}
+	}
 	if (p_what == NOTIFICATION_ENTER_TREE && auto_focus_pending) {
 		callable_mp(this, &RNTextInputControl::_auto_focus).call_deferred();
 	}

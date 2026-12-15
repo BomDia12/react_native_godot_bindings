@@ -2,13 +2,16 @@
 set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$SCRIPT_DIR")
-GODOT_SOURCE_DIR=${GODOT_SOURCE_DIR:-"$REPO_ROOT/godot"}
-GODOT_BINARY=$(find "$GODOT_SOURCE_DIR/bin" -maxdepth 1 -type f -name 'godot.linuxbsd.editor.dev.*.react_native' -perm -u+x -print -quit)
+# shellcheck source=select_godot.sh
+source "$SCRIPT_DIR/select_godot.sh" "$@"
 if [[ -z "$GODOT_BINARY" ]]; then
     echo "Build the pinned dev editor before running display checks." >&2
     exit 1
 fi
 mkdir -p "$REPO_ROOT/artifacts/smoke-logs"
+trap 'uninstall_extension "$REPO_ROOT/samples/game-ui"; uninstall_extension "$REPO_ROOT/samples/view-text"' EXIT
+install_extension "$REPO_ROOT/samples/game-ui"
+install_extension "$REPO_ROOT/samples/view-text"
 # Runs one smoke scene with a display: Xvfb unless one is ready.
 run_display() {
     local PROJECT=$1 SCENE=$2 TEST_ID=$3
@@ -35,3 +38,7 @@ run_display view-text res://smoke/tests/js_thread/JSThread.tscn js-thread
 run_display view-text res://smoke/tests/pressable_interaction/SmokeMain.tscn pressable-interaction
 # Frames wait for the React work they started before they draw.
 run_display view-text res://smoke/tests/frame_wait/SmokeMain.tscn frame-wait
+# Controls with their own minimum size take React's layout below and above it.
+run_display view-text res://smoke/tests/native_sizing/NativeSizing.tscn native-sizing
+# Text in several spans draws glyph by glyph, which only a display run draws.
+run_display view-text res://smoke/tests/glyph_offsets/GlyphOffsets.tscn glyph-offsets

@@ -151,7 +151,7 @@ private:
 	Totals frame_totals;
 	Totals second_totals;
 	uint64_t second_started_usec = 0;
-	uint64_t pre_draw_usec = 0;
+	uint64_t drain_usec = 0;
 	uint64_t frame_wait_usec = 0;
 	uint64_t frame_wait_budget_usec = 0;
 	RNJavaScriptAnswers answers;
@@ -162,7 +162,7 @@ private:
 	void _request_reading() const;
 	Totals _totals() const;
 	void _update_frame_reading(uint64_t p_main_thread_usec);
-	uint64_t _frame_wait_budget_usec(double p_max_frame_wait, uint64_t p_render_usec) const;
+	uint64_t _frame_wait_budget_usec(double p_max_frame_wait, uint64_t p_reserved_usec) const;
 	bool _wait_for_javascript(std::chrono::steady_clock::time_point p_deadline, uint64_t &r_waited_usec);
 
 	void _on_js_thread(std::function<void()> p_task, facebook::react::SchedulerPriority p_priority = facebook::react::SchedulerPriority::ImmediatePriority);
@@ -202,10 +202,12 @@ public:
 	void stop_js_profiler(const String &p_path, std::function<void(const String &p_error)> p_done);
 	void notify_memory_pressure();
 	void display_changed() { display_readings->invalidate(); }
+	void settings_changed();
+	void locale_changed();
 	void open_debugger();
 	void process_frame();
 	void induce_events();
-	void drain_before_draw(double p_max_frame_wait, uint64_t p_render_usec);
+	void drain_after_process(uint64_t p_frame_start_usec, double p_max_frame_wait, uint64_t p_reserved_usec);
 
 	void retire(std::vector<facebook::react::SurfaceId> p_surfaces);
 	bool is_finished() const;

@@ -2,18 +2,14 @@
 
 #ifdef TOOLS_ENABLED
 
+#include "../godot_compat.h"
 #include "../host/react_native_host.h"
 #include "rn_tooling.h"
 
 #include "core/config/project_settings.h"
 #include "core/object/callable_mp.h"
 #include "scene/gui/button.h"
-#include "scene/gui/check_box.h"
-#include "scene/gui/item_list.h"
-#include "scene/gui/label.h"
 #include "scene/gui/tab_container.h"
-#include "scene/gui/text_edit.h"
-#include "scene/main/http_request.h"
 #include "servers/display/display_server.h"
 
 namespace {
@@ -142,13 +138,7 @@ void RNEditorPanel::_probe_completed(int p_result, int p_code, const PackedStrin
 }
 
 void RNEditorPanel::_start_metro() {
-	List<String> arguments;
-	arguments.push_back("--project-root");
-	arguments.push_back(rn_project_root_path());
-	arguments.push_back("--host");
-	arguments.push_back(GLOBAL_GET("react_native/dev_server/host"));
-	arguments.push_back("--port");
-	arguments.push_back(itos(int(GLOBAL_GET("react_native/dev_server/port"))));
+	const PackedStringArray arguments = { "--project-root", rn_project_root_path(), "--host", GLOBAL_GET("react_native/dev_server/host"), "--port", itos(int(GLOBAL_GET("react_native/dev_server/port"))) };
 	state = metro.start(rn_package_path("scripts/start.cjs"), arguments) ? METRO_STARTING : METRO_FAILED;
 	probe_delay = PROBE_INTERVAL;
 }

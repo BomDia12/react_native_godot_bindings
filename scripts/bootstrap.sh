@@ -9,6 +9,7 @@ source "$REPO_ROOT/baseline.env"
 
 GODOT_SOURCE_DIR=${GODOT_SOURCE_DIR:-"$REPO_ROOT/godot"}
 HERMES_DIR="$REPO_ROOT/modules/react_native_bindings/engines/hermes"
+GODOT_CPP_DIR="$REPO_ROOT/extension/godot-cpp"
 THIRDPARTY_DIR="$REPO_ROOT/modules/react_native_bindings/thirdparty"
 CREATED_CHECKOUT=false
 
@@ -32,6 +33,28 @@ fi
 
 if ! git -C "$GODOT_SOURCE_DIR" diff --quiet HEAD; then
 	echo "Godot checkout has local modifications; the module builds against the unmodified pinned commit: $GODOT_SOURCE_DIR" >&2
+	exit 1
+fi
+
+# An empty repository has no files to report as modified, so a fresh checkout
+# passes the check below and fetches only the pinned commit.
+if [[ ! -e "$GODOT_CPP_DIR" ]]; then
+	git init -q "$GODOT_CPP_DIR"
+	git -C "$GODOT_CPP_DIR" remote add origin https://github.com/godotengine/godot-cpp.git
+elif [[ ! -e "$GODOT_CPP_DIR/.git" ]]; then
+	echo "godot-cpp path exists but is not a Git checkout: $GODOT_CPP_DIR" >&2
+	exit 1
+fi
+if [[ $(git -C "$GODOT_CPP_DIR" rev-parse HEAD 2>/dev/null || true) != "$GODOT_CPP_COMMIT" ]]; then
+	if [[ -n $(git -C "$GODOT_CPP_DIR" status --porcelain) ]]; then
+		echo "godot-cpp checkout has local modifications; refusing to change revisions: $GODOT_CPP_DIR" >&2
+		exit 1
+	fi
+	git -C "$GODOT_CPP_DIR" fetch --depth 1 origin "$GODOT_CPP_COMMIT"
+	git -C "$GODOT_CPP_DIR" checkout --detach "$GODOT_CPP_COMMIT"
+fi
+if ! git -C "$GODOT_CPP_DIR" diff --quiet HEAD; then
+	echo "godot-cpp checkout has local modifications; the extension builds against the unmodified pinned commit: $GODOT_CPP_DIR" >&2
 	exit 1
 fi
 
@@ -98,5 +121,5 @@ if [[ $(cat "$ACCESSKIT_DIR/.installed-version" 2>/dev/null) != "$ACCESSKIT_VERS
 	echo "$ACCESSKIT_VERSION" > "$ACCESSKIT_DIR/.installed-version"
 fi
 
-printf 'Godot: %s\nHermes: %s\nNext: scripts/build_hermes.sh && scripts/build_godot.sh && scripts/run_baseline.sh\n' \
-	"$GODOT_SOURCE_DIR" "$HERMES_DIR"
+printf 'Godot: %s\ngodot-cpp: %s\nHermes: %s\nNext: scripts/build_hermes.sh && scripts/build_godot.sh && scripts/run_baseline.sh\n' \
+	"$GODOT_SOURCE_DIR" "$GODOT_CPP_DIR" "$HERMES_DIR"

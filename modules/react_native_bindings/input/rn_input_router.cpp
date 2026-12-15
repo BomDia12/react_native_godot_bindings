@@ -1,10 +1,12 @@
 #include "rn_input_router.h"
 
+#include "../godot_compat.h"
 #include "../mounting/rn_component_view_registry.h"
 #include "rn_touch_table.h"
 
 #include "core/os/keyboard.h"
 #include "core/os/os.h"
+#include "core/os/time.h"
 #include "scene/gui/control.h"
 
 #include <react/renderer/components/view/HostPlatformViewEventEmitter.h>
@@ -20,11 +22,11 @@ constexpr int MOUSE_TOUCH_ID = 0;
 
 int mouse_button(MouseButton p_button) {
 	switch (p_button) {
-		case MouseButton::LEFT:
+		case MOUSE_BUTTON_LEFT:
 			return 0;
-		case MouseButton::MIDDLE:
+		case MOUSE_BUTTON_MIDDLE:
 			return 1;
-		case MouseButton::RIGHT:
+		case MOUSE_BUTTON_RIGHT:
 			return 2;
 		default:
 			return -1;
@@ -33,11 +35,11 @@ int mouse_button(MouseButton p_button) {
 
 int mouse_button_mask(MouseButton p_button) {
 	switch (p_button) {
-		case MouseButton::LEFT:
+		case MOUSE_BUTTON_LEFT:
 			return 1;
-		case MouseButton::RIGHT:
+		case MOUSE_BUTTON_RIGHT:
 			return 2;
-		case MouseButton::MIDDLE:
+		case MOUSE_BUTTON_MIDDLE:
 			return 4;
 		default:
 			return 0;
@@ -52,21 +54,21 @@ struct KeyNames {
 
 const KeyNames *special_key_names(Key p_key) {
 	static constexpr KeyNames keys[] = {
-		{ Key::ENTER, "Enter", "Enter" },
-		{ Key::KP_ENTER, "Enter", "Enter" },
-		{ Key::SPACE, " ", "Space" },
-		{ Key::ESCAPE, "Escape", "Escape" },
-		{ Key::TAB, "Tab", "Tab" },
-		{ Key::BACKSPACE, "Backspace", "Backspace" },
-		{ Key::KEY_DELETE, "Delete", "Delete" },
-		{ Key::LEFT, "ArrowLeft", "ArrowLeft" },
-		{ Key::RIGHT, "ArrowRight", "ArrowRight" },
-		{ Key::UP, "ArrowUp", "ArrowUp" },
-		{ Key::DOWN, "ArrowDown", "ArrowDown" },
-		{ Key::HOME, "Home", "Home" },
-		{ Key::END, "End", "End" },
-		{ Key::PAGEUP, "PageUp", "PageUp" },
-		{ Key::PAGEDOWN, "PageDown", "PageDown" },
+		{ KEY_ENTER, "Enter", "Enter" },
+		{ KEY_KP_ENTER, "Enter", "Enter" },
+		{ KEY_SPACE, " ", "Space" },
+		{ KEY_ESCAPE, "Escape", "Escape" },
+		{ KEY_TAB, "Tab", "Tab" },
+		{ KEY_BACKSPACE, "Backspace", "Backspace" },
+		{ KEY_DELETE, "Delete", "Delete" },
+		{ KEY_LEFT, "ArrowLeft", "ArrowLeft" },
+		{ KEY_RIGHT, "ArrowRight", "ArrowRight" },
+		{ KEY_UP, "ArrowUp", "ArrowUp" },
+		{ KEY_DOWN, "ArrowDown", "ArrowDown" },
+		{ KEY_HOME, "Home", "Home" },
+		{ KEY_END, "End", "End" },
+		{ KEY_PAGEUP, "PageUp", "PageUp" },
+		{ KEY_PAGEDOWN, "PageDown", "PageDown" },
 	};
 	for (const KeyNames &entry : keys) {
 		if (entry.key == p_key) {
@@ -83,23 +85,23 @@ std::string key_name(const Ref<InputEventKey> &p_key) {
 	if (p_key->get_unicode() != 0) {
 		return String::chr(p_key->get_unicode()).utf8().get_data();
 	}
-	const String value = keycode_get_string(p_key->get_keycode());
+	const String value = rn_keycode_string(p_key->get_keycode());
 	return value.is_empty() ? "Unidentified" : value.utf8().get_data();
 }
 
 std::string code_name(const Ref<InputEventKey> &p_key) {
-	const Key physical = p_key->get_physical_keycode() == Key::NONE ? p_key->get_keycode() : p_key->get_physical_keycode();
+	const Key physical = p_key->get_physical_keycode() == KEY_NONE ? p_key->get_keycode() : p_key->get_physical_keycode();
 	const int code = int(physical);
-	if (code >= int(Key::A) && code <= int(Key::Z)) {
+	if (code >= int(KEY_A) && code <= int(KEY_Z)) {
 		return std::string("Key") + char(code);
 	}
-	if (code >= int(Key::KEY_0) && code <= int(Key::KEY_9)) {
+	if (code >= int(KEY_0) && code <= int(KEY_9)) {
 		return std::string("Digit") + char(code);
 	}
 	if (const KeyNames *names = special_key_names(physical)) {
 		return names->code;
 	}
-	const String value = keycode_get_string(physical);
+	const String value = rn_keycode_string(physical);
 	return value.is_empty() ? "Unidentified" : value.utf8().get_data();
 }
 
@@ -125,7 +127,7 @@ RNInputRouter::Target RNInputRouter::target_for(const RNComponentViewRegistry *p
 	}
 	const RNTouchTarget touch_target = p_view->touch_target_at(p_local);
 	Control *focus = p_view->get_focus_control();
-	Target target{ touch_target.tag, touch_target.emitter, p_view->get_control()->get_instance_id(), focus ? focus->get_instance_id() : ObjectID(), p_view->owns_activation() };
+	Target target{ touch_target.tag, touch_target.emitter, ObjectID(p_view->get_control()->get_instance_id()), focus ? ObjectID(focus->get_instance_id()) : ObjectID(), p_view->owns_activation() };
 	using Offset = ViewEvents::Offset;
 	for (Node *node = p_view->get_control(); node; node = node->get_parent()) {
 		const RNComponentView *view = node->has_meta(RNComponentView::TAG_META) && p_views ? p_views->find(int(node->get_meta(RNComponentView::TAG_META))) : nullptr;
@@ -160,7 +162,7 @@ Touch RNInputRouter::touch(const Target &p_target, const Position &p_position, i
 	result.identifier = p_identifier;
 	result.target = p_target.tag;
 	result.force = p_force;
-	result.timestamp = Float(OS::get_singleton()->get_ticks_msec());
+	result.timestamp = Float(Time::get_singleton()->get_ticks_msec());
 	result.timeStamp = HighResTimeStamp::now();
 	return result;
 }
@@ -424,7 +426,7 @@ void RNInputRouter::route_key(const Ref<InputEventKey> &p_key, const Target &p_t
 	}
 	emitter->onKeyUp(event);
 	const Key key = p_key->get_keycode();
-	if (!p_target.owns_activation && !p_key->is_echo() && (key == Key::ENTER || key == Key::KP_ENTER || key == Key::SPACE)) {
+	if (!p_target.owns_activation && !p_key->is_echo() && (key == KEY_ENTER || key == KEY_KP_ENTER || key == KEY_SPACE)) {
 		emitter->onKeyboardClick();
 	}
 }

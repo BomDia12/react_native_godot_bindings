@@ -10,6 +10,7 @@ const LEARNING_ROUNDS := 3
 # than those before it by more than the margin draws late.
 const LEARNED_MISSES := 2
 const MAX_FRAME_WAIT := "react_native/rendering/max_frame_wait"
+const ACTION := &"frame_wait_action"
 
 # A node whose values change while the game processes its frame.
 class Probe extends Node:
@@ -33,8 +34,8 @@ class Probe extends Node:
 		physics += 1
 		changed.emit(snapshot())
 
-# Only frames that draw wait for React work, and sanitizer runs are slow, so
-# only a display run at normal speed counts frames.
+# Frames are counted as they draw, and sanitizer runs are slow, so only a
+# display run at normal speed counts frames.
 var drawn := DisplayServer.get_name() != "headless"
 var timed := drawn and OS.get_environment("RN_SMOKE_TIMEOUT_SCALE") in ["", "1"]
 var probe := Probe.new()
@@ -54,7 +55,11 @@ var render_usec: Array[int] = []
 # The budgets the frames about to draw should get, newest last.
 var expected_budgets: Array[int] = []
 var budgets_checked := 0
+# What the host measured between its drain and the render, which the frame
+# about to draw reserves too.
+var after_drain_usec := 0
 var vsync_mode := DisplayServer.VSYNC_ENABLED
+var actions_sent := 0
 
 func fail(message: String) -> void:
 	if failed:
@@ -76,6 +81,7 @@ func probe_binding() -> RNSceneBinding:
 
 func _init() -> void:
 	ProjectSettings.set_setting(MAX_FRAME_WAIT, 0.9)
+	InputMap.add_action(ACTION)
 
 func _ready() -> void:
 	add_child(probe)
@@ -108,12 +114,12 @@ func expect(text: String) -> void:
 	draws_since_change = 0
 
 # A frame may wait up to 90% of its period, but not into the longest render time
-# of its last 8 frames plus 1 ms.
+# of its last 8 frames plus the longest time from the drain to the render, plus 1 ms.
 func _frame_drawing() -> void:
 	if stage != "budget":
 		return
 	var period := 1000000 / Engine.max_fps
-	var reserved: int = render_usec.max() + 1000
+	var reserved: int = render_usec.max() + after_drain_usec + 1000
 	expected_budgets.append(0 if period <= reserved else mini(int(period * 0.9), period - reserved))
 
 # A renderer on the main thread emits frame_post_draw right after the frame
@@ -169,6 +175,9 @@ func _process(_delta: float) -> void:
 	if Time.get_ticks_msec() - started_msec > TIMEOUT_MSEC:
 		fail("timed out in stage %s" % stage)
 		return
+	# This node processes before the host drains, so the reading is the one the drain uses.
+	if stage == "budget":
+		after_drain_usec = int(ReactNativeHost.get_service_stats().frame_after_drain_usec)
 	if not drawn and not expected_text.is_empty() and shows(expected_text):
 		late_draws.append(0)
 		expected_text = ""
@@ -177,7 +186,7 @@ func _process(_delta: float) -> void:
 		return
 	match stage:
 		"mount":
-			if not shows("process 0") or not shows("physics 0") or not shows("presses 0") or get_native_node("press") == null:
+			if not shows("process 0") or not shows("physics 0") or not shows("presses 0") or not shows("actions 0") or get_native_node("press") == null:
 				return
 			# Godot paces frames from the second frame after max_fps changes.
 			if timed:
@@ -186,8 +195,12 @@ func _process(_delta: float) -> void:
 			stage = "process"
 		"process":
 			if check_rounds(0, WAITED_ROUNDS, LEARNING_ROUNDS, LEARNED_MISSES):
-				if drawn and int(ReactNativeHost.get_service_stats().frame_render_usec) != render_usec.max():
-					fail("the frame wait left %s us for rendering instead of the root and SubViewport's %d" % [ReactNativeHost.get_service_stats().frame_render_usec, render_usec.max()])
+				var stats: Dictionary = ReactNativeHost.get_service_stats()
+				if drawn and int(stats.frame_render_usec) != render_usec.max():
+					fail("the frame wait left %s us for rendering instead of the root and SubViewport's %d" % [stats.frame_render_usec, render_usec.max()])
+					return
+				if drawn and int(stats.frame_after_drain_usec) <= 0:
+					fail("the frame wait measured no time between its drain and the render")
 					return
 				stage = "physics"
 				return
@@ -203,6 +216,16 @@ func _process(_delta: float) -> void:
 				if probe.presses != WAITED_ROUNDS:
 					fail("the press handler called the game %d times" % probe.presses)
 					return
+				stage = "action"
+				return
+			var center := (get_native_node("press") as Control).get_global_rect().get_center()
+			press_at(center, true)
+			press_at(center, false)
+			expect("presses %d" % (probe.presses + 1))
+		"action":
+			# Godot routes the buffered event right before the next frame, which
+			# draws its change.
+			if check_rounds(1, WAITED_ROUNDS, LEARNING_ROUNDS, LEARNED_MISSES):
 				# Without V-Sync, a 2 ms period leaves less than the cap once the
 				# render time is reserved, so the budget shows which render time the
 				# frame wait used.
@@ -212,10 +235,12 @@ func _process(_delta: float) -> void:
 				pause_frames = 3
 				stage = "budget" if drawn else "no wait"
 				return
-			var center := (get_native_node("press") as Control).get_global_rect().get_center()
-			press_at(center, true)
-			press_at(center, false)
-			expect("presses %d" % (probe.presses + 1))
+			var action := InputEventAction.new()
+			action.action = ACTION
+			action.pressed = actions_sent % 2 == 0
+			actions_sent += 1
+			Input.parse_input_event(action)
+			expect("actions %d" % actions_sent)
 		"budget":
 			if expected_budgets.is_empty():
 				return

@@ -10,7 +10,9 @@
 #include "core/templates/hash_map.h"
 #include "core/templates/hash_set.h"
 #include "core/variant/variant.h"
+#include "scene/gui/control.h"
 #include "scene/main/node.h"
+#include "scene/main/viewport.h"
 
 #include <react/renderer/core/ReactPrimitives.h>
 
@@ -25,8 +27,6 @@ class RNHostInstance;
 class RNAsyncStorageState;
 class RNThemeMetricsStore;
 struct RNThemeMetrics;
-class Control;
-class SubViewport;
 
 // Forwards application pause and resume, which only nodes receive.
 class RNHostLifecycle : public Node {
@@ -74,13 +74,14 @@ class ReactNativeHost : public Object {
 	ObjectID lifecycle_node;
 	bool frame_connected = false;
 	bool processing_frame = false;
-	// Whether the scene tree has processed this frame's nodes and the frame
-	// hasn't drawn yet. Game code that forces a draw from its nodes' processing
-	// or from input must not have React's views mounted under it, so the drain
-	// before a draw waits for this.
-	bool scene_processed = false;
+	RNFrameStart frame_start;
 	RNRecentTimes<8> render_times;
+	RNRecentTimes<8> after_drain_times;
+	uint64_t drained_usec = 0;
 	bool measuring_render = false;
+	// Whether the main thread renders, and so can time the render, which is fixed at startup.
+	bool renders_on_main_thread = false;
+	RID root_viewport;
 	std::deque<std::function<void()>> deferred;
 	HashMap<uint64_t, Ref<RNEvaluation>> evaluations;
 	HashSet<uint64_t> segment_loads;
@@ -107,10 +108,13 @@ class ReactNativeHost : public Object {
 	void _publish_theme(ReactNativeRootView *p_root, facebook::react::SurfaceId p_surface);
 	void _stop_surface(ReactNativeRootView *p_root, bool p_stop_react = true);
 	void _process_frame();
-	void _drain_before_draw();
+	void _flush_roots();
 	void _measure_render_times();
 	void _record_render_time();
+	void _record_after_drain();
 	void _physics_frame();
+	void _start_frame();
+	void _window_input(const Ref<InputEvent> &p_event);
 	void _theme_changed();
 	void _bundle_changed(const String &p_path, const PackedByteArray &p_content, bool p_exists);
 	void _record_error(uint64_t p_generation, const String &p_error);
@@ -129,7 +133,7 @@ protected:
 	static void _bind_methods();
 
 public:
-	void finish_scene_process() { scene_processed = true; }
+	void drain_after_process();
 	ReactNativeHost();
 	~ReactNativeHost() override;
 	static ReactNativeHost *get_singleton() { return singleton; }
@@ -149,6 +153,7 @@ public:
 	Signal stop_js_profiler(const String &p_path);
 	void notify_memory_pressure();
 	void display_changed();
+	void locale_changed();
 
 	void register_root(ReactNativeRootView *p_root);
 	void unregister_root(ReactNativeRootView *p_root);

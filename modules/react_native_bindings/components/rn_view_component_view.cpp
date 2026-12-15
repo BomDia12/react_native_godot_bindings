@@ -1,5 +1,6 @@
 #include "rn_view_component_view.h"
 
+#include "../godot_compat.h"
 #include "../interop/rn_dynamic.h"
 #include "rn_resource_requests.h"
 
@@ -135,7 +136,7 @@ void RNViewComponentView::_apply_shader_parameters() {
 		return;
 	}
 	const Dictionary parameters = rn_typed_variant_from_dynamic(props->godotShaderParameters);
-	for (const KeyValue<Variant, Variant> &parameter : parameters) {
+	for (const KeyValue<Variant, Variant> &parameter : rn_entries(parameters)) {
 		material->set_shader_parameter(parameter.key, parameter.value);
 	}
 }

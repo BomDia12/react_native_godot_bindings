@@ -100,6 +100,15 @@ class SmokeManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ManifestError, "boolean"):
             load_manifest(self.root, self.write_manifest(data))
 
+    def test_optional_extension_skip_needs_a_reason(self):
+        self.assertIsNone(load_manifest(self.root, self.write_manifest()).extension_skip)
+        data = self.manifest_data()
+        data["extension_skip"] = "needs a module-only hook"
+        self.assertEqual(load_manifest(self.root, self.write_manifest(data)).extension_skip, "needs a module-only hook")
+        data["extension_skip"] = " "
+        with self.assertRaisesRegex(ManifestError, "non-empty reason"):
+            load_manifest(self.root, self.write_manifest(data))
+
     def test_rejects_missing_unknown_and_invalid_fields(self):
         missing = self.manifest_data()
         del missing["allowlist"]

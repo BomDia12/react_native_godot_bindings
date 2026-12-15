@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../godot_compat.h"
 #include "rn_accessibility.h"
 #include "rn_box_shadows.h"
 #include "rn_style_box.h"
@@ -34,9 +35,6 @@ class RNViewControl : public Panel {
 	// Left, top, right and bottom distances that hitSlop adds to the hit area.
 	Vector4 hit_slop;
 	RNAccessibility accessibility;
-	// A grouped view's children hang under this hidden element, as TabContainer
-	// hides inactive tabs, because AccessKit rejects elements outside the tree.
-	RID hidden_children;
 	std::function<void()> accessibility_click;
 	std::function<void(const String &)> accessibility_action;
 	void _menu_selected(int p_id);
@@ -48,14 +46,12 @@ class RNViewControl : public Panel {
 
 protected:
 	static void _bind_methods() {}
-	void gui_input(const Ref<InputEvent> &p_event) override;
 	void _notification(int p_what);
 
 public:
+	void RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) override;
 	RNViewControl();
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
-	bool has_point(const Point2 &p_point) const override;
+	bool RN_OVERRIDE(has_point)(const Point2 &p_point) const override;
 	void set_hit_slop(const Vector4 &p_hit_slop) { hit_slop = p_hit_slop; }
 	void set_menu_entries(const Array &p_entries);
 	void set_focus_callback(std::function<void(bool)> p_callback) { focus_changed = std::move(p_callback); }
@@ -72,15 +68,14 @@ public:
 	Ref<Texture2D> get_drag_preview() const { return drag_preview; }
 	void set_drag_callbacks(std::function<void(const Variant &, const Point2 &)> p_dropped, std::function<void(bool)> p_ended);
 	void copy_drag_callbacks_to(RNViewControl *p_other) const { p_other->set_drag_callbacks(dropped, drag_ended); }
-	Variant get_drag_data(const Point2 &p_point) override;
-	bool can_drop_data(const Point2 &p_point, const Variant &p_data) const override;
-	void drop_data(const Point2 &p_point, const Variant &p_data) override;
+	Variant RN_OVERRIDE(get_drag_data)(const Point2 &p_point) override;
+	bool RN_OVERRIDE(can_drop_data)(const Point2 &p_point, const Variant &p_data) const override;
+	void RN_OVERRIDE(drop_data)(const Point2 &p_point, const Variant &p_data) override;
 	void set_accessibility(const RNAccessibility &p_accessibility);
 	const RNAccessibility &get_accessibility() const { return accessibility; }
-	bool is_accessibility_grouped() const { return accessibility.grouped; }
 	// An accessible view is one element, as on iOS and Android: its
 	// descendants are hidden from screen readers.
-	bool accessibility_override_tree_hierarchy() const override { return accessibility.grouped; }
+	bool is_accessibility_grouped() const { return accessibility.grouped; }
 	// p_click runs for the default activation, p_action for named React Native actions.
 	void set_accessibility_callbacks(std::function<void()> p_click, std::function<void(const String &)> p_action);
 };

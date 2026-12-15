@@ -2,10 +2,9 @@
 
 #include "rn_error.h"
 
+#include "core/object/object.h"
 #include "core/object/object_id.h"
 #include "core/templates/hash_map.h"
-
-class Object;
 
 // Who a scene binding and its object handles belong to: one running root, or
 // one application module that every root shares.

@@ -1,5 +1,6 @@
 #include "rn_rich_text_measurer.h"
 
+#include "../godot_compat.h"
 #include "../host/rn_game_services.h"
 #include "../host/rn_main_thread_queue.h"
 #include "../host/rn_runtime_telemetry.h"
@@ -23,9 +24,9 @@ void apply_theme(RichTextLabel *p_label, const RNThemeTypeMetrics &p_type) {
 	p_label->add_theme_constant_override(SNAME("line_separation"), p_type.rich_line_separation);
 	p_label->add_theme_constant_override(SNAME("paragraph_separation"), p_type.rich_paragraph_separation);
 	if (p_type.rich_style.is_valid()) {
-		p_label->add_theme_style_override(SNAME("normal"), p_type.rich_style);
+		rn_add_stylebox_override(p_label, SNAME("normal"), p_type.rich_style);
 	} else {
-		p_label->remove_theme_style_override(SNAME("normal"));
+		rn_remove_stylebox_override(p_label, SNAME("normal"));
 	}
 }
 
@@ -63,7 +64,7 @@ Size2 RNRichTextMeasurer::measure(const String &p_bbcode, const std::vector<std:
 			installed_effects = p_effects;
 			Array effects;
 			for (const std::string &path : p_effects) {
-				const Ref<RichTextEffect> effect = ResourceLoader::load(String::utf8(path.c_str()));
+				const Ref<RichTextEffect> effect = rn_load(String::utf8(path.c_str()));
 				if (effect.is_valid()) {
 					effects.push_back(effect);
 				}

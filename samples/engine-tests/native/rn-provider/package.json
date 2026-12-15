@@ -1,0 +1,12 @@
+{
+  "name": "rn-provider",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A native library whose class and codegen spec rn-consumer uses",
+  "license": "MIT",
+  "codegenConfig": {
+    "name": "RNProviderSpec",
+    "type": "components",
+    "jsSrcsDir": "specs"
+  }
+}

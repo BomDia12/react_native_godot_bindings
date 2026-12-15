@@ -83,41 +83,50 @@ types and the `react-native` prop augmentations, and `types/` declares each subp
 `ReactNativeHost` is an engine singleton that runs one upstream `ReactHost`. JavaScript,
 React rendering, layout and text measurement run on its JS thread. Godot nodes and
 scene-owned resources are touched only on the main thread, which drains a task queue
-from `SceneTree.process_frame`, and again right before a frame draws (see
+from `SceneTree.process_frame`, and again once every node has processed (see
 [interop](interop.md#threads-and-synchronous-calls)). Fabric hands JavaScript the
 events and native state updates queued since its last event beat. The host beats at the start
-of each physics step, at the end of its `process_frame` work, and before each frame draws, so
-input that Godot routes while the game processes reaches JavaScript before that frame draws
-instead of a frame later.
+of each physics step, at the end of its `process_frame` work, and once every node has
+processed, so input that Godot routes while the game processes reaches JavaScript before that
+frame draws instead of a frame later.
 
-When V-Sync that waits for the display (`enabled` or `adaptive`, on a window that can draw)
-or `Engine.max_fps` paces the loop, a frame also waits before it draws for the
+When V-Sync that waits for the display (`enabled` or `adaptive`, on a window that can draw) or
+`Engine.max_fps` paces the loop, a frame also waits, once every node has processed, for the
 React work it started: JavaScript's handlers, renders and timers, and the mounts they post.
 Meanwhile it answers synchronous calls and applies mounts as they arrive, and it draws once
 JavaScript is idle or a deadline passes. A change the game makes in `_process` or
-`_physics_process`, or a press it routes then, therefore shows in the frame that made it.
-`react_native/rendering/max_frame_wait` (default 0.5, from 0 to 0.9) caps the wait at that
-share of the frame period, counted from the frame's start, and 0 turns it off. The deadline
-also leaves the frame the longest render time of its last 8 frames plus 1 ms, measured on
-the root viewport and the SubViewports registered with `register_viewport`, so a game whose
-renders grow waits less. Godot reads those times back a few frames late, and SubViewports the
-game doesn't register aren't counted. With a separate rendering thread, the cap alone bounds
-the wait. When `max_fps` paces the loop, which sleeps to a fixed beat, a frame that draws late
-leaves the next one short, so the wait also stops at a limit it learns: the third-longest of the
-last 32 times the frame's own React work took to finish, plus 0.5 ms, never past the deadline
-and only once three are known. Only work that began after
-the frame started counts, and a wait that stops at the limit still learns how long its work took.
-Work slower than most recent work, such as a rare click in a UI that mostly updates on its own,
-therefore shows a frame later until it has been seen three times in the last 32, and so does a
-handler that makes its synchronous call only after the wait stopped. When V-Sync sets the period,
-the frame waits up to the deadline, as the display paces it. JavaScript that stays busy past the
-deadline draws a frame late, and with V-Sync off and no `max_fps`, frames don't wait at all.
-Whether the window can draw and the refresh rate are display readings, which follow window,
-focus and pause changes at once and any other change within a second (see
-[Application services](#application-services)).
+`_physics_process`, or a press it routes then, therefore shows in the frame that made it. That
+includes contract writes and a root's resizes and moves: the host hands what changed in its
+roots to React before it waits. A change made from a timer, a tween or a deferred call shows a
+frame later. `react_native/rendering/max_frame_wait` (default 0.5, from 0 to 0.9) caps the wait
+at that share of the frame period, counted from the frame's start, and 0 turns it off. A frame
+starts at the first of its input events, physics steps and process step: Godot routes buffered
+input right before the frame, or before each physics step with agile event flushing, so the
+JavaScript an input event wakes, such as an `onAction` handler, is the frame's own work. Only
+the root window's input counts: a frame whose input goes to a native subwindow, or arrives
+while the root shows an exclusive native child, starts at its first physics or process step.
+The deadline also leaves the frame the longest render time of its last 8 frames,
+measured on the root viewport and the SubViewports registered with `register_viewport`,
+so a game whose renders grow waits less. Godot reads those times back a few frames late, and
+SubViewports the game doesn't register aren't counted. With a separate rendering thread, no
+render time is left. The deadline also leaves the longest time of the last 8 frames from the
+drain to the render, plus 1 ms. That is what Godot runs between them: the redraws, resizes and
+container sorts that mounting queued, and the game's timers, tweens and deferred calls. When
+`max_fps` paces the loop, which sleeps to a fixed beat, a frame that draws late leaves the next
+one short, so the wait also stops at a limit it learns: the third-longest of the last 32 times
+the frame's own React work took to finish, plus 0.5 ms, never past the deadline and only once
+three are known. Only work that began after the frame started counts, and a wait that stops at
+the limit still learns how long its work took. Work slower than most recent work, such as a
+rare click in a UI that mostly updates on its own, therefore shows a frame later until it has
+been seen three times in the last 32, and so does a handler that makes its synchronous call
+only after the wait stopped. When V-Sync sets the period, the frame waits up to the deadline,
+as the display paces it. JavaScript that stays busy past the deadline draws a frame late, and
+with V-Sync off and no `max_fps`, frames don't wait at all. Whether the window can draw and the
+refresh rate are display readings, which follow window, focus and pause changes at once and any
+other change within a second (see [Application services](#application-services)).
 `get_service_stats()` reports the render time the deadline leaves as `frame_render_usec`, the
-last frame's budget as `frame_wait_budget_usec`, and the third-longest recent time as
-`frame_answer_usec`.
+time from the drain to the render it leaves as `frame_after_drain_usec`, the last frame's
+budget as `frame_wait_budget_usec`, and the third-longest recent time as `frame_answer_usec`.
 
 Apart from that bounded wait, the main thread waits on the JS thread only when the game quits,
 for up to 10 s; a runtime still blocked in native code is then reported and left running.
@@ -186,9 +195,12 @@ therefore load asynchronously, as remote ones do.
 
 Upstream C++ logs through glog. The host routes it into Godot's output: errors print as
 Godot errors, and info and warnings only show with `--verbose`. glog writes no files.
-Debug builds include upstream's LeakChecker. It checks a stopped surface for live
-components when the next surface stops, so stopping several surfaces at once would report
-components whose React cleanup is still pending. Runtime teardown and roots that leave the
+Dev builds (`dev_build=yes`) include upstream's LeakChecker: upstream compiles it under
+`REACT_NATIVE_DEBUG`, which follows `!NDEBUG`, and Godot and godot-cpp define `NDEBUG` in
+every build but a dev build. The extension's libraries are not dev builds, so they leave it
+out, as the module's non-dev builds do. It checks a stopped surface for live components
+when the next surface stops, so stopping several surfaces at once would report components
+whose React cleanup is still pending. Runtime teardown and roots that leave the
 tree together therefore stop their surfaces one at a time, each after React has finished
 with the previous one. Before a root's surface stops, events and state updates its
 controls sent while leaving the tree are flushed, so they cannot keep its components
@@ -221,9 +233,8 @@ available starts the runtime and every waiting root.
 The bindings are a Godot engine module. `build_godot.sh` attaches them through SCons'
 `custom_modules` option, so they build into the unmodified pinned engine without patching
 it. A module compiles against the engine's own headers, so it subclasses scene classes with
-access to engine internals: shaping and drawing through `TextServer`, `Control` virtuals
-such as combined minimum sizes and accessibility hierarchies, and the `StyleBox` and `Theme`
-internals that `rn_theme_metrics.h` reads. Upstream React Native's C++ and Hermes link into
+access to engine internals: shaping and drawing through `TextServer`, and the `StyleBox`
+and `Theme` internals that `rn_theme_metrics.h` reads. Upstream React Native's C++ and Hermes link into
 the same binary, which ships as one executable per target.
 
 The cost is that a game needs an editor and export templates built with the module for each
@@ -285,6 +296,26 @@ before calling its `gui_input()` and stops once the event is handled.
 `pointerEvents` resolves in Godot, as React Native leaves hit testing to the platform. A
 `box-none` view's control ignores the mouse, so Godot picks its children or whatever is behind
 it, and a press inside a `box-only` view goes to that view instead of its children.
+
+### Scripts on a root
+
+In both builds, a root's script can use `_unhandled_input`, `_unhandled_key_input`,
+`_shortcut_input` and the `gui_input` signal, which also sees the presses React claims.
+
+In the GDExtension, Godot calls a script's `_input`, `_gui_input`, `_get_minimum_size` or
+`_get_configuration_warnings` instead of the root's own. A script's `_input` stops React
+receiving keys, back presses (see [Gamepads and focus](#gamepads-and-focus)), gamepad presses
+and, after the first event, pointer input from the root's viewport. The game then gets either
+all or none of the presses over the root. A script's `_gui_input` lets presses React claims
+reach the game's `_unhandled_input`. A script's `_get_minimum_size` replaces the size
+`fit_content` sets, and a `@tool` script's warnings replace the root's.
+
+In the engine module, the root's `_input` and `_gui_input` run after the script's unless the
+script marks the event handled, the root's warnings follow the script's, and the script's
+`_get_minimum_size` is ignored.
+
+Size a root with `custom_minimum_size`, and read every event in the `_input` of a node below
+the root in the Scene dock.
 
 ### State and pausing
 
@@ -617,22 +648,27 @@ A press that opens a Godot popup, such as a `godotContextMenu` or a text input's
 menu, hands the release to the popup, so the root cancels that mouse pointer
 (`pointercancel`, plus `touchcancel` for a primary press).
 
-Text inherits the root's Godot RichTextLabel theme font, size and color. The Text host
-shapes, wraps and draws through TextServer itself, with per-span colors, decorations in
-their own color and style, shadows and line heights, over the Text view's own painted
-box, inside the Text view's padding and borders. The tallest span line height sets each line box. `numberOfLines` trims the last
-visible line with a tail ellipsis; a single line can also take a head or middle ellipsis,
+Text inherits the root's Godot RichTextLabel theme font, size and color. The Text host shapes,
+wraps and draws through TextServer itself, with per-span colors, decorations in their own color
+and style, shadows and line heights, over the Text view's own painted box, inside the Text
+view's padding and borders. A line in one span draws as Godot's `TextLine` does, through
+`TextServer.shaped_text_draw()`; a line that mixes spans draws its glyphs one by one in the
+same order, shadow outlines before shadow fills. Lines with no shadow skip the shadow passes. A
+character draws as in Godot's own controls: a hex code box when no font, system fallback
+included, has it. The tallest span line height sets each line box. `numberOfLines` trims the
+last visible line with a tail ellipsis; a single line can also take a head or middle ellipsis,
 cut at grapheme boundaries, and hit testing maps back across the hidden text.
 `adjustsFontSizeToFit` searches hundredths of the font scale down to `minimumFontScale`.
 Natural, start and end alignment follow the layout direction, `left` and `right` swap in
-right-to-left layouts as upstream does, and the base direction is
-`writingDirection` or content-derived. A font's weight, style, spacing and `fontVariant`
-features apply to its fallback fonts too. Register
-Font resources or res:// font paths under `react_native/text/font_aliases`; an alias
+right-to-left layouts as upstream does, and the base direction is `writingDirection` or
+content-derived. A content-derived right-to-left line that trims is reshaped as right to left,
+because TextServer trims a line in the direction it derived but draws it in the declared one. A
+font's weight, style, spacing and `fontVariant` features apply to its fallback fonts too.
+Register Font resources or res:// font paths under `react_native/text/font_aliases`; an alias
 record may contain `font`, `weight` and `style`. Metro fonts use
-`fontFamily(require('./font.woff2'))` from `react-native-godot/fonts`. TTF, OTF,
-WOFF and WOFF2 are staged and imported by Godot. FontVariation instances isolate
-per-run weight, style and spacing. Native font sizes and spacing round to integers.
+`fontFamily(require('./font.woff2'))` from `react-native-godot/fonts`. TTF, OTF, WOFF and WOFF2
+are staged and imported by Godot. FontVariation instances isolate per-run weight, style and
+spacing. Native font sizes and spacing round to integers.
 
 Use controlled TextInput `value` with `onChangeText`; updates require the current
 native event count. Use `defaultValue` for uncontrolled editor state. Native
@@ -705,9 +741,15 @@ an equivalent publish a container with the React Native role as its description,
 and `presentation` keep the view's own panel role, and `mixed` sends
 unchecked with the state description `mixed`, because Godot's checked state
 is boolean. Hidden subtrees and modal views set `FLAG_HIDDEN` and `FLAG_MODAL`. An
-`accessible` View is a single element, as on iOS and Android: its descendants sit under a
-hidden sub-element, as TabContainer hides inactive tabs, so screen readers skip them while
-AccessKit keeps them in the tree; an open context menu stays outside it. With no label, it is named by the text inside it. The screen reader's click
+`accessible` View is a single element, as on iOS and Android: each React Native control
+directly inside it sets `FLAG_HIDDEN` on its own element, which hides its subtree from screen
+readers while AccessKit keeps it in the tree. An open context menu is a window and stays
+readable. This is a limitation: the sources keep to the API that ClassDB exposes, which
+can't override the View's accessibility hierarchy to hide every child, so a control hides
+only when its own class does. A Godot control that a scene authored inside the View, and a
+library control that doesn't call `rn_hide_inside_grouped_view()`
+([Extensions](extensions.md)), stay readable. With no label, the View is named by the text
+inside it. The screen reader's click
 sends the same `onKeyboardClick` a keyboard press does, or the `activate` action when one is
 listed; `increment`, `decrement`, `expand` and `collapse` use Godot's own actions, and other
 actions become custom actions. Text publishes `link` and `heading` roles and one text run
@@ -715,7 +757,8 @@ per line for selection. Switch, TextInput, ScrollView and Godot windows keep the
 roles, and Modal publishes a modal dialog.
 
 `AccessibilityInfo` uses the `AccessibilityManager` module that upstream's non-Android
-path calls. Announcements go through the root window's `accessibility_announcement`, and
+path calls. An announcement is an assertive live region on an internal control covering the
+root window from its back, as the window's own `accessibility_announcement` publishes it, and
 `setAccessibilityFocus` focuses the view's focus control. Tab and screen-reader order are
 Godot node order, which follows React order.
 

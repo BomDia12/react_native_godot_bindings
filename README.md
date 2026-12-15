@@ -140,6 +140,86 @@ commit. Extra arguments passed to `build_godot.sh` are forwarded to SCons, for e
 scripts/build_godot.sh -j8 cpp_compiler_launcher=ccache
 ```
 
+### GDExtension build
+
+The same sources also build as a GDExtension that runs on the official Godot 4.7.2 editor
+and export templates:
+
+```sh
+scripts/bootstrap.sh
+scripts/build_hermes.sh linux-x86_64-debugger
+scripts/build_extension.sh editor
+scripts/fetch_godot_release.sh
+python3 scripts/install_extension.py path/to/godot-project
+```
+
+`bootstrap.sh` checks godot-cpp out into `extension/godot-cpp` at `GODOT_CPP_COMMIT`.
+`build_extension.sh <editor|template_debug|template_release> [--android] [--asan]` runs
+`extension/SConstruct` with `JOBS` parallel compiles (8 by default) and writes
+`extension/bin/libreact_native.<platform>.<target>.<arch>.so`. Like the engine's production
+builds, Linux libraries other than `--asan` ones link with link-time optimization (`lto=auto`,
+which godot-cpp leaves off on Android). Each link then takes over a minute with 8 jobs, even after
+a small change; pass `lto=none` to link faster while developing. The editor and
+`template_debug` use the `-debugger` Hermes variant, `template_release` uses `linux-x86_64`,
+`--android` builds arm64 with the `ANDROID_NDK_VERSION` NDK from `ANDROID_HOME` and the
+`android-arm64` Hermes variants. `--asan` builds the Linux editor or `template_debug` with clang, like
+`scripts/build_hermes.sh linux-x86_64-debugger-asan`, under AddressSanitizer and
+UndefinedBehaviorSanitizer into `extension/bin/asan/`. That library links the shared sanitizer
+runtime of the same clang, so Godot runs with it in `LD_PRELOAD`: the path that
+`clang++ -print-file-name=libclang_rt.asan.so` prints, or `libclang_rt.asan-x86_64.so` where
+clang keeps the older runtime layout. Extra arguments go to SCons.
+
+The module's sources keep their engine include paths. `extension/engine_headers.py` maps each
+engine header they include to the godot-cpp headers that replace it, and the build writes one
+shim per entry, with `rn_godot_names.h`, into `extension/build/include/`. An engine header
+missing from that table stops the build with its name.
+
+Code uses what the engine and godot-cpp both have, which is the bound API. What has no shared
+form is in `modules/react_native_bindings/godot_compat.h`, and for the editor in
+`godot_editor_compat.h`, with each build's version in the matching `.cpp`: the engine's `SNAME`,
+`SceneStringName`, `CoreStringName`, `GLOBAL_GET`, `RS`, `RSE` and `TS` macros for the
+extension, `RN_OVERRIDE`, `RN_BASE_HANDLER` and `RN_BASE_RESULT` for overrides of Godot's
+virtuals, `RN_DECLARE` to forward-declare an engine class, and `rn_*` functions that pick the
+engine form or the extension form. Members of the engine's enum classes are spelled by their
+extension API names (`KEY_ENTER`, `MOUSE_BUTTON_LEFT`), which the module build generates into
+`rn_api_enum_names.gen.h` from `core/core_constants.cpp`.
+
+`fetch_godot_release.sh` downloads the official Linux x86_64 editor and export templates,
+checks them against the release's published SHA-512 sums, pinned in `baseline.env`, unpacks
+them into `artifacts/godot-release/` and prints only the editor's path, so
+`GODOT_EDITOR=$(scripts/fetch_godot_release.sh)` captures it. `install_extension.py <project>
+[--bin extension/bin]` copies `extension/react_native.gdextension` and the binaries, or those of
+`extension/bin/asan` with `--bin extension/bin/asan`, into the project's `addons/react_native/`,
+and lists the extension in `.godot/extension_list.cfg` so that a run that doesn't import first
+still loads it. `--uninstall` takes it out again, since an editor with the module built in
+can't register React Native's classes a second time.
+
+`run_smoke_tests.py`, `run_component_display.sh`, `run_visual_regression.sh`,
+`run_staged_game.sh` and `run_consumer.sh` take `--extension <bin dir>`: they run the official
+editor (or `GODOT_EDITOR`), install the extension from that directory into each project they
+run and take it out of the repository's samples afterwards, and `run_consumer.sh` exports with
+the official templates. Smokes whose manifest sets `extension_skip` to a reason are skipped
+there.
+
+`run_extension_editor_check.py` checks the editor library in the official editor (or
+`GODOT_EDITOR`) on a copy of `samples/game-ui` in `artifacts/extension-editor/`: it imports
+the copy, builds its bundle, runs `scripts/extension_editor_check.gd` through the
+`editor_smoke` addon, starts and quits the editor, and exports a pack that must hold the
+bundle and a segment the preset's non-resource filter names, and no other JavaScript source.
+Logs go to `artifacts/extension-editor-logs/`. The editor's own differences are in
+[documentation/editor.md](documentation/editor.md#gdextension-editor).
+
+Native libraries reach the extension as prebuilt binaries. `package_extension_sdk.sh` writes
+the SDK they build against into `extension/sdk/`. `run_extension_library_check.py` builds the
+example library and the libraries in `samples/engine-tests/native/` against it, links the
+example library, `rn-provider` and `rn-consumer`, copies in `rn_wrong_abi` and
+`rn_missing_entry` past autolinking, and checks in the official editor and in a debug export
+that the smokes pass, that the libraries load in dependency order and that React Native
+skips the two broken ones; [documentation/autolinking.md](documentation/autolinking.md#gdextension-projects)
+describes both. With `--asan`, it builds them with `asan=yes` against the editor library in
+`extension/bin/asan/` and checks only the editor, which `GODOT_EDITOR` must then run with
+clang's AddressSanitizer runtime preloaded, as the sanitizer workflow does.
+
 Supported versions are defined in `baseline.env` and explained in
 `documentation/supported-versions.md`.
 

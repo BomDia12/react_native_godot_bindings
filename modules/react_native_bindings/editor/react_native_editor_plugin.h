@@ -2,6 +2,7 @@
 
 #ifdef TOOLS_ENABLED
 
+#include "../godot_editor_compat.h"
 #include "rn_debugger_plugin.h"
 #include "rn_editor_panel.h"
 #include "rn_export_plugin.h"
@@ -14,10 +15,11 @@ class ReactNativeEditorPlugin : public EditorPlugin {
 	GDCLASS(ReactNativeEditorPlugin, EditorPlugin);
 
 	String monitored_path;
-	Ref<RNJavaScriptSyntaxHighlighter> highlighter;
 	Ref<RNExportPlugin> export_plugin;
+	RNCommandLineEditor command_line_editor;
 	Ref<RNDebuggerPlugin> debugger_plugin;
 	Ref<RNRootInspectorPlugin> inspector_plugin;
+	Ref<RNJavaScriptSyntaxHighlighter> javascript_highlighter;
 	RNEditorPanel *panel = nullptr;
 	uint64_t last_known_modified_time = 0;
 	bool last_known_exists = false;
@@ -34,6 +36,7 @@ class ReactNativeEditorPlugin : public EditorPlugin {
 	void _resource_saved(const Ref<Resource> &p_resource);
 
 protected:
+	static void _bind_methods() {}
 	void _notification(int p_what);
 
 public:

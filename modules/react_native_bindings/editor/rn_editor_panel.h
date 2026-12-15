@@ -6,13 +6,11 @@
 #include "rn_typescript_watcher.h"
 
 #include "scene/gui/box_container.h"
-
-class Button;
-class CheckBox;
-class HTTPRequest;
-class ItemList;
-class Label;
-class TextEdit;
+#include "scene/gui/check_box.h"
+#include "scene/gui/item_list.h"
+#include "scene/gui/label.h"
+#include "scene/gui/text_edit.h"
+#include "scene/main/http_request.h"
 
 // The editor's React Native bottom panel: the Metro server the project uses,
 // with its log and commands, and the TypeScript problems of the React project.

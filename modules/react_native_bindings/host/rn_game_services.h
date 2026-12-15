@@ -1,15 +1,16 @@
 #pragma once
 
+#include "../godot_compat.h"
+
 #include "core/templates/hash_map.h"
 #include "core/variant/variant.h"
+#include "scene/audio/audio_stream_player.h"
+#include "scene/gui/rich_text_label.h"
 #include "scene/main/node.h"
 #include "servers/audio/audio_stream.h"
 
 #include <functional>
 #include <memory>
-
-class AudioStreamPlayer;
-class RichTextLabel;
 
 // What game-facing modules and components need from the scene tree: input
 // callbacks, translation notifications, UI audio players and a label to measure
@@ -49,10 +50,10 @@ private:
 protected:
 	static void _bind_methods() {}
 	void _notification(int p_what);
-	void input(const Ref<InputEvent> &p_event) override;
-	void unhandled_input(const Ref<InputEvent> &p_event) override;
 
 public:
+	void RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) override;
+	void RN_OVERRIDE(unhandled_input)(const Ref<InputEvent> &p_event) override;
 	RNGameServices();
 
 	void set_input_callbacks(ActionCallback p_action, DeviceCallback p_device, JoypadsCallback p_joypads);

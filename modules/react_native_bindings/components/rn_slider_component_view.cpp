@@ -1,5 +1,9 @@
 #include "rn_slider_component_view.h"
 
+#include "../godot_compat.h"
+#include "rn_accessibility.h"
+#include "rn_exact_rect.h"
+
 #include "core/object/callable_mp.h"
 #include "scene/resources/image_texture.h"
 #include "scene/resources/style_box_flat.h"
@@ -39,9 +43,9 @@ Ref<StyleBox> track_style(const Ref<Texture2D> &p_texture, const SharedColor &p_
 
 void override_style(Control *p_control, const StringName &p_name, const Ref<StyleBox> &p_style) {
 	if (p_style.is_valid()) {
-		p_control->add_theme_style_override(p_name, p_style);
+		rn_add_stylebox_override(p_control, p_name, p_style);
 	} else {
-		p_control->remove_theme_style_override(p_name);
+		rn_remove_stylebox_override(p_control, p_name);
 	}
 }
 
@@ -79,6 +83,16 @@ void RNSliderHost::_value_changed(double p_value) {
 	}
 }
 
+// Before the slider enters the tree and lays itself out against this control.
+void RNSliderHost::_notification(int p_what) {
+	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+		rn_hide_inside_grouped_view(this);
+	}
+	if ((p_what == NOTIFICATION_ENTER_TREE || p_what == NOTIFICATION_RESIZED) && slider) {
+		rn_fill_exactly(slider, this);
+	}
+}
+
 void RNSliderHost::set_vertical(bool p_vertical) {
 	const bool current = Object::cast_to<VSlider>(slider) != nullptr;
 	if (slider && current == p_vertical) {
@@ -88,9 +102,10 @@ void RNSliderHost::set_vertical(bool p_vertical) {
 		remove_child(slider);
 		memdelete(slider);
 	}
-	slider = p_vertical ? static_cast<Slider *>(memnew(RNVSliderControl)) : static_cast<Slider *>(memnew(RNHSliderControl));
+	slider = p_vertical ? static_cast<Slider *>(memnew(VSlider)) : static_cast<Slider *>(memnew(HSlider));
 	add_child(slider, false, INTERNAL_MODE_FRONT);
 	slider->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
+	rn_fill_exactly(slider, this);
 	slider->set_mouse_filter(MOUSE_FILTER_PASS);
 	slider->connect("drag_started", callable_mp(this, &RNSliderHost::_drag_started));
 	slider->connect("drag_ended", callable_mp(this, &RNSliderHost::_drag_ended));
@@ -148,7 +163,7 @@ void RNSliderComponentView::_apply_appearance() {
 void RNSliderComponentView::_apply_thumb(Slider *p_slider, const RNCSliderProps &p_props) {
 	const ::Color no_tint(1, 1, 1);
 	const ::Color tint = rn_godot_color(p_props.thumbTintColor, no_tint);
-	if (p_slider->get_instance_id() == thumb_slider && thumb_texture == thumb_source && p_props.thumbSize == thumb_built_size && tint == thumb_built_tint) {
+	if (ObjectID(p_slider->get_instance_id()) == thumb_slider && thumb_texture == thumb_source && p_props.thumbSize == thumb_built_size && tint == thumb_built_tint) {
 		return;
 	}
 	thumb_slider = p_slider->get_instance_id();

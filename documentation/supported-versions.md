@@ -6,6 +6,8 @@ exact pins; toolchain entries describe the reproducible Linux CI environment.
 | Component | Support | Enforcement |
 |---|---|---|
 | Godot | `4.7.2`, exact commit `ed1daf0bf001b61586d9930840f2f1394092c079`, unmodified | `bootstrap.sh`, provenance validation |
+| Godot release binaries | Official `4.7.2-stable` Linux x86_64 editor and export templates, which the GDExtension build runs on | `fetch_godot_release.sh` SHA-512 check against `GODOT_RELEASE_EDITOR_SHA512` and `GODOT_RELEASE_TEMPLATES_SHA512`, from the release's `SHA512-SUMS.txt` |
+| godot-cpp | `10.0.0-stable`, exact commit `507ed9d840c01a3c5b2a39af8bb4000bfac30bf5`, unmodified, built with `api_version=4.7` | `bootstrap.sh`, `build_extension.sh` |
 | Hermes | Exact commit `3477757eb2475555cf8d8df24bfb1deb0613880d` (`hermes-v250829098.0.17`) | Git submodule, build script |
 | React Native | `0.87.1` | Package manifest and lockfile |
 | React | `19.2.3` | Package manifest and lockfile |
@@ -42,6 +44,9 @@ currently tested. The Godot Metro
 adapter map is pinned to the React Native 0.87.1 public module layout and must be reviewed
 with every React Native update. Other build/export targets remain pending in the
 compatibility matrix.
+
+The GDExtension's Linux binaries link the C++ runtime dynamically, so they need the system
+`libstdc++` of GCC 13 or newer.
 
 The module builds against the unmodified pinned engine. Behavior that stock controls
 lack comes from module subclasses of the engine classes. Bootstrap refuses a Godot

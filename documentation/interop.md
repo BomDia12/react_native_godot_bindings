@@ -19,22 +19,22 @@ synchronous calls fail with `E_CANCELLED`, and its queued Godot work is discarde
 JS thread uses only `FileAccess`, `ResourceLoader`, `TextServer` and fonts, which it
 loads and varies itself.
 
-The main thread answers synchronous calls at two points of a frame: when the scene tree
-processes (`SceneTree.process_frame`), and before the frame renders
-(`RenderingServer.frame_pre_draw`) once every node has processed. A call made while the game
-processes its frame is answered before the frame draws; a call made while Godot renders or
-waits for the display is answered when the next frame starts. When a frame period paces the
-loop, a frame waits before it draws for the React work it started (see
-[Godot platform](godot-platform.md#threads-and-surfaces)), and a call made during that wait is
-answered at once. A call made after the wait stopped waits for the next frame's drain, as one
-made while Godot renders does. A draw that game code forces
-with `RenderingServer.force_draw()` from a node's `_process` or `_physics_process`, or from
-input handling, answers nothing, so React Native mounts no views in the middle of those
-callbacks. One forced from a timer, a tween or a deferred call, which Godot runs after the
-nodes process, does answer. Frames that don't draw, such as in headless runs,
-behind a hidden window, or in low-processor mode with nothing changed, have only the first
-point. Answering before a frame draws also flushes Godot's message queue, so deferred
-calls the game queued since its process step run a little earlier on those frames.
+The main thread answers synchronous calls at two points of each frame: when the scene tree
+processes (`SceneTree.process_frame`), and once every node has processed, from an internal node
+that processes last (priority 2147483647, at the back of the root). Nodes in a main-thread
+process group with a later `process_thread_group_order` still process after it. A call made
+while the game processes its frame is answered in that frame. Godot flushes its message queue
+right after, so the redraws, size updates and container sorts that mounting queued run before
+the frame draws. Work that Godot runs after nodes process, such as timers, tweens and deferred
+calls, and a call made while Godot renders or waits for the display, are answered when the next
+frame starts. When a frame period paces the loop, a frame waits for the React work it started
+before Godot draws it (see [Godot platform](godot-platform.md#threads-and-surfaces)), and a
+call made during that wait is answered at once. During the wait, Godot's own deferred calls
+don't run, so a synchronous call sees each control's position, size and properties as set but
+not its queued redraws or sorts. A call made after the wait stopped waits for the next frame's
+drain. A draw that game code forces with `RenderingServer.force_draw()` answers nothing, so
+React Native mounts no views in the middle of it. Frames that don't draw, such as in headless
+runs, behind a hidden window, or in low-processor mode with nothing changed, have both points.
 
 React Native makes no synchronous call into Godot on its own: text measurement builds its
 fonts on the JS thread, and `useGodotScene`, `withGodotContract` and `useGodotModule`
@@ -95,9 +95,11 @@ against the same limits; a property over one is left out with an `E_LIMIT` error
 
 A root's or module's snapshot reaches JavaScript with its change events. The hooks watch
 the scope with `watch(rootTag)` or `watchModule(name)`, which posts to the main thread and
-returns at once. Godot then reads the snapshot once per frame in which the binding
-changed, at the end of that frame's process step, so a signal emitted in `_process`
-reaches React that frame, and a burst of signals costs one snapshot. Each such read
+returns at once. Godot then reads the snapshot at the main thread's next answer after the
+binding changed (see [threads](#threads-and-synchronous-calls)), so a signal emitted in
+`_process` or `_physics_process` reaches React that frame, one emitted from a timer, a
+tween or a deferred call reaches it the next frame, and a burst of signals costs one
+snapshot. Each such read
 arrives as a change whose `event` is `"snapshot"` and whose `snapshot` holds `sequence`
 and `payload`, or `error` when the snapshot couldn't be read. The hooks return `null` until
 the first snapshot arrives, which is one render after mounting.
@@ -149,7 +151,8 @@ Commands map a public name to `{method, mode, arguments, result}`. `mode` is `sy
 omitted trailing arguments can use native script defaults. Required arguments must
 precede optional/defaulted arguments. Nullable primitive and collection parameters
 require untyped `Variant` script parameters; Object parameters may accept null. Signals map a native signal
-to `{event, arguments, payload}`: argument names zip to a record payload. Methods,
+to `{event, arguments, payload}`: argument names zip to a record payload. A name that both the
+script and `add_user_signal()` declare is checked against the script's declaration. Methods,
 arity, typed signatures, defaults and mapped signal fields are checked on attachment;
 arguments/returns/emitted values are checked on every call. Only declared public methods
 are callable; there is no unrestricted reflection from JS. Object-typed arguments
@@ -211,6 +214,10 @@ of `godotDragData`, converted as the [values](#values) above are, including the 
 Vector wrappers. Payloads holding Objects are rejected, as messages reject them. GDScript
 controls read these Dictionaries in `_can_drop_data` and `_drop_data`. A GDScript control's
 `_get_drag_data` that returns a Dictionary with a `type` drops onto React views the same way.
+Callables a game sets on a React view's control with `set_drag_forwarding()` run in a different
+order in each build. In the engine module, the drag and can-drop callables run only where the
+view has no `godotDragData` or `godotDropTypes`, and the drop callable never runs. In the
+GDExtension, Godot calls them instead of React's handling, as it does for its own controls.
 
 ## Messages
 

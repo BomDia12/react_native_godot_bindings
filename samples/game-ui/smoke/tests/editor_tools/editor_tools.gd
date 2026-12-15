@@ -37,6 +37,19 @@ func find_property(node: Node, property: String) -> EditorProperty:
 			return found
 	return null
 
+func find_button(node: Node, text: String) -> Button:
+	if node is Button and node.text == text:
+		return node
+	for child in node.get_children(true):
+		var found := find_button(child, text)
+		if found != null:
+			return found
+	return null
+
+func lists(picker: Node, text: String) -> bool:
+	var options: OptionButton = find_class(picker, "OptionButton")
+	return range(options.item_count).any(func(i): return options.get_item_text(i) == text)
+
 func pick(picker: Node, component: String) -> bool:
 	var options: OptionButton = find_class(picker, "OptionButton")
 	for i in options.item_count:
@@ -76,6 +89,13 @@ func _ready() -> void:
 		fail("picking a component set application_key to '%s'" % root.application_key)
 		return
 	if not await wait_until(func(): return find_property(inspector, "health") != null, "the contract properties"):
+		return
+	if find_button(inspector, "Project Settings…") == null:
+		fail("the inspector has no 'Project Settings…' button")
+		return
+	var picker := find_class(inspector, "RNComponentPicker")
+	if not lists(picker, "Create new…") or not lists(picker, "Edit contract…"):
+		fail("the component picker doesn't list 'Create new…' and 'Edit contract…'")
 		return
 	find_property(inspector, "health").emit_changed("health", 4)
 	if root.get("health") != 4:

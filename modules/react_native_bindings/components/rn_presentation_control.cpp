@@ -1,6 +1,8 @@
 #include "rn_presentation_control.h"
 
+#include "../godot_compat.h"
 #include "../root_view/react_native_root_view.h"
+#include "rn_accessibility.h"
 
 #include "core/math/math_funcs.h"
 #include "core/object/callable_mp.h"
@@ -82,7 +84,7 @@ RNModalControl::~RNModalControl() {
 	}
 }
 bool RNModalControl::is_top() const {
-	return domain && !domain->stack.is_empty() && domain->stack[domain->stack.size() - 1] == get_instance_id();
+	return domain && !domain->stack.is_empty() && domain->stack[domain->stack.size() - 1] == ObjectID(get_instance_id());
 }
 void RNModalControl::_remove_presentation() {
 	if (!presented || !domain) {
@@ -92,7 +94,7 @@ void RNModalControl::_remove_presentation() {
 	const bool top = is_top();
 	Control *focus_owner = is_inside_tree() ? get_viewport()->gui_get_focus_owner() : nullptr;
 	const bool owns_focus = overlay_alive && focus_owner && (focus_owner == overlay || overlay->is_ancestor_of(focus_owner));
-	domain->stack.erase(get_instance_id());
+	domain->stack.erase(ObjectID(get_instance_id()));
 	presented = false;
 	if (overlay_alive) {
 		overlay->hide();
@@ -151,7 +153,7 @@ void RNModalControl::_apply_request() {
 void RNModalOverlay::_notification(int p_what) {
 	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
 		const RID element = get_accessibility_element();
-		ERR_FAIL_COND(element.is_null());
+		ERR_FAIL_COND(!element.is_valid());
 		AccessibilityServer::get_singleton()->update_set_role(element, AccessibilityServerEnums::ROLE_DIALOG);
 		AccessibilityServer::get_singleton()->update_set_flag(element, AccessibilityServerEnums::FLAG_MODAL, true);
 	}
@@ -160,6 +162,9 @@ void RNModalOverlay::_notification(int p_what) {
 // Presenting reparents the overlay, which the parent forbids while it is
 // still adding this modal.
 void RNModalControl::_notification(int p_what) {
+	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+		rn_hide_inside_grouped_view(this);
+	}
 	if (p_what == NOTIFICATION_ENTER_TREE && requested_visible) {
 		callable_mp(this, &RNModalControl::_apply_request).call_deferred();
 	}
@@ -183,7 +188,7 @@ void RNModalControl::present(bool p_visible, const Color &p_backdrop, const Size
 	Ref<StyleBoxFlat> backdrop;
 	backdrop.instantiate();
 	backdrop->set_bg_color(p_backdrop);
-	overlay->add_theme_style_override("panel", backdrop);
+	rn_add_stylebox_override(overlay, "panel", backdrop);
 	if (showing) {
 		domain = modal_domain(this, container);
 		Control *focus_owner = get_viewport()->gui_get_focus_owner();
@@ -196,7 +201,7 @@ void RNModalControl::present(bool p_visible, const Color &p_backdrop, const Size
 				previous->last_focus = focus_owner->get_instance_id();
 			}
 		}
-		domain->stack.push_back(get_instance_id());
+		domain->stack.push_back(ObjectID(get_instance_id()));
 		presented = true;
 		container->move_child(overlay, container->get_child_count() - 1);
 		overlay->show();
@@ -222,9 +227,9 @@ void RNModalControl::request_close() {
 		callbacks.request_close();
 	}
 }
-void RNModalControl::input(const Ref<InputEvent> &p_event) {
+void RNModalControl::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
 	Ref<InputEventKey> key = p_event;
-	if (key.is_valid() && key->is_pressed() && !key->is_echo() && key->get_keycode() == Key::ESCAPE && is_top()) {
+	if (key.is_valid() && key->is_pressed() && !key->is_echo() && key->get_keycode() == KEY_ESCAPE && is_top()) {
 		Control *focus_owner = get_viewport()->gui_get_focus_owner();
 		if (focus_owner && (focus_owner == overlay || overlay->is_ancestor_of(focus_owner))) {
 			request_close();
@@ -239,7 +244,7 @@ RNWindowControl::RNWindowControl() {
 	window->set_title("React Native");
 	window->set_transient(true);
 	add_child(window);
-	content = memnew(RNWindowContent);
+	content = memnew(Control);
 	content->set_mouse_filter(MOUSE_FILTER_PASS);
 	window->add_child(content);
 	window->connect("close_requested", callable_mp(this, &RNWindowControl::_close_requested));
@@ -268,11 +273,14 @@ void RNWindowControl::present(const String &p_title, const Size2 &p_size, const 
 }
 // The window's input bypasses the root's viewport, so the root sees it here.
 void RNWindowControl::_notification(int p_what) {
+	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+		rn_hide_inside_grouped_view(this);
+	}
 	if (p_what != NOTIFICATION_ENTER_TREE) {
 		return;
 	}
 	ReactNativeRootView *root = owning_root(this);
-	if (root && root->get_instance_id() != observed_root) {
+	if (root && ObjectID(root->get_instance_id()) != observed_root) {
 		observed_root = root->get_instance_id();
 		window->connect("window_input", callable_mp(root, &ReactNativeRootView::_begin_input).bind(window->get_instance_id()));
 	}

@@ -73,6 +73,17 @@ func run() -> void:
 	if not await wait_until(func(): return (await dimensions()).get("fontScale") == 1.0, "real-time services while the game is paused"):
 		return
 	check(await color_scheme() == original_scheme, "The unspecified Appearance override did not restore the system scheme")
+	var follow_system = ProjectSettings.get_setting("react_native/appearance/follow_system", false)
+	var project_scheme = ProjectSettings.get_setting("react_native/appearance/color_scheme", "light")
+	var other_scheme := "light" if original_scheme == "dark" else "dark"
+	ProjectSettings.set_setting("react_native/appearance/follow_system", false)
+	ProjectSettings.set_setting("react_native/appearance/color_scheme", other_scheme)
+	if not await wait_until(func(): return await color_scheme() == other_scheme, "the project color scheme to reach Appearance"):
+		return
+	ProjectSettings.set_setting("react_native/appearance/follow_system", follow_system)
+	ProjectSettings.set_setting("react_native/appearance/color_scheme", project_scheme)
+	if not await wait_until(func(): return await color_scheme() == original_scheme, "the project's own scheme settings to reach Appearance again"):
+		return
 	lifecycle().notification(NOTIFICATION_APPLICATION_PAUSED)
 	if not await wait_until(func(): return await js("nativeModuleProxy.AppState.getConstants().initialAppState") == "background", "the application pause to reach AppState"):
 		return

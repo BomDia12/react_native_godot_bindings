@@ -140,6 +140,16 @@ TEST_CASE("[ReactNativeBindings][FrameClock] a frame that V-Sync paces may wait 
 	CHECK(answers.wait_limit_usec(8000, false) == 1500);
 }
 
+TEST_CASE("[ReactNativeBindings][FrameClock] a frame starts at its first input event, physics step or process step") {
+	RNFrameStart start;
+	start.reached(7, 1000);
+	start.reached(7, 4000);
+	start.reached(7, 9000);
+	CHECK(start.usec() == 1000);
+	start.reached(8, 20000);
+	CHECK(start.usec() == 20000);
+}
+
 TEST_CASE("[ReactNativeBindings][FrameClock] only work that began in the frame makes an answer") {
 	CHECK(RNJavaScriptAnswers::owns(busy(0), 100000));
 	CHECK(RNJavaScriptAnswers::owns(busy(500), 100000));

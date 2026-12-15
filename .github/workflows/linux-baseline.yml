@@ -6,6 +6,7 @@ on:
       - main
       - feature/phase8-*
       - feature/phase9-*
+      - epic/*
   # Pull requests fall back to the caches saved on main, which GitHub evicts after
   # 7 days without use.
   schedule:
@@ -23,6 +24,10 @@ jobs:
   baseline:
     name: Linux baseline
     uses: ./.github/workflows/_linux-build.yml
+
+  extension:
+    name: Linux extension
+    uses: ./.github/workflows/_linux-extension-build.yml
 
   release:
     name: Linux release build

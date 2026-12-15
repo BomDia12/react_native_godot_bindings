@@ -1,0 +1,65 @@
+{
+  "exports": {
+    "A": {
+      "export": "A-official",
+      "arm": "A",
+      "editor": {
+        "sha256": "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e"
+      },
+      "template": {
+        "file": "official_template_release.x86_64",
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "binary": {
+        "bytes": 73519416,
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "pck": {
+        "bytes": 35032,
+        "sha256": "a0b66e6079f4a895c8850a3bbaad605524cfb02906bd4f763e6ceb4d3f3f529a"
+      }
+    },
+    "B": {
+      "export": "B-official",
+      "arm": "B",
+      "editor": {
+        "sha256": "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e"
+      },
+      "template": {
+        "file": "official_template_release.x86_64",
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "binary": {
+        "bytes": 73519416,
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "pck": {
+        "bytes": 35032,
+        "sha256": "dc0ac4d4258296980fa6ee0ad66c73efbdd4bf4415791141e6b95c13f950af81"
+      }
+    },
+    "C": {
+      "export": "C-extension",
+      "arm": "C",
+      "editor": {
+        "sha256": "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e"
+      },
+      "template": {
+        "file": "official_template_release.x86_64",
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "binary": {
+        "bytes": 73519416,
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "pck": {
+        "bytes": 1010224,
+        "sha256": "214dbc53a847632654054f4285e86e1ca26c29205a36a1cb4719e677b606ea3c"
+      },
+      "library": {
+        "bytes": 67373296,
+        "sha256": "fffb5f3e97b599bdae6da25c6bd72f73ea0e593f181ae887f282767bf09d271b"
+      }
+    }
+  }
+}

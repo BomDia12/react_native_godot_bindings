@@ -152,4 +152,55 @@ func _run() -> void:
 	if not await js("(() => { try { __godotInput.GodotInput.getActionEvents('missing'); return false; } catch (error) { return error.code === 'E_VALIDATION'; } })()"):
 		fail("an unknown action did not throw E_VALIDATION")
 		return
-	done()
+	await check_round_trip()
+	if not failed:
+		done()
+
+# Events read into JavaScript and written back come out as they went in.
+func check_round_trip() -> void:
+	InputMap.add_action("smoke_round_trip")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_SPACE
+	key.keycode = KEY_SPACE
+	key.ctrl_pressed = true
+	var motion := InputEventJoypadMotion.new()
+	motion.axis = JOY_AXIS_LEFT_X
+	motion.axis_value = -1.0
+	var button := InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_A
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_RIGHT
+	for event in [key, motion, button, mouse]:
+		InputMap.action_add_event("smoke_round_trip", event)
+
+	InputMap.add_action("smoke_round_trip_copy")
+	var values: Array = await js("(() => { const events = __godotInput.GodotInput.getActionEvents('smoke_round_trip'); __godotInput.GodotInput.setActionEvents('smoke_round_trip_copy', events); return events; })()")
+	if values.map(func(value): return value.type) != ["key", "joypadMotion", "joypadButton", "mouseButton"] or String(values[0].label).is_empty():
+		fail("getActionEvents described the events as %s" % [values])
+		return
+	var events := InputMap.action_get_events("smoke_round_trip_copy")
+	if events.size() != 4:
+		fail("the round trip wrote %s" % [events])
+		return
+	var parsed_key := events[0] as InputEventKey
+	var parsed_motion := events[1] as InputEventJoypadMotion
+	var parsed_button := events[2] as InputEventJoypadButton
+	var parsed_mouse := events[3] as InputEventMouseButton
+	if parsed_key == null or parsed_key.physical_keycode != KEY_SPACE or not parsed_key.ctrl_pressed or parsed_key.alt_pressed:
+		fail("the key came back as %s" % events[0])
+		return
+	if parsed_motion == null or parsed_motion.axis != JOY_AXIS_LEFT_X or parsed_motion.axis_value != -1.0:
+		fail("the joypad motion came back as %s" % events[1])
+		return
+	if parsed_button == null or parsed_button.button_index != JOY_BUTTON_A:
+		fail("the joypad button came back as %s" % events[2])
+		return
+	if parsed_mouse == null or parsed_mouse.button_index != MOUSE_BUTTON_RIGHT:
+		fail("the mouse button came back as %s" % events[3])
+		return
+
+	if not await js("(() => { try { __godotInput.GodotInput.setActionEvents('smoke_round_trip_copy', [{type: 'wheel'}]); return false; } catch (error) { return error.code === 'E_VALIDATION'; } })()"):
+		fail("an unknown event type did not throw E_VALIDATION")
+		return
+	if InputMap.action_get_events("smoke_round_trip_copy").size() != 4:
+		fail("a rejected event list replaced the action's events")

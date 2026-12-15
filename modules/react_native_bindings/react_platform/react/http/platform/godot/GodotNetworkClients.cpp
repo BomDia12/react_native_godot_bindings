@@ -1,5 +1,6 @@
 #include "GodotNetworkClients.h"
 
+#include "godot_compat.h"
 #include "host/rn_main_thread_queue.h"
 #include "native_modules/rn_http_service.h"
 
@@ -135,10 +136,9 @@ struct RNWebSocketClient::State {
 			std::exchange(onConnect, nullptr)(true, "");
 		}
 		while (ready == WebSocketPeer::STATE_OPEN && peer->get_available_packet_count() > 0) {
-			const uint8_t *data = nullptr;
-			int size = 0;
-			if (peer->get_packet(&data, size) == OK && onMessage && !disposed) {
-				onMessage(std::string(reinterpret_cast<const char *>(data), size));
+			PackedByteArray packet;
+			if (rn_get_packet(peer, packet) == OK && onMessage && !disposed) {
+				onMessage(std::string(reinterpret_cast<const char *>(packet.ptr()), packet.size()));
 			}
 		}
 		if (ready == WebSocketPeer::STATE_CLOSED) {
@@ -181,7 +181,7 @@ void RNWebSocketClient::setOnMessageCallback(OnMessageCallback &&callback) noexc
 
 void RNWebSocketClient::connect(const std::string &url, OnConnectCallback &&callback) {
 	state_->post([url, callback = std::move(callback), self = state_](State &state) mutable {
-		state.peer = Ref<WebSocketPeer>(WebSocketPeer::create());
+		state.peer = rn_create_web_socket();
 		state.onConnect = std::move(callback);
 		if (state.peer->connect_to_url(godot_string(url)) != OK) {
 			state.peer.unref();

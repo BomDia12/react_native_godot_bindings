@@ -1,5 +1,6 @@
 #include "rn_http_service.h"
 
+#include "../godot_compat.h"
 #include "../interop/rn_resource_path.h"
 #include "rn_blob_service.h"
 
@@ -50,7 +51,7 @@ bool header_valid(const String &p_header) {
 }
 } //namespace
 double RNHTTPService::now() {
-	return double(OS::get_singleton()->get_ticks_usec()) / 1000;
+	return double(Time::get_singleton()->get_ticks_usec()) / 1000;
 }
 RNHTTPService::RNHTTPService(const RNServiceSettings &p_settings) :
 		settings(p_settings), cookies(p_settings.limit("network/cookies/max_entries"), p_settings.limit("network/cookies/max_bytes")) {
@@ -74,7 +75,7 @@ bool RNHTTPService::set_trust_resource(const String &p_path, RNError &r_error) {
 	if (!rn_normalize_local_resource_path(p_path, normalized, r_error)) {
 		return false;
 	}
-	Ref<X509Certificate> certificate = Ref<X509Certificate>(X509Certificate::create());
+	Ref<X509Certificate> certificate = rn_create_certificate();
 	if (certificate.is_null() || certificate->load(normalized) != OK) {
 		r_error = http_error("TLS trust resource failed to load", RNErrorCode::VALIDATION);
 		return false;
@@ -161,7 +162,7 @@ void RNHTTPService::quarantine(size_t p_slot, bool p_in_flight) {
 	HTTPRequest *node = Object::cast_to<HTTPRequest>(ObjectDB::get_instance(slot.node));
 	if (p_in_flight && node) {
 		node->disconnect("request_completed", slot.callback);
-		node->connect("request_completed", callable_mp(this, &RNHTTPService::_retired_completed).bind(slot.node), CONNECT_ONE_SHOT | CONNECT_DEFERRED);
+		node->connect("request_completed", callable_mp(this, &RNHTTPService::_retired_completed).bind(uint64_t(slot.node)), CONNECT_ONE_SHOT | CONNECT_DEFERRED);
 		// Tooling responses have no limit or reservation, so a draining one
 		// holds max_body_bytes as its share of the budget, which can overcommit
 		// it until the node finishes.
@@ -176,12 +177,13 @@ void RNHTTPService::quarantine(size_t p_slot, bool p_in_flight) {
 	}
 	callable_mp(this, &RNHTTPService::_drained).call_deferred(int(p_slot), int64_t(slot.sequence));
 }
-void RNHTTPService::_retired_completed(int, int, const PackedStringArray &, const PackedByteArray &, ObjectID p_node) {
-	if (const uint64_t *reservation = retired.getptr(p_node)) {
+void RNHTTPService::_retired_completed(int, int, const PackedStringArray &, const PackedByteArray &, uint64_t p_node_id) {
+	const ObjectID node_id(p_node_id);
+	if (const uint64_t *reservation = retired.getptr(node_id)) {
 		buffered -= *reservation;
 	}
-	retired.erase(p_node);
-	if (Node *node = Object::cast_to<Node>(ObjectDB::get_instance(p_node))) {
+	retired.erase(node_id);
+	if (Node *node = Object::cast_to<Node>(ObjectDB::get_instance(node_id))) {
 		remove_child(node);
 		memdelete(node);
 	}

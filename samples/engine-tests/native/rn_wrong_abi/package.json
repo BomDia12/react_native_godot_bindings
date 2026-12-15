@@ -1,0 +1,7 @@
+{
+  "name": "rn-wrong-abi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A native library built for another React Native ABI, which React Native must skip",
+  "license": "MIT"
+}

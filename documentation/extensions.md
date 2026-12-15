@@ -59,8 +59,37 @@ children authored in a scene survive every mutation. Override `get_child_contain
 when children belong inside an internal control, `handle_command()` for commands,
 `get_input_controls()` and `owns_input_control()` when internal controls receive input,
 `get_focus_control()` when another control takes focus, and `owns_activation()` when the
-Godot control handles presses itself. Controls return an empty combined minimum size and
-an unbounded combined maximum size, so React Native's layout sizes them exactly.
+Godot control handles presses itself.
+
+React Native's layout sizes each control exactly. Godot keeps a control at least as large as
+its own minimum size, which stock controls such as `ProgressBar` compute themselves. Return
+`true` from `has_native_minimum()` when the control's Godot base computes one: the layout
+then also sets the control's `custom_maximum_size`, which wins over that minimum. The example
+meter, a `ProgressBar`, does:
+
+```cpp
+bool has_native_minimum() const override { return true; }
+```
+
+A view whose control wraps a stock control anchored to fill it, as React Native's slider and
+text input do, keeps that child exact the same way: the wrapper calls
+`rn_fill_exactly(child, this)` from `react_native_bindings/components/rn_exact_rect.h` when
+it enters the tree and on `NOTIFICATION_RESIZED`.
+
+An `accessible` View hides the React Native controls directly inside it from screen readers.
+Godot rebuilds a control's accessibility element whenever the control updates it, so each
+control hides its own element, and a library control must do the same, or screen readers
+read it inside the group. Call `rn_hide_inside_grouped_view()` from
+`react_native_bindings/components/rn_accessibility.h` last in the control's accessibility
+update, as the meter does:
+
+```cpp
+void _notification(int p_what) {
+	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+		rn_hide_inside_grouped_view(this);
+	}
+}
+```
 
 [Registration](#registration) adds the descriptor and the view together. A name without
 a view factory reports `E_UNKNOWN_COMPONENT` and mounts a plain View.
@@ -119,6 +148,24 @@ void initialize_rn_godot_example_module(ModuleInitializationLevel p_level) {
 	});
 }
 ```
+
+In a project that runs React Native's GDExtension, the library is a prebuilt binary that
+React Native loads at `MODULE_INITIALIZATION_LEVEL_CORE`, when Godot initializes its
+extensions, after the project settings load ([autolinking](autolinking.md#gdextension-projects)).
+`ReactNativeLibrary` adds three C entry points that forward to the module's initializers:
+
+```cpp
+extern "C" RN_LIBRARY_EXPORT const char *rn_library_abi() { return RN_ABI_TAG; }
+extern "C" RN_LIBRARY_EXPORT void rn_library_initialize(ModuleInitializationLevel p_level) { initialize_rn_godot_example_module(p_level); }
+extern "C" RN_LIBRARY_EXPORT void rn_library_uninitialize(ModuleInitializationLevel p_level) { uninitialize_rn_godot_example_module(p_level); }
+```
+
+React Native calls `rn_library_initialize()` at every level, after its own initializer, so
+library classes can derive from React Native's. Libraries initialize in the order of the
+`react_native/native_libraries` setting, where autolinking puts each library after the ones
+its build links against, and React Native calls `rn_library_uninitialize()` in reverse
+order at each level's termination, before its own. React Native never unloads a
+library.
 
 A component's view factory is keyed by its descriptor's name. A TurboModule registered
 under a built-in module's name replaces it. A name another library already registered

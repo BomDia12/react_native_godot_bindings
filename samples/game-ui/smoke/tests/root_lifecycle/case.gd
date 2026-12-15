@@ -88,6 +88,25 @@ func run() -> void:
 	bad = probe.binding()
 	bad.signals.sampled.arguments = ["temperature"]
 	check(not probe_root.attach_scene_binding(probe, bad).is_empty(), "Wrong signal arity accepted")
+	probe.add_user_signal("pinged", [{"name": "count", "type": TYPE_INT}])
+	var lookup_root := ReactNativeRootView.new()
+	lookup_root.application_key = "SceneProbe"
+	var inherited: RNSceneBinding = probe.binding()
+	inherited.commands = {"children": {"method": "get_child_count", "mode": "sync", "arguments": [{"name": "internal", "value": {"type": "boolean"}, "optional": true}], "result": {"type": "integer"}},
+		"blocking": {"method": "is_blocking_signals", "mode": "sync", "arguments": [], "result": {"type": "boolean"}}}
+	inherited.signals = {"renamed": {"event": "rename", "arguments": [], "payload": {"type": "record", "fields": {}}},
+		"pinged": {"event": "ping", "arguments": ["count"], "payload": {"type": "record", "fields": {"count": {"type": "integer"}}}}}
+	check(lookup_root.attach_scene_binding(probe, inherited).is_empty(), "An inherited native method, a native signal or a user signal failed to attach")
+	bad = probe.binding()
+	bad.commands = {"children": {"method": "get_child_count", "mode": "sync", "arguments": [{"name": "internal", "value": {"type": "boolean"}, "optional": true}], "result": {"type": "string"}}}
+	check(not lookup_root.attach_scene_binding(probe, bad).is_empty(), "Wrong native method signature accepted")
+	bad = probe.binding()
+	bad.signals = {"pinged": {"event": "ping", "arguments": [], "payload": {"type": "record", "fields": {}}}}
+	check(not lookup_root.attach_scene_binding(probe, bad).is_empty(), "Wrong user signal arity accepted")
+	bad = probe.binding()
+	bad.signals = {"pinged": {"event": "ping", "arguments": ["count"], "payload": {"type": "record", "fields": {"count": {"type": "string"}}}}}
+	check(not lookup_root.attach_scene_binding(probe, bad).is_empty(), "Wrong user signal type accepted")
+	lookup_root.free()
 	probe.malformed = true
 	check(await js("(()=>{try{probeModule.read(probeTag,probeHandle);return false;}catch(e){return e.code==='E_VALIDATION';}})()"), "Malformed return bypassed its schema")
 	probe.malformed = false

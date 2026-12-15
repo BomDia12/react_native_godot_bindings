@@ -33,8 +33,10 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	DirAccess.remove_absolute("user://react_native/async_storage/smoke.json")
-	DirAccess.remove_absolute("user://react_native/async_storage/legacy/storage.json")
+	for file in ["smoke.json", "save_1.backup-2.json", "corrupt.json", "legacy/storage.json"]:
+		DirAccess.remove_absolute("user://react_native/async_storage/" + file)
+	DirAccess.make_dir_recursive_absolute("user://react_native/async_storage")
+	FileAccess.open("user://react_native/async_storage/corrupt.json", FileAccess.WRITE).store_string("not json")
 	if not await wait_until(func(): return await js("__godotStorage.createAsyncStorage != null"), "the bundle"):
 		return
 	await js("""__godotStorage.results = {};
@@ -46,14 +48,31 @@ func _run() -> void:
 		__godotStorage.results.volume = await db.getItem('volume');
 		__godotStorage.results.missing = await db.getItem('missing');
 		__godotStorage.results.keys = await db.getAllKeys();
-		await __godotStorage.AsyncStorage.setItem('legacy', JSON.stringify({a: {b: 1}, c: 2}));
-		await __godotStorage.native.legacy_multiMerge([['legacy', JSON.stringify({a: {d: 3}})]]);
+		await db.setItem('volume', '0.75');
+		__godotStorage.results.replaced = await db.getItem('volume');
+		await __godotStorage.AsyncStorage.setItem('legacy', JSON.stringify({a: {b: 1}, c: 2, e: 'old'}));
+		await __godotStorage.native.legacy_multiMerge([['legacy', JSON.stringify({a: {d: 3}, e: 'new'})]]);
 		__godotStorage.results.merged = await __godotStorage.AsyncStorage.getItem('legacy');
 		try {
 			await __godotStorage.createAsyncStorage('../escape').setItem('a', 'b');
 		} catch (error) {
 			__godotStorage.results.escape = String(error.message);
 		}
+		__godotStorage.results.accepted = [];
+		for (const name of ['', '..', 'a/b', 'a\\\\b', 'save_1.backup-2']) {
+			try {
+				await __godotStorage.createAsyncStorage(name).setItem('slot', '1');
+				__godotStorage.results.accepted.push(name);
+			} catch (error) {}
+		}
+		const corrupt = __godotStorage.createAsyncStorage('corrupt');
+		try {
+			await corrupt.getItem('a');
+		} catch (error) {
+			__godotStorage.results.corrupt = String(error.message);
+		}
+		await corrupt.clear();
+		__godotStorage.results.recovered = await corrupt.getItem('a');
 		__godotStorage.results.done = true;
 	})().catch(error => { __godotStorage.results.error = String(error); __godotStorage.results.done = true; });
 	""")
@@ -66,9 +85,18 @@ func _run() -> void:
 	if results.volume != "0.5" or results.missing != null or results.keys != ["volume"]:
 		fail("the database returned %s" % results)
 		return
+	if results.replaced != "0.75":
+		fail("a second write read back %s" % results.replaced)
+		return
 	var merged: Dictionary = JSON.parse_string(results.merged)
-	if merged.a.b != 1.0 or merged.a.d != 3.0 or merged.c != 2.0:
-		fail("the merge did not go deep: %s" % results.merged)
+	if merged.a.b != 1.0 or merged.a.d != 3.0 or merged.c != 2.0 or merged.e != "new":
+		fail("the merge did not go deep and replace the rest: %s" % results.merged)
+		return
+	if results.accepted != ["save_1.backup-2"] or not FileAccess.file_exists("user://react_native/async_storage/save_1.backup-2.json"):
+		fail("the database names accepted were %s" % [results.accepted])
+		return
+	if not results.has("corrupt") or results.recovered != null or FileAccess.get_file_as_string("user://react_native/async_storage/corrupt.json") != "{}":
+		fail("a corrupt database did not fail its read and recover by clearing: %s" % results)
 		return
 	if not results.has("escape") or FileAccess.file_exists("user://react_native/escape.json"):
 		fail("a database name escaped the storage directory")
@@ -86,6 +114,6 @@ func _run() -> void:
 	if not await wait_until(func(): return ReactNativeHost.get_generation() != generation and await js("globalThis.__godotStorage != null"), "the reload"):
 		return
 	await js("__godotStorage.createAsyncStorage('smoke').getItem('volume').then(value => { __godotStorage.reloaded = value; })")
-	if not await wait_until(func(): return await js("__godotStorage.reloaded === '0.5'"), "the value after a reload"):
+	if not await wait_until(func(): return await js("__godotStorage.reloaded === '0.75'"), "the value after a reload"):
 		return
 	done()

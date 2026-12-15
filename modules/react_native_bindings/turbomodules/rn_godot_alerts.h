@@ -4,12 +4,11 @@
 
 #include "core/object/object.h"
 #include "core/templates/hash_map.h"
+#include "scene/main/node.h"
 
 #include <functional>
 #include <mutex>
 #include <vector>
-
-class Node;
 
 using RNAlertCompletion = std::function<void(const Dictionary &p_result, const RNError &p_error)>;
 using RNAlertPresenter = std::function<bool(const String &p_request, int p_root_tag, const Dictionary &p_payload)>;

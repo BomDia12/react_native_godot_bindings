@@ -1,7 +1,9 @@
 #pragma once
+
+#include "../godot_compat.h"
+
 #include "scene/animation/tween.h"
 #include "scene/gui/control.h"
-#include "scene/gui/panel.h"
 #include "scene/gui/scroll_container.h"
 
 #include <functional>
@@ -54,7 +56,7 @@ class RNScrollControl : public ScrollContainer {
 	bool suppress_events = false;
 	bool dragging = false;
 	bool momentum = false;
-	bool ended_during_input = false;
+	bool release_pending = false;
 	ObjectID anchor;
 	Point2 anchor_position;
 	Point2 anchor_offset;
@@ -63,16 +65,15 @@ class RNScrollControl : public ScrollContainer {
 	void _scroll_changed(double p_value);
 	void _scroll_started();
 	void _scroll_ended();
+	void _begin_momentum();
 	void _emit_scroll(const StringName &p_event);
 
 protected:
 	static void _bind_methods();
 	void _notification(int p_what);
-	void gui_input(const Ref<InputEvent> &p_event) override;
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
+	void RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) override;
 	RNScrollControl();
 	Control *get_content() const { return content; }
 	Rect2 usable_viewport() const;
@@ -85,14 +86,4 @@ public:
 	void scroll_to(const Point2 &p_offset, bool p_animated);
 	void set_offset(const Point2 &p_offset);
 	void prepare_anchor() { _capture_anchor(); }
-};
-class RNScrollContentControl : public Panel {
-	GDCLASS(RNScrollContentControl, Panel);
-
-protected:
-	static void _bind_methods() {}
-
-public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 };

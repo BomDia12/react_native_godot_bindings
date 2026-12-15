@@ -1,3 +1,18 @@
 # The fixture intentionally gives a contract root scripts whose signal or property shadows the contract.
 ^ERROR: The contract of 'EnemyRoster' is invalid: .*event 'mark' conflicts with a signal of the root's script.*$
 ^ERROR: The contract of 'EnemyRoster' is invalid: .*property 'marked' conflicts with a property of the root's script.*$
+# The fixture intentionally writes a string to an integer contract property.
+^ERROR: health cannot be set to full: .*$
+# The fixture intentionally edits the roster's contract into invalid ones.
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.name: 'maxHealth' must be a unique snake_case name.*$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.name: '(application_key|reload|enemies)' must be a unique snake_case name the root doesn't use$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties: '(ref|root_tag)' becomes the React prop '(ref|rootTag)', which React reserves$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.value(\.children\.element)?: named type '(Loop|Node)' is not declared or contains itself$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.value: a reference to 'RosterEnemy' can't set 'fields'$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.value: record field 'phaseOne' must be a snake_case name$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties: 'key' becomes the React prop 'key', which React reserves$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at events: 'mark' becomes the React prop 'onMark', which 'on_mark' also becomes$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.default.*$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*Unknown.*$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.value: contract values can't be dynamic, void, int64, Uint8Array or Object$
+^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at component: component must be a PascalCase name$

@@ -56,33 +56,71 @@ function readProjectSettings(godotRoot) {
   return settings;
 }
 
+function readLines(godotRoot) {
+  return fs.readFileSync(path.join(godotRoot, 'project.godot'), 'utf8').replace(/\n*$/, '').split('\n');
+}
+
+function writeLines(godotRoot, lines) {
+  fs.writeFileSync(path.join(godotRoot, 'project.godot'), lines.join('\n') + '\n');
+}
+
+function splitName(name) {
+  const section = name.slice(0, name.indexOf('/'));
+  return {section, key: name.slice(section.length + 1)};
+}
+
+// The lines of a section's entries, from its header to the next section.
+function sectionRange(lines, section) {
+  const start = lines.indexOf('[' + section + ']');
+  if (start === -1) {
+    return null;
+  }
+  let end = start + 1;
+  while (end < lines.length && !lines[end].startsWith('[')) {
+    end += 1;
+  }
+  return {start, end};
+}
+
+function insertEntry(lines, section, entry) {
+  const range = sectionRange(lines, section);
+  if (range == null) {
+    lines.push('', '[' + section + ']', '', entry);
+    return;
+  }
+  let end = range.end;
+  while (end > range.start + 1 && lines[end - 1] === '') {
+    end -= 1;
+  }
+  lines.splice(end, 0, entry);
+}
+
 // Adds settings that project.godot doesn't set yet, leaving every other line as
 // it was, so a project the developer already configured keeps its choices.
 function addProjectSettings(godotRoot, additions) {
-  const file = path.join(godotRoot, 'project.godot');
   const existing = readProjectSettings(godotRoot);
-  const lines = fs.readFileSync(file, 'utf8').replace(/\n*$/, '').split('\n');
+  const lines = readLines(godotRoot);
   for (const [name, value] of Object.entries(additions)) {
-    if (name in existing) {
-      continue;
+    if (!(name in existing)) {
+      const {section, key} = splitName(name);
+      insertEntry(lines, section, key + '=' + formatValue(value));
     }
-    const section = name.slice(0, name.indexOf('/'));
-    const entry = name.slice(section.length + 1) + '=' + formatValue(value);
-    const start = lines.indexOf('[' + section + ']');
-    if (start === -1) {
-      lines.push('', '[' + section + ']', '', entry);
-      continue;
-    }
-    let end = start + 1;
-    while (end < lines.length && !lines[end].startsWith('[')) {
-      end += 1;
-    }
-    while (end > start + 1 && lines[end - 1] === '') {
-      end -= 1;
-    }
-    lines.splice(end, 0, entry);
   }
-  fs.writeFileSync(file, lines.join('\n') + '\n');
+  writeLines(godotRoot, lines);
+}
+
+// Sets a setting to a value written in Godot's syntax, or removes it when the value is null.
+function setProjectSetting(godotRoot, name, value) {
+  const {section, key} = splitName(name);
+  const lines = readLines(godotRoot);
+  const range = sectionRange(lines, section);
+  const index = range == null ? -1 : lines.slice(range.start, range.end).findIndex(line => line.startsWith(key + '='));
+  if (index !== -1) {
+    lines.splice(range.start + index, 1, ...(value == null ? [] : [key + '=' + value]));
+  } else if (value != null) {
+    insertEntry(lines, section, key + '=' + value);
+  }
+  writeLines(godotRoot, lines);
 }
 
 function resPath(godotRoot, resourcePath) {
@@ -131,4 +169,5 @@ module.exports = {
   loadGodotProject,
   readProjectSettings,
   resPath,
+  setProjectSetting,
 };

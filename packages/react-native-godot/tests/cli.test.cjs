@@ -99,6 +99,40 @@ test('an explicit editor takes precedence and must exist', async () => {
   await assert.rejects(resolveEditor({godot: editor + '-missing'}), /not found/);
 });
 
+function withoutEditorVariable(t) {
+  const editorVariable = process.env.GODOT_EDITOR;
+  delete process.env.GODOT_EDITOR;
+  t.after(() => editorVariable != null && (process.env.GODOT_EDITOR = editorVariable));
+}
+
+const EXTENSION_CONFIG = '[configuration]\n\nentry_symbol = "react_native_library_init"\n\n[libraries]\n\nlinux.editor.x86_64 = "bin/libreact_native.linux.editor.x86_64.so"\n';
+
+function installExtension(root) {
+  fs.mkdirSync(path.join(root, 'addons', 'react_native', 'bin'), {recursive: true});
+  fs.writeFileSync(path.join(root, 'addons', 'react_native', 'react_native.gdextension'), EXTENSION_CONFIG);
+}
+
+// A stand-in for a binary that ReactNativeLibrary or the extension build wrote, which holds
+// its ABI id as react_native_abi.h's RN_ABI_TAG.
+function writeBinary(file, abi) {
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, `${path.basename(file)}\0${abi == null ? '' : `RN_ABI_ID=${abi}\0`}`);
+}
+
+test('a project on the extension needs the official editor, not one built with its native modules', async t => {
+  withoutEditorVariable(t);
+  const root = godotProject('config_version=5\n\n[react_native]\n\nproject/root="res://"\n');
+  const manifest = path.join(root, 'node_modules', '.cache', 'react-native-godot', 'autolinking', 'autolinking.json');
+  fs.mkdirSync(path.dirname(manifest), {recursive: true});
+  fs.writeFileSync(manifest, JSON.stringify({hash: 'f'.repeat(64), modules: [], codegen: []}));
+  await assert.rejects(resolveEditor({project: loadGodotProject(root)}), /links native Godot modules. Run react-native build-godot-editor/);
+  installExtension(root);
+  await assert.rejects(resolveEditor({project: loadGodotProject(root)}), /needs the official Godot editor/);
+  const editor = path.join(root, 'official-editor');
+  fs.writeFileSync(editor, '');
+  assert.equal(await resolveEditor({godot: editor, project: loadGodotProject(root)}), editor);
+});
+
 test('the prebuilt editor is downloaded once and checked against the package', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-download-'));
   const packageDir = path.join(root, 'react-native-godot-linux-x86_64');
@@ -306,6 +340,207 @@ test('autolinking checks addon ownership, rejects colliding addons and waits for
   assert.ok(fs.existsSync(path.join(root, 'addons', 'meter', 'plugin.cfg')));
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'editor-args'), 'utf8'), /enable-plugins=meter/);
   assert.match(console.info.mock.calls.at(-1).arguments[0], /build-godot-editor to enable meter/);
+});
+
+// A project with React Native's extension, whose binaries map to their ABI ids.
+function extensionProject(reactNative) {
+  const root = godotProject('config_version=5\n\n[react_native]\n\nproject/root="res://"\n');
+  installExtension(root);
+  for (const [file, abi] of Object.entries(reactNative)) {
+    writeBinary(path.join(root, 'addons', 'react_native', 'bin', file), abi);
+  }
+  return root;
+}
+
+// A library whose godot/bin holds the given binaries, mapped to their ABI ids, and the
+// <name>.react_native.json in which ReactNativeLibrary records the packages each links against.
+function nativeLibrary(root, name, binaries, {module = null, dependencies = [], metadata = true} = {}) {
+  const linked = library(root, name, {module: module && `godot/${module}`, binaries: 'godot/bin'});
+  const directory = path.join(root, 'libraries', name, 'godot');
+  if (module != null) {
+    fs.mkdirSync(path.join(directory, module), {recursive: true});
+  }
+  const bin = path.join(directory, 'bin');
+  fs.mkdirSync(bin, {recursive: true});
+  for (const [file, abi] of Object.entries(binaries)) {
+    writeBinary(path.join(bin, file), abi);
+    const binaryName = /lib(\w+)\.linux\./.exec(file)?.[1];
+    if (metadata && binaryName != null) {
+      fs.writeFileSync(path.join(bin, `${binaryName}.react_native.json`), JSON.stringify({dependencies, engine_headers: {}}));
+    }
+  }
+  return linked;
+}
+
+const EDITOR = 'linux.editor.x86_64.so';
+const DEBUG = 'linux.template_debug.x86_64.so';
+
+test('autolinking copies native library binaries into an installed extension and lists them', async t => {
+  withoutEditorVariable(t);
+  const root = extensionProject({[`libreact_native.${EDITOR}`]: 'e1', [`libreact_native.${DEBUG}`]: 'd1'});
+  const project = loadGodotProject(root);
+  const meter = nativeLibrary(root, 'meter', {[`librn_meter.${EDITOR}`]: 'e1', [`librn_meter.${DEBUG}`]: 'd1', 'README.md': null}, {module: 'rn_meter'});
+  const scores = nativeLibrary(root, 'scores', {[`librn_scores.${EDITOR}`]: 'e1', [`librn_scores.${DEBUG}`]: 'd1'});
+  const binary = file => path.join(root, 'addons', 'react_native', 'bin', file);
+  const gdextension = () => fs.readFileSync(path.join(root, 'addons', 'react_native', 'react_native.gdextension'), 'utf8');
+  const lock = () => JSON.parse(fs.readFileSync(path.join(root, 'godot-autolinking.lock.json'), 'utf8'));
+
+  await autolink(project, {root, dependencies: {meter, scores}});
+  assert.equal(fs.readFileSync(binary(`librn_meter.${DEBUG}`), 'utf8'), `librn_meter.${DEBUG}\0RN_ABI_ID=d1\0`);
+  assert.ok(fs.existsSync(binary(`librn_scores.${EDITOR}`)) && !fs.existsSync(binary('README.md')));
+  assert.equal(
+    gdextension(),
+    EXTENSION_CONFIG +
+      '\n[dependencies]\n\n' +
+      `linux.debug.x86_64 = {"bin/librn_meter.${DEBUG}": "", "bin/librn_scores.${DEBUG}": ""}\n` +
+      `linux.editor.x86_64 = {"bin/librn_meter.${EDITOR}": "", "bin/librn_scores.${EDITOR}": ""}\n`,
+  );
+  assert.equal(readProjectSettings(root)['react_native/native_libraries'], 'PackedStringArray("rn_meter", "rn_scores")');
+  assert.deepEqual(lock().binaries, {
+    [`librn_meter.${DEBUG}`]: 'meter',
+    [`librn_meter.${EDITOR}`]: 'meter',
+    [`librn_scores.${DEBUG}`]: 'scores',
+    [`librn_scores.${EDITOR}`]: 'scores',
+  });
+
+  assert.deepEqual(await autolink(project, {root, dependencies: {meter, scores}}, {check: true}), []);
+  fs.appendFileSync(path.join(root, 'libraries', 'scores', 'godot', 'bin', `librn_scores.${EDITOR}`), 'rebuilt');
+  assert.deepEqual(await autolink(project, {root, dependencies: {meter, scores}}, {check: true}), [
+    `res://addons/react_native/bin/librn_scores.${EDITOR} differs from its native library`,
+  ]);
+
+  await autolink(project, {root, dependencies: {meter}});
+  assert.ok(!fs.existsSync(binary(`librn_scores.${EDITOR}`)));
+  assert.ok(gdextension().endsWith(`linux.editor.x86_64 = {"bin/librn_meter.${EDITOR}": ""}\n`));
+  assert.deepEqual(Object.values(lock().binaries), ['meter', 'meter']);
+  assert.deepEqual(await autolink(project, {root, dependencies: {meter, scores}}, {check: true}), [
+    `res://addons/react_native/bin/librn_scores.${DEBUG} differs from its native library`,
+    `res://addons/react_native/bin/librn_scores.${EDITOR} differs from its native library`,
+    "godot-autolinking.lock.json doesn't record the linked native library binaries",
+    "react_native.gdextension doesn't list the native libraries' binaries",
+    "the react_native/native_libraries setting doesn't list the native libraries",
+  ]);
+
+  await autolink(project, {root, dependencies: {}});
+  assert.equal(gdextension(), EXTENSION_CONFIG);
+  assert.ok(!fs.existsSync(binary(`librn_meter.${EDITOR}`)));
+  assert.equal(readProjectSettings(root)['react_native/native_libraries'], undefined);
+  assert.equal(lock().binaries, undefined);
+
+  const twin = nativeLibrary(root, 'twin', {[`librn_meter.${EDITOR}`]: 'e1', [`librn_meter.${DEBUG}`]: 'd1'});
+  await assert.rejects(autolink(project, {root, dependencies: {meter, twin}}), /meter and twin both link a native library named rn_meter/);
+
+  const unbuilt = library(root, 'unbuilt', {module: 'godot/rn_module'});
+  await assert.rejects(autolink(project, {root, dependencies: {unbuilt}}), /unbuilt has a native module but no binaries/);
+});
+
+test('autolinking removes only the binaries it linked, also after the extension is reinstalled', async t => {
+  withoutEditorVariable(t);
+  const root = extensionProject({[`libreact_native.${EDITOR}`]: 'e1'});
+  const project = loadGodotProject(root);
+  const meter = nativeLibrary(root, 'meter', {[`librn_meter.${EDITOR}`]: 'e1'});
+  const scores = nativeLibrary(root, 'scores', {[`librn_scores.${EDITOR}`]: 'e1'});
+  const extensionFile = path.join(root, 'addons', 'react_native', 'react_native.gdextension');
+  const bin = path.join(root, 'addons', 'react_native', 'bin');
+  const foreign = '"bin/libfmod.so": "", "bin/libsteam_api.so": "lib"';
+  fs.writeFileSync(extensionFile, EXTENSION_CONFIG + `\n[dependencies]\n\nlinux.editor.x86_64 = {${foreign}}\n`);
+  fs.writeFileSync(path.join(bin, 'libfmod.so'), 'fmod');
+
+  await autolink(project, {root, dependencies: {meter, scores}});
+  assert.equal(
+    fs.readFileSync(extensionFile, 'utf8'),
+    EXTENSION_CONFIG + `\n[dependencies]\n\nlinux.editor.x86_64 = {${foreign}, "bin/librn_meter.${EDITOR}": "", "bin/librn_scores.${EDITOR}": ""}\n`,
+  );
+  assert.deepEqual(await autolink(project, {root, dependencies: {meter, scores}}, {check: true}), []);
+
+  await autolink(project, {root, dependencies: {meter}});
+  assert.equal(fs.readFileSync(extensionFile, 'utf8'), EXTENSION_CONFIG + `\n[dependencies]\n\nlinux.editor.x86_64 = {${foreign}, "bin/librn_meter.${EDITOR}": ""}\n`);
+  assert.ok(fs.existsSync(path.join(bin, 'libfmod.so')) && !fs.existsSync(path.join(bin, `librn_scores.${EDITOR}`)));
+
+  // install_extension.py writes react_native.gdextension afresh, without [dependencies].
+  fs.writeFileSync(extensionFile, EXTENSION_CONFIG);
+  assert.deepEqual(await autolink(project, {root, dependencies: {}}, {check: true}), [
+    "godot-autolinking.lock.json doesn't record the linked native library binaries",
+    `res://addons/react_native/bin/librn_meter.${EDITOR} belongs to a library that is no longer installed`,
+    "the react_native/native_libraries setting doesn't list the native libraries",
+  ]);
+  await autolink(project, {root, dependencies: {}});
+  assert.ok(fs.existsSync(path.join(bin, 'libfmod.so')) && !fs.existsSync(path.join(bin, `librn_meter.${EDITOR}`)));
+  assert.equal(fs.readFileSync(extensionFile, 'utf8'), EXTENSION_CONFIG);
+});
+
+test('autolinking needs a binary of each native library for every target React Native is installed for', async t => {
+  withoutEditorVariable(t);
+  const root = extensionProject({[`libreact_native.${EDITOR}`]: 'e1', [`libreact_native.${DEBUG}`]: 'd1'});
+  const project = loadGodotProject(root);
+  const editorOnly = nativeLibrary(root, 'meter', {[`librn_meter.${EDITOR}`]: 'e1'}, {module: 'rn_meter'});
+  const unbuilt = nativeLibrary(root, 'scores', {});
+  const config = {root, dependencies: {meter: editorOnly, scores: unbuilt}};
+  const bin = name => path.join(root, 'libraries', name, 'godot', 'bin');
+  const expected = [
+    `meter has no librn_meter binary in ${bin('meter')} for linux.debug.x86_64, where React Native loads libreact_native.${DEBUG}. Build it against React Native's extension SDK.`,
+    `scores has no binary in ${bin('scores')} for linux.debug.x86_64, where React Native loads libreact_native.${DEBUG}. Build it against React Native's extension SDK.`,
+    `scores has no binary in ${bin('scores')} for linux.editor.x86_64, where React Native loads libreact_native.${EDITOR}. Build it against React Native's extension SDK.`,
+  ];
+  await assert.rejects(autolink(project, config), {message: expected.join('\n')});
+  assert.deepEqual((await autolink(project, config, {check: true})).slice(0, expected.length), expected);
+});
+
+test('autolinking links only binaries built against the installed React Native', async t => {
+  withoutEditorVariable(t);
+  const root = extensionProject({[`libreact_native.${EDITOR}`]: 'e1'});
+  const project = loadGodotProject(root);
+  const stale = nativeLibrary(root, 'meter', {[`librn_meter.${EDITOR}`]: 'e0'});
+  const unmarked = nativeLibrary(root, 'scores', {[`librn_scores.${EDITOR}`]: null});
+  const config = {root, dependencies: {meter: stale, scores: unmarked}};
+  const expected = [
+    `meter's librn_meter.${EDITOR} was built for React Native ABI e0, not ABI e1 of res://addons/react_native/bin/libreact_native.${EDITOR}, so rebuild it against that React Native's SDK.`,
+    `scores's librn_scores.${EDITOR} has no React Native ABI id, so build it with ReactNativeLibrary against the SDK of res://addons/react_native/bin/libreact_native.${EDITOR}.`,
+  ];
+  await assert.rejects(autolink(project, config), {message: expected.join('\n')});
+  assert.ok(!fs.existsSync(path.join(root, 'addons', 'react_native', 'bin', `librn_meter.${EDITOR}`)));
+  assert.deepEqual((await autolink(project, config, {check: true})).slice(0, expected.length), expected);
+
+  // The libraries' ASan builds, which ReactNativeLibrary writes into asan/, link into an ASan build of React Native.
+  const linked = () => fs.readFileSync(path.join(root, 'addons', 'react_native', 'bin', `librn_sanitized.${EDITOR}`), 'utf8');
+  const sanitized = nativeLibrary(root, 'sanitized', {[`librn_sanitized.${EDITOR}`]: 'e1', [`asan/librn_sanitized.${EDITOR}`]: 'a1'});
+  await autolink(project, {root, dependencies: {sanitized}});
+  assert.match(linked(), /RN_ABI_ID=e1/);
+  writeBinary(path.join(root, 'addons', 'react_native', 'bin', `libreact_native.${EDITOR}`), 'a1');
+  await autolink(project, {root, dependencies: {sanitized}});
+  assert.match(linked(), /RN_ABI_ID=a1/);
+});
+
+test('native libraries load after the packages their builds link against', async t => {
+  withoutEditorVariable(t);
+  const root = extensionProject({[`libreact_native.${EDITOR}`]: 'e1'});
+  const project = loadGodotProject(root);
+  const consumer = nativeLibrary(root, 'consumer', {[`librn_consumer.${EDITOR}`]: 'e1'}, {dependencies: ['provider']});
+  const provider = nativeLibrary(root, 'provider', {[`librn_provider.${EDITOR}`]: 'e1'}, {module: 'rn_provider'});
+  const plain = nativeLibrary(root, 'a-plain', {[`librn_plain.${EDITOR}`]: 'e1'});
+  await autolink(project, {root, dependencies: {consumer, provider, 'a-plain': plain}});
+  assert.equal(readProjectSettings(root)['react_native/native_libraries'], 'PackedStringArray("rn_plain", "rn_provider", "rn_consumer")');
+
+  const cyclic = nativeLibrary(root, 'cyclic', {[`librn_cyclic.${EDITOR}`]: 'e1'}, {dependencies: ['looped']});
+  const looped = nativeLibrary(root, 'looped', {[`librn_looped.${EDITOR}`]: 'e1'}, {dependencies: ['cyclic']});
+  await assert.rejects(autolink(project, {root, dependencies: {cyclic, looped}}), /depend on each other in a cycle: cyclic -> looped -> cyclic/);
+});
+
+test('autolinking needs the build record of each binary and links the packages it names', async t => {
+  withoutEditorVariable(t);
+  const root = extensionProject({[`libreact_native.${EDITOR}`]: 'e1'});
+  const project = loadGodotProject(root);
+  const consumer = nativeLibrary(root, 'consumer', {[`librn_consumer.${EDITOR}`]: 'e1'}, {dependencies: ['provider']});
+  const unrecorded = nativeLibrary(root, 'unrecorded', {[`librn_unrecorded.${EDITOR}`]: 'e1'}, {metadata: false});
+  const config = {root, dependencies: {consumer, unrecorded}};
+  const bin = name => path.join(root, 'libraries', name, 'godot', 'bin');
+  const expected = [
+    "consumer's librn_consumer links against provider, which this project doesn't link, so install provider here too.",
+    `unrecorded's librn_unrecorded has no rn_unrecorded.react_native.json beside it in ${bin('unrecorded')}, so rebuild it with ReactNativeLibrary.`,
+  ];
+  await assert.rejects(autolink(project, config), {message: expected.join('\n')});
+  assert.ok(!fs.existsSync(path.join(root, 'addons', 'react_native', 'bin', `librn_consumer.${EDITOR}`)));
+  assert.deepEqual((await autolink(project, config, {check: true})).slice(0, expected.length), expected);
 });
 
 test('a segment leaves out its base bundle, the prelude and polyfills, but runs its entry', () => {

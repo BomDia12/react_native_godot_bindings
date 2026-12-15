@@ -157,6 +157,7 @@ TEST_CASE("[ReactNativeBindings][Contracts] invalid names, defaults and types ar
 	}
 }
 
+#ifdef TOOLS_ENABLED
 TEST_CASE("[ReactNativeBindings][Contracts] TypeScript mirrors contracts in React's naming") {
 	RNContractSources sources;
 	RNError error;
@@ -172,6 +173,7 @@ TEST_CASE("[ReactNativeBindings][Contracts] TypeScript mirrors contracts in Reac
 	REQUIRE(rn_contract_sources({}, sources, error));
 	CHECK(sources.registry.ends_with("export {};\n"));
 }
+#endif // TOOLS_ENABLED
 
 TEST_CASE("[ReactNativeBindings][Contracts] a root shows its contract as typed properties and signals") {
 	ProjectSettings *settings = ProjectSettings::get_singleton();

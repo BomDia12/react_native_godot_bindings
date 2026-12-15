@@ -2,6 +2,7 @@
 
 #ifdef TOOLS_ENABLED
 
+#include "../godot_compat.h"
 #include "rn_tooling.h"
 
 #include "core/config/project_settings.h"
@@ -9,9 +10,6 @@
 #include "core/io/json.h"
 #include "core/object/callable_mp.h"
 #include "editor/debugger/script_editor_debugger.h"
-#include "scene/gui/text_edit.h"
-#include "scene/gui/tree.h"
-#include "scene/main/http_request.h"
 
 // A long session keeps its most recent output, as the Metro log does.
 constexpr int CONSOLE_LINES = 2000;
@@ -67,7 +65,7 @@ void RNDebuggerTab::add_error(const String &p_message, const Array &p_frames) {
 			_show_frame(item, position.name.is_empty() ? String(frame[0]) : position.name, source.simplify_path(), position.line, position.column);
 		}
 		if (file.begins_with("http") && server.is_empty()) {
-			server = file.substr(0, file.find_char('/', file.find("//") + 2));
+			server = file.substr(0, file.find("/", file.find("//") + 2));
 		}
 	}
 	if (!server.is_empty()) {
@@ -77,14 +75,18 @@ void RNDebuggerTab::add_error(const String &p_message, const Array &p_frames) {
 
 void RNDebuggerTab::_show_frame(TreeItem *p_item, const String &p_method, const String &p_file, int p_line, int p_column) {
 	p_item->set_text(0, vformat("%s  %s:%d:%d", p_method, ProjectSettings::get_singleton()->localize_path(p_file), p_line, p_column));
-	p_item->set_metadata(0, Dictionary({ { "file", p_file }, { "line", p_line }, { "column", p_column } }));
+	Dictionary location;
+	location["file"] = p_file;
+	location["line"] = p_line;
+	location["column"] = p_column;
+	p_item->set_metadata(0, location);
 }
 
 // Bundle files carry their source map beside them, as builds write it. A
 // rebuild can keep the map's modified time, so its content tells them apart.
 std::shared_ptr<RNSourceMap> RNDebuggerTab::_source_map(const String &p_bundle) {
 	const String path = p_bundle + ".map";
-	const String content_hash = FileAccess::exists(path) ? FileAccess::get_md5(path) : String();
+	const String content_hash = rn_file_exists(path) ? FileAccess::get_md5(path) : String();
 	CachedSourceMap &cached = source_maps[p_bundle];
 	if (cached.content_hash == content_hash) {
 		return cached.map;
@@ -102,18 +104,25 @@ void RNDebuggerTab::_symbolicate_with_metro(TreeItem *p_error, const Array &p_fr
 	for (const Variant &entry : p_frames) {
 		const Array frame = entry;
 		// Metro counts columns from 0, and JavaScript stack frames from 1.
-		stack.push_back(Dictionary({ { "methodName", frame[0] }, { "file", frame[1] }, { "lineNumber", frame[2] }, { "column", int(frame[3]) - 1 } }));
+		Dictionary metro_frame;
+		metro_frame["methodName"] = frame[0];
+		metro_frame["file"] = frame[1];
+		metro_frame["lineNumber"] = frame[2];
+		metro_frame["column"] = int(frame[3]) - 1;
+		stack.push_back(metro_frame);
 	}
+	Dictionary body;
+	body["stack"] = stack;
 	HTTPRequest *request = memnew(HTTPRequest);
 	add_child(request);
-	request->connect("request_completed", callable_mp(this, &RNDebuggerTab::_metro_symbolicated).bind(p_error->get_instance_id(), request));
-	request->request(p_server + "/symbolicate", { "Content-Type: application/json" }, HTTPClient::METHOD_POST, JSON::stringify(Dictionary({ { "stack", stack } })));
+	request->connect("request_completed", callable_mp(this, &RNDebuggerTab::_metro_symbolicated).bind(uint64_t(p_error->get_instance_id()), request));
+	request->request(p_server + "/symbolicate", { "Content-Type: application/json" }, HTTPClient::METHOD_POST, JSON::stringify(body));
 }
 
-void RNDebuggerTab::_metro_symbolicated(int p_result, int p_code, const PackedStringArray &, const PackedByteArray &p_body, ObjectID p_error, HTTPRequest *p_request) {
+void RNDebuggerTab::_metro_symbolicated(int p_result, int p_code, const PackedStringArray &, const PackedByteArray &p_body, uint64_t p_error, HTTPRequest *p_request) {
 	p_request->queue_free();
 	// A restart or a newer error can remove the row before Metro answers.
-	TreeItem *error = Object::cast_to<TreeItem>(ObjectDB::get_instance(p_error));
+	TreeItem *error = Object::cast_to<TreeItem>(ObjectDB::get_instance(ObjectID(p_error)));
 	const Variant response = JSON::parse_string(String::utf8(reinterpret_cast<const char *>(p_body.ptr()), p_body.size()));
 	if (!error || p_result != HTTPRequest::RESULT_SUCCESS || p_code != 200 || response.get_type() != Variant::DICTIONARY) {
 		return;
@@ -133,7 +142,7 @@ void RNDebuggerTab::_frame_activated() {
 	}
 }
 
-bool RNDebuggerPlugin::capture(const String &p_message, const Array &p_data, int p_session) {
+bool RNDebuggerPlugin::RN_OVERRIDE(capture)(const String &p_message, const Array &p_data, int p_session) {
 	RNDebuggerTab **tab = tabs.getptr(p_session);
 	if (!tab) {
 		return false;
@@ -146,7 +155,7 @@ bool RNDebuggerPlugin::capture(const String &p_message, const Array &p_data, int
 	return true;
 }
 
-void RNDebuggerPlugin::setup_session(int p_session) {
+void RNDebuggerPlugin::RN_OVERRIDE(setup_session)(int p_session) {
 	const Ref<EditorDebuggerSession> session = get_session(p_session);
 	RNDebuggerTab *tab = memnew(RNDebuggerTab);
 	session->add_session_tab(tab);

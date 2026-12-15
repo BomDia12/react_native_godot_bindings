@@ -1,5 +1,7 @@
 #include "rn_game_services.h"
 
+#include "../godot_compat.h"
+
 #include "core/config/project_settings.h"
 #include "core/input/input.h"
 #include "core/input/input_map.h"
@@ -104,7 +106,7 @@ void RNGameServices::cancel_capture() {
 	}
 }
 
-void RNGameServices::input(const Ref<InputEvent> &p_event) {
+void RNGameServices::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
 	const String device = rn_input_device_of(p_event);
 	if (!device.is_empty() && device != last_device) {
 		last_device = device;
@@ -122,7 +124,7 @@ void RNGameServices::input(const Ref<InputEvent> &p_event) {
 	finished(p_event);
 }
 
-void RNGameServices::unhandled_input(const Ref<InputEvent> &p_event) {
+void RNGameServices::RN_OVERRIDE(unhandled_input)(const Ref<InputEvent> &p_event) {
 	if (!action_changed || watched_actions.is_empty()) {
 		return;
 	}

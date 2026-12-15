@@ -1,10 +1,12 @@
 #include "rn_application_modules.h"
 
+#include "../godot_compat.h"
 #include "../host/rn_main_thread_queue.h"
 #include "rn_js_promise.h"
 
 #include "core/config/engine.h"
 #include "core/config/project_settings.h"
+#include "core/input/input.h"
 #include "core/os/os.h"
 #include "servers/display/display_server.h"
 
@@ -175,7 +177,7 @@ void RNVibrationModule::vibrate(jsi::Runtime &rt, double pattern) {
 	if (!std::isfinite(pattern) || pattern < 0 || pattern > 60000) {
 		rn_throw_js_error(rt, "E_VALIDATION", "Vibration duration must be in [0, 60000] milliseconds.");
 	}
-	context.main_thread->post([duration = int(pattern)]() { OS::get_singleton()->vibrate_handheld(duration); });
+	context.main_thread->post([duration = int(pattern)]() { Input::get_singleton()->vibrate_handheld(duration); });
 }
 
 void RNVibrationModule::vibrateByPattern(jsi::Runtime &rt, jsi::Array pattern, double) {
@@ -186,7 +188,7 @@ void RNVibrationModule::vibrateByPattern(jsi::Runtime &rt, jsi::Array pattern, d
 
 void RNVibrationModule::cancel(jsi::Runtime &rt) {
 	if (OS::get_singleton()->has_feature("mobile")) {
-		context.main_thread->post([]() { OS::get_singleton()->vibrate_handheld(0); });
+		context.main_thread->post([]() { Input::get_singleton()->vibrate_handheld(0); });
 	}
 }
 

@@ -52,8 +52,10 @@ $Roster.mark.connect(func(enemy_id: String): session.mark(enemy_id))
 ```
 
 Values are checked against their schemas; a value that doesn't fit is rejected with an error
-that names the property. Writes made during one frame reach React together at the end of
-that frame, through the root's `contract_changed(values)` signal. Values are saved with the
+that names the property. Writes made while the game's nodes process reach React together
+before the frame draws, through the root's `contract_changed(values)` signal, so they show
+in that frame; writes from timers, tweens and deferred calls reach React together the next
+frame. Values are saved with the
 scene in `contract_values`, so they survive a contract that is missing for a while. The
 surface starts with the current values as its props, so the first frame shows them.
 

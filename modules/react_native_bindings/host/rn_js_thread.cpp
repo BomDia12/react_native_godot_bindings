@@ -3,6 +3,7 @@
 #include "rn_main_thread_queue.h"
 
 #include "core/os/os.h"
+#include "core/os/time.h"
 
 RNJSThread::RNJSThread(std::shared_ptr<RNMainThreadQueue> p_main_thread) :
 		main_thread(std::move(p_main_thread)) {
@@ -15,7 +16,7 @@ std::function<void()> RNJSThread::_counted(std::function<void()> &&p_runnable) {
 		std::lock_guard lock(mutex);
 		if (pending++ == 0) {
 			activity.idle = false;
-			activity.busy_since_usec = OS::get_singleton()->get_ticks_usec();
+			activity.busy_since_usec = Time::get_singleton()->get_ticks_usec();
 		}
 	}
 	std::shared_ptr<void> token(nullptr, [this](void *) { _finished(); });
@@ -29,7 +30,7 @@ void RNJSThread::_finished() {
 			return;
 		}
 		activity.idle = true;
-		activity.idle_since_usec = OS::get_singleton()->get_ticks_usec();
+		activity.idle_since_usec = Time::get_singleton()->get_ticks_usec();
 		if (marked) {
 			marked = false;
 			activity.idle_after_mark_usec = activity.idle_since_usec;

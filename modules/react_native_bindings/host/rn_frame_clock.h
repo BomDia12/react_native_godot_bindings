@@ -33,10 +33,27 @@ public:
 	// The period that paces the loop, or 0 when the loop runs again at once.
 	static uint64_t target_period_usec(const Display &p_display, int p_max_fps);
 	// How long after the frame's start the frame wait may last, or 0 when it may not wait.
-	static uint64_t wait_budget_usec(uint64_t p_period_usec, double p_max_frame_wait, uint64_t p_render_usec);
+	static uint64_t wait_budget_usec(uint64_t p_period_usec, double p_max_frame_wait, uint64_t p_reserved_usec);
 	// Whether V-Sync sets the period: a frame that finishes before the vblank is presented on time.
 	static bool vsync_paces(const Display &p_display, int p_max_fps);
 	bool tick(uint64_t p_now_usec, const Display &p_display);
+};
+
+// Godot routes buffered input right before a frame, or before each physics
+// step with agile event flushing, so a frame starts at the first of its input
+// events, physics steps and process step.
+class RNFrameStart {
+	uint64_t frame = UINT64_MAX;
+	uint64_t start_usec = 0;
+
+public:
+	void reached(uint64_t p_frame, uint64_t p_now_usec) {
+		if (p_frame != frame) {
+			frame = p_frame;
+			start_usec = p_now_usec;
+		}
+	}
+	uint64_t usec() const { return start_usec; }
 };
 
 // The last SIZE recorded times.

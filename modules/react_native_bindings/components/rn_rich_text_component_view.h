@@ -27,12 +27,11 @@ class RNRichTextControl : public Control {
 
 protected:
 	static void _bind_methods() {}
+	void _notification(int p_what);
 
 public:
 	RNRichTextControl();
 	RichTextLabel *get_label() const { return label; }
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 	void set_callbacks(std::function<void(const std::string &)> p_clicked, std::function<void(const std::string &)> p_started, std::function<void(const std::string &)> p_ended, std::function<void()> p_finished);
 	void reveal(double p_ratio, double p_seconds);
 	void stop_reveal();

@@ -35,7 +35,6 @@ protected:
 
 public:
 	RNClipControl();
-	Size2 get_combined_minimum_size() const override { return Size2(); }
 	void set_shape(const RNRoundedRect &p_shape);
 	const RNRoundedRect &get_shape() const { return shape; }
 };

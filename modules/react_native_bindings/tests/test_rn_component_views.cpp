@@ -1,4 +1,7 @@
+#include "../components/rn_progress_component_views.h"
 #include "../components/rn_scroll_component_view.h"
+#include "../components/rn_slider_component_view.h"
+#include "../components/rn_small_component_views.h"
 #include "../components/rn_view_component_view.h"
 #include "../host/rn_main_thread_queue.h"
 #include "../mounting/rn_component_view_registry.h"
@@ -99,6 +102,69 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] mutations keep ident
 
 	registry.clear();
 	memdelete(container);
+}
+
+LayoutMetrics frame_metrics(const Rect2 &p_frame) {
+	LayoutMetrics metrics;
+	metrics.frame = { .origin = { .x = p_frame.position.x, .y = p_frame.position.y }, .size = { .width = p_frame.size.width, .height = p_frame.size.height } };
+	return metrics;
+}
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] stock-based controls take React's frame below their own minimum") {
+	Control *container = memnew(Control);
+	SceneTree::get_singleton()->get_root()->add_child(container);
+	RNProgressBarComponentView progress(2);
+	RNSwitchComponentView toggle(3);
+	for (RNComponentView *view : { static_cast<RNComponentView *>(&progress), static_cast<RNComponentView *>(&toggle) }) {
+		Control *control = view->get_control();
+		view->update_layout(frame_metrics(Rect2(3, 5, 4, 4)));
+		container->add_child(control);
+		REQUIRE(control->get_minimum_size().y > 4);
+		MessageQueue::get_singleton()->flush();
+		CHECK(control->get_position() == Point2(3, 5));
+		CHECK(control->get_size() == Size2(4, 4));
+
+		view->update_layout(frame_metrics(Rect2(0, 0, 120, 30)));
+		CHECK(control->get_size() == Size2(120, 30));
+		view->update_layout(frame_metrics(Rect2(1, 2, 2, 3)));
+		CHECK(control->get_position() == Point2(1, 2));
+		CHECK(control->get_size() == Size2(2, 3));
+		container->remove_child(control);
+	}
+	memdelete(container);
+}
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a control laid out twice out of the tree enters it at the second, larger frame") {
+	Control *container = memnew(Control);
+	SceneTree::get_singleton()->get_root()->add_child(container);
+	RNProgressBarComponentView progress(2);
+	RNSwitchComponentView toggle(3);
+	for (RNComponentView *view : { static_cast<RNComponentView *>(&progress), static_cast<RNComponentView *>(&toggle) }) {
+		Control *control = view->get_control();
+		view->update_layout(frame_metrics(Rect2(3, 5, 4, 4)));
+		view->update_layout(frame_metrics(Rect2(1, 2, 120, 30)));
+		container->add_child(control);
+		MessageQueue::get_singleton()->flush();
+		CHECK(control->get_position() == Point2(1, 2));
+		CHECK(control->get_size() == Size2(120, 30));
+		container->remove_child(control);
+	}
+	memdelete(container);
+}
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a slider follows its host's size at once, below its own minimum") {
+	RNSliderHost *host = memnew(RNSliderHost);
+	host->set_vertical(true);
+	SceneTree::get_singleton()->get_root()->add_child(host);
+	host->set_size(Size2(40, 200));
+	MessageQueue::get_singleton()->flush();
+	REQUIRE(host->get_slider()->get_minimum_size().x > 10);
+
+	host->set_size(Size2(10, 10));
+	CHECK(host->get_slider()->get_size() == Size2(10, 10));
+	host->set_size(Size2(30, 150));
+	CHECK(host->get_slider()->get_size() == Size2(30, 150));
+	memdelete(host);
 }
 
 TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] unknown components mount a fallback and report once") {
@@ -328,6 +394,36 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] effect hosts render 
 	CHECK(child_control->get_focus_next() == NodePath("authored"));
 }
 
+class KeyCounter : public Node {
+public:
+	int keys = 0;
+	KeyCounter() { set_process_input(true); }
+	void input(const Ref<InputEvent> &p_event) override {
+		keys += Object::cast_to<InputEventKey>(*p_event) ? 1 : 0;
+	}
+};
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] an effect host forwards a key to its viewport once while focus is outside it") {
+	RNEffectHost *host = memnew(RNEffectHost);
+	SceneTree::get_singleton()->get_root()->add_child(host);
+	KeyCounter *counter = memnew(KeyCounter);
+	host->get_effect_viewport()->add_child(counter);
+	const auto press = [] {
+		Ref<InputEventKey> key;
+		key.instantiate();
+		key->set_keycode(Key::A);
+		key->set_pressed(true);
+		SceneTree::get_singleton()->get_root()->push_input(key);
+	};
+
+	press();
+	CHECK(counter->keys == 1);
+	host->get_effect_viewport()->set_disable_input(true);
+	press();
+	CHECK(counter->keys == 1);
+	memdelete(host);
+}
+
 TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] Tab leaves an effect host nested in another") {
 	Surface surface;
 	const auto filtered = [](const ShadowView &p_view) {
@@ -463,8 +559,8 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a scroll keeps the c
 	committed.disableViewCulling = true;
 	const auto applied = std::static_pointer_cast<const ScrollViewState>(dispatched.updates[0].callback(std::make_shared<const ScrollViewState>(committed)));
 	REQUIRE(applied);
-	CHECK(applied->contentOffset == Point{ 0, 2220 });
-	CHECK(applied->getContentSize() == Size{ 300, 2820 });
+	CHECK((applied->contentOffset == Point{ 0, 2220 }));
+	CHECK((applied->getContentSize() == Size{ 300, 2820 }));
 	CHECK(applied->scrollAwayPaddingTop == 12);
 	CHECK(applied->disableViewCulling);
 	CHECK(dispatched.updates[0].callback(applied) == nullptr);

@@ -56,7 +56,7 @@ struct RNImageResult {
 	RNError error;
 };
 struct RNImageTransportResponse {
-	Vector<uint8_t> bytes;
+	PackedByteArray bytes;
 	RNError error;
 	bool cacheable = true;
 };
@@ -85,7 +85,7 @@ class RNImageService : public std::enable_shared_from_this<RNImageService> {
 	struct Decode {
 		uint64_t pending = 0;
 		RNImageFormat format;
-		Vector<uint8_t> bytes;
+		PackedByteArray bytes;
 		Size2i dimensions;
 		bool cacheable = true;
 		std::shared_ptr<RNImageReservation> reservation;
@@ -112,7 +112,7 @@ class RNImageService : public std::enable_shared_from_this<RNImageService> {
 	bool evict(uint64_t p_required);
 	std::shared_ptr<RNImageReservation> reserve(uint64_t p_bytes);
 	static void decode_task(void *p_decode);
-	RNError queue_decode(uint64_t p_pending, Vector<uint8_t> p_bytes, std::shared_ptr<RNImageReservation> p_reservation, bool p_cacheable);
+	RNError queue_decode(uint64_t p_pending, PackedByteArray p_bytes, std::shared_ptr<RNImageReservation> p_reservation, bool p_cacheable);
 	void start_decodes();
 	RNImageResult finish_decode(const Decode &p_decode);
 	RNImageResult finish_imported(const String &p_path);

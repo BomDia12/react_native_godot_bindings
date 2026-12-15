@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../mounting/rn_component_view.h"
+#include "rn_accessibility.h"
 
 #include "scene/gui/video_stream_player.h"
 
@@ -13,11 +14,14 @@ class RNVideoControl : public VideoStreamPlayer {
 
 protected:
 	static void _bind_methods() {}
+	void _notification(int p_what) {
+		if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
+			rn_hide_inside_grouped_view(this);
+		}
+	}
 
 public:
 	RNVideoControl();
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 	void set_ended_callback(std::function<void()> p_ended) { ended = std::move(p_ended); }
 };
 
@@ -30,6 +34,7 @@ class RNVideoComponentView : public RNComponentView {
 	void _loaded(const Ref<Resource> &p_resource, const String &p_error);
 
 public:
+	bool has_native_minimum() const override { return true; }
 	explicit RNVideoComponentView(facebook::react::Tag p_tag);
 	~RNVideoComponentView() override;
 	void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) override;

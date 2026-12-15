@@ -18,8 +18,6 @@ protected:
 	void _notification(int p_what);
 
 public:
-	Size2 get_combined_minimum_size() const override { return Size2(); }
-	Size2 get_combined_maximum_size() const override { return Size2(-1, -1); }
 	RNImageControl();
 	// Shows p_resource, keeping its texture and memory reservation alive.
 	void set_resource(std::shared_ptr<const RNImageResource> p_resource);

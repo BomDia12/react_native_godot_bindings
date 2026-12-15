@@ -8,7 +8,7 @@
 // A Node.js tool the editor runs in the background, read a line at a time
 // without blocking.
 class RNNodeProcess {
-	ProcessID pid = 0;
+	int64_t pid = 0;
 	Ref<FileAccess> output;
 	Ref<FileAccess> errors;
 	String pending_output;
@@ -19,7 +19,7 @@ class RNNodeProcess {
 public:
 	~RNNodeProcess() { stop(); }
 
-	bool start(const String &p_script, const List<String> &p_arguments);
+	bool start(const String &p_script, const PackedStringArray &p_arguments);
 	void stop();
 	bool is_running() const;
 	int get_exit_code() const;

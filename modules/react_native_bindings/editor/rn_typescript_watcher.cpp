@@ -2,13 +2,14 @@
 
 #ifdef TOOLS_ENABLED
 
+#include "../godot_compat.h"
 #include "rn_tooling.h"
 
 #include "core/io/dir_access.h"
 
 bool rn_parse_typescript_problem(const String &p_line, RNProblem &r_problem) {
 	const int position = p_line.find("): error TS");
-	const int open = position == -1 ? -1 : p_line.rfind_char('(', position);
+	const int open = position == -1 ? -1 : p_line.rfind("(", position);
 	if (open <= 0) {
 		return false;
 	}
@@ -29,15 +30,10 @@ bool rn_is_typescript_summary(const String &p_line) {
 
 void RNTypeScriptWatcher::start() {
 	const String project = rn_project_root_path();
-	if (!FileAccess::exists(project.path_join("tsconfig.json")) || !FileAccess::exists(project.path_join("node_modules/typescript/bin/tsc"))) {
+	if (!rn_file_exists(project.path_join("tsconfig.json")) || !rn_file_exists(project.path_join("node_modules/typescript/bin/tsc"))) {
 		return;
 	}
-	List<String> arguments;
-	for (const char *argument : { "--noEmit", "--watch", "--pretty", "false", "-p" }) {
-		arguments.push_back(argument);
-	}
-	arguments.push_back(project);
-	process.start(project.path_join("node_modules/typescript/bin/tsc"), arguments);
+	process.start(project.path_join("node_modules/typescript/bin/tsc"), { "--noEmit", "--watch", "--pretty", "false", "-p", project });
 }
 
 bool RNTypeScriptWatcher::poll() {
@@ -46,7 +42,7 @@ bool RNTypeScriptWatcher::poll() {
 		RNProblem problem;
 		if (rn_parse_typescript_problem(line, problem)) {
 			// tsc names files relative to its working directory, which is the editor's.
-			problem.file = DirAccess::create(DirAccess::ACCESS_FILESYSTEM)->get_current_dir().path_join(problem.file).simplify_path();
+			problem.file = DirAccess::open(".")->get_current_dir().path_join(problem.file).simplify_path();
 			collecting.push_back(problem);
 		} else if (line.begins_with(" ") && !collecting.is_empty()) {
 			collecting.write[collecting.size() - 1].message += "\n" + line.strip_edges();

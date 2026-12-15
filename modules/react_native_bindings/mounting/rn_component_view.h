@@ -71,6 +71,9 @@ public:
 	const facebook::react::EventEmitter::Shared &get_event_emitter() const { return event_emitter; }
 
 	Control *get_control() const { return control; }
+	// Whether the control's Godot class computes its own minimum size, such as
+	// a ProgressBar or a TextureRect, which layout then has to bound from above.
+	virtual bool has_native_minimum() const { return false; }
 	virtual void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new);
 	virtual void update_state(const facebook::react::State::Shared &p_state);
 	virtual void update_layout(const facebook::react::LayoutMetrics &p_metrics);

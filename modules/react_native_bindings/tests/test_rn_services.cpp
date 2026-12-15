@@ -5,8 +5,10 @@
 #include "../native_modules/rn_blob_service.h"
 #include "../native_modules/rn_cookie_jar.h"
 #include "../native_modules/rn_http_service.h"
+#include "../react_platform/openssl/sha.h"
 #include "../root_view/react_native_root_view.h"
 #include "../turbomodules/rn_godot_alerts.h"
+#include "../turbomodules/rn_godot_application.h"
 #include "../turbomodules/rn_godot_scene_module.h"
 #include "../turbomodules/rn_network_modules.h"
 #include "support/rn_test_runtime.h"
@@ -31,6 +33,8 @@
 #include <react/io/ResourceLoader.h>
 
 #include <algorithm>
+#include <string>
+#include <vector>
 
 namespace TestRNServices {
 
@@ -236,6 +240,31 @@ TEST_CASE("[ReactNativeBindings][Settings] immutable snapshots reject bad limits
 	CHECK(settings.max_frame_wait == doctest::Approx(0.9));
 	project->set_setting(wait, old_wait);
 }
+TEST_CASE("[ReactNativeBindings][Settings] the application snapshot takes a changed setting before Godot signals the change") {
+	ProjectSettings *project = ProjectSettings::get_singleton();
+	const String scheme = "react_native/appearance/color_scheme";
+	const String follow_system = "react_native/appearance/follow_system";
+	const Variant old_scheme = project->get_setting(scheme, "light");
+	const Variant old_follow_system = project->get_setting(follow_system, false);
+	project->set_setting(follow_system, false);
+	project->set_setting(scheme, "light");
+	RNGodotApplication application(std::make_shared<RNDisplayReadings>([] { return RNDisplayReadings::Values(); }));
+	std::vector<std::string> schemes;
+	application.set_event_emitter([&schemes](const std::string &p_name, folly::dynamic p_payload) {
+		if (p_name == "appearanceChanged") {
+			schemes.push_back(p_payload["colorScheme"].asString());
+		}
+	});
+	application.poll();
+	CHECK(application.get_snapshot().color_scheme == "light");
+	project->set_setting(scheme, "dark");
+	application.poll();
+	CHECK(application.get_snapshot().color_scheme == "dark");
+	CHECK(schemes == std::vector<std::string>{ "dark" });
+	project->set_setting(scheme, old_scheme);
+	project->set_setting(follow_system, old_follow_system);
+}
+
 TEST_CASE("[ReactNativeBindings][Settings] developer server settings validate and stay off by default") {
 	auto project = ProjectSettings::get_singleton();
 	RNServiceSettings settings;
@@ -258,6 +287,15 @@ TEST_CASE("[ReactNativeBindings][Settings] developer server settings validate an
 	CHECK_FALSE(RNServiceSettings::snapshot(settings, error));
 	project->set_setting("react_native/dev_server/entry", "index");
 	project->set_setting("react_native/dev_server/enabled", false);
+}
+
+TEST_CASE("[ReactNativeBindings][DevServer] the device identity's SHA-256 accepts an empty update, as OpenSSL does") {
+	SHA256_CTX context;
+	REQUIRE(SHA256_Init(&context));
+	CHECK(SHA256_Update(&context, "", 0) == 1);
+	unsigned char digest[SHA256_DIGEST_LENGTH];
+	REQUIRE(SHA256_Final(digest, &context));
+	CHECK(String::hex_encode_buffer(digest, SHA256_DIGEST_LENGTH) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
 }
 
 TEST_CASE("[ReactNativeBindings][DevServer] Metro bundles are requested for the Godot platform and load from their download") {
@@ -427,7 +465,16 @@ TEST_CASE("[ReactNativeBindings][WebSocket] failed handshakes and inbound errors
 }
 struct SceneFixture {
 	ReactNativeRootView *root = memnew(ReactNativeRootView);
-	std::shared_ptr<RNSceneBindings> scenes = std::make_shared<RNSceneBindings>([this](int p_root_tag) { return p_root_tag == 11 ? root : nullptr; });
+	std::vector<std::function<void()>> posted;
+	std::shared_ptr<RNSceneBindings> scenes = std::make_shared<RNSceneBindings>([this](std::function<void()> p_task) { posted.push_back(std::move(p_task)); }, [this](int p_root_tag) { return p_root_tag == 11 ? root : nullptr; });
+	// Runs what the bindings posted, as the host's main-thread queue does once the scene has processed.
+	void run_posted() {
+		std::vector<std::function<void()>> tasks;
+		tasks.swap(posted);
+		for (const std::function<void()> &task : tasks) {
+			task();
+		}
+	}
 	std::vector<Variant> changes;
 	SceneFixture() {
 		scenes->add_emitter([this](const Variant &p_change) {
@@ -511,19 +558,19 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a watched binding sends one snaps
 		return result;
 	};
 	fixture.scenes->watch(11);
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	REQUIRE(snapshots().size() == 1);
 	CHECK(bool(snapshots()[0]["ready"]));
 	CHECK(Dictionary(snapshots()[0]["snapshot"])["payload"] == Variant("res://watched.tres"));
 	target->emit_changed();
 	target->emit_changed();
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(snapshots().size() == 2);
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(snapshots().size() == 2);
 	fixture.scenes->unwatch(11);
 	target->emit_changed();
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(snapshots().size() == 2);
 	CHECK(fixture.scenes->watch_count() == 0);
 }
@@ -568,7 +615,7 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a snapshot without Objects, int64
 		return Dictionary();
 	};
 	fixture.scenes->watch(11);
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	const Dictionary exported = Dictionary(last_snapshot()["snapshot"])["payload"];
 	Dictionary expected_potion;
 	expected_potion["id"] = "potion";
@@ -593,7 +640,7 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a snapshot without Objects, int64
 	fixture.scenes->unwatch(11);
 	target->set_data(over);
 	fixture.scenes->watch(11);
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(Dictionary(last_snapshot()["error"])["code"] == Variant(String(RNErrorCode::LIMIT)));
 }
 Dictionary exported_snapshot(const Dictionary &p_schema, const Variant &p_data) {
@@ -608,7 +655,7 @@ Dictionary exported_snapshot(const Dictionary &p_schema, const Variant &p_data) 
 	resource->set_snapshot_schema(p_schema);
 	REQUIRE(fixture.root->attach_scene_binding(target.ptr(), resource).is_empty());
 	fixture.scenes->watch(11);
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	REQUIRE(fixture.changes.size() == 1);
 	return Dictionary(Dictionary(Dictionary(fixture.changes[0])["snapshot"])["payload"]);
 }
@@ -668,7 +715,7 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] listening alone connects a root's
 	Ref<Resource> target;
 	target.instantiate();
 	REQUIRE(root->attach_scene_binding(target.ptr(), resource_signal_binding()).is_empty());
-	auto scenes = std::make_shared<RNSceneBindings>([root](int p_root_tag) { return p_root_tag == 11 ? root : nullptr; }, [root](const String &p_module) { return p_module == "Probe" ? root->get_scene_attachment() : nullptr; });
+	auto scenes = std::make_shared<RNSceneBindings>([](std::function<void()>) {}, [root](int p_root_tag) { return p_root_tag == 11 ? root : nullptr; }, [root](const String &p_module) { return p_module == "Probe" ? root->get_scene_attachment() : nullptr; });
 	Vector<String> events;
 	scenes->add_emitter([&events](const Variant &p_change) {
 		events.push_back(Dictionary(p_change)["event"]);
@@ -713,28 +760,28 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] signal events reach JavaScript on
 		return result;
 	};
 	fixture.scenes->watch(11);
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(events() == Vector<String>({ "snapshot" }));
 
 	target->emit_changed();
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(events() == Vector<String>({ "snapshot" }));
 
 	fixture.scenes->listen(11);
 	fixture.scenes->listen(11);
 	CHECK(fixture.scenes->listen_count() == 1);
 	target->emit_changed();
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(events() == Vector<String>({ "updated", "snapshot" }));
 
 	fixture.scenes->unlisten(11);
 	target->emit_changed();
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(events() == Vector<String>({ "updated", "snapshot" }));
 	fixture.scenes->unlisten(11);
 	CHECK(fixture.scenes->listen_count() == 0);
 	target->emit_changed();
-	MessageQueue::get_singleton()->flush();
+	fixture.run_posted();
 	CHECK(events() == Vector<String>({ "snapshot" }));
 
 	fixture.scenes->listen(11);

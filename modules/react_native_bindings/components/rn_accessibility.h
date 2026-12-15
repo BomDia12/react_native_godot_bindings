@@ -4,6 +4,7 @@
 #include "core/string/ustring.h"
 #include "core/templates/rid.h"
 #include "core/templates/vector.h"
+#include "scene/gui/control.h"
 #include "servers/display/accessibility_server_enums.h"
 
 #include <optional>
@@ -59,3 +60,24 @@ inline constexpr RNNamedAccessibilityAction RN_NAMED_ACCESSIBILITY_ACTIONS[] = {
 AccessibilityServerEnums::AccessibilityRole rn_accessibility_role(const String &p_name, String &r_description);
 // Publishes the states and value; the caller adds the actions.
 void rn_publish_accessibility(const RNAccessibility &p_accessibility, const RID &p_element);
+// A grouped view speaks for its children, which stay in the tree but hidden.
+// Godot rebuilds an element in every accessibility update that touches it, so
+// each React Native control hides its own, after its base class publishes it.
+void rn_hide_inside_grouped_view(const Control *p_control);
+
+// Window::accessibility_announcement() isn't in the extension API, so this
+// control, covering the root window from its back, publishes announcements as
+// Window does: as an assertive live region over the window.
+class RNAnnouncer : public Control {
+	GDCLASS(RNAnnouncer, Control);
+
+	String announcement;
+
+protected:
+	static void _bind_methods() {}
+	void _notification(int p_what);
+
+public:
+	RNAnnouncer();
+	static void announce(const String &p_text);
+};

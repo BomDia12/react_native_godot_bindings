@@ -2,6 +2,7 @@ extends ReactNativeRootView
 
 const TIMEOUT_FRAMES := 600
 const SETTLE_FRAMES := 30
+const WAIT_UNTIL_MSEC := 10000
 
 var frames := 0
 
@@ -27,6 +28,17 @@ func js(code: String) -> Variant:
 func next_frame() -> void:
 	frames += 1
 	await get_tree().process_frame
+
+# Polls a condition, which may await, until it holds. Returns why it timed out,
+# or an empty string.
+func wait_until(condition: Callable, label: String) -> String:
+	var scale := maxf(1.0, OS.get_environment("RN_SMOKE_TIMEOUT_SCALE").to_float())
+	var deadline := Time.get_ticks_msec() + int(WAIT_UNTIL_MSEC * scale)
+	while not await condition.call():
+		if Time.get_ticks_msec() >= deadline:
+			return "timed out waiting for %s" % label
+		await next_frame()
+	return ""
 
 func _ready() -> void:
 	_run.call_deferred()

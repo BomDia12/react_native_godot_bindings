@@ -2,20 +2,18 @@
 
 #ifdef TOOLS_ENABLED
 
+#include "../godot_compat.h"
 #include "rn_tooling.h"
 
-bool RNNodeProcess::start(const String &p_script, const List<String> &p_arguments) {
+bool RNNodeProcess::start(const String &p_script, const PackedStringArray &p_arguments) {
 	stop();
-	List<String> arguments;
-	arguments.push_back(p_script);
-	for (const String &argument : p_arguments) {
-		arguments.push_back(argument);
-	}
-	const Dictionary process = OS::get_singleton()->execute_with_pipe(rn_node_path(), arguments, false);
+	PackedStringArray arguments = { p_script };
+	arguments.append_array(p_arguments);
+	const Dictionary process = rn_execute_with_pipe(rn_node_path(), arguments);
 	if (process.is_empty()) {
 		return false;
 	}
-	pid = ProcessID(int64_t(process["pid"]));
+	pid = process["pid"];
 	output = process["stdio"];
 	errors = process["stderr"];
 	return true;
@@ -44,10 +42,10 @@ void RNNodeProcess::_read(const Ref<FileAccess> &p_pipe, String &r_pending, Vect
 	if (p_pipe.is_null()) {
 		return;
 	}
-	for (Vector<uint8_t> chunk = p_pipe->get_buffer(4096); !chunk.is_empty(); chunk = p_pipe->get_buffer(4096)) {
+	for (PackedByteArray chunk = p_pipe->get_buffer(4096); !chunk.is_empty(); chunk = p_pipe->get_buffer(4096)) {
 		r_pending += String::utf8(reinterpret_cast<const char *>(chunk.ptr()), chunk.size());
 	}
-	for (int end = r_pending.find_char('\n'); end != -1; end = r_pending.find_char('\n')) {
+	for (int end = r_pending.find("\n"); end != -1; end = r_pending.find("\n")) {
 		r_lines.push_back(r_pending.substr(0, end).strip_edges(false, true));
 		r_pending = r_pending.substr(end + 1);
 	}

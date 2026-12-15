@@ -2,8 +2,8 @@
 set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$SCRIPT_DIR")
-GODOT_SOURCE_DIR=${GODOT_SOURCE_DIR:-"$REPO_ROOT/godot"}
-GODOT_BINARY=$(find "$GODOT_SOURCE_DIR/bin" -maxdepth 1 -type f -name 'godot.linuxbsd.editor.dev.*.react_native' -perm -u+x -print -quit)
+# shellcheck source=select_godot.sh
+source "$SCRIPT_DIR/select_godot.sh" "$@"
 if [[ -z "$GODOT_BINARY" ]]; then
     echo "Build the pinned dev editor before running visual checks." >&2
     exit 1
@@ -11,6 +11,8 @@ fi
 PROJECT_DIR="$REPO_ROOT/samples/game-ui"
 OUTPUT_DIR="$REPO_ROOT/artifacts/visual"
 mkdir -p "$REPO_ROOT/artifacts/smoke-logs" "$OUTPUT_DIR"
+trap 'uninstall_extension "$PROJECT_DIR"' EXIT
+install_extension "$PROJECT_DIR"
 (cd "$PROJECT_DIR" && GODOT_EDITOR=${GODOT_EDITOR:-$GODOT_BINARY} npm run --silent build:fidelity)
 "$GODOT_BINARY" --headless --editor --path "$PROJECT_DIR" --import --quit > "$REPO_ROOT/artifacts/smoke-logs/import-visual.log" 2>&1
 USER_ARGS=(--visual-output="$OUTPUT_DIR")

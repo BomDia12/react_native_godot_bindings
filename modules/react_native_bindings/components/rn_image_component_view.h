@@ -23,6 +23,7 @@ class RNImageComponentView : public RNComponentView {
 	float _asset_scale() const;
 
 public:
+	bool has_native_minimum() const override { return true; }
 	RNImageComponentView(facebook::react::Tag p_tag, std::shared_ptr<RNMainThreadQueue> p_main_thread);
 	~RNImageComponentView() override;
 	void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) override;

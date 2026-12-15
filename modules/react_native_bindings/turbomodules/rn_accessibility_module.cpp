@@ -1,10 +1,10 @@
 #include "rn_accessibility_module.h"
 
+#include "../components/rn_accessibility.h"
 #include "../host/rn_main_thread_queue.h"
 #include "rn_godot_application.h"
 
 #include "scene/main/scene_tree.h"
-#include "scene/main/window.h"
 
 namespace facebook::react {
 
@@ -52,8 +52,8 @@ void RNAccessibilityManagerModule::setAccessibilityFocus(jsi::Runtime &, double 
 
 void RNAccessibilityManagerModule::announceForAccessibility(jsi::Runtime &rt, jsi::String announcement) {
 	host.main_thread->post([text = String::utf8(announcement.utf8(rt).c_str())] {
-		if (SceneTree *tree = SceneTree::get_singleton()) {
-			tree->get_root()->accessibility_announcement(text);
+		if (SceneTree::get_singleton()) {
+			RNAnnouncer::announce(text);
 		}
 	});
 }

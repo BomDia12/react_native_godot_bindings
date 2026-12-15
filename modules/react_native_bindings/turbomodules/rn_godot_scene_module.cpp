@@ -1,17 +1,17 @@
 #include "rn_godot_scene_module.h"
 
+#include "../godot_compat.h"
 #include "../host/rn_main_thread_queue.h"
 #include "../host/rn_runtime_telemetry.h"
 #include "../interop/rn_value_codec.h"
 #include "../root_view/react_native_root_view.h"
 #include "rn_js_promise.h"
 
-#include "core/object/message_queue.h"
 #include "core/os/thread.h"
 
 namespace {
 
-class SceneSignalCallable : public CallableCustom {
+class SceneSignalCallable : public RNCallableCustom {
 	ObjectID target;
 	std::function<void(const Variant **, int)> callback;
 	static bool equal(const CallableCustom *p_a, const CallableCustom *p_b) { return p_a == p_b; }
@@ -25,36 +25,9 @@ public:
 	CompareEqualFunc get_compare_equal_func() const override { return equal; }
 	CompareLessFunc get_compare_less_func() const override { return less; }
 	ObjectID get_object() const override { return target; }
-	void call(const Variant **p_arguments, int p_count, Variant &, Callable::CallError &r_error) const override {
-		r_error.error = Callable::CallError::CALL_OK;
-		ERR_FAIL_COND_MSG(!Thread::is_main_thread(), "Scene capability signals must be emitted on the main thread.");
+	void call_custom(const Variant **p_arguments, int p_count) const override {
+		ERR_FAIL_COND_MSG(!rn_is_main_thread(), "Scene capability signals must be emitted on the main thread.");
 		callback(p_arguments, p_count);
-	}
-};
-
-// Flushes the snapshots a frame's changes marked, once Godot's message queue
-// reaches it at the end of the process step. A runtime that retired since then
-// is gone, so the flush does nothing.
-class SnapshotFlushCallable : public CallableCustom {
-	std::weak_ptr<RNSceneBindings> bindings;
-	static bool equal(const CallableCustom *p_a, const CallableCustom *p_b) { return p_a == p_b; }
-	static bool less(const CallableCustom *p_a, const CallableCustom *p_b) { return std::less<const CallableCustom *>()(p_a, p_b); }
-
-public:
-	explicit SnapshotFlushCallable(std::weak_ptr<RNSceneBindings> p_bindings) :
-			bindings(std::move(p_bindings)) {}
-	uint32_t hash() const override { return uint32_t(reinterpret_cast<uintptr_t>(this)); }
-	String get_as_text() const override { return "RNSceneSnapshotFlush"; }
-	// Godot's message queue skips callables without an object unless they are valid.
-	bool is_valid() const override { return true; }
-	CompareEqualFunc get_compare_equal_func() const override { return equal; }
-	CompareLessFunc get_compare_less_func() const override { return less; }
-	ObjectID get_object() const override { return ObjectID(); }
-	void call(const Variant **, int, Variant &, Callable::CallError &r_error) const override {
-		r_error.error = Callable::CallError::CALL_OK;
-		if (std::shared_ptr<RNSceneBindings> alive = bindings.lock()) {
-			alive->flush_snapshots();
-		}
 	}
 };
 
@@ -106,17 +79,17 @@ bool convert_scene_value(const Variant &p_value, const RNValueSchema &p_schema, 
 			r_error = RNError::make(RNErrorCode::VALIDATION, "scene result requires an Object", "GodotScene", "value");
 			return false;
 		}
-		bool previously_freed = false;
-		Object *object = p_value.get_validated_object_with_check(previously_freed);
+		const ObjectID id = p_value;
+		Object *object = ObjectDB::get_instance(id);
 		if (!object) {
-			if (previously_freed) {
+			if (id.is_valid()) {
 				r_error = RNError::make(RNErrorCode::OBJECT_GONE, "scene result Object was destroyed", "GodotScene", "value");
 				return false;
 			}
 			r_value = Variant();
 			return true;
 		}
-		r_value = r_context.objects.register_object(r_context.scope, object->get_instance_id(), p_schema.capability, r_error);
+		r_value = r_context.objects.register_object(r_context.scope, ObjectID(object->get_instance_id()), p_schema.capability, r_error);
 		return !r_error.is_set();
 	}
 	if (p_schema.type == RNValueType::OBJECT && p_mode == SceneValueMode::TO_SCRIPT) {
@@ -314,8 +287,9 @@ void RNSceneBindings::_publish(const RNBindingScope &p_scope, const Binding &p_b
 	_mark(p_scope);
 }
 
-// The first change of a frame queues one flush, so a burst of signals costs one
-// snapshot.
+// The first change queues one flush on the main-thread queue, which runs at the
+// queue's next drain, so a burst of signals costs one snapshot. A runtime
+// that retired since then is gone, so the flush does nothing.
 void RNSceneBindings::_mark(const RNBindingScope &p_scope) {
 	if (!watches.contains(p_scope)) {
 		return;
@@ -323,7 +297,11 @@ void RNSceneBindings::_mark(const RNBindingScope &p_scope) {
 	dirty.insert(p_scope);
 	if (!flush_queued) {
 		flush_queued = true;
-		MessageQueue::get_singleton()->push_callable(Callable(memnew(SnapshotFlushCallable(weak_from_this()))));
+		post([weak = weak_from_this()] {
+			if (std::shared_ptr<RNSceneBindings> alive = weak.lock()) {
+				alive->flush_snapshots();
+			}
+		});
 	}
 }
 
@@ -525,14 +503,14 @@ bool RNSceneBindings::invoke(const RNBindingScope &p_scope, const String &p_hand
 	for (int i = 0; i < arguments.size(); ++i) {
 		pointers.push_back(&arguments[i]);
 	}
-	Callable::CallError call_error;
 	Variant value;
+	bool called = true;
 	if (emit) {
-		target->emit_signalp(method, pointers.ptrw(), pointers.size());
+		rn_emit_signalp(target, method, pointers.ptrw(), pointers.size());
 	} else {
-		value = target->callp(method, pointers.ptrw(), pointers.size(), call_error);
+		called = rn_callp(target, method, pointers.ptrw(), pointers.size(), value);
 	}
-	if (call_error.error != Callable::CallError::CALL_OK) {
+	if (!called) {
 		r_error = RNError::make(RNErrorCode::NATIVE, "script invocation failed", "GodotScene.call");
 		return false;
 	}

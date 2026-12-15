@@ -44,13 +44,16 @@ void RNActivityIndicatorComponentView::update_props(const Props::Shared &p_old, 
 	tint.a *= next.opacity;
 	indicator->set_modulate(tint);
 	indicator->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
-	update_layout(layout_metrics);
+	_update_visibility();
 }
 
 void RNActivityIndicatorComponentView::update_layout(const LayoutMetrics &p_metrics) {
 	RNComponentView::update_layout(p_metrics);
+	_update_visibility();
+}
+
+void RNActivityIndicatorComponentView::_update_visibility() {
 	const auto next = std::static_pointer_cast<const ActivityIndicatorViewProps>(props);
-	if (next && !next->animating && next->hidesWhenStopped) {
-		indicator->set_visible(false);
-	}
+	const bool hidden_when_stopped = next && !next->animating && next->hidesWhenStopped;
+	indicator->set_visible(layout_metrics.displayType != DisplayType::None && !hidden_when_stopped);
 }

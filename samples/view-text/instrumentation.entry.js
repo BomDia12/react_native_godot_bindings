@@ -85,3 +85,33 @@ function ImageDecodingApp() {
 }
 
 AppRegistry.registerComponent('GodotImageDecodingApp', () => ImageDecodingApp);
+
+global.__godotImageRequests = {size: null};
+
+// One source at two scales, and an image hidden and shown again, which mounts
+// a new view for the request its first view already consumed.
+function ImageRequestsApp() {
+  const [uri, setUri] = useState(null);
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    global.__godotImageRequests.show = source => {
+      setUri(source);
+      Image.getSize(source, (width, height) => {
+        global.__godotImageRequests.size = [width, height];
+      });
+    };
+    global.__godotImageRequests.hide = setHidden;
+  }, []);
+  return (
+    <View style={{flex: 1, flexDirection: 'row', backgroundColor: '#202020'}}>
+      {uri && (
+        <>
+          <Image nativeID="one" source={{uri, scale: 1}} style={{width: 20, height: 20, display: hidden ? 'none' : 'flex'}} />
+          <Image nativeID="two" source={{uri, scale: 2}} style={{width: 20, height: 20}} />
+        </>
+      )}
+    </View>
+  );
+}
+
+AppRegistry.registerComponent('GodotImageRequestsApp', () => ImageRequestsApp);

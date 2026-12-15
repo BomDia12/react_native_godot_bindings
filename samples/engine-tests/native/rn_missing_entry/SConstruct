@@ -1,0 +1,7 @@
+#!/usr/bin/env python
+# ReactNativeLibrary would add the entry point this library lacks.
+env = SConscript(ARGUMENTS["react_native_sdk"] + "/library.py")
+SConsignFile("godot/build/sconsign")
+env.Append(LINKFLAGS=["-Wl,--no-undefined"])
+entry = env.SharedObject("godot/build/rn_missing_entry%s%s" % (env["suffix"], env["SHOBJSUFFIX"]), "rn_missing_entry.cpp")
+Default(env.SharedLibrary("godot/bin/librn_missing_entry%s%s" % (env["suffix"], env["SHLIBSUFFIX"]), entry))

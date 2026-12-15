@@ -1,17 +1,25 @@
 extends "res://smoke/support/smoke_case.gd"
 
+# A node JavaScript reads synchronously through its scene binding.
+class Counter extends Node:
+	func read() -> Dictionary:
+		return {"value": 0.0, "position": Vector2()}
+
+var counter := Counter.new()
+
 func smoke_id() -> String:
 	return "js-thread"
 
 func counter_binding() -> RNSceneBinding:
 	var binding := RNSceneBinding.new()
-	binding.capability = "ExampleCounter"
+	binding.capability = "JSThreadCounter"
 	binding.snapshot_method = &"read"
 	binding.snapshot_schema = {"type": "record", "fields": {"value": {"type": "number"}, "position": {"type": "Vector2"}}}
 	return binding
 
 func _ready() -> void:
-	var error := attach_scene_binding($Counter, counter_binding())
+	add_child(counter)
+	var error := attach_scene_binding(counter, counter_binding())
 	if not error.is_empty():
 		fail_smoke("scene binding did not attach: %s" % [error])
 		return
@@ -49,8 +57,8 @@ func _process(_delta: float) -> void:
 
 # Twenty synchronous calls, each after 2 ms of JavaScript, while the game's own
 # processing takes 4 ms a frame. Answering only once a frame would take about
-# twenty frames; answering before each frame draws takes fewer. Headless runs
-# never draw, and sanitizer runs are slow, so only a display run checks it.
+# twenty frames; answering again once every node has processed takes fewer.
+# Sanitizer runs are slow, so only timed runs check it.
 func validate_sync_call_loop() -> String:
 	busy_process_msec = 4
 	var start_frame := Engine.get_process_frames()
@@ -59,7 +67,7 @@ func validate_sync_call_loop() -> String:
 	busy_process_msec = 0
 	if answered != 20:
 		return "the synchronous call loop answered %s calls" % [answered]
-	if DisplayServer.get_name() != "headless" and timed and frames >= 15:
+	if timed and frames >= 15:
 		return "twenty synchronous calls took %d frames" % frames
 	return ""
 
