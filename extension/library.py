@@ -178,18 +178,19 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
             linked.append(env.File(binary))
             dependency_records.append(dependency_metadata(package, library, binary))
     record = react_native_sdk.library_record(dependencies, engine_headers or {}, dependency_records)
-    shimmed_headers = record["engine_headers"]
 
     sources = [env.File(source).srcnode().abspath for source in Flatten(sources)]
     headers = [os.path.join(source_dir, file) for file in os.listdir(source_dir) if file.endswith(".h")]
-    missing = godot_shims.missing_engine_headers(sources + headers, {**ENGINE_HEADERS, **shimmed_headers}, [])
-    if missing:
+    missing = godot_shims.missing_engine_headers(sources + headers, {**ENGINE_HEADERS, **record["engine_headers"]}, [])
+    record["engine_headers"] = {**godot_shims.derived_engine_headers(missing, GODOT_CPP_DIR), **record["engine_headers"]}
+    unmapped = sorted(header for header in missing if header not in record["engine_headers"])
+    if unmapped:
         raise UserError(
-            "No shim for these engine headers. Pass ReactNativeLibrary(engine_headers=...) the godot-cpp headers that replace them:\n"
-            + "".join("  %s (included by %s)\n" % (header, os.path.relpath(path, source_dir)) for header, path in sorted(missing.items()))
+            "godot-cpp has no header named after these engine headers' classes. Pass ReactNativeLibrary(engine_headers=...) the godot-cpp headers that replace them:\n"
+            + "".join("  %s (included by %s)\n" % (header, os.path.relpath(missing[header], source_dir)) for header in unmapped)
         )
     library_shim_dir = os.path.join(build_dir, "include")
-    godot_shims.write_library_shims(library_shim_dir, shimmed_headers, ENGINE_HEADERS, GODOT_CPP_DIR)
+    godot_shims.write_library_shims(library_shim_dir, record["engine_headers"], ENGINE_HEADERS, GODOT_CPP_DIR)
 
     codegen_flags = ["-isystem" + directory for directory in codegen_dirs]
     env_library = env.Clone()
