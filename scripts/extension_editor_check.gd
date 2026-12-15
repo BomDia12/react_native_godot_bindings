@@ -2,9 +2,10 @@
 extends Node
 
 # Checks the GDExtension's editor in an official Godot editor: JavaScript
-# sources load as scripts that can't be attached, the language is offered in
-# "Attach Script", a debugger frame opens its source at its line, colored, and the
-# root inspector's Project Settings button shows React Native's settings.
+# sources load as scripts that can't be attached, the dialogs that create
+# scripts don't offer the language, a debugger frame opens its source at its
+# line, colored, and the root inspector's Project Settings button opens the
+# Project Settings dialog.
 # scripts/run_extension_editor_check.py copies it into a project and runs it
 # through the editor_smoke addon.
 
@@ -13,7 +14,6 @@ const RUN_ARGS := "editor/run/main_run_args"
 const SOURCE := "res://gallery.entry.js"
 const ROOT_SCENE := "res://smoke/tests/editor_tools/EditorRoot.tscn"
 const THROWING_SCENE := "res://smoke/tests/editor_tools/ThrowingRoot.tscn"
-const EDITED_SETTING := "react_native/dev_server/port"
 
 func fail(message: String) -> void:
 	printerr("RN_SMOKE_FAILED: extension-editor: %s" % message)
@@ -45,19 +45,11 @@ func find_button(node: Node, text: String) -> Button:
 			return found
 	return null
 
-# The inspector's sections connect to its signals too, but only the extension
-# connects a static function.
-func static_connections(object: Object, signal_name: String) -> int:
-	return object.get_signal_connection_list(signal_name).filter(func(connection): return connection.callable.get_object() == null).size()
-
 func offers_javascript(dialog: Node) -> bool:
-	if dialog is OptionButton:
-		for i in dialog.item_count:
-			if dialog.get_item_text(i) == "JavaScript":
+	for languages: OptionButton in dialog.find_children("*", "OptionButton", true, false):
+		for i in languages.item_count:
+			if languages.get_item_text(i) == "JavaScript" and not languages.is_item_disabled(i):
 				return true
-	for child in dialog.get_children(true):
-		if offers_javascript(child):
-			return true
 	return false
 
 # Names the current script's highlighter as its Syntax Highlighter menu checks it.
@@ -93,8 +85,17 @@ func check_source_file() -> bool:
 	if ResourceSaver.save(source) != OK or FileAccess.get_file_as_string(SOURCE) != text or FileAccess.file_exists(SOURCE + ".uid"):
 		fail("saving %s changed it or gave it a .uid file" % SOURCE)
 		return false
-	if not offers_javascript(find_class(EditorInterface.get_base_control(), "ScriptCreateDialog")):
-		fail("Attach Script doesn't offer JavaScript")
+	var dialogs := get_tree().root.find_children("*", "ScriptCreateDialog", true, false)
+	if dialogs.is_empty():
+		fail("the editor has no script dialogs")
+		return false
+	var later := ScriptCreateDialog.new()
+	EditorInterface.get_base_control().add_child(later)
+	dialogs.push_back(later)
+	var offering := dialogs.filter(offers_javascript)
+	later.queue_free()
+	if not offering.is_empty():
+		fail("%d of %d script dialogs offer JavaScript" % [offering.size(), dialogs.size()])
 		return false
 	var node := Node.new()
 	node.set_script(source)
@@ -111,19 +112,15 @@ func check_project_settings_button() -> bool:
 	var inspector := EditorInterface.get_inspector()
 	if not await wait_until(func(): return find_button(inspector, "Project Settings…") != null, "the Project Settings button"):
 		return false
+	var dialog: Window = find_class(EditorInterface.get_base_control(), "ProjectSettingsEditor")
+	if dialog == null or dialog.visible:
+		fail("the Project Settings dialog is missing or already open")
+		return false
 	find_button(inspector, "Project Settings…").pressed.emit()
-	if inspector.get_edited_object() != ProjectSettings:
-		fail("the Project Settings button inspects %s" % inspector.get_edited_object())
+	if not dialog.visible:
+		fail("the Project Settings button didn't open the Project Settings dialog")
 		return false
-	ProjectSettings.set_setting(EDITED_SETTING, 8099)
-	inspector.property_edited.emit(EDITED_SETTING)
-	if not FileAccess.get_file_as_string("res://project.godot").contains("port=8099"):
-		fail("editing React Native's settings in the inspector didn't save them")
-		return false
-	EditorInterface.edit_node(EditorInterface.get_edited_scene_root())
-	if static_connections(inspector, "property_edited") != 0:
-		fail("the inspector still saves Project Settings after editing another object")
-		return false
+	dialog.hide()
 	EditorInterface.close_scene()
 	return true
 

@@ -6,12 +6,13 @@ samples/engine-tests/native/ against it for each target extension/bin holds, aft
 that the build refuses godot-cpp options the ABI id covers and codegen from another
 react-native-godot. It links the example library, rn-provider and rn-consumer, which derives
 from rn-provider's class, reads its codegen spec and includes a header of rn-provider's that
-includes an engine header rn-provider maps, into a copy of samples/view-text in
+includes an engine header rn-provider's build maps to godot-cpp by its name, into a copy of samples/view-text in
 artifacts/extension-libraries/ that has the extension installed, and copies in rn_wrong_abi,
 built with another ABI id, and rn_missing_entry, which lacks an entry point, past
 autolinking's checks. There, the editor runs the component-registry and native-module-interop
 smokes, which mount the example library's component and call its TurboModule, and so does a
-debug export made with the official template. Every run must skip rn_wrong_abi and
+debug export made with the official template, installed as Godot's default template, which
+must not warn about custom templates. Every run must skip rn_wrong_abi and
 rn_missing_entry with errors that name them, initialize rn-provider before rn-consumer at
 every level from CORE, and uninitialize them in reverse. Build at least the extension's
 editor and template_debug targets first with scripts/build_extension.sh. GODOT_EDITOR picks
@@ -221,14 +222,28 @@ def check_smoke(build: Build, name: str, command: list[str], smoke: dict, target
         sys.exit(f"{name} failed; see {LOGS}/{name}.log\n" + "\n".join(failures))
 
 
+# Installs the official template where Godot looks for its default templates, so exports
+# use it as in a project without custom templates.
+def install_default_template() -> dict[str, str]:
+    data = LOGS / "data"
+    version = (TEMPLATE.parent / "version.txt").read_text(encoding="utf-8").strip()
+    installed = data / "godot/export_templates" / version / TEMPLATE.name
+    installed.parent.mkdir(parents=True, exist_ok=True)
+    installed.unlink(missing_ok=True)
+    installed.symlink_to(TEMPLATE)
+    return os.environ | {"XDG_DATA_HOME": str(data)}
+
+
 # Official templates take no scene on the command line, so each smoke exports as the main scene.
-def check_export(build: Build, editor: str, smoke: dict) -> None:
+def check_export(build: Build, editor: str, smoke: dict, environment: dict[str, str]) -> None:
     settings = PROJECT / "project.godot"
     settings.write_text(re.sub(r'run/main_scene=".*"', f'run/main_scene="{smoke["scene"]}"', settings.read_text(encoding="utf-8")), encoding="utf-8")
     game = LOGS / f"export-{smoke['id']}/game.x86_64"
     shutil.rmtree(game.parent, ignore_errors=True)
     game.parent.mkdir()
-    run(f"export-{smoke['id']}-build", [editor, "--headless", "--path", ".", "--export-debug", "Linux", str(game)])
+    output = run(f"export-{smoke['id']}-build", [editor, "--headless", "--path", ".", "--export-debug", "Linux", str(game)], env=environment)
+    if "RN_AUTOLINKING" in output:
+        sys.exit(f"The export warned about custom templates; see {LOGS}/export-{smoke['id']}-build.log")
     for library in ("libreact_native", "librn_godot_example", "librn_provider", "librn_consumer", "librn_wrong_abi", "librn_missing_entry"):
         if not (game.parent / f"{library}.linux.template_debug.x86_64.so").is_file():
             sys.exit(f"The export doesn't hold {library}.linux.template_debug.x86_64.so")
@@ -259,10 +274,9 @@ def main() -> int:
         print("Native libraries built against the extension SDK's AddressSanitizer build passed their checks in the editor.")
         return 0
 
-    presets = PROJECT / "export_presets.cfg"
-    presets.write_text(presets.read_text(encoding="utf-8").replace('custom_template/debug=""', f'custom_template/debug="{TEMPLATE}"'), encoding="utf-8")
+    export_environment = install_default_template()
     for smoke in smokes:
-        check_export(build, editor, smoke)
+        check_export(build, editor, smoke, export_environment)
     print("Native libraries built against the extension SDK passed their checks.")
     return 0
 

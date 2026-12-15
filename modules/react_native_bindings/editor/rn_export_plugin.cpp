@@ -93,11 +93,15 @@ void RNExportPlugin::_export_begin(const RNExportFeatures &p_features, bool p_de
 		}
 		add_file(segment, FileAccess::get_file_as_bytes(segment), false);
 	}
+#ifndef RN_GDEXTENSION
 	_check_native_templates(p_debug);
+#endif
 }
 
+#ifndef RN_GDEXTENSION
 // Export templates hold the engine a game runs on, so a library's native
-// module reaches exported games only through templates built with it.
+// module reaches exported games only through templates built with it. The
+// extension's libraries are plugins that ship beside the official templates.
 void RNExportPlugin::_check_native_templates(bool p_debug) {
 	const String manifest = project_root.path_join("node_modules/.cache/react-native-godot/autolinking/autolinking.json");
 	const Dictionary linked = rn_file_exists(manifest) ? Dictionary(JSON::parse_string(FileAccess::get_file_as_string(manifest))) : Dictionary();
@@ -107,6 +111,7 @@ void RNExportPlugin::_check_native_templates(bool p_debug) {
 		get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_WARNING, "React Native", "The project links native Godot modules, which the default export templates lack. Use export templates built with RN_AUTOLINKING, as autolinking.md describes.");
 	}
 }
+#endif
 
 // Matches filters as Godot's export does, with and without the res:// prefix.
 bool RNExportPlugin::is_unlisted_source(const String &p_path, const String &p_include_filter) {
