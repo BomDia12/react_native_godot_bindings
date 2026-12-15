@@ -186,7 +186,7 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     unmapped = sorted(header for header in missing if header not in record["engine_headers"])
     if unmapped:
         raise UserError(
-            "godot-cpp has no header named after these engine headers' classes. Pass ReactNativeLibrary(engine_headers=...) the godot-cpp headers that replace them:\n"
+            "React Native can't resolve these engine headers. Pass ReactNativeLibrary(engine_headers=...) the godot-cpp headers that replace them:\n"
             + "".join("  %s (included by %s)\n" % (header, os.path.relpath(missing[header], source_dir)) for header in unmapped)
         )
     library_shim_dir = os.path.join(build_dir, "include")

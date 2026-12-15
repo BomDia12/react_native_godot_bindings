@@ -18,8 +18,8 @@ using RNExportFlags = int;
 // JavaScript language, and the engine's editor as text files.
 void rn_register_javascript_language();
 void rn_unregister_javascript_language();
-// Keeps the language out of the dialogs that create scripts, such as Attach Script.
-void rn_hide_javascript_language();
+// Lists the language disabled in the dialogs that create scripts, such as Attach Script.
+void rn_disable_javascript_language();
 
 // Opens a res:// file in the script editor, at a line and column counted from 1.
 bool rn_edit_text_file(const String &p_path, int p_line, int p_column);

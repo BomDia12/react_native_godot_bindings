@@ -44,7 +44,7 @@ int first_enabled_item(const OptionButton *p_items) {
 
 // A script dialog lists the languages in their order and creates a script in the
 // language at the chosen item's index, so the item stays in place, disabled.
-void hide_javascript_language(Node *p_node) {
+void disable_javascript_language(Node *p_node) {
 	if (!p_node->is_class("ScriptCreateDialog")) {
 		return;
 	}
@@ -95,14 +95,14 @@ void rn_unregister_javascript_language() {
 	javascript_language = nullptr;
 }
 
-void rn_hide_javascript_language() {
+void rn_disable_javascript_language() {
 	SceneTree *tree = Object::cast_to<SceneTree>(Engine::get_singleton()->get_main_loop());
 	for (const Variant &dialog : tree->get_root()->find_children("*", "ScriptCreateDialog", true, false)) {
-		hide_javascript_language(Object::cast_to<Node>(dialog));
+		disable_javascript_language(Object::cast_to<Node>(dialog));
 	}
-	const Callable hide = callable_mp_static(&hide_javascript_language);
-	if (!tree->is_connected("node_added", hide)) {
-		tree->connect("node_added", hide);
+	const Callable disable = callable_mp_static(&disable_javascript_language);
+	if (!tree->is_connected("node_added", disable)) {
+		tree->connect("node_added", disable);
 	}
 }
 
@@ -183,7 +183,7 @@ void rn_open_project_settings() {
 
 void rn_register_javascript_language() {}
 void rn_unregister_javascript_language() {}
-void rn_hide_javascript_language() {}
+void rn_disable_javascript_language() {}
 
 bool rn_edit_text_file(const String &p_path, int p_line, int p_column) {
 	const Ref<Resource> file = ScriptEditor::get_singleton()->open_file(p_path);
