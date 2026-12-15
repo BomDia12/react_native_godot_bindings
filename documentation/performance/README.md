@@ -270,16 +270,16 @@ python3 scripts/hud_comparison/run.py --extension parity
 python3 scripts/hud_comparison/run.py --extension check-budgets
 ```
 
-At b9fc838 both builds pass, each in its first round:
+At 4c520a7 both builds pass, each in its first round:
 
 | Quantity | Budget | Engine module | GDExtension |
 |---|---|---|---|
-| p95 frame time of C over A, as a log ratio | 1.190 | 1.024 | 1.112 |
-| share of long frames of C over A | 0.00069 | 0.00028 | −0.00056 |
-| median input latency of C | 17.57 ms | 1.60 ms | 1.70 ms |
-| peak RSS of C | 90.1 MB over A | 62.2 MB over A | 80.1 MB over A |
-| startup of C | 75 ms over A | 35 ms | 45 ms |
-| p95 commit, layout and mount durations | 0.0501, 0.0437 and 0.0497 ms | 0.0368, 0.0325 and 0.0308 ms | 0.0398, 0.0354 and 0.0413 ms |
+| p95 frame time of C over A, as a log ratio | 1.190 | 1.000 | 1.086 |
+| share of long frames of C over A | 0.00069 | 0 | 0.00028 |
+| median input latency of C | 17.57 ms | 1.56 ms | 1.86 ms |
+| peak RSS of C | 90.1 MB over A | 64.2 MB over A | 78.0 MB over A |
+| startup of C | 75 ms over A | 25 ms | 70 ms |
+| p95 commit, layout and mount durations | 0.0501, 0.0437 and 0.0497 ms | 0.0341, 0.0303 and 0.0297 ms | 0.0374, 0.0331 and 0.0405 ms |
 | draw calls of C over B | −72 | −72 | −72 |
 
 A check also prints two quantities that have no budget yet. M16 is the share of presented-lane
