@@ -4,57 +4,57 @@
       "export": "A",
       "arm": "A",
       "editor": {
-        "sha256": "9579b6ca68b15324e915a795f177e612ad60b8dc1b8febc810a1df9e58f28955"
+        "sha256": "52fc1ed16a12eb87a59533e48eb7e60c73e05ce08a9b3b2fc9f8a7fa3884a0d3"
       },
       "template": {
         "file": "module_template_release.x86_64",
-        "sha256": "215e0adbff3eac31890707ecd8bdcb4c63c1db54cf78e2d6aca9628be4db7c8a"
+        "sha256": "9aeb42dfe69cec1d35d8b3a7d6ae6dc62b7df9c6c53526e853f2dfc33be40401"
       },
       "binary": {
         "bytes": 135585560,
-        "sha256": "215e0adbff3eac31890707ecd8bdcb4c63c1db54cf78e2d6aca9628be4db7c8a"
+        "sha256": "9aeb42dfe69cec1d35d8b3a7d6ae6dc62b7df9c6c53526e853f2dfc33be40401"
       },
       "pck": {
         "bytes": 35032,
-        "sha256": "44f33409049991d6917d30357aeb80f5a99f8546a073ce64fe8b82ed31554196"
+        "sha256": "fdd4de1336b1c9f26fda5f18e14438f2f31bcc96f5d8cc8dfa7af7969c90aa00"
       }
     },
     "B": {
       "export": "B",
       "arm": "B",
       "editor": {
-        "sha256": "9579b6ca68b15324e915a795f177e612ad60b8dc1b8febc810a1df9e58f28955"
+        "sha256": "52fc1ed16a12eb87a59533e48eb7e60c73e05ce08a9b3b2fc9f8a7fa3884a0d3"
       },
       "template": {
         "file": "module_template_release.x86_64",
-        "sha256": "215e0adbff3eac31890707ecd8bdcb4c63c1db54cf78e2d6aca9628be4db7c8a"
+        "sha256": "9aeb42dfe69cec1d35d8b3a7d6ae6dc62b7df9c6c53526e853f2dfc33be40401"
       },
       "binary": {
         "bytes": 135585560,
-        "sha256": "215e0adbff3eac31890707ecd8bdcb4c63c1db54cf78e2d6aca9628be4db7c8a"
+        "sha256": "9aeb42dfe69cec1d35d8b3a7d6ae6dc62b7df9c6c53526e853f2dfc33be40401"
       },
       "pck": {
         "bytes": 35032,
-        "sha256": "a5b395541dbaea2d160af342c63a1c45910d92ce1a05f92c0a15c2a71a48d6fe"
+        "sha256": "a58d2fed9c11c92819a28bb9ce72a5c847f66fa7486ad25fbfc8788e6ff608f5"
       }
     },
     "C": {
       "export": "C",
       "arm": "C",
       "editor": {
-        "sha256": "9579b6ca68b15324e915a795f177e612ad60b8dc1b8febc810a1df9e58f28955"
+        "sha256": "52fc1ed16a12eb87a59533e48eb7e60c73e05ce08a9b3b2fc9f8a7fa3884a0d3"
       },
       "template": {
         "file": "module_template_release.x86_64",
-        "sha256": "215e0adbff3eac31890707ecd8bdcb4c63c1db54cf78e2d6aca9628be4db7c8a"
+        "sha256": "9aeb42dfe69cec1d35d8b3a7d6ae6dc62b7df9c6c53526e853f2dfc33be40401"
       },
       "binary": {
         "bytes": 135585560,
-        "sha256": "215e0adbff3eac31890707ecd8bdcb4c63c1db54cf78e2d6aca9628be4db7c8a"
+        "sha256": "9aeb42dfe69cec1d35d8b3a7d6ae6dc62b7df9c6c53526e853f2dfc33be40401"
       },
       "pck": {
         "bytes": 1009448,
-        "sha256": "32f827305bcf9ea19aecfbe92e9d78373b57a605d9b8d6206a8f1847e46251c2"
+        "sha256": "4c0f02d0ea39764964dae00d40c1f9a5b8868b700983db1a6778200c0dd1118d"
       }
     }
   }
