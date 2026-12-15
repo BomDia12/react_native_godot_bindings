@@ -3,9 +3,9 @@ extends Node
 
 # Checks the GDExtension's editor in an official Godot editor: JavaScript
 # sources load as scripts that can't be attached, the dialogs that create
-# scripts don't offer the language, a debugger frame opens its source at its
-# line, colored, and the root inspector's Project Settings button opens the
-# Project Settings dialog.
+# scripts neither offer nor select the language, a debugger frame opens its
+# source at its line, colored, and the root inspector's Project Settings button
+# opens the Project Settings dialog.
 # scripts/run_extension_editor_check.py copies it into a project and runs it
 # through the editor_smoke addon.
 
@@ -48,7 +48,7 @@ func find_button(node: Node, text: String) -> Button:
 func offers_javascript(dialog: Node) -> bool:
 	for languages: OptionButton in dialog.find_children("*", "OptionButton", true, false):
 		for i in languages.item_count:
-			if languages.get_item_text(i) == "JavaScript" and not languages.is_item_disabled(i):
+			if languages.get_item_text(i) == "JavaScript" and (languages.selected == i or not languages.is_item_disabled(i)):
 				return true
 	return false
 
@@ -89,13 +89,17 @@ func check_source_file() -> bool:
 	if dialogs.is_empty():
 		fail("the editor has no script dialogs")
 		return false
+	var settings := EditorInterface.get_editor_settings()
+	var last_language = settings.get_project_metadata("script_setup", "last_selected_language", "")
+	settings.set_project_metadata("script_setup", "last_selected_language", "JavaScript")
 	var later := ScriptCreateDialog.new()
 	EditorInterface.get_base_control().add_child(later)
+	settings.set_project_metadata("script_setup", "last_selected_language", last_language)
 	dialogs.push_back(later)
 	var offering := dialogs.filter(offers_javascript)
 	later.queue_free()
 	if not offering.is_empty():
-		fail("%d of %d script dialogs offer JavaScript" % [offering.size(), dialogs.size()])
+		fail("%d of %d script dialogs offer or select JavaScript" % [offering.size(), dialogs.size()])
 		return false
 	var node := Node.new()
 	node.set_script(source)

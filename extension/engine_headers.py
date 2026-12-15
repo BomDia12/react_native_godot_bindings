@@ -65,6 +65,7 @@ ENGINE_HEADERS = {
         "godot_cpp/classes/script_language_extension_profiling_info.hpp",
     ],
     "core/object/worker_thread_pool.h": ["godot_cpp/classes/worker_thread_pool.hpp"],
+    "core/os/mutex.h": ["godot_cpp/templates/mutex.hpp"],
     "core/os/keyboard.h": ["godot_cpp/classes/global_constants.hpp"],
     "core/os/os.h": ["godot_cpp/classes/os.hpp", "godot_cpp/classes/time.hpp"],
     "core/os/thread.h": ["godot_cpp/classes/thread.hpp", "godot_cpp/templates/mutex.hpp"],

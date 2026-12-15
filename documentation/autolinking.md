@@ -216,11 +216,12 @@ the interface a library compiles against or how it links, `api_version`, `build_
 `use_hot_reload`, `disable_exceptions`, `use_static_cpp` and `symbols_visibility`, keep the
 SDK's values, and the build stops when they're given others.
 Sources include the same headers as in an engine build; each engine header resolves to a
-shim of the godot-cpp headers that replace it. An engine header that React Native's table
-doesn't map resolves to the godot-cpp header of the class it's named after, so
-`scene/3d/camera_3d.h` includes `godot_cpp/classes/camera3d.hpp`. A library that includes an
-engine header with no godot-cpp header of its name passes its own entries, which also apply to
-the libraries that depend on it, as its headers may include that engine header:
+shim of the godot-cpp headers that replace it. A scene, server or editor header that React
+Native's table doesn't map resolves to the godot-cpp header of the class it's named after, so
+`scene/3d/camera_3d.h` includes `godot_cpp/classes/camera3d.hpp`; that covers only the named
+class, not others the engine header declares. A library that includes any other engine header
+passes its own entries, which also apply to the libraries that depend on it, as its headers may
+include that engine header:
 
 ```python
 env.ReactNativeLibrary("rn_my_library", Glob("*.cpp"), engine_headers={

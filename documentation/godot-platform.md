@@ -308,10 +308,11 @@ builds:
 - **`_gui_input`.** The presses React claims are accepted in the root's own `gui_input` signal,
   so they reach neither the script's `_gui_input` nor the game's `_unhandled_input`. Handlers
   connected to that signal still see them.
-- **`_get_minimum_size` and `_get_configuration_warnings`.** A running script's
-  `_get_minimum_size` replaces the size `fit_content` sets, and a `@tool` script's
-  `_get_configuration_warnings` replaces the root's warnings, as Godot does for any extension
-  class.
+- **`_get_minimum_size`.** A running script's `_get_minimum_size` replaces the size
+  `fit_content` sets.
+- **`_get_configuration_warnings`.** A `@tool` script's warnings join the root's in an engine
+  build, as they do for Godot's own nodes. In the extension they replace the root's, as Godot
+  does for any extension class.
 
 ### State and pausing
 

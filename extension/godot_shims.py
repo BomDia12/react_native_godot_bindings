@@ -38,18 +38,19 @@ def missing_engine_headers(files, engine_headers, include_dirs):
 
 
 def derived_engine_headers(headers, godot_cpp_dir):
-    """Maps each engine header named after a class to that class's godot-cpp header, where godot-cpp has one.
+    """Maps each scene, server or editor header named after a class to that class's godot-cpp header, where godot-cpp has one.
 
-    scene/3d/camera_3d.h, which declares Camera3D, maps to godot_cpp/classes/camera3d.hpp.
+    scene/3d/camera_3d.h, which declares Camera3D, maps to godot_cpp/classes/camera3d.hpp. Core headers aren't
+    derived, since core classes such as Mutex share their names with different bound classes.
     """
     derived = {}
     for header in headers:
+        if not header.startswith(("scene/", "servers/", "editor/")):
+            continue
         name = re.sub(r"_(?=\d)", "", os.path.splitext(os.path.basename(header))[0])
-        for kind in ("classes", "variant"):
-            candidate = "godot_cpp/%s/%s.hpp" % (kind, name)
-            if any(os.path.isfile(os.path.join(godot_cpp_dir, root, candidate)) for root in ("include", os.path.join("gen", "include"))):
-                derived[header] = [candidate]
-                break
+        candidate = "godot_cpp/classes/%s.hpp" % name
+        if any(os.path.isfile(os.path.join(godot_cpp_dir, root, candidate)) for root in ("include", os.path.join("gen", "include"))):
+            derived[header] = [candidate]
     return derived
 
 

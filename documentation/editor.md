@@ -87,9 +87,8 @@ extensions, so its editor differs from the module's:
 - **JavaScript is a script language.** React files load as scripts of a "JavaScript" language
   that holds their source, so they open in the script editor and save from it as in the
   module. React Native runs them from the bundle, so the dialogs that create scripts, such as
-  **Attach Script**, don't offer the language. They pick a language by its place in the list,
-  so when an extension registers another script language after React Native, JavaScript stays
-  listed but disabled.
+  **Attach Script**, list the language disabled. A dialog that would start on JavaScript, the
+  last language used in the project, starts on the first language it can create instead.
 - **Exports** see the project's `js`, `jsx`, `ts`, `tsx`, `mjs` and `cjs` files as scripts,
   and leave them out unless the preset's "Filters to export non-resource files/folders"
   names them, so the same files ship as from the module's editor.

@@ -33,12 +33,23 @@ int javascript_language_index() {
 	return -1;
 }
 
+int first_enabled_item(const OptionButton *p_items) {
+	for (int i = 0; i < p_items->get_item_count(); i++) {
+		if (!p_items->is_item_disabled(i)) {
+			return i;
+		}
+	}
+	return -1;
+}
+
 // A script dialog lists the languages in their order and creates a script in the
-// language at the chosen item's index, so removing any item but the last would
-// shift the languages after it.
+// language at the chosen item's index, so the item stays in place, disabled.
 void hide_javascript_language(Node *p_node) {
+	if (!p_node->is_class("ScriptCreateDialog")) {
+		return;
+	}
 	const int language = javascript_language_index();
-	if (language < 0 || !p_node->is_class("ScriptCreateDialog")) {
+	if (language < 0) {
 		return;
 	}
 	for (const Variant &child : p_node->find_children("*", "OptionButton", true, false)) {
@@ -46,10 +57,9 @@ void hide_javascript_language(Node *p_node) {
 		if (language >= languages->get_item_count() || languages->get_item_text(language) != javascript_language->_get_name()) {
 			continue;
 		}
-		if (language == languages->get_item_count() - 1) {
-			languages->remove_item(language);
-		} else {
-			languages->set_item_disabled(language, true);
+		languages->set_item_disabled(language, true);
+		if (languages->get_selected() == language) {
+			languages->select(first_enabled_item(languages));
 		}
 	}
 }
@@ -150,6 +160,7 @@ void rn_wait_for_editor_documentation() {
 // Godot's Project menu that opens it.
 void rn_open_project_settings() {
 	const Ref<Shortcut> shortcut = EditorInterface::get_singleton()->get_editor_settings()->get_shortcut("editor/project_settings");
+	ERR_FAIL_COND(shortcut.is_null());
 	for (const Variant &child : EditorInterface::get_singleton()->get_base_control()->find_children("*", "PopupMenu", true, false)) {
 		PopupMenu *menu = Object::cast_to<PopupMenu>(child);
 		for (int i = 0; i < menu->get_item_count(); i++) {
