@@ -92,7 +92,8 @@ none redone. [`report.html`](hud-comparison-gdextension/report.html) charts them
 [`campaign.tar.gz`](hud-comparison-gdextension/campaign.tar.gz) hold the analysis and the raw
 campaign, [`parity.json`](hud-comparison-gdextension/parity.json) its parity, and
 [`exports.json`](hud-comparison-gdextension/exports.json) records the exports as `A-official`,
-`B-official` and `C-extension`.
+`B-official` and `C-extension`. Both campaigns predate 4c520a7, which adds one call per frame to
+check Godot's list of changed settings; the budget checks below ran on it.
 
 | Measure | B (GDScript) | C (React Native) | C − B |
 |---|---|---|---|
