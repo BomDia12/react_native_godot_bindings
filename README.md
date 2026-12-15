@@ -180,9 +180,9 @@ form is in `modules/react_native_bindings/godot_compat.h`, and for the editor in
 `SceneStringName`, `CoreStringName`, `GLOBAL_GET`, `RS`, `RSE` and `TS` macros for the
 extension, `RN_OVERRIDE`, `RN_BASE_HANDLER` and `RN_BASE_RESULT` for overrides of Godot's
 virtuals, `RN_DECLARE` to forward-declare an engine class, and `rn_*` functions that pick the
-engine form or the extension form. Members of the engine's enum
-classes are spelled by their extension API names (`KEY_ENTER`, `MOUSE_BUTTON_LEFT`), which the
-module build generates into `rn_api_enum_names.gen.h` from `core/core_constants.cpp`.
+engine form or the extension form. Members of the engine's enum classes are spelled by their
+extension API names (`KEY_ENTER`, `MOUSE_BUTTON_LEFT`), which the module build generates into
+`rn_api_enum_names.gen.h` from `core/core_constants.cpp`.
 
 `fetch_godot_release.sh` downloads the official Linux x86_64 editor and export templates,
 checks them against the release's published SHA-512 sums, pinned in `baseline.env`, unpacks
