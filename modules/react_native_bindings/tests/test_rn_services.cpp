@@ -8,6 +8,7 @@
 #include "../react_platform/openssl/sha.h"
 #include "../root_view/react_native_root_view.h"
 #include "../turbomodules/rn_godot_alerts.h"
+#include "../turbomodules/rn_godot_application.h"
 #include "../turbomodules/rn_godot_scene_module.h"
 #include "../turbomodules/rn_network_modules.h"
 #include "support/rn_test_runtime.h"
@@ -32,6 +33,8 @@
 #include <react/io/ResourceLoader.h>
 
 #include <algorithm>
+#include <string>
+#include <vector>
 
 namespace TestRNServices {
 
@@ -237,6 +240,31 @@ TEST_CASE("[ReactNativeBindings][Settings] immutable snapshots reject bad limits
 	CHECK(settings.max_frame_wait == doctest::Approx(0.9));
 	project->set_setting(wait, old_wait);
 }
+TEST_CASE("[ReactNativeBindings][Settings] the application snapshot takes a changed setting before Godot signals the change") {
+	ProjectSettings *project = ProjectSettings::get_singleton();
+	const String scheme = "react_native/appearance/color_scheme";
+	const String follow_system = "react_native/appearance/follow_system";
+	const Variant old_scheme = project->get_setting(scheme, "light");
+	const Variant old_follow_system = project->get_setting(follow_system, false);
+	project->set_setting(follow_system, false);
+	project->set_setting(scheme, "light");
+	RNGodotApplication application(std::make_shared<RNDisplayReadings>([] { return RNDisplayReadings::Values(); }));
+	std::vector<std::string> schemes;
+	application.set_event_emitter([&schemes](const std::string &p_name, folly::dynamic p_payload) {
+		if (p_name == "appearanceChanged") {
+			schemes.push_back(p_payload["colorScheme"].asString());
+		}
+	});
+	application.poll();
+	CHECK(application.get_snapshot().color_scheme == "light");
+	project->set_setting(scheme, "dark");
+	application.poll();
+	CHECK(application.get_snapshot().color_scheme == "dark");
+	CHECK(schemes == std::vector<std::string>{ "dark" });
+	project->set_setting(scheme, old_scheme);
+	project->set_setting(follow_system, old_follow_system);
+}
+
 TEST_CASE("[ReactNativeBindings][Settings] developer server settings validate and stay off by default") {
 	auto project = ProjectSettings::get_singleton();
 	RNServiceSettings settings;

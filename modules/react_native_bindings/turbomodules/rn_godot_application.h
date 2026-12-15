@@ -2,6 +2,8 @@
 
 #include "../host/rn_display_readings.h"
 
+#include "core/string/ustring.h"
+
 #include <folly/dynamic.h>
 
 #include <functional>
@@ -44,8 +46,9 @@ class RNGodotApplication {
 	bool swap_left_and_right = true;
 	bool polled = false;
 	std::function<void(const std::string &, folly::dynamic)> emit_event;
-	// What changes only with the project settings, the locale or the display
-	// server, read again when they change instead of every frame.
+	// The display server's facts are fixed for the run. The settings and the
+	// locale are read again when they change.
+	String settings_prefix = SETTINGS_PREFIX;
 	double font_scale = 1;
 	bool follow_system_scheme = false;
 	std::string project_color_scheme = "light";
@@ -54,11 +57,12 @@ class RNGodotApplication {
 	std::string locale_utf8;
 	bool locale_rtl = false;
 
-	RNApplicationSnapshot _capture(const RNDisplayReadings::Values &p_display);
+	RNApplicationSnapshot _capture(const RNDisplayReadings::Values &p_display) const;
 	void _emit(const std::string &p_name, folly::dynamic p_payload) const;
 
 public:
 	static constexpr const char *DIRECTION_PREFERENCES = "user://react_native_direction.cfg";
+	static constexpr const char *SETTINGS_PREFIX = "react_native/";
 
 	explicit RNGodotApplication(std::shared_ptr<RNDisplayReadings> p_display_readings);
 	void set_event_emitter(std::function<void(const std::string &, folly::dynamic)> p_emit) { emit_event = std::move(p_emit); }

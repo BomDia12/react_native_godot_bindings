@@ -38,8 +38,7 @@ void RNHostLifecycle::_notification(int p_what) {
 	if (RNDisplayReadings::invalidated_by(p_what)) {
 		host->display_changed();
 	}
-	// The locale can change in the frame React Native starts, before this node is in the tree.
-	if (p_what == NOTIFICATION_TRANSLATION_CHANGED || p_what == NOTIFICATION_ENTER_TREE) {
+	if (p_what == NOTIFICATION_TRANSLATION_CHANGED) {
 		host->locale_changed();
 	}
 	if (p_what == NOTIFICATION_APPLICATION_PAUSED || p_what == NOTIFICATION_APPLICATION_RESUMED) {

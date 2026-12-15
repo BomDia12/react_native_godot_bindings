@@ -58,7 +58,7 @@ folly::dynamic RNGodotApplication::dimensions(const RNApplicationSnapshot &p_sna
 	return folly::dynamic::object("window", metrics(p_snapshot.window))("screen", metrics(p_snapshot.screen));
 }
 
-RNApplicationSnapshot RNGodotApplication::_capture(const RNDisplayReadings::Values &p_display) {
+RNApplicationSnapshot RNGodotApplication::_capture(const RNDisplayReadings::Values &p_display) const {
 	std::string color_scheme;
 	bool active;
 	{
@@ -108,7 +108,13 @@ RNApplicationSnapshot RNGodotApplication::get_snapshot() const {
 	return snapshot;
 }
 
+// The host reads the settings again on Godot's settings_changed signal, which
+// Godot defers. Until it comes, the change is in Godot's list of changed
+// settings, so a change from a timer or a tween shows in the next frame too.
 void RNGodotApplication::poll() {
+	if (ProjectSettings::get_singleton()->check_changed_settings_in_group(settings_prefix)) {
+		read_settings();
+	}
 	const RNApplicationSnapshot current = _capture(display_readings->get(Time::get_singleton()->get_ticks_usec()));
 	RNApplicationSnapshot previous;
 	bool first;
