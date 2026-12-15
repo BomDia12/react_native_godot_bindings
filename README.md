@@ -178,8 +178,9 @@ Code uses what the engine and godot-cpp both have, which is the bound API. What 
 form is in `modules/react_native_bindings/godot_compat.h`, and for the editor in
 `godot_editor_compat.h`, with each build's version in the matching `.cpp`: the engine's `SNAME`,
 `SceneStringName`, `CoreStringName`, `GLOBAL_GET`, `RS`, `RSE` and `TS` macros for the
-extension, `RN_OVERRIDE` and `RN_BASE_HANDLER` for overrides of Godot's virtuals, and `rn_*`
-functions that pick the engine form or the extension form. Members of the engine's enum
+extension, `RN_OVERRIDE`, `RN_BASE_HANDLER` and `RN_BASE_RESULT` for overrides of Godot's
+virtuals, `RN_DECLARE` to forward-declare an engine class, and `rn_*` functions that pick the
+engine form or the extension form. Members of the engine's enum
 classes are spelled by their extension API names (`KEY_ENTER`, `MOUSE_BUTTON_LEFT`), which the
 module build generates into `rn_api_enum_names.gen.h` from `core/core_constants.cpp`.
 

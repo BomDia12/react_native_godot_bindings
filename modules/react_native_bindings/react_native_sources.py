@@ -169,6 +169,9 @@ def add_link_inputs(env, platform, archives):
     # operations GCC lowers to libatomic calls.
     if platform == "linux":
         env.Append(LIBS=[":libatomic.a"])
+    # Hermes and React Native's asserts log through Android's liblog.
+    if platform == "android":
+        env.Append(LIBS=["log"])
     for command in ("LINKCOM", "SHLINKCOM"):
         env[command] = env[command].replace("$_LIBFLAGS", "-Wl,--start-group $_LIBFLAGS -Wl,--end-group")
 
