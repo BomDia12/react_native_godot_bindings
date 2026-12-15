@@ -4,29 +4,29 @@
 
 | Measure | Name | Margin | Estimate | 95% interval | p | Holm p | Verdict |
 |---|---|---|---|---|---|---|---|
-| M1 | p95 frame time (ms) | 0.2484 | -0.02001 | [-0.03798, -0.002212] | 0.0002441 | nan | non-inferior |
-| M2 | median frame time (ms) | 0.2991 | -0.122 | [-0.1298, -0.115] | 0.0002441 | 0.001953 | non-inferior |
-| M3 | p99 frame time (ms) | 0.2025 | -0.01716 | [-0.05146, 0.01601] | 0.0002441 | 0.001953 | non-inferior |
+| M1 | p95 frame time (ms) | 0.2499 | -0.05552 | [-0.08079, -0.0327] | 0.0002441 | nan | non-inferior |
+| M2 | median frame time (ms) | 0.2986 | -0.1409 | [-0.1492, -0.1347] | 0.0002441 | 0.001953 | non-inferior |
+| M3 | p99 frame time (ms) | 0.2029 | -0.05672 | [-0.09078, -0.0151] | 0.0002441 | 0.001953 | non-inferior |
 | M4 | share of long frames | 0.01 | 0 | [0, 0] | 0.0002441 | 0.001953 | non-inferior |
-| M5 | process CPU ms per second | 0.09531 | -0.002552 | [-0.00583, 0.003985] | 0.0002441 | 0.001953 | non-inferior |
-| M6 | main-thread CPU ms per second | 0.09531 | -0.0877 | [-0.09459, -0.07949] | 0.0002441 | 0.001953 | non-inferior |
-| M7 | median input latency (ms) | 16.67 | 0.8639 | [0.828, 0.9055] | 0.0002441 | 0.001953 | non-inferior |
-| M8 | peak RSS (bytes) | 6.711e+07 | 4.769e+07 | [4.471e+07, 4.896e+07] | 0.0002441 | 0.001953 | non-inferior |
-| M9 | startup (ms) | 250 | 35 | [20, 50] | 0.0002441 | 0.001953 | non-inferior |
+| M5 | process CPU ms per second | 0.09531 | -0.02134 | [-0.02489, -0.006232] | 0.0002441 | 0.001953 | non-inferior |
+| M6 | main-thread CPU ms per second | 0.09531 | -0.1079 | [-0.1144, -0.09013] | 0.0002441 | 0.001953 | non-inferior |
+| M7 | median input latency (ms) | 16.67 | 0.7051 | [0.6635, 0.8322] | 0.0002441 | 0.001953 | non-inferior |
+| M8 | peak RSS (bytes) | 6.711e+07 | 4.282e+07 | [4.251e+07, 4.382e+07] | 0.0002441 | 0.001953 | non-inferior |
+| M9 | startup (ms) | 250 | 40 | [25, 50] | 0.0002441 | 0.001953 | non-inferior |
 
 Ratio measures are compared as log ratios; the margin column is on the same scale.
 
 ## Medians by arm
 
-- M1 (p95 frame time (ms)): B 0.8865, C 0.8675
-- M2 (median frame time (ms)): B 0.717, C 0.6355
-- M3 (p99 frame time (ms)): B 1.114, C 1.087
+- M1 (p95 frame time (ms)): B 0.8805, C 0.8295
+- M2 (median frame time (ms)): B 0.7185, C 0.6235
+- M3 (p99 frame time (ms)): B 1.111, C 1.046
 - M4 (share of long frames): B 0, C 0
-- M5 (process CPU ms per second): B 56.99, C 56.92
-- M6 (main-thread CPU ms per second): B 43.88, C 40.28
-- M7 (median input latency (ms)): B 1.136, C 1.985
-- M8 (peak RSS (bytes)): B 2.102e+08, C 2.59e+08
-- M9 (startup (ms)): B 780, C 810
+- M5 (process CPU ms per second): B 56.19, C 55.01
+- M6 (main-thread CPU ms per second): B 43.26, C 38.91
+- M7 (median input latency (ms)): B 1.069, C 1.755
+- M8 (peak RSS (bytes)): B 2.099e+08, C 2.527e+08
+- M9 (startup (ms)): B 680, C 720
 
 ## Descriptive measures
 
@@ -34,16 +34,16 @@ Ratio measures are compared as log ratios; the margin column is on the same scal
 {
   "M10": {
     "commit": {
-      "p95MeanMs": 0.04632348768872226,
-      "maxMs": 0.352
+      "p95MeanMs": 0.03788888888888889,
+      "maxMs": 0.34
     },
     "layout": {
-      "p95MeanMs": 0.03989573411693181,
-      "maxMs": 0.327
+      "p95MeanMs": 0.03343402777777778,
+      "maxMs": 0.319
     },
     "mount": {
-      "p95MeanMs": 0.04796071228123884,
-      "maxMs": 0.208
+      "p95MeanMs": 0.04091780821917808,
+      "maxMs": 0.128
     }
   },
   "M11": {},
@@ -70,26 +70,26 @@ Ratio measures are compared as log ratios; the margin column is on the same scal
   },
   "C-A": {
     "M1": {
-      "estimate": 0.8960375068982516,
+      "estimate": 0.8645017913836606,
       "interval": [
-        0.8747780895194652,
-        0.9129355723740683
+        0.8499396381911095,
+        0.8864552342954675
       ],
       "scale": "log ratio"
     },
     "M2": {
-      "estimate": 0.747487164559395,
+      "estimate": 0.7341156393760084,
       "interval": [
-        0.7383161489278569,
-        0.7587080735120708
+        0.7291576180829783,
+        0.7405767374707677
       ],
       "scale": "log ratio"
     },
     "M3": {
-      "estimate": 1.0281512391550542,
+      "estimate": 1.0073117776508431,
       "interval": [
-        0.9926024297723621,
-        1.0628979864676524
+        0.9805103246084487,
+        1.0478141816066489
       ],
       "scale": "log ratio"
     },
@@ -102,34 +102,34 @@ Ratio measures are compared as log ratios; the margin column is on the same scal
       "scale": "difference"
     },
     "M5": {
-      "estimate": 0.49161183623112736,
+      "estimate": 0.4750168575604912,
       "interval": [
-        0.4864428004577994,
-        0.5002708026743713
+        0.4693658779540147,
+        0.48427043104430273
       ],
       "scale": "log ratio"
     },
     "M6": {
-      "estimate": 0.6896767387286216,
+      "estimate": 0.6721120456954482,
       "interval": [
-        0.6820457361607994,
-        0.6962476332958687
+        0.663875792438523,
+        0.6860824541114425
       ],
       "scale": "log ratio"
     },
     "M8": {
-      "estimate": 77100032.0,
+      "estimate": 71835648.0,
       "interval": [
-        75032576.0,
-        78534656.0
+        70868992.0,
+        72781824.0
       ],
       "scale": "difference"
     },
     "M9": {
-      "estimate": 84.99999999958197,
+      "estimate": 74.99999998253776,
       "interval": [
-        69.99999999970896,
-        99.99999999945447
+        44.999999983701514,
+        99.99999997671694
       ],
       "scale": "difference"
     }
@@ -151,7 +151,7 @@ Ratio measures are compared as log ratios; the margin column is on the same scal
       },
       "pck": {
         "bytes": 35032,
-        "sha256": "7231e13d09dd586746b1b68bc945da4c76d59bd799a619f9e7d9cf92c098e624"
+        "sha256": "a0b66e6079f4a895c8850a3bbaad605524cfb02906bd4f763e6ceb4d3f3f529a"
       }
     },
     "B": {
@@ -170,7 +170,7 @@ Ratio measures are compared as log ratios; the margin column is on the same scal
       },
       "pck": {
         "bytes": 35032,
-        "sha256": "a2af19e21be4a2cdf2943017e5b2b98fdb6af17a8deea4b16278fdfb5923b1b1"
+        "sha256": "dc0ac4d4258296980fa6ee0ad66c73efbdd4bf4415791141e6b95c13f950af81"
       }
     },
     "C": {
@@ -189,11 +189,11 @@ Ratio measures are compared as log ratios; the margin column is on the same scal
       },
       "pck": {
         "bytes": 1010224,
-        "sha256": "ab0c12270a9db1a0a574b3d142f0a9cc5439c2ac1a7793909d851b67a256b521"
+        "sha256": "214dbc53a847632654054f4285e86e1ca26c29205a36a1cb4719e677b606ea3c"
       },
       "library": {
-        "bytes": 71870832,
-        "sha256": "acf8e16cc1d86e9b3f15b8666d0c8cc9a832328aed5f53bc0b376909ac2624c2"
+        "bytes": 67373296,
+        "sha256": "fffb5f3e97b599bdae6da25c6bd72f73ea0e593f181ae887f282767bf09d271b"
       }
     }
   }
@@ -207,14 +207,14 @@ Ratio measures are compared as log ratios; the margin column is on the same scal
   "level": 0.996875,
   "slotsPerCheck": 4,
   "budgets": {
-    "M1": 0.937260864661039,
+    "M1": 0.9146001049402168,
     "M4": 0.0,
-    "M7": 2.1079999999999997,
-    "M8": 81659904.0,
-    "M9": 114.999999999782,
-    "M10.commit": 0.053104539641943733,
-    "M10.layout": 0.045298806479113385,
-    "M10.mount": 0.05307550085251492,
+    "M7": 2.1769999999999996,
+    "M8": 73762816.0,
+    "M9": 130.0000000046565,
+    "M10.commit": 0.04961845238095239,
+    "M10.layout": 0.042782936507936506,
+    "M10.mount": 0.05513869047619048,
     "M13": -49.0
   }
 }
@@ -224,152 +224,152 @@ Ratio measures are compared as log ratios; the margin column is on the same scal
 
 | Lane | Slot | Export | M1 | M2 | M3 | M4 | M5 | M6 | M7 | M8 | M9 | M13 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| unlimited | 0 | A | 0.353 | 0.3 | 0.388 |  |  |  |  | 1.83e+08 | 710 | 6 |
-| unlimited | 0 | B | 0.888 | 0.716 | 1.139 |  |  |  |  | 2.101e+08 | 780 | 159 |
-| unlimited | 0 | C | 0.85 | 0.629 | 1.063 |  |  |  |  | 2.569e+08 | 810 | 110 |
-| unlimited | 1 | A | 0.354 | 0.303 | 0.394 |  |  |  |  | 1.81e+08 | 730 | 6 |
-| unlimited | 1 | C | 0.872 | 0.635 | 1.097 |  |  |  |  | 2.569e+08 | 820 | 110 |
-| unlimited | 1 | B | 0.889 | 0.731 | 1.119 |  |  |  |  | 2.1e+08 | 790 | 159 |
-| unlimited | 2 | B | 0.867 | 0.711 | 1.091 |  |  |  |  | 2.101e+08 | 780 | 159 |
-| unlimited | 2 | A | 0.356 | 0.304 | 0.396 |  |  |  |  | 1.806e+08 | 730 | 6 |
-| unlimited | 2 | C | 0.88 | 0.638 | 1.13 |  |  |  |  | 2.569e+08 | 810 | 110 |
-| unlimited | 3 | B | 0.883 | 0.722 | 1.111 |  |  |  |  | 2.102e+08 | 810 | 159 |
-| unlimited | 3 | C | 0.855 | 0.646 | 1.074 |  |  |  |  | 2.59e+08 | 800 | 110 |
-| unlimited | 3 | A | 0.351 | 0.297 | 0.385 |  |  |  |  | 1.804e+08 | 760 | 6 |
-| unlimited | 4 | C | 0.86 | 0.631 | 1.077 |  |  |  |  | 2.59e+08 | 810 | 110 |
-| unlimited | 4 | A | 0.349 | 0.297 | 0.384 |  |  |  |  | 1.81e+08 | 750 | 6 |
-| unlimited | 4 | B | 0.895 | 0.718 | 1.133 |  |  |  |  | 2.166e+08 | 790 | 159 |
-| unlimited | 5 | C | 0.896 | 0.64 | 1.151 |  |  |  |  | 2.59e+08 | 820 | 110 |
-| unlimited | 5 | B | 0.876 | 0.716 | 1.111 |  |  |  |  | 2.101e+08 | 770 | 159 |
-| unlimited | 5 | A | 0.348 | 0.296 | 0.379 |  |  |  |  | 1.83e+08 | 720 | 6 |
-| unlimited | 6 | C | 0.886 | 0.641 | 1.141 |  |  |  |  | 2.569e+08 | 840 | 110 |
-| unlimited | 6 | B | 0.881 | 0.718 | 1.111 |  |  |  |  | 2.163e+08 | 750 | 159 |
-| unlimited | 6 | A | 0.35 | 0.297 | 0.38 |  |  |  |  | 1.851e+08 | 750 | 6 |
-| unlimited | 7 | C | 0.875 | 0.634 | 1.123 |  |  |  |  | 2.654e+08 | 810 | 110 |
-| unlimited | 7 | A | 0.367 | 0.303 | 0.407 |  |  |  |  | 1.808e+08 | 730 | 6 |
-| unlimited | 7 | B | 0.889 | 0.716 | 1.112 |  |  |  |  | 2.103e+08 | 780 | 159 |
-| unlimited | 8 | B | 0.885 | 0.722 | 1.121 |  |  |  |  | 2.101e+08 | 760 | 159 |
-| unlimited | 8 | C | 0.851 | 0.632 | 1.059 |  |  |  |  | 2.592e+08 | 800 | 110 |
-| unlimited | 8 | A | 0.347 | 0.297 | 0.38 |  |  |  |  | 1.807e+08 | 720 | 6 |
-| unlimited | 9 | B | 0.885 | 0.716 | 1.112 |  |  |  |  | 2.106e+08 | 770 | 159 |
-| unlimited | 9 | A | 0.362 | 0.304 | 0.413 |  |  |  |  | 1.806e+08 | 690 | 6 |
-| unlimited | 9 | C | 0.863 | 0.637 | 1.065 |  |  |  |  | 2.59e+08 | 810 | 110 |
-| unlimited | 10 | A | 0.358 | 0.305 | 0.392 |  |  |  |  | 1.808e+08 | 750 | 6 |
-| unlimited | 10 | C | 0.882 | 0.636 | 1.14 |  |  |  |  | 2.59e+08 | 810 | 110 |
-| unlimited | 10 | B | 0.888 | 0.719 | 1.115 |  |  |  |  | 2.163e+08 | 790 | 159 |
-| unlimited | 11 | A | 0.359 | 0.302 | 0.405 |  |  |  |  | 1.85e+08 | 720 | 6 |
-| unlimited | 11 | B | 0.889 | 0.7155 | 1.156 |  |  |  |  | 2.101e+08 | 780 | 159 |
-| unlimited | 11 | C | 0.838 | 0.628 | 1.057 |  |  |  |  | 2.591e+08 | 830 | 110 |
-| presented | 0 | A |  |  |  | 0 | 34.78 | 20.36 |  |  |  |  |
-| presented | 0 | B |  |  |  | 0 | 56.89 | 43.82 | 1.082 |  |  |  |
-| presented | 0 | C |  |  |  | 0 | 56.16 | 39.61 | 1.888 |  |  |  |
-| presented | 1 | A |  |  |  | 0 | 35.16 | 20.21 |  |  |  |  |
-| presented | 1 | C |  |  |  | 0 | 56.99 | 40.45 | 2.067 |  |  |  |
-| presented | 1 | B |  |  |  | 0 | 57.15 | 43.94 | 1.143 |  |  |  |
-| presented | 2 | B |  |  |  | 0 | 57.15 | 44.11 | 1.102 |  |  |  |
-| presented | 2 | A |  |  |  | 0 | 35.07 | 20.37 |  |  |  |  |
-| presented | 2 | C |  |  |  | 0 | 56.84 | 40.12 | 1.925 |  |  |  |
-| presented | 3 | B |  |  |  | 0 | 56.64 | 43.61 | 1.136 |  |  |  |
-| presented | 3 | C |  |  |  | 0 | 56.83 | 40.28 | 1.983 |  |  |  |
-| presented | 3 | A |  |  |  | 0 | 34.82 | 20.21 |  |  |  |  |
-| presented | 4 | C |  |  |  | 0 | 56.86 | 40.06 | 1.902 |  |  |  |
-| presented | 4 | A |  |  |  | 0 | 34.78 | 20.19 |  |  |  |  |
-| presented | 4 | B |  |  |  | 0 | 57.15 | 43.78 | 1.088 |  |  |  |
-| presented | 5 | C |  |  |  | 0 | 56.61 | 39.91 | 1.927 |  |  |  |
-| presented | 5 | B |  |  |  | 0 | 56.99 | 43.96 | 1.14 |  |  |  |
-| presented | 5 | A |  |  |  | 0 | 34.65 | 20.04 |  |  |  |  |
-| presented | 6 | C |  |  |  | 0 | 57.16 | 40.28 | 1.996 |  |  |  |
-| presented | 6 | B |  |  |  | 0 | 57.5 | 44.63 | 1.115 |  |  |  |
-| presented | 6 | A |  |  |  | 0 | 34.64 | 20.03 |  |  |  |  |
-| presented | 7 | C |  |  |  | 0 | 57.08 | 40.39 | 2.025 |  |  |  |
-| presented | 7 | A |  |  |  | 0 | 34.64 | 20.37 |  |  |  |  |
-| presented | 7 | B |  |  |  | 0 | 56.98 | 43.78 | 1.147 |  |  |  |
-| presented | 8 | B |  |  |  | 0 | 56.98 | 43.94 | 1.098 |  |  |  |
-| presented | 8 | C |  |  |  | 0 | 56.71 | 40.24 | 1.971 |  |  |  |
-| presented | 8 | A |  |  |  | 0 | 34.78 | 20.19 |  |  |  |  |
-| presented | 9 | B |  |  |  | 0 | 57.3 | 44.1 | 1.137 |  |  |  |
-| presented | 9 | A |  |  |  | 0 | 34.8 | 20.2 |  |  |  |  |
-| presented | 9 | C |  |  |  | 0 | 56.98 | 40.44 | 1.986 |  |  |  |
-| presented | 10 | A |  |  |  | 0 | 34.96 | 20.36 |  |  |  |  |
-| presented | 10 | C |  |  |  | 0 | 59.35 | 42.13 | 2.139 |  |  |  |
-| presented | 10 | B |  |  |  | 0 | 56.64 | 43.61 | 1.15 |  |  |  |
-| presented | 11 | A |  |  |  | 0 | 34.79 | 20.19 |  |  |  |  |
-| presented | 11 | B |  |  |  | 0 | 56.95 | 43.75 | 1.144 |  |  |  |
-| presented | 11 | C |  |  |  | 0 | 57.22 | 40.41 | 2.077 |  |  |  |
+| unlimited | 0 | A | 0.365 | 0.301 | 0.413 |  |  |  |  | 1.809e+08 | 630 | 6 |
+| unlimited | 0 | B | 0.916 | 0.75 | 1.173 |  |  |  |  | 2.1e+08 | 740 | 159 |
+| unlimited | 0 | C | 0.823 | 0.62 | 1.04 |  |  |  |  | 2.548e+08 | 750 | 110 |
+| unlimited | 1 | A | 0.354 | 0.302 | 0.383 |  |  |  |  | 1.83e+08 | 740 | 6 |
+| unlimited | 1 | C | 0.871 | 0.625 | 1.137 |  |  |  |  | 2.549e+08 | 720 | 110 |
+| unlimited | 1 | B | 0.873 | 0.713 | 1.104 |  |  |  |  | 2.1e+08 | 660 | 159 |
+| unlimited | 2 | B | 0.867 | 0.715 | 1.093 |  |  |  |  | 2.099e+08 | 690 | 159 |
+| unlimited | 2 | A | 0.35 | 0.301 | 0.379 |  |  |  |  | 1.827e+08 | 640 | 6 |
+| unlimited | 2 | C | 0.821 | 0.6255 | 1.038 |  |  |  |  | 2.527e+08 | 720 | 110 |
+| unlimited | 3 | B | 0.878 | 0.715 | 1.104 |  |  |  |  | 2.098e+08 | 660 | 159 |
+| unlimited | 3 | C | 0.824 | 0.623 | 1.042 |  |  |  |  | 2.527e+08 | 720 | 110 |
+| unlimited | 3 | A | 0.348 | 0.299 | 0.381 |  |  |  |  | 1.83e+08 | 620 | 6 |
+| unlimited | 4 | C | 0.824 | 0.622 | 1.046 |  |  |  |  | 2.526e+08 | 690 | 110 |
+| unlimited | 4 | A | 0.356 | 0.301 | 0.401 |  |  |  |  | 1.809e+08 | 640 | 6 |
+| unlimited | 4 | B | 0.891 | 0.723 | 1.13 |  |  |  |  | 2.099e+08 | 660 | 159 |
+| unlimited | 5 | C | 0.834 | 0.62 | 1.066 |  |  |  |  | 2.527e+08 | 720 | 110 |
+| unlimited | 5 | B | 0.881 | 0.718 | 1.117 |  |  |  |  | 2.099e+08 | 680 | 159 |
+| unlimited | 5 | A | 0.348 | 0.298 | 0.392 |  |  |  |  | 1.829e+08 | 640 | 6 |
+| unlimited | 6 | C | 0.83 | 0.621 | 1.046 |  |  |  |  | 2.548e+08 | 730 | 110 |
+| unlimited | 6 | B | 0.874 | 0.72 | 1.107 |  |  |  |  | 2.1e+08 | 690 | 159 |
+| unlimited | 6 | A | 0.351 | 0.297 | 0.386 |  |  |  |  | 1.811e+08 | 620 | 6 |
+| unlimited | 7 | C | 0.842 | 0.624 | 1.088 |  |  |  |  | 2.527e+08 | 720 | 110 |
+| unlimited | 7 | A | 0.347 | 0.297 | 0.382 |  |  |  |  | 1.81e+08 | 680 | 6 |
+| unlimited | 7 | B | 0.87 | 0.7135 | 1.106 |  |  |  |  | 2.12e+08 | 700 | 159 |
+| unlimited | 8 | B | 0.925 | 0.721 | 1.235 |  |  |  |  | 2.099e+08 | 680 | 159 |
+| unlimited | 8 | C | 0.827 | 0.628 | 1.047 |  |  |  |  | 2.526e+08 | 690 | 110 |
+| unlimited | 8 | A | 0.35 | 0.299 | 0.381 |  |  |  |  | 1.803e+08 | 650 | 6 |
+| unlimited | 9 | B | 0.88 | 0.719 | 1.106 |  |  |  |  | 2.105e+08 | 670 | 159 |
+| unlimited | 9 | A | 0.353 | 0.3 | 0.392 |  |  |  |  | 1.803e+08 | 640 | 6 |
+| unlimited | 9 | C | 0.839 | 0.622 | 1.045 |  |  |  |  | 2.527e+08 | 710 | 110 |
+| unlimited | 10 | A | 0.349 | 0.298 | 0.38 |  |  |  |  | 1.806e+08 | 650 | 6 |
+| unlimited | 10 | C | 0.829 | 0.624 | 1.051 |  |  |  |  | 2.527e+08 | 700 | 110 |
+| unlimited | 10 | B | 0.883 | 0.714 | 1.165 |  |  |  |  | 2.098e+08 | 650 | 159 |
+| unlimited | 11 | A | 0.348 | 0.296 | 0.379 |  |  |  |  | 1.809e+08 | 620 | 6 |
+| unlimited | 11 | B | 0.886 | 0.719 | 1.116 |  |  |  |  | 2.099e+08 | 690 | 159 |
+| unlimited | 11 | C | 0.881 | 0.628 | 1.146 |  |  |  |  | 2.527e+08 | 760 | 110 |
+| presented | 0 | A |  |  |  | 0 | 34.11 | 19.85 |  |  |  |  |
+| presented | 0 | B |  |  |  | 0 | 56.31 | 43.61 | 1.071 |  |  |  |
+| presented | 0 | C |  |  |  | 0 | 54.84 | 38.88 | 1.728 |  |  |  |
+| presented | 1 | A |  |  |  | 0 | 34.11 | 19.68 |  |  |  |  |
+| presented | 1 | C |  |  |  | 0 | 54.67 | 38.71 | 1.72 |  |  |  |
+| presented | 1 | B |  |  |  | 0 | 56.63 | 43.6 | 1.073 |  |  |  |
+| presented | 2 | B |  |  |  | 0 | 55.96 | 43.43 | 1.059 |  |  |  |
+| presented | 2 | A |  |  |  | 0 | 34.48 | 19.87 |  |  |  |  |
+| presented | 2 | C |  |  |  | 0 | 55.19 | 39.13 | 1.853 |  |  |  |
+| presented | 3 | B |  |  |  | 0 | 56.14 | 43.11 | 1.069 |  |  |  |
+| presented | 3 | C |  |  |  | 0 | 54.67 | 38.62 | 1.71 |  |  |  |
+| presented | 3 | A |  |  |  | 0 | 34.44 | 20.02 |  |  |  |  |
+| presented | 4 | C |  |  |  | 0 | 54.84 | 38.71 | 1.728 |  |  |  |
+| presented | 4 | A |  |  |  | 0 | 33.94 | 19.85 |  |  |  |  |
+| presented | 4 | B |  |  |  | 0 | 56.13 | 43.26 | 1.069 |  |  |  |
+| presented | 5 | C |  |  |  | 0 | 55.03 | 38.72 | 1.75 |  |  |  |
+| presented | 5 | B |  |  |  | 0 | 56.29 | 43.1 | 1.07 |  |  |  |
+| presented | 5 | A |  |  |  | 0 | 34.61 | 20.06 |  |  |  |  |
+| presented | 6 | C |  |  |  | 0 | 58.11 | 40.75 | 2.103 |  |  |  |
+| presented | 6 | B |  |  |  | 0 | 59.37 | 46.16 | 1.232 |  |  |  |
+| presented | 6 | A |  |  |  | 0 | 36.34 | 21.06 |  |  |  |  |
+| presented | 7 | C |  |  |  | 0 | 60.62 | 42.54 | 2.177 |  |  |  |
+| presented | 7 | A |  |  |  | 0 | 34.47 | 19.86 |  |  |  |  |
+| presented | 7 | B |  |  |  | 0 | 56.23 | 43.15 | 1.067 |  |  |  |
+| presented | 8 | B |  |  |  | 0 | 55.89 | 42.98 | 1.077 |  |  |  |
+| presented | 8 | C |  |  |  | 0 | 54.99 | 38.94 | 1.748 |  |  |  |
+| presented | 8 | A |  |  |  | 0 | 34.13 | 19.86 |  |  |  |  |
+| presented | 9 | B |  |  |  | 0 | 56.46 | 43.6 | 1.077 |  |  |  |
+| presented | 9 | A |  |  |  | 0 | 34.13 | 19.7 |  |  |  |  |
+| presented | 9 | C |  |  |  | 0 | 55.19 | 39.13 | 1.775 |  |  |  |
+| presented | 10 | A |  |  |  | 0 | 34.46 | 20.03 |  |  |  |  |
+| presented | 10 | C |  |  |  | 0 | 56.13 | 39.76 | 1.808 |  |  |  |
+| presented | 10 | B |  |  |  | 0 | 56.05 | 43.14 | 1.056 |  |  |  |
+| presented | 11 | A |  |  |  | 0 | 34.13 | 20.03 |  |  |  |  |
+| presented | 11 | B |  |  |  | 0 | 56.13 | 43.26 | 1.066 |  |  |  |
+| presented | 11 | C |  |  |  | 0 | 54.84 | 38.71 | 1.761 |  |  |  |
 
 ## Attempts
 
 | Lane | Slot | Export | Attempt | Valid | Reason | Load | Governor | Temperature |
 |---|---|---|---|---|---|---|---|---|
-| unlimited | 0 | A | 1 | True |  | 0.24 | powersave |  |
-| unlimited | 0 | B | 1 | True |  | 0.30 | powersave |  |
-| unlimited | 0 | C | 1 | True |  | 0.30 | powersave |  |
-| unlimited | 1 | A | 1 | True |  | 0.44 | powersave |  |
-| unlimited | 1 | C | 1 | True |  | 0.48 | powersave |  |
-| unlimited | 1 | B | 1 | True |  | 0.52 | powersave |  |
-| unlimited | 2 | B | 1 | True |  | 0.80 | powersave |  |
-| unlimited | 2 | A | 1 | True |  | 0.82 | powersave |  |
-| unlimited | 2 | C | 1 | True |  | 0.82 | powersave |  |
-| unlimited | 3 | B | 1 | True |  | 0.83 | powersave |  |
-| unlimited | 3 | C | 1 | True |  | 0.85 | powersave |  |
-| unlimited | 3 | A | 1 | True |  | 0.86 | powersave |  |
-| unlimited | 4 | C | 1 | True |  | 0.86 | powersave |  |
-| unlimited | 4 | A | 1 | True |  | 0.87 | powersave |  |
-| unlimited | 4 | B | 1 | True |  | 0.88 | powersave |  |
-| unlimited | 5 | C | 1 | True |  | 0.89 | powersave |  |
-| unlimited | 5 | B | 1 | True |  | 0.98 | powersave |  |
-| unlimited | 5 | A | 1 | True |  | 0.98 | powersave |  |
-| unlimited | 6 | C | 1 | True |  | 0.98 | powersave |  |
-| unlimited | 6 | B | 1 | True |  | 1.14 | powersave |  |
-| unlimited | 6 | A | 1 | True |  | 1.53 | powersave |  |
-| unlimited | 7 | C | 1 | True |  | 1.53 | powersave |  |
-| unlimited | 7 | A | 1 | True |  | 1.57 | powersave |  |
-| unlimited | 7 | B | 1 | True |  | 1.52 | powersave |  |
-| unlimited | 8 | B | 1 | True |  | 1.48 | powersave |  |
-| unlimited | 8 | C | 1 | True |  | 1.36 | powersave |  |
-| unlimited | 8 | A | 1 | True |  | 1.36 | powersave |  |
-| unlimited | 9 | B | 1 | True |  | 1.33 | powersave |  |
-| unlimited | 9 | A | 1 | True |  | 1.31 | powersave |  |
-| unlimited | 9 | C | 1 | True |  | 1.31 | powersave |  |
-| unlimited | 10 | A | 1 | True |  | 1.36 | powersave |  |
-| unlimited | 10 | C | 1 | True |  | 1.33 | powersave |  |
-| unlimited | 10 | B | 1 | True |  | 1.47 | powersave |  |
-| unlimited | 11 | A | 1 | True |  | 1.43 | powersave |  |
-| unlimited | 11 | B | 1 | True |  | 1.43 | powersave |  |
-| unlimited | 11 | C | 1 | True |  | 1.47 | powersave |  |
-| presented | 0 | A | 1 | True |  | 0.18 | powersave |  |
-| presented | 0 | B | 1 | True |  | 0.15 | powersave |  |
-| presented | 0 | C | 1 | True |  | 0.22 | powersave |  |
-| presented | 1 | A | 1 | True |  | 0.19 | powersave |  |
-| presented | 1 | C | 1 | True |  | 0.24 | powersave |  |
-| presented | 1 | B | 1 | True |  | 0.15 | powersave |  |
-| presented | 2 | B | 1 | True |  | 0.15 | powersave |  |
-| presented | 2 | A | 1 | True |  | 0.13 | powersave |  |
-| presented | 2 | C | 1 | True |  | 0.51 | powersave |  |
-| presented | 3 | B | 1 | True |  | 0.42 | powersave |  |
-| presented | 3 | C | 1 | True |  | 0.37 | powersave |  |
-| presented | 3 | A | 1 | True |  | 0.22 | powersave |  |
-| presented | 4 | C | 1 | True |  | 0.33 | powersave |  |
-| presented | 4 | A | 1 | True |  | 0.50 | powersave |  |
-| presented | 4 | B | 1 | True |  | 0.31 | powersave |  |
-| presented | 5 | C | 1 | True |  | 0.18 | powersave |  |
-| presented | 5 | B | 1 | True |  | 0.11 | powersave |  |
-| presented | 5 | A | 1 | True |  | 0.07 | powersave |  |
-| presented | 6 | C | 1 | True |  | 0.06 | powersave |  |
-| presented | 6 | B | 1 | True |  | 0.28 | powersave |  |
-| presented | 6 | A | 1 | True |  | 0.13 | powersave |  |
-| presented | 7 | C | 1 | True |  | 0.08 | powersave |  |
-| presented | 7 | A | 1 | True |  | 0.27 | powersave |  |
-| presented | 7 | B | 1 | True |  | 0.12 | powersave |  |
-| presented | 8 | B | 1 | True |  | 0.23 | powersave |  |
-| presented | 8 | C | 1 | True |  | 0.26 | powersave |  |
-| presented | 8 | A | 1 | True |  | 0.19 | powersave |  |
-| presented | 9 | B | 1 | True |  | 0.25 | powersave |  |
-| presented | 9 | A | 1 | True |  | 0.12 | powersave |  |
-| presented | 9 | C | 1 | True |  | 0.37 | powersave |  |
-| presented | 10 | A | 1 | True |  | 0.28 | powersave |  |
-| presented | 10 | C | 1 | True |  | 0.19 | powersave |  |
-| presented | 10 | B | 1 | True |  | 0.47 | powersave |  |
-| presented | 11 | A | 1 | True |  | 0.31 | powersave |  |
-| presented | 11 | B | 1 | True |  | 0.25 | powersave |  |
-| presented | 11 | C | 1 | True |  | 0.21 | powersave |  |
+| unlimited | 0 | A | 1 | True |  | 0.56 | powersave |  |
+| unlimited | 0 | B | 1 | True |  | 0.56 | powersave |  |
+| unlimited | 0 | C | 1 | True |  | 0.67 | powersave |  |
+| unlimited | 1 | A | 1 | True |  | 0.70 | powersave |  |
+| unlimited | 1 | C | 1 | True |  | 0.70 | powersave |  |
+| unlimited | 1 | B | 1 | True |  | 0.73 | powersave |  |
+| unlimited | 2 | B | 1 | True |  | 0.75 | powersave |  |
+| unlimited | 2 | A | 1 | True |  | 0.77 | powersave |  |
+| unlimited | 2 | C | 1 | True |  | 0.79 | powersave |  |
+| unlimited | 3 | B | 1 | True |  | 0.79 | powersave |  |
+| unlimited | 3 | C | 1 | True |  | 0.96 | powersave |  |
+| unlimited | 3 | A | 1 | True |  | 1.05 | powersave |  |
+| unlimited | 4 | C | 1 | True |  | 1.04 | powersave |  |
+| unlimited | 4 | A | 1 | True |  | 1.20 | powersave |  |
+| unlimited | 4 | B | 1 | True |  | 1.20 | powersave |  |
+| unlimited | 5 | C | 1 | True |  | 1.26 | powersave |  |
+| unlimited | 5 | B | 1 | True |  | 1.24 | powersave |  |
+| unlimited | 5 | A | 1 | True |  | 1.30 | powersave |  |
+| unlimited | 6 | C | 1 | True |  | 1.30 | powersave |  |
+| unlimited | 6 | B | 1 | True |  | 1.28 | powersave |  |
+| unlimited | 6 | A | 1 | True |  | 1.26 | powersave |  |
+| unlimited | 7 | C | 1 | True |  | 1.32 | powersave |  |
+| unlimited | 7 | A | 1 | True |  | 1.32 | powersave |  |
+| unlimited | 7 | B | 1 | True |  | 1.29 | powersave |  |
+| unlimited | 8 | B | 1 | True |  | 1.27 | powersave |  |
+| unlimited | 8 | C | 1 | True |  | 1.33 | powersave |  |
+| unlimited | 8 | A | 1 | True |  | 1.33 | powersave |  |
+| unlimited | 9 | B | 1 | True |  | 1.38 | powersave |  |
+| unlimited | 9 | A | 1 | True |  | 1.43 | powersave |  |
+| unlimited | 9 | C | 1 | True |  | 1.43 | powersave |  |
+| unlimited | 10 | A | 1 | True |  | 1.48 | powersave |  |
+| unlimited | 10 | C | 1 | True |  | 1.44 | powersave |  |
+| unlimited | 10 | B | 1 | True |  | 1.40 | powersave |  |
+| unlimited | 11 | A | 1 | True |  | 1.45 | powersave |  |
+| unlimited | 11 | B | 1 | True |  | 1.45 | powersave |  |
+| unlimited | 11 | C | 1 | True |  | 1.41 | powersave |  |
+| presented | 0 | A | 1 | True |  | 0.15 | powersave |  |
+| presented | 0 | B | 1 | True |  | 0.12 | powersave |  |
+| presented | 0 | C | 1 | True |  | 0.17 | powersave |  |
+| presented | 1 | A | 1 | True |  | 0.11 | powersave |  |
+| presented | 1 | C | 1 | True |  | 0.07 | powersave |  |
+| presented | 1 | B | 1 | True |  | 0.16 | powersave |  |
+| presented | 2 | B | 1 | True |  | 0.17 | powersave |  |
+| presented | 2 | A | 1 | True |  | 0.14 | powersave |  |
+| presented | 2 | C | 1 | True |  | 0.08 | powersave |  |
+| presented | 3 | B | 1 | True |  | 0.16 | powersave |  |
+| presented | 3 | C | 1 | True |  | 0.09 | powersave |  |
+| presented | 3 | A | 1 | True |  | 0.36 | powersave |  |
+| presented | 4 | C | 1 | True |  | 0.39 | powersave |  |
+| presented | 4 | A | 1 | True |  | 0.40 | powersave |  |
+| presented | 4 | B | 1 | True |  | 0.27 | powersave |  |
+| presented | 5 | C | 1 | True |  | 0.46 | powersave |  |
+| presented | 5 | B | 1 | True |  | 0.41 | powersave |  |
+| presented | 5 | A | 1 | True |  | 0.54 | powersave |  |
+| presented | 6 | C | 1 | True |  | 0.78 | powersave |  |
+| presented | 6 | B | 1 | True |  | 1.19 | powersave |  |
+| presented | 6 | A | 1 | True |  | 1.64 | powersave |  |
+| presented | 7 | C | 1 | True |  | 1.42 | powersave |  |
+| presented | 7 | A | 1 | True |  | 2.14 | powersave |  |
+| presented | 7 | B | 1 | True |  | 1.08 | powersave |  |
+| presented | 8 | B | 1 | True |  | 0.46 | powersave |  |
+| presented | 8 | C | 1 | True |  | 0.19 | powersave |  |
+| presented | 8 | A | 1 | True |  | 0.23 | powersave |  |
+| presented | 9 | B | 1 | True |  | 0.15 | powersave |  |
+| presented | 9 | A | 1 | True |  | 0.08 | powersave |  |
+| presented | 9 | C | 1 | True |  | 0.33 | powersave |  |
+| presented | 10 | A | 1 | True |  | 0.14 | powersave |  |
+| presented | 10 | C | 1 | True |  | 0.34 | powersave |  |
+| presented | 10 | B | 1 | True |  | 0.34 | powersave |  |
+| presented | 11 | A | 1 | True |  | 0.39 | powersave |  |
+| presented | 11 | B | 1 | True |  | 0.37 | powersave |  |
+| presented | 11 | C | 1 | True |  | 0.57 | powersave |  |

@@ -669,6 +669,14 @@ void RNHostInstance::set_fast_refresh(bool p_enabled) {
 	}
 }
 
+void RNHostInstance::settings_changed() {
+	application->read_settings();
+}
+
+void RNHostInstance::locale_changed() {
+	application->read_locale();
+}
+
 void RNHostInstance::back_pressed() {
 	runtime.react_host->emitDeviceEvent(folly::dynamic::array("hardwareBackPress"));
 }
