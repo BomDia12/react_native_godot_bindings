@@ -19,6 +19,20 @@ struct RNRootState {
 	bool operator==(const RNRootState &) const = default;
 };
 
+// Holds a root's views and reads the input of the root's viewport. Godot calls a
+// script's virtual methods instead of an extension class's own, and a script on
+// the root can't replace this internal child's.
+class RNRootContainer : public Control {
+	GDCLASS(RNRootContainer, Control);
+
+protected:
+	static void _bind_methods() {}
+
+public:
+	RNRootContainer();
+	void RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) override;
+};
+
 // Hosts one React Native surface. The surface restarts with a new id whenever
 // the root re-enters the tree, reloads, or changes its application key or
 // initial properties.
@@ -50,7 +64,7 @@ private:
 	HashMap<StringName, Vector<StringName>> contract_signals;
 	bool contract_flush_pending = false;
 	facebook::react::SurfaceId surface_id = 0;
-	Control *container = nullptr;
+	RNRootContainer *container = nullptr;
 	std::unique_ptr<RNRootComponentView> root_component;
 	std::unique_ptr<RNComponentViewRegistry> views;
 	RNInputRouter input_router;
@@ -69,6 +83,7 @@ private:
 	void _connect_input(RNComponentView *p_view);
 	void _connect_control(Control *p_control);
 	void _route_unclaimed_motion(const Ref<InputEvent> &p_event, uint64_t p_serial, uint64_t p_viewport_id);
+	void _accept_claimed_press(const Ref<InputEvent> &p_event);
 	void _route(const Ref<InputEvent> &p_event, RNComponentView *p_view, Viewport *p_viewport);
 	RNComponentView *_view_inside_clips(RNComponentView *p_view, const Point2 &p_canvas_point) const;
 	void _cancel_mouse_taken_by_popup(uint64_t p_viewport_id);
@@ -99,8 +114,6 @@ protected:
 	void _get_property_list(List<PropertyInfo> *p_list) const;
 
 public:
-	void RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) override;
-	void RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) override;
 	ReactNativeRootView();
 	~ReactNativeRootView() override;
 

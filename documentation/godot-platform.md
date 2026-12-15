@@ -286,12 +286,12 @@ reaches the game, so game cursors and hover keep working. Pointer moves reach Ja
 over views whose path listens to pointer moves, or to the over, out, enter and leave events
 that upstream's pointer event processor derives from those moves, as on other platforms.
 
-The root accepts a claimed event in its own `gui_input`, which Godot calls after the event
-has bubbled through every React and native control with `MOUSE_FILTER_PASS`. A native
-control that handles the event itself, such as a ScrollContainer scrolling, a Slider or a
-LineEdit, accepts it first. Accepting earlier, in the handler of the views' `gui_input`
-signals, would starve those controls, because Godot emits a control's `gui_input` signal
-before calling its `gui_input()` and stops once the event is handled.
+The root accepts a claimed event in the handler of its own `gui_input` signal, which Godot
+emits after the event has bubbled through every React and native control with
+`MOUSE_FILTER_PASS`. A native control that handles the event itself, such as a ScrollContainer
+scrolling, a Slider or a LineEdit, accepts it first. Accepting earlier, in the handler of the
+views' `gui_input` signals, would starve those controls, because Godot emits a control's
+`gui_input` signal before calling its `gui_input()` and stops once the event is handled.
 
 `pointerEvents` resolves in Godot, as React Native leaves hit testing to the platform. A
 `box-none` view's control ignores the mouse, so Godot picks its children or whatever is behind
@@ -299,23 +299,19 @@ it, and a press inside a `box-only` view goes to that view instead of its childr
 
 ### Scripts on a root
 
-In both builds, a root's script can use `_unhandled_input`, `_unhandled_key_input`,
-`_shortcut_input` and the `gui_input` signal, which also sees the presses React claims.
+A root's script can define any of Control's virtual methods, and React keeps its input in both
+builds:
 
-In the GDExtension, Godot calls a script's `_input`, `_gui_input`, `_get_minimum_size` or
-`_get_configuration_warnings` instead of the root's own. A script's `_input` stops React
-receiving keys, back presses (see [Gamepads and focus](#gamepads-and-focus)), gamepad presses
-and, after the first event, pointer input from the root's viewport. The game then gets either
-all or none of the presses over the root. A script's `_gui_input` lets presses React claims
-reach the game's `_unhandled_input`. A script's `_get_minimum_size` replaces the size
-`fit_content` sets, and a `@tool` script's warnings replace the root's.
-
-In the engine module, the root's `_input` and `_gui_input` run after the script's unless the
-script marks the event handled, the root's warnings follow the script's, and the script's
-`_get_minimum_size` is ignored.
-
-Size a root with `custom_minimum_size`, and read every event in the `_input` of a node below
-the root in the Scene dock.
+- **`_input`.** React reads each event in the root's internal container, right before the
+  script's `_input`, which then sees every event React leaves unhandled. A back press React
+  takes (see [Gamepads and focus](#gamepads-and-focus)) doesn't reach it.
+- **`_gui_input`.** The presses React claims are accepted in the root's own `gui_input` signal,
+  so they reach neither the script's `_gui_input` nor the game's `_unhandled_input`. Handlers
+  connected to that signal still see them.
+- **`_get_minimum_size` and `_get_configuration_warnings`.** A running script's
+  `_get_minimum_size` replaces the size `fit_content` sets, and a `@tool` script's
+  `_get_configuration_warnings` replaces the root's warnings, as Godot does for any extension
+  class.
 
 ### State and pausing
 

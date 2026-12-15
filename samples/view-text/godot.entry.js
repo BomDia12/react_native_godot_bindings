@@ -20,6 +20,7 @@ import './stress.entry';
 import './frame_wait.entry';
 import './text_layout.entry';
 import './input_overrides.entry';
+import './root_script.entry';
 import './frame_drain.entry';
 import './native_sizing.entry';
 import './glyph_offsets.entry';

@@ -21,19 +21,29 @@
 
 using namespace facebook::react;
 
+RNRootContainer::RNRootContainer() {
+	set_name("ReactNativeMountContainer");
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT);
+	set_mouse_filter(MOUSE_FILTER_PASS);
+	set_process_input(true);
+}
+
+// As the root's first child, the container reads each input right before the
+// root's own _input.
+void RNRootContainer::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
+	Object::cast_to<ReactNativeRootView>(get_parent())->_begin_input(p_event, get_viewport()->get_instance_id());
+}
+
 // Without the host, as when ClassDB builds a default instance, a root keeps
 // its contacts to itself.
 ReactNativeRootView::ReactNativeRootView() :
 		input_router(ReactNativeHost::get_singleton() ? ReactNativeHost::get_singleton()->get_touch_table() : std::make_shared<RNTouchTable>(), ObjectID(get_instance_id())) {
-	container = memnew(Control);
-	container->set_name("ReactNativeMountContainer");
-	container->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
-	container->set_mouse_filter(MOUSE_FILTER_PASS);
+	container = memnew(RNRootContainer);
 	add_child(container, false, INTERNAL_MODE_FRONT);
 	set_mouse_filter(MOUSE_FILTER_PASS);
-	set_process_input(true);
 	set_notify_transform(true);
 	connect(CoreStringName(script_changed), callable_mp(this, &ReactNativeRootView::_apply_contract));
+	connect(SceneStringName(gui_input), callable_mp(this, &ReactNativeRootView::_accept_claimed_press));
 }
 
 ReactNativeRootView::~ReactNativeRootView() {
@@ -239,6 +249,9 @@ void ReactNativeRootView::_content_size_changed(const Size2 &p_size) {
 }
 
 Size2 ReactNativeRootView::RN_OVERRIDE(get_minimum_size)() const {
+	if (RN_SCRIPT_OVERRIDES(_get_minimum_size)) {
+		return RN_BASE_RESULT(Control::get_minimum_size(), Size2());
+	}
 	return Size2(fits_width() ? content_size.x : 0, fits_height() ? content_size.y : 0);
 }
 
@@ -278,6 +291,9 @@ void ReactNativeRootView::set_editor_preview(bool p_preview) {
 
 PackedStringArray ReactNativeRootView::RN_OVERRIDE(get_configuration_warnings)() const {
 	PackedStringArray warnings = RN_BASE_RESULT(Control::get_configuration_warnings(), PackedStringArray());
+	if (RN_SCRIPT_OVERRIDES(_get_configuration_warnings)) {
+		return warnings;
+	}
 	if (!contract_error.is_empty()) {
 		warnings.push_back(vformat("The contract of '%s' is invalid: %s", application_key, contract_error));
 	}
@@ -617,10 +633,6 @@ void ReactNativeRootView::_connect_input(RNComponentView *p_view) {
 	}
 }
 
-void ReactNativeRootView::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
-	_begin_input(p_event, get_viewport()->get_instance_id());
-}
-
 // Godot delivers gui_input to the deepest control first and then bubbles it
 // through PASS parents. The first React control that sees an input serial
 // claims it; motion nobody claims still moves hover off React targets.
@@ -688,12 +700,13 @@ void ReactNativeRootView::_on_host_gui_input(const Ref<InputEvent> &p_event, uin
 	_route(p_event->xformed_by(control->get_global_transform_with_canvas()), view, control->get_viewport());
 }
 
-// Godot calls this after the event has bubbled through every React and native
+// Godot emits this after the event has bubbled through every React and native
 // control under the pointer, so a native control that handles the event, such
 // as a scrolling ScrollContainer, accepts it first. A press React claims for a
 // view stops here instead of reaching the game's _unhandled_input; motion goes
-// on, so game cursors and hover keep working.
-void ReactNativeRootView::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
+// on, so game cursors and hover keep working. A script on the root can replace
+// _gui_input but not this handler of the root's own signal.
+void ReactNativeRootView::_accept_claimed_press(const Ref<InputEvent> &p_event) {
 	const bool pointer = Ref<InputEventMouseButton>(p_event).is_valid() || Ref<InputEventScreenTouch>(p_event).is_valid() || Ref<InputEventScreenDrag>(p_event).is_valid();
 	if (pointer && claimed_input_serial == input_serial && claimed_target_valid) {
 		accept_event();

@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://smoke/tests/root_script/root_script.gd" id="1"]
+
+[node name="RootScript" type="ReactNativeRootView"]
+application_key = "RootScriptApp"
+fit_content = 3
+script = ExtResource("1")
