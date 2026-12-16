@@ -2,6 +2,7 @@
 
 #include "../godot_compat.h"
 #include "../host/rn_runtime_telemetry.h"
+#include "../mounting/rn_component_view.h"
 #include "rn_font.h"
 
 #include <react/renderer/graphics/Color.h>
@@ -31,18 +32,10 @@ float font_multiplier(const TextAttributes &p_attributes, float p_size) {
 	return std::isnan(p_attributes.fontSize) || p_attributes.fontSize == 0 ? 1 : p_size / p_attributes.fontSize;
 }
 
-::Color godot_color(const SharedColor &p_color, const ::Color &p_default) {
-	if (!p_color) {
-		return p_default;
-	}
-	const ColorComponents components = colorComponentsFromColor(p_color);
-	return ::Color(components.red, components.green, components.blue, components.alpha);
-}
-
 // Every span has a color, at least React's default, so with a theme type that
 // default counts as unset.
 ::Color themed_color(const SharedColor &p_color, const RNThemeTypeMetrics &p_type) {
-	return p_color && p_color != TextAttributes::defaultTextAttributes().foregroundColor ? godot_color(p_color, p_type.color) : p_type.color;
+	return p_color && p_color != TextAttributes::defaultTextAttributes().foregroundColor ? rn_godot_color(p_color, p_type.color) : p_type.color;
 }
 
 // Natural, start and end follow the layout direction, as I18nManager RTL
@@ -232,7 +225,7 @@ Ref<Font> RNTextShaper::resolve_font(const TextAttributes &p_attributes, Surface
 	const std::string theme_type = RNThemedFontFamily::parse(p_attributes.fontFamily).theme_type;
 	const RNThemeTypeMetrics &type = metrics->get_type("RichTextLabel", theme_type);
 	r_size = MAX(1, int(Math::round(effective_font_size(p_attributes, theme_type.empty() ? metrics->text_font_size : type.font_size, theme_type))));
-	r_color = theme_type.empty() ? godot_color(p_attributes.foregroundColor, metrics->text_color) : themed_color(p_attributes.foregroundColor, type);
+	r_color = theme_type.empty() ? rn_godot_color(p_attributes.foregroundColor, metrics->text_color) : themed_color(p_attributes.foregroundColor, type);
 	return _font(p_attributes, *metrics);
 }
 
@@ -241,7 +234,7 @@ void RNTextShaper::_shape(const AttributedString &p_string, const ParagraphAttri
 		telemetry->text_shapes.fetch_add(1, std::memory_order_relaxed);
 	}
 	const std::shared_ptr<const RNThemeMetrics> metrics = theme->get(p_surface);
-	Vector<RNParagraphLayout::Fragment> fragments;
+	::Vector<RNParagraphLayout::Fragment> fragments;
 	std::optional<TextAlignment> alignment;
 	std::optional<WritingDirection> direction;
 	std::optional<LayoutDirection> layout_direction;
@@ -260,8 +253,8 @@ void RNTextShaper::_shape(const AttributedString &p_string, const ParagraphAttri
 		const RNThemeTypeMetrics &type = metrics->get_type("RichTextLabel", theme_type);
 		const float size = effective_font_size(attributes, theme_type.empty() ? metrics->text_font_size : type.font_size, theme_type);
 		output.font_size = MAX(1, int(Math::round(size * p_scale)));
-		output.color = theme_type.empty() ? godot_color(attributes.foregroundColor, metrics->text_color) : themed_color(attributes.foregroundColor, type);
-		output.background = godot_color(attributes.backgroundColor, ::Color(0, 0, 0, 0));
+		output.color = theme_type.empty() ? rn_godot_color(attributes.foregroundColor, metrics->text_color) : themed_color(attributes.foregroundColor, type);
+		output.background = rn_godot_color(attributes.backgroundColor, ::Color(0, 0, 0, 0));
 		output.line_height = std::isnan(attributes.lineHeight) ? 0 : attributes.lineHeight * font_multiplier(attributes, size) * p_scale;
 		const TextDecorationLineType decoration = attributes.textDecorationLineType.value_or(TextDecorationLineType::None);
 		if (decoration == TextDecorationLineType::Underline || decoration == TextDecorationLineType::UnderlineStrikethrough) {
@@ -270,10 +263,10 @@ void RNTextShaper::_shape(const AttributedString &p_string, const ParagraphAttri
 		if (decoration == TextDecorationLineType::Strikethrough || decoration == TextDecorationLineType::UnderlineStrikethrough) {
 			output.decorations |= RNParagraphLayout::DECORATION_STRIKETHROUGH;
 		}
-		output.decoration_color = godot_color(attributes.textDecorationColor, output.color);
+		output.decoration_color = rn_godot_color(attributes.textDecorationColor, output.color);
 		output.decoration_style = decoration_style(attributes.textDecorationStyle);
 		if (attributes.textShadowColor || attributes.textShadowOffset) {
-			output.shadow_color = godot_color(attributes.textShadowColor, ::Color(0, 0, 0, 1.0f / 3));
+			output.shadow_color = rn_godot_color(attributes.textShadowColor, ::Color(0, 0, 0, 1.0f / 3));
 			const Size offset = attributes.textShadowOffset.value_or(Size{});
 			output.shadow_offset = Vector2(offset.width, offset.height) * p_scale;
 			output.shadow_radius = std::isnan(attributes.textShadowRadius) ? 0 : attributes.textShadowRadius * p_scale;
