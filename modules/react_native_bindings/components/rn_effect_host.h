@@ -17,12 +17,13 @@ class RNEffectHost : public SubViewportContainer {
 	GDCLASS(RNEffectHost, SubViewportContainer);
 
 	SubViewport *viewport = nullptr;
-	// The canvas group owner; a group skips its owner's own drawing, so the
-	// view's painting lives in the painter below it.
+	// The canvas group that applies filters, present only with some. A group
+	// skips its owner's own drawing, so the view's painting lives in the
+	// painter below it.
 	Control *content = nullptr;
-	// With a filter, the painter renders in a viewport of its own inside the
-	// group, because the renderer copies no backdrop while a group is open and
-	// blend modes below the filter need one.
+	// With a filter or a material, the painter renders in a viewport of its
+	// own, which the material shades and the group filters. The renderer copies
+	// no backdrop while a group is open, and blend modes below the filter need one.
 	SubViewportContainer *filtered = nullptr;
 	SubViewport *filtered_viewport = nullptr;
 	Ref<ShaderMaterial> filtered_material;
@@ -50,7 +51,8 @@ class RNEffectHost : public SubViewportContainer {
 	void _set_focus_paths();
 	void _inner_focus_changed(Control *p_control);
 	void _restore_focus_paths();
-	void _use_filtered_viewport(bool p_filtered);
+	void _arrange(bool p_grouped, bool p_filtered);
+	void _update_filters();
 	Control *_focusable(bool p_last) const;
 
 protected:
