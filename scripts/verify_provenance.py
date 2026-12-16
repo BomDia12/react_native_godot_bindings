@@ -5,6 +5,7 @@ import re
 import subprocess
 from pathlib import Path
 
+import third_party_notices
 from smoke_manifest import ManifestError, discover_manifests
 
 
@@ -92,14 +93,13 @@ def main() -> int:
         if modified.returncode != 0:
             failures.append("Godot checkout has local changes; the module builds against the unmodified pinned commit")
 
-    for required in (
-        hermes_dir / "LICENSE",
-        thirdparty / "react-native/LICENSE",
-        thirdparty / "boost/boost/version.hpp",
-        thirdparty / "icu/LICENSE",
-    ):
-        if not required.is_file():
-            failures.append(f"missing provenance file: {required.relative_to(REPO_ROOT)}")
+    if not (thirdparty / "boost/boost/version.hpp").is_file():
+        failures.append("missing provenance file: modules/react_native_bindings/thirdparty/boost/boost/version.hpp")
+    try:
+        if third_party_notices.render(godot_dir) != third_party_notices.NOTICES.read_text(encoding="utf-8"):
+            failures.append("THIRD_PARTY_NOTICES.txt is out of date; run scripts/third_party_notices.py")
+    except FileNotFoundError as error:
+        failures.append(f"missing license file: {error.filename}")
 
     android_detect = godot_dir / "platform/android/detect.py"
     if android_detect.is_file():

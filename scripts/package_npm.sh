@@ -28,6 +28,7 @@ trap 'rm -rf -- "$STAGING"' EXIT
 
 npm pack "$REPO_ROOT/packages/react-native-godot" --pack-destination "$STAGING" --silent > /dev/null
 tar -xzf "$STAGING"/react-native-godot-*.tgz -C "$STAGING"
+cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/THIRD_PARTY_NOTICES.txt" "$STAGING/package/"
 COMMIT="$COMMIT" REPOSITORY_URL="$REPOSITORY_URL" SHA256=$(cut -d' ' -f1 "$ARTIFACT_DIR/$ARCHIVE_NAME.sha256") URL="$RELEASE_URL/react-native-godot-linux-x86_64-${COMMIT::12}.zip" \
 TEMPLATES_SHA256=$(cut -d' ' -f1 "$ARTIFACT_DIR/$TEMPLATES_NAME.sha256") TEMPLATES_URL="$RELEASE_URL/react-native-godot-templates-${COMMIT::12}.tpz" \
 GODOT_COMMIT="$GODOT_COMMIT" REACT_NATIVE_VERSION="$REACT_NATIVE_VERSION" PACKAGE_DIR="$STAGING/package" node <<'NODE'
@@ -51,4 +52,10 @@ NODE
 mkdir "$STAGING/out"
 npm pack "$STAGING/package" --pack-destination "$STAGING/out" --silent > /dev/null
 mv "$STAGING"/out/react-native-godot-*.tgz "$ARTIFACT_DIR/react-native-godot.tgz"
+for notice in LICENSE THIRD_PARTY_NOTICES.txt; do
+	if ! tar -tzf "$ARTIFACT_DIR/react-native-godot.tgz" | grep -qx "package/$notice"; then
+		echo "react-native-godot.tgz is missing $notice." >&2
+		exit 1
+	fi
+done
 echo "Created $ARTIFACT_DIR/react-native-godot.tgz"

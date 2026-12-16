@@ -7,6 +7,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GDEXTENSION = REPO_ROOT / "extension/react_native.gdextension"
+NOTICES = [REPO_ROOT / "LICENSE", REPO_ROOT / "THIRD_PARTY_NOTICES.txt"]
 INSTALLED_GDEXTENSION = "res://addons/react_native/react_native.gdextension"
 ADDON = Path("addons/react_native")
 EXTENSION_LIST = Path(".godot/extension_list.cfg")
@@ -35,7 +36,8 @@ def install(project: Path, bin_dir: Path) -> list[Path]:
         raise ValueError(f"{bin_dir} has no libreact_native binaries. Run scripts/build_extension.sh.")
     addon = project / ADDON
     (addon / "bin").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(GDEXTENSION, addon / GDEXTENSION.name)
+    for file in [GDEXTENSION] + NOTICES:
+        shutil.copy2(file, addon / file.name)
     for binary in binaries:
         shutil.copy2(binary, addon / "bin" / binary.name)
     # Godot loads the extensions listed here at startup and only rewrites the list

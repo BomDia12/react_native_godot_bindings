@@ -115,7 +115,8 @@
     "overrides.json",
     "react-native.config.js",
     "tsconfig.json",
-    "godot-platform.json"
+    "godot-platform.json",
+    "THIRD_PARTY_NOTICES.txt"
   ],
   "scripts": {
     "test": "node --test tests/*.test.cjs",
