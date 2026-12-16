@@ -25,6 +25,8 @@ func run() -> void:
 	check(int(ReactNativeHost.get_service_stats().http.started) == 0, "Offline synchronization leased a network request")
 	check((await fixture()).network.is_empty(), "Direct synchronization made a network call")
 	await check_snapshots_without_sync_calls()
+	if not await check_changes_arrive_in_order():
+		return
 	var watches := int(ReactNativeHost.get_service_stats().scene_watches)
 	enemies[0].died.connect(func(): death_count += 1)
 	enemies[0].apply_damage(100)
@@ -39,6 +41,20 @@ func run() -> void:
 	check(death_count == 2, "A new positive-to-zero transition did not emit death")
 	check(await wait_until(func(): return int(ReactNativeHost.get_service_stats().scene_watches) == watches - 1, "the freed panel to stop watching its enemy"), "The freed panel kept watching its enemy")
 	check(is_instance_valid(panels[1]) and is_instance_valid(inventory_root), "Dead enemy damage changed a sibling surface")
+
+func enemy_state(index: int) -> Dictionary:
+	return (await fixture()).enemies.get(str(panels[index].get_root_tag()), {})
+
+# Each change reaches React as its own revision, in the order Godot made them.
+func check_changes_arrive_in_order() -> bool:
+	var start := int((await enemy_state(0)).get("revision", 0))
+	for step in range(1, 21):
+		enemies[0].apply_damage(1)
+		if not await wait_until(func(): return int((await enemy_state(0)).get("revision", 0)) >= start + step, "revision %d" % (start + step)):
+			return false
+		var state := await enemy_state(0)
+		check(int(state.revision) == start + step and int(state.health) == 100 - step, "A change was skipped or merged")
+	return true
 
 func scene_conversions() -> int:
 	return int(ReactNativeHost.get_service_stats().telemetry.scene_conversions)

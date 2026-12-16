@@ -1,5 +1,0 @@
-{
-  "id": "game-frame-sync",
-  "scene": "res://smoke/tests/frame_sync/SmokeMain.tscn",
-  "timeout_seconds": 90
-}
