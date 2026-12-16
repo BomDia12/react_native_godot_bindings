@@ -12,12 +12,23 @@ const LEARNED_MISSES := 2
 const MAX_FRAME_WAIT := "react_native/rendering/max_frame_wait"
 const ACTION := &"frame_wait_action"
 
-# A node whose values change while the game processes its frame.
+# A node whose values change while the game processes its frame. It processes
+# with the highest priority a game node can have, so the host has to drain after
+# the game's last node to show its change in the same frame.
 class Probe extends Node:
 	signal changed(state: Dictionary)
 	var processed := 0
 	var physics := 0
 	var presses := 0
+	var change_on_process := false
+
+	func _init() -> void:
+		process_priority = 2147483647
+
+	func _process(_delta: float) -> void:
+		if change_on_process:
+			change_on_process = false
+			process_change()
 
 	func snapshot() -> Dictionary:
 		return {"processed": processed, "physics": physics, "presses": presses}
@@ -204,8 +215,8 @@ func _process(_delta: float) -> void:
 					return
 				stage = "physics"
 				return
-			probe.process_change()
-			expect("process %d" % probe.processed)
+			probe.change_on_process = true
+			expect("process %d" % (probe.processed + 1))
 		"physics":
 			if check_rounds(0, WAITED_ROUNDS, LEARNING_ROUNDS, LEARNED_MISSES):
 				stage = "press"
