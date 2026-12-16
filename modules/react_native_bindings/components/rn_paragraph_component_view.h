@@ -18,7 +18,8 @@ class RNParagraphComponentView : public RNComponentView {
 	facebook::react::TextAttributes drawn_base;
 	Ref<RNStyleBox> box;
 	void _apply_box();
-	void _set_content();
+	// Draws p_prepared when given, and otherwise shapes the text for its box.
+	void _set_content(std::shared_ptr<const RNParagraphLayout> p_prepared = nullptr);
 	void _follow_text_colors();
 
 public:

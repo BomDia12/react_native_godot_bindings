@@ -31,9 +31,9 @@ void RNParagraphComponentView::update_layout(const LayoutMetrics &p_metrics) {
 	_apply_box();
 }
 
-void RNParagraphComponentView::_set_content() {
+void RNParagraphComponentView::_set_content(std::shared_ptr<const RNParagraphLayout> p_prepared) {
 	const auto &paragraph = static_cast<const ParagraphProps &>(*props);
-	text->set_content(String::utf8(attributed.getString().c_str()), [shaper = shaper, attributed = attributed, attributes = paragraph_attributes](const Size2 &p_size, RNParagraphLayout &r_layout) { shaper->shape(attributed, attributes, p_size, RNTextShaper::surface_of(attributed), r_layout); }, paragraph.isSelectable);
+	text->set_content(String::utf8(attributed.getString().c_str()), [shaper = shaper, attributed = attributed, attributes = paragraph_attributes](const Size2 &p_size, RNParagraphLayout &r_layout) { shaper->shape(attributed, attributes, p_size, RNTextShaper::surface_of(attributed), r_layout); }, paragraph.isSelectable, std::move(p_prepared));
 }
 
 // The drawn text comes from the state's attributed string, which only a Fabric
@@ -96,7 +96,8 @@ void RNParagraphComponentView::update_state(const State::Shared &p_state) {
 	attributed = data.attributedString;
 	drawn_base = attributed.getBaseTextAttributes();
 	paragraph_attributes = data.paragraphAttributes;
-	_set_content();
+	const TextLayoutManager::PreparedTextLayout &prepared = data.measuredLayout.preparedTextLayout;
+	_set_content(prepared ? prepared->paragraph : nullptr);
 }
 
 RNTouchTarget RNParagraphComponentView::touch_target_at(const Point2 &p_local) const {
