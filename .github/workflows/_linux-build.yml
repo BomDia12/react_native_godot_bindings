@@ -24,12 +24,21 @@ jobs:
           extra-packages: clang-format xvfb xauth libgl1-mesa-dri
           save-npm-cache: true
 
+      # The objects depend on every tracked source the module build compiles.
+      - name: Hash the module build's sources
+        id: sources
+        run: |
+          git ls-files -s baseline.env requirements-ci.txt scripts/build_godot.sh .github/workflows/_linux-build.yml \
+            modules/react_native_bindings samples/libraries/react-native-godot-example/godot samples/libraries/react-native-godot-example/specs \
+            ':!modules/react_native_bindings/engines' ':!modules/react_native_bindings/thirdparty' \
+            | sha256sum | cut -d' ' -f1 | sed 's/^/hash=/' >> "$GITHUB_OUTPUT"
+
       - name: Restore SCons cache
         id: scons-cache
         uses: actions/cache/restore@v5
         with:
           path: .scons-cache
-          key: scons-${{ runner.os }}-gcc13-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_godot.sh', 'modules/react_native_bindings/SCsub', 'modules/react_native_bindings/config.py', 'modules/react_native_bindings/*.cpp', 'modules/react_native_bindings/*.h', 'modules/react_native_bindings/components/**', 'modules/react_native_bindings/editor/**', 'samples/libraries/react-native-godot-example/godot/**', 'samples/libraries/react-native-godot-example/specs/**', 'modules/react_native_bindings/input/**', 'modules/react_native_bindings/interop/**', 'modules/react_native_bindings/mounting/**', 'modules/react_native_bindings/native_modules/**', 'modules/react_native_bindings/root_view/**', 'modules/react_native_bindings/singletons/**', 'modules/react_native_bindings/tests/**', 'modules/react_native_bindings/react_native_sources.py', 'modules/react_native_bindings/react_platform/**', 'modules/react_native_bindings/generated/**', 'modules/react_native_bindings/host/**', 'modules/react_native_bindings/turbomodules/**', '.github/workflows/_linux-build.yml') }}
+          key: scons-${{ runner.os }}-gcc13-${{ steps.sources.outputs.hash }}
           restore-keys: |
             scons-${{ runner.os }}-gcc13-
 
