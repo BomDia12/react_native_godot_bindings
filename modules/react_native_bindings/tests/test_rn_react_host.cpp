@@ -132,7 +132,7 @@ TEST_CASE("[ReactNativeBindings][ReactHost] Godot TurboModules serve JavaScript 
 	write_script(script_path, source);
 
 	auto main_thread = std::make_shared<RNMainThreadQueue>();
-	auto blobs = std::make_shared<RNBlobService>(1024 * 1024);
+	auto blobs = std::make_shared<RNBlobService>();
 	int reloads = 0;
 	int debugger_requests = 0;
 	int focused_tag = 0;

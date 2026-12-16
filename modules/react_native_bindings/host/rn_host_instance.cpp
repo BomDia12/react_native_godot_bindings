@@ -286,7 +286,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	application = std::make_shared<RNGodotApplication>(display_readings);
 	// JavaScript reads dimensions, appearance and locale while the bundle loads.
 	application->poll();
-	blobs = std::make_shared<RNBlobService>(p_setup.settings.limit("binary/max_blob_bytes"));
+	blobs = std::make_shared<RNBlobService>();
 	RNHTTPService *http_node = memnew(RNHTTPService(p_setup.settings));
 	tree->get_root()->call_deferred("add_child", http_node, false, Node::INTERNAL_MODE_BACK);
 	http = std::shared_ptr<RNHTTPService>(http_node, [id = http_node->get_instance_id()](RNHTTPService *p_service) {
@@ -301,7 +301,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	images = RNImageService::for_generation(p_setup.generation);
 	images->set_transport(rn_http_image_transport(http));
 	websockets = std::make_shared<RNWebSocketHub>(blobs, p_setup.settings);
-	shaper = std::make_shared<RNTextShaper>(p_setup.theme, size_t(p_setup.settings.limit("text/max_font_variations")));
+	shaper = std::make_shared<RNTextShaper>(p_setup.theme);
 	shaper->set_telemetry(telemetry);
 	scenes = std::make_shared<RNSceneBindings>([queue = main_thread](std::function<void()> p_task) { queue->post(std::move(p_task)); }, p_setup.find_root, p_setup.find_module);
 	host_events = std::make_shared<RNGodotHostEvents>();

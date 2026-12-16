@@ -19,6 +19,11 @@ namespace facebook::react {
 namespace {
 
 constexpr int64_t CHUNK_BYTES = 1024 * 1024;
+// A socket buffers a few messages of the largest size in each direction.
+constexpr int64_t SOCKET_BUFFERED_MESSAGES = 4;
+constexpr int SOCKET_QUEUED_PACKETS = 256;
+constexpr int SOCKET_PACKETS_PER_FRAME = 64;
+constexpr double SOCKET_CLOSE_TIMEOUT_MS = 2000;
 
 String godot_string(const std::string &p_value) {
 	return String::utf8(p_value.c_str(), p_value.size());
@@ -195,6 +200,27 @@ Dictionary http_record(const folly::dynamic &p_query) {
 	return record;
 }
 
+// Repeated headers join with ", " under the spelling of their first line.
+folly::dynamic response_headers(const PackedStringArray &p_lines, std::string &r_content_type) {
+	folly::dynamic headers = folly::dynamic::object();
+	std::map<std::string, std::string> spelling;
+	for (const String &line : p_lines) {
+		const int colon = line.find(":");
+		if (colon <= 0) {
+			continue;
+		}
+		const std::string name = line.substr(0, colon).strip_edges().utf8().get_data();
+		const std::string value = line.substr(colon + 1).strip_edges().utf8().get_data();
+		const std::string lower = line.substr(0, colon).strip_edges().to_lower().utf8().get_data();
+		const std::string key = spelling.emplace(lower, name).first->second;
+		headers[key] = headers.count(key) ? headers[key].asString() + ", " + value : value;
+		if (lower == "content-type") {
+			r_content_type = value;
+		}
+	}
+	return headers;
+}
+
 } // namespace
 
 void RNWebSocketHub::_emit(const char *p_name, int p_id, folly::dynamic p_payload) {
@@ -204,6 +230,10 @@ void RNWebSocketHub::_emit(const char *p_name, int p_id, folly::dynamic p_payloa
 	}
 }
 
+int64_t RNWebSocketHub::_buffer_bytes() const {
+	return settings.max_websocket_message_bytes * SOCKET_BUFFERED_MESSAGES;
+}
+
 void RNWebSocketHub::connect(int p_id, const String &p_url, const PackedStringArray &p_protocols, const PackedStringArray &p_headers) {
 	if (sockets.count(p_id) || sockets.size() >= 128) {
 		_emit("websocketFailed", p_id, folly::dynamic::object("message", "Socket ID is duplicate or the peer limit is reached"));
@@ -211,9 +241,9 @@ void RNWebSocketHub::connect(int p_id, const String &p_url, const PackedStringAr
 	}
 	Socket socket;
 	socket.peer = rn_create_web_socket();
-	socket.peer->set_inbound_buffer_size(settings.limit("network/websocket/max_buffered_bytes"));
-	socket.peer->set_outbound_buffer_size(settings.limit("network/websocket/max_buffered_bytes"));
-	socket.peer->set_max_queued_packets(settings.limit("network/websocket/max_queued_packets"));
+	socket.peer->set_inbound_buffer_size(_buffer_bytes());
+	socket.peer->set_outbound_buffer_size(_buffer_bytes());
+	socket.peer->set_max_queued_packets(SOCKET_QUEUED_PACKETS);
 	socket.peer->set_supported_protocols(p_protocols);
 	socket.peer->set_handshake_headers(p_headers);
 	const ::Error error = socket.peer->connect_to_url(p_url, TLSOptions::client());
@@ -230,7 +260,7 @@ void RNWebSocketHub::send(int p_id, const PackedByteArray &p_bytes, bool p_text)
 		return;
 	}
 	Socket &socket = found->second;
-	if (p_bytes.size() > settings.limit("network/websocket/max_message_bytes") || p_bytes.size() > settings.limit("network/websocket/max_buffered_bytes") - socket.peer->get_current_outbound_buffered_amount()) {
+	if (p_bytes.size() > settings.max_websocket_message_bytes || p_bytes.size() > _buffer_bytes() - socket.peer->get_current_outbound_buffered_amount()) {
 		socket.failure = "Socket outbound budget exceeded";
 		socket.peer->close(-1);
 		return;
@@ -255,7 +285,7 @@ void RNWebSocketHub::close(int p_id, int p_code, const String &p_reason) {
 	}
 	Socket &socket = found->second;
 	socket.closing = true;
-	socket.close_deadline = double(Time::get_singleton()->get_ticks_usec()) / 1000 + settings.limit("network/websocket/close_timeout_ms");
+	socket.close_deadline = double(Time::get_singleton()->get_ticks_usec()) / 1000 + SOCKET_CLOSE_TIMEOUT_MS;
 	socket.peer->close(p_code, p_reason);
 }
 
@@ -280,9 +310,9 @@ void RNWebSocketHub::process_frame() {
 			_emit("websocketOpen", id, folly::dynamic::object("protocol", socket.peer->get_selected_protocol().utf8().get_data()));
 		}
 		int packets = 0;
-		while (socket.peer->get_available_packet_count() > 0 && packets++ < settings.limit("network/websocket/packets_per_frame")) {
+		while (socket.peer->get_available_packet_count() > 0 && packets++ < SOCKET_PACKETS_PER_FRAME) {
 			PackedByteArray packet;
-			if (rn_get_packet(socket.peer, packet) != OK || packet.size() > settings.limit("network/websocket/max_message_bytes")) {
+			if (rn_get_packet(socket.peer, packet) != OK || packet.size() > settings.max_websocket_message_bytes) {
 				socket.failure = "Socket inbound message exceeds limit or failed";
 				socket.peer->close(-1);
 				break;
@@ -364,9 +394,6 @@ void RNBlobModule::createFromParts(jsi::Runtime &rt, jsi::Array parts, const std
 		} else if (!read_blob(context.blobs, blob_descriptor(part["data"]), chunk, error)) {
 			rn_throw_js_error(rt, error.code.utf8().get_data(), error.message.utf8().get_data());
 		}
-		if (uint64_t(bytes.size()) + chunk.size() > context.blobs->max_bytes()) {
-			rn_throw_js_error(rt, RNErrorCode::LIMIT, "Blob aggregate limit exceeded");
-		}
 		bytes.append_array(chunk);
 	}
 	if (!context.blobs->create(godot_string(withId), bytes, error)) {
@@ -423,7 +450,7 @@ void RNNetworkingModule::sendRequest(jsi::Runtime &rt, jsi::Object query, jsi::F
 	const std::string response_type = request.getDefault("responseType", "text").asString();
 	RNHTTPRequest native;
 	RNError error;
-	const bool built = rn_build_http_request(http_record(request), context.blobs, context.http->upload_limit(), "godot-" + itos(id), native, error);
+	const bool built = rn_build_http_request(http_record(request), context.blobs, context.http->buffer_budget(), "godot-" + itos(id), native, error);
 	callback.call(rt, id);
 	if (!built) {
 		_emit("didCompleteNetworkResponse", folly::dynamic::array(id, error.message.utf8().get_data(), false));
@@ -438,24 +465,8 @@ void RNNetworkingModule::sendRequest(jsi::Runtime &rt, jsi::Object query, jsi::F
 			_emit("didCompleteNetworkResponse", folly::dynamic::array(id, p_response.error.message.utf8().get_data(), p_response.error.code == "E_TIMEOUT"));
 			return;
 		}
-		folly::dynamic headers = folly::dynamic::object();
-		std::map<std::string, std::string> spelling;
 		std::string content_type;
-		for (const String &line : p_response.headers) {
-			const int colon = line.find(":");
-			if (colon <= 0) {
-				continue;
-			}
-			const std::string name = line.substr(0, colon).strip_edges().utf8().get_data();
-			const std::string value = line.substr(colon + 1).strip_edges().utf8().get_data();
-			const std::string lower = line.substr(0, colon).strip_edges().to_lower().utf8().get_data();
-			const std::string key = spelling.emplace(lower, name).first->second;
-			headers[key] = headers.count(key) ? headers[key].asString() + ", " + value : value;
-			if (lower == "content-type") {
-				content_type = value;
-			}
-		}
-		_emit("didReceiveNetworkResponse", folly::dynamic::array(id, p_response.status, headers, p_response.url.utf8().get_data()));
+		_emit("didReceiveNetworkResponse", folly::dynamic::array(id, p_response.status, response_headers(p_response.headers, content_type), p_response.url.utf8().get_data()));
 		folly::dynamic data;
 		if (response_type == "blob") {
 			RNError storage_error;
@@ -512,12 +523,9 @@ void RNNetworkingModule::abortRequest(jsi::Runtime &, double requestId) {
 	});
 }
 
+// Like Godot's HTTPRequest, networking keeps no cookies, so there are none to clear.
 void RNNetworkingModule::clearCookies(jsi::Runtime &rt, jsi::Function callback) {
-	auto pending = std::make_shared<jsi::Function>(std::move(callback));
-	context.main_thread->post([http = context.http, pending, invoker = jsInvoker_]() {
-		const bool cleared = http->clear_cookies();
-		invoker->invokeAsync([pending, cleared](jsi::Runtime &p_runtime) { pending->call(p_runtime, cleared); });
-	});
+	callback.call(rt, false);
 }
 
 RNWebSocketModule::RNWebSocketModule(std::shared_ptr<CallInvoker> jsInvoker, RNNetworkModuleContext p_context) :

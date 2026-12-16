@@ -25,7 +25,6 @@ class RNBlobService : public std::enable_shared_from_this<RNBlobService> {
 		std::shared_ptr<RNBlobCollectorState> collectors = std::make_shared<RNBlobCollectorState>();
 	};
 	std::map<String, Entry> blobs;
-	uint64_t maximum;
 	uint64_t used = 0;
 	uint64_t next_id = 1;
 	bool closed = false;
@@ -33,8 +32,6 @@ class RNBlobService : public std::enable_shared_from_this<RNBlobService> {
 	void reclaim(const String &p_id);
 
 public:
-	explicit RNBlobService(uint64_t p_maximum) :
-			maximum(p_maximum) {}
 	bool create(const String &p_id, const PackedByteArray &p_bytes, RNError &r_error);
 	Dictionary store(const PackedByteArray &p_bytes, RNError &r_error);
 	bool read(const Dictionary &p_data, int64_t p_offset, int64_t p_length, PackedByteArray &r_bytes, RNError &r_error) const;
@@ -53,6 +50,5 @@ public:
 		std::lock_guard lock(mutex);
 		return blobs.size();
 	}
-	uint64_t max_bytes() const { return maximum; }
 	std::shared_ptr<facebook::jsi::HostObject> collector_provider();
 };

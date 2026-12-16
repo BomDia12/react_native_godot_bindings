@@ -34,7 +34,7 @@ func run() -> void:
 	check((await fixture()).httpEvidence.size() >= 15, "HTTP/binary contract evidence is incomplete: %s" % [(await fixture()).httpEvidence])
 	var stats := ReactNativeHost.get_service_stats()
 	check(int(stats.blob_bytes) < 1024, "Native Blob storage was not reclaimed: %s" % [stats])
-	check(int(stats.http.active) + int(stats.http.idle) + int(stats.http.draining) <= 8 and int(stats.http.active) <= 8, "HTTP pool exceeded its node bound: %s" % [stats.http])
+	check(int(stats.http.active) + int(stats.http.draining) <= 8 and int(stats.http.active) <= 8, "HTTP pool exceeded its node bound: %s" % [stats.http])
 	await action("refresh", [network.http])
 	if not await wait_until(func(): return "remote-load" in (await fixture()).events, "the remote image"):
 		return
@@ -77,7 +77,9 @@ func check_image_requests() -> bool:
 	# many one-second requests as the rest allows run at once beside it.
 	var held := int(ReactNativeHost.get_service_stats().http.bufferedBytes)
 	check(held > 0, "A draining request released its response budget early")
-	var capacity := mini(int(ProjectSettings.get_setting("react_native/network/http/max_active_requests")), (int(ProjectSettings.get_setting("react_native/network/http/max_buffered_bytes")) - held) / int(ProjectSettings.get_setting("react_native/network/http/max_body_bytes")))
+	var active_requests := int(ProjectSettings.get_setting("react_native/network/http/max_active_requests"))
+	var body_bytes := int(ProjectSettings.get_setting("react_native/network/http/max_body_bytes"))
+	var capacity := mini(active_requests, (active_requests * body_bytes - held) / body_bytes)
 	var parallel_started := Time.get_ticks_msec()
 	await action("parallelFetch", [network.http, capacity])
 	if not await wait_until(func(): return (await fixture()).has("parallelFetch") or (await fixture()).has("networkError"), "requests started while a cancelled one drains"):

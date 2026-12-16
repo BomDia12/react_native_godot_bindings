@@ -59,12 +59,12 @@ export async function runHTTPChecks(base, https) {
   form.append('body', blob);
   const multipart = await fetchText('/echo', {method: 'POST', body: form});
   check(multipart.includes('name="label"') && multipart.includes('filename="item.png"') && multipart.includes('a\0bcd'), 'native multipart strings local files and Blob');
-  await new Promise(resolve => RCTNetworking.clearCookies(resolve));
+  check(await new Promise(resolve => RCTNetworking.clearCookies(resolve)) === false, 'no cookie store to clear');
   await fetch(base + '/set-cookies', {credentials: 'include'});
-  check((await fetchText('/cookies', {credentials: 'include'})).includes('a=one'), 'repeated Set-Cookie headers');
-  check(await fetchText('/cookies', {credentials: 'omit'}) === '', 'credential omission');
+  check(await fetchText('/cookies', {credentials: 'include'}) === '', 'responses store no cookies');
+  check(await fetchText('/cookies', {headers: {Cookie: 'manual=one'}}) === 'manual=one', 'an explicit Cookie header is sent');
   const redirected = await fetch(base + '/redirect', {credentials: 'include'});
-  check(redirected.url === base + '/cookies' && (await redirected.text()).includes('redirect=seen'), 'redirect final URL and cookie hop');
+  check(redirected.url === base + '/cookies' && await redirected.text() === '', 'redirect final URL sends no stored cookie');
   const queryRedirect = await fetch(base + '/nested/query-redirect?old=1');
   check(queryRedirect.url === base + '/nested/query-redirect?page=2' && await queryRedirect.text() === 'query redirect passed', 'query-only redirect preserves current path');
   check(await fetchText('/relative-redirect') === 'A\0B\ufffd', 'root relative redirect has one leading slash');
@@ -108,9 +108,6 @@ export async function runHTTPChecks(base, https) {
   check(await (await fetch(https + '/binary')).text() === 'A\0B\ufffd', 'verified fixture TLS');
   blob.close(); slice.close();
   const large = new Blob(['x'.repeat(17 * 1024 * 1024 + 7)]);
-  let limited = false;
-  try {new Blob(['x'.repeat(17 * 1024 * 1024)]);} catch (error) {limited = true;}
-  check(limited, 'aggregate Blob configuration ceiling');
   check((await read(large)).length === 17 * 1024 * 1024 + 7, 'Blob reads exceed 16 MiB without codec expansion');
   large.close();
   for (let i = 0; i < 24; i++) {await fetchText('/binary');}

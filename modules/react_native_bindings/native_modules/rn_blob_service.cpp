@@ -64,14 +64,10 @@ bool RNBlobService::create(const String &p_id, const PackedByteArray &p_bytes, R
 	if (closed || p_id.is_empty() || blobs.count(p_id)) {
 		return failure(r_error, "Blob ID is stale or already allocated", RNErrorCode::STALE_HANDLE);
 	}
-	const uint64_t size = p_bytes.size();
-	if (p_id.length() > 256 || blobs.size() >= 4096 || size > maximum || used > maximum - size) {
-		return failure(r_error, "Blob aggregate limit exceeded", RNErrorCode::LIMIT);
-	}
 	Entry entry;
 	entry.bytes = p_bytes;
 	blobs.emplace(p_id, std::move(entry));
-	used += size;
+	used += p_bytes.size();
 	return true;
 }
 Dictionary RNBlobService::store(const PackedByteArray &p_bytes, RNError &r_error) {
