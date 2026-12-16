@@ -1,8 +1,11 @@
 # Getting started
 
-React Native for Godot runs on a Godot editor built with this repository's module. The
-rolling Linux prerelease ships that editor and the `react-native-godot` package, so a project
-needs no compiler. Linux x86_64 and Node.js 22.13.0 or newer are required.
+React Native for Godot runs on a Godot editor built with React Native inside. The rolling
+Linux prerelease ships that editor and the `react-native-godot` package, so a project needs no
+compiler. Linux x86_64 and Node.js 22.13.0 or newer are required. To use the official Godot
+editor instead, build the [GDExtension](../README.md#gdextension-build) and install it into
+the project; the [reference](reference.md#module-and-gdextension-builds) lists the
+differences.
 
 ## Create a project
 
@@ -48,9 +51,9 @@ dev_server/entry="index"
 `register.js` registers components with `GodotAppRegistry.registerComponent`, and
 `index.js` imports it. Neither needs a setup import: the package's Metro configuration runs
 `react-native-godot/setup` first. `index.js` then imports `godot/registry`, which registers
-the components that have [component contracts](component-contracts.md): typed properties
-and events that Godot sets and receives on the root. It registers last, so a contract for a
-key that `register.js` also registers, such as `App`, keeps its contract.
+the components that have [component contracts](reference.md#component-contracts): typed
+properties and events that Godot sets and receives on the root. It registers last, so a
+contract for a key that `register.js` also registers, such as `App`, keeps its contract.
 
 ## Run
 
@@ -79,8 +82,8 @@ npx react-native install-godot-templates
 
 An exported game is one executable and its `.pck`, and needs only the system C library. It
 carries about 33 MB of Unicode data for JavaScript's internationalization support. The
-[editor](editor.md) describes the inspector, the **React Native** panel, debugging and
-exports.
+[editor](reference.md#editor) section describes the inspector, the **React Native** panel,
+debugging and exports.
 
 Release builds, including the editor's export builds, compile the bundle and its segments to
 Hermes bytecode with the `hermes-compiler` that `react-native` installs, as upstream release
@@ -104,9 +107,9 @@ Without `--dir`, the folder of `react_native/bundle/path` is used. Errors that a
 editor runs sends to the **React Native** debugger tab are symbolicated the same way.
 
 Add a `ReactNativeRootView` anywhere in a scene and set its `application_key` to a
-registered component. All roots share one runtime. [Godot platform](godot-platform.md)
-describes roots, threads and the developer server, and [interop](interop.md) describes how
-roots talk to GDScript.
+registered component. All roots share one runtime. The [reference](reference.md) describes
+[roots](reference.md#roots), [frames and threads](reference.md#frames-and-threads) and how
+roots talk to GDScript through [interop](reference.md#interop).
 
 ## Libraries
 
@@ -118,5 +121,5 @@ npx react-native autolink-godot
 npx react-native build-godot-editor   # only for libraries with native modules
 ```
 
-[Autolinking](autolinking.md) describes what the commands change and how to write a
-library.
+[Native libraries](reference.md#native-libraries) describes what the commands change and how
+to write a library.

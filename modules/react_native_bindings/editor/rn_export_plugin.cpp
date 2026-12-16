@@ -108,7 +108,7 @@ void RNExportPlugin::_check_native_templates(bool p_debug) {
 	const bool native = !Array(linked.get("modules", Array())).is_empty();
 	const Ref<EditorExportPreset> preset = get_export_preset();
 	if (native && preset.is_valid() && String(preset->get(p_debug ? "custom_template/debug" : "custom_template/release")).is_empty() && get_export_platform().is_valid()) {
-		get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_WARNING, "React Native", "The project links native Godot modules, which the default export templates lack. Use export templates built with RN_AUTOLINKING, as autolinking.md describes.");
+		get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_WARNING, "React Native", "The project links native Godot modules, which the default export templates lack. Use export templates built with RN_AUTOLINKING, as the reference's Native libraries section describes.");
 	}
 }
 #endif
