@@ -170,6 +170,46 @@ struct FilterLayer {
 	::Vector<int> operations;
 };
 
+constexpr const char *FILTER_SHADER = R"(
+shader_type canvas_item;
+uniform sampler2D group : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+%s
+vec4 straight(vec4 c) {
+	return c.a > 0.0001 ? vec4(c.rgb / c.a, c.a) : vec4(0.0);
+}
+
+vec4 blurred(vec2 uv, float radius, vec2 pixel) {
+	if (radius <= 0.0) {
+		return straight(texture(group, uv));
+	}
+	float lod = log2(max(radius, 1.0));
+	vec2 spacing = pixel * radius * 0.5;
+	vec4 sum = vec4(0.0);
+	float weights = 0.0;
+	for (int x = -2; x <= 2; x++) {
+		for (int y = -2; y <= 2; y++) {
+			float w = exp(-float(x * x + y * y) / 4.0);
+			sum += textureLod(group, uv + vec2(float(x), float(y)) * spacing, lod) * w;
+			weights += w;
+		}
+	}
+	return straight(sum / weights);
+}
+
+vec4 color_matrix(vec4 c, mat4 m, vec4 offset) {
+	return clamp(m * c + offset, 0.0, 1.0);
+}
+
+vec4 over(vec4 top, vec4 bottom) {
+	float a = top.a + bottom.a * (1.0 - top.a);
+	return a > 0.0 ? vec4((top.rgb * top.a + bottom.rgb * bottom.a * (1.0 - top.a)) / a, a) : vec4(0.0);
+}
+
+void fragment() {
+%s	COLOR = c;
+}
+)";
+
 } // namespace
 
 // Stages run in a single pass over the canvas group, so each layer is a
@@ -227,46 +267,7 @@ String rn_filter_shader(const ::Vector<RNFilterStage> &p_stages) {
 		}
 		body += j == 0 ? "\tvec4 c = layer_0;\n" : vformat("\tc = over(c, layer_%d);\n", j);
 	}
-	return vformat(R"(
-shader_type canvas_item;
-uniform sampler2D group : hint_screen_texture, repeat_disable, filter_linear_mipmap;
-%s
-vec4 straight(vec4 c) {
-	return c.a > 0.0001 ? vec4(c.rgb / c.a, c.a) : vec4(0.0);
-}
-
-vec4 blurred(vec2 uv, float radius, vec2 pixel) {
-	if (radius <= 0.0) {
-		return straight(texture(group, uv));
-	}
-	float lod = log2(max(radius, 1.0));
-	vec2 spacing = pixel * radius * 0.5;
-	vec4 sum = vec4(0.0);
-	float weights = 0.0;
-	for (int x = -2; x <= 2; x++) {
-		for (int y = -2; y <= 2; y++) {
-			float w = exp(-float(x * x + y * y) / 4.0);
-			sum += textureLod(group, uv + vec2(float(x), float(y)) * spacing, lod) * w;
-			weights += w;
-		}
-	}
-	return straight(sum / weights);
-}
-
-vec4 color_matrix(vec4 c, mat4 m, vec4 offset) {
-	return clamp(m * c + offset, 0.0, 1.0);
-}
-
-vec4 over(vec4 top, vec4 bottom) {
-	float a = top.a + bottom.a * (1.0 - top.a);
-	return a > 0.0 ? vec4((top.rgb * top.a + bottom.rgb * bottom.a * (1.0 - top.a)) / a, a) : vec4(0.0);
-}
-
-void fragment() {
-%s	COLOR = c;
-}
-)",
-			uniforms, body);
+	return vformat(FILTER_SHADER, uniforms, body);
 }
 
 void rn_set_filter_uniforms(ShaderMaterial *p_material, const ::Vector<RNFilterStage> &p_stages) {
