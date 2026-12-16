@@ -199,7 +199,7 @@ every node of the game has processed, those with the highest `process_priority` 
 Godot runs the game's timers, tweens and deferred calls. Under `max_fps` it
 also stops at the third-longest of the last 32 times its React work took plus 0.5 ms, so rare
 slow work shows a frame later instead of making the next frame short (see
-[Godot platform](../godot-platform.md#threads-and-surfaces)). A change the game makes while it
+[frames and threads](../reference.md#frames-and-threads)). A change the game makes while it
 processes, and the views React mounts for it, then draw in the same frame. Setting it to 0
 brings back a frame of latency in exchange for never blocking the main thread.
 
