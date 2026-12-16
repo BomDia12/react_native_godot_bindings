@@ -67,6 +67,7 @@
 #include <react/renderer/components/switch/GodotSwitchShadowNode.h>
 #include <react/renderer/components/text/ParagraphComponentDescriptor.h>
 #include <react/renderer/components/text/RawTextComponentDescriptor.h>
+#include <react/renderer/components/text/SelectableParagraphComponentDescriptor.h>
 #include <react/renderer/components/text/TextComponentDescriptor.h>
 #include <react/renderer/components/textinput/GodotTextInputComponentDescriptor.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
@@ -91,6 +92,7 @@ ComponentRegistryFactory component_registry_factory() {
 			auto registry = std::make_shared<ComponentDescriptorProviderRegistry>();
 			registry->add(concreteComponentDescriptorProvider<ViewComponentDescriptor>());
 			registry->add(concreteComponentDescriptorProvider<ParagraphComponentDescriptor>());
+			registry->add(concreteComponentDescriptorProvider<SelectableParagraphComponentDescriptor>());
 			registry->add(concreteComponentDescriptorProvider<TextComponentDescriptor>());
 			registry->add(concreteComponentDescriptorProvider<RawTextComponentDescriptor>());
 			registry->add(concreteComponentDescriptorProvider<ImageComponentDescriptor>());
@@ -126,7 +128,10 @@ std::shared_ptr<RNComponentViewFactories> component_view_factories(const std::sh
 	factories->add("View", view);
 	factories->add("UnimplementedNativeView", view);
 	factories->set_fallback(view);
-	factories->add("Paragraph", [p_shaper](const ShadowView &p_view) { return std::make_unique<RNParagraphComponentView>(p_view.tag, p_shaper); });
+	auto paragraph = [p_shaper](const ShadowView &p_view) { return std::make_unique<RNParagraphComponentView>(p_view.tag, p_shaper); };
+	// React Native names selectable text apart when paragraphs draw prepared layouts.
+	factories->add("Paragraph", paragraph);
+	factories->add("SelectableParagraph", paragraph);
 	factories->add("Image", [p_main_thread](const ShadowView &p_view) { return std::make_unique<RNImageComponentView>(p_view.tag, p_main_thread); });
 	factories->add("ScrollView", [](const ShadowView &p_view) { return std::make_unique<RNScrollComponentView>(p_view.tag); });
 	factories->add(GodotTextInputComponentName, [p_shaper](const ShadowView &p_view) { return std::make_unique<RNTextInputComponentView>(p_view.tag, p_view.surfaceId, p_shaper); });

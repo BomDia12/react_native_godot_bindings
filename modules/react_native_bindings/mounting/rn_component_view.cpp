@@ -4,6 +4,8 @@
 #include "../components/rn_exact_rect.h"
 #include "../interop/rn_dynamic.h"
 
+#include "core/templates/hash_map.h"
+
 #include <react/renderer/graphics/Color.h>
 
 #include <algorithm>
@@ -20,7 +22,13 @@ using namespace facebook::react;
 
 namespace {
 
-constexpr const char *CURSOR_META = "_react_native_cursor";
+// The cursor of each React control, by its ObjectID; AUTO_CURSOR inherits
+// the nearest React ancestor's, as CSS does.
+constexpr int AUTO_CURSOR = -1;
+HashMap<ObjectID, int> &react_cursors() {
+	static HashMap<ObjectID, int> cursors;
+	return cursors;
+}
 
 // Cursors with no Godot shape map to the arrow.
 std::optional<Control::CursorShape> cursor_shape(Cursor p_cursor) {
@@ -86,10 +94,9 @@ AccessibilityServerEnums::AccessibilityLiveMode live_mode(AccessibilityLiveRegio
 
 void refresh_cursors(Node *p_node, Control::CursorShape p_inherited) {
 	Control::CursorShape shape = p_inherited;
-	if (Control *control = Object::cast_to<Control>(p_node); control && control->has_meta(CURSOR_META)) {
-		const int own = control->get_meta(CURSOR_META);
-		shape = own < 0 ? p_inherited : Control::CursorShape(own);
-		control->set_default_cursor_shape(shape);
+	if (const int *own = react_cursors().getptr(ObjectID(p_node->get_instance_id()))) {
+		shape = *own == AUTO_CURSOR ? p_inherited : Control::CursorShape(*own);
+		Object::cast_to<Control>(p_node)->set_default_cursor_shape(shape);
 	}
 	for (int i = 0; i < p_node->get_child_count(true); ++i) {
 		refresh_cursors(p_node->get_child(i, true), shape);
@@ -111,8 +118,8 @@ RNRoundedRect rn_rounded_rect(const Rect2 &p_rect, const BorderRadii &p_radii) {
 void rn_refresh_cursors(Control *p_subtree) {
 	Control::CursorShape inherited = Control::CURSOR_ARROW;
 	for (Node *node = p_subtree->get_parent(); node; node = node->get_parent()) {
-		if (node->has_meta(CURSOR_META) && int(node->get_meta(CURSOR_META)) >= 0) {
-			inherited = Control::CursorShape(int(node->get_meta(CURSOR_META)));
+		if (const int *own = react_cursors().getptr(ObjectID(node->get_instance_id())); own && *own != AUTO_CURSOR) {
+			inherited = Control::CursorShape(*own);
 			break;
 		}
 	}
@@ -125,6 +132,7 @@ RNComponentView::RNComponentView(Tag p_tag, Control *p_control) :
 }
 
 RNComponentView::~RNComponentView() {
+	react_cursors().erase(control_id);
 	if (!owns_control) {
 		if (ObjectDB::get_instance(control_id)) {
 			control->remove_meta(TAG_META);
@@ -154,7 +162,7 @@ void RNComponentView::synchronously_update_props(const ComponentDescriptor &p_de
 
 void RNComponentView::apply_view_props(const ViewProps *p_previous, const ViewProps &p_props) {
 	control->set_modulate(::Color(1, 1, 1, p_props.opacity));
-	control->set_clip_contents(p_props.getClipsContentToBounds());
+	apply_overflow(p_props.getClipsContentToBounds());
 	const bool branch_enabled = p_props.pointerEvents != PointerEventsMode::None;
 	// Godot then skips a box-none view when it picks a control, so the press
 	// reaches its children or whatever is behind it.
@@ -170,13 +178,13 @@ void RNComponentView::apply_view_props(const ViewProps *p_previous, const ViewPr
 		focus->set_accessibility_live(live_mode(p_props.accessibilityLiveRegion));
 	}
 	const std::optional<Control::CursorShape> cursor = p_props.cursor == Cursor::Auto ? std::nullopt : cursor_shape(p_props.cursor);
-	if (p_props.cursor != Cursor::Auto && !cursor && !control->has_meta("_react_native_cursor_reported")) {
-		control->set_meta("_react_native_cursor_reported", true);
+	if (p_props.cursor != Cursor::Auto && !cursor && !reported_cursor) {
+		reported_cursor = true;
 		WARN_PRINT(vformat("E_UNSUPPORTED_STYLE: React tag %d uses a cursor with no Godot shape; the arrow is shown.", tag));
 	}
-	const int cursor_value = p_props.cursor == Cursor::Auto ? -1 : int(cursor.value_or(Control::CURSOR_ARROW));
-	if (!control->has_meta(CURSOR_META) || int(control->get_meta(CURSOR_META)) != cursor_value) {
-		control->set_meta(CURSOR_META, cursor_value);
+	const int cursor_value = p_props.cursor == Cursor::Auto ? AUTO_CURSOR : int(cursor.value_or(Control::CURSOR_ARROW));
+	if (const int *applied = react_cursors().getptr(control_id); !applied || *applied != cursor_value) {
+		react_cursors()[control_id] = cursor_value;
 		rn_refresh_cursors(control);
 	}
 	apply_transform();
@@ -200,8 +208,8 @@ void RNComponentView::apply_transform() {
 	control->set_offset_transform_position(matrix.get_origin());
 	control->set_offset_transform_rotation(matrix.get_rotation());
 	control->set_offset_transform_scale(matrix.get_scale());
-	if (!Math::is_zero_approx(matrix.get_skew()) && !control->has_meta("_react_native_skew_reported")) {
-		control->set_meta("_react_native_skew_reported", true);
+	if (!Math::is_zero_approx(matrix.get_skew()) && !reported_skew) {
+		reported_skew = true;
 		WARN_PRINT(vformat("E_UNSUPPORTED_TRANSFORM: React tag %d uses skew, which Godot controls do not support; only translation, rotation and scale apply.", tag));
 	}
 }
@@ -240,7 +248,7 @@ void RNComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter
 void RNComponentView::insert_child(RNComponentView *p_child, int p_index) {
 	Control *container = get_child_container();
 	Control *child = p_child->get_control();
-	child->remove_meta(DETACHING_META);
+	p_child->detaching = false;
 	const size_t index = MIN(size_t(MAX(p_index, 0)), react_children.size());
 	react_children.insert(react_children.begin() + index, child);
 	Control *anchor = index + 1 < react_children.size() ? react_children[index + 1] : nullptr;
@@ -265,13 +273,13 @@ void RNComponentView::remove_child(RNComponentView *p_child) {
 	Control *child = p_child->get_control();
 	react_children.erase(std::remove(react_children.begin(), react_children.end(), child), react_children.end());
 	if (child->get_parent() == get_child_container()) {
-		child->set_meta(DETACHING_META, true);
+		p_child->detaching = true;
 	}
 }
 
 void RNComponentView::finish_removal() {
-	if (control->has_meta(DETACHING_META)) {
-		control->remove_meta(DETACHING_META);
+	if (detaching) {
+		detaching = false;
 		if (control->get_parent()) {
 			control->get_parent()->remove_child(control);
 		}

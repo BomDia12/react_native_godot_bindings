@@ -32,6 +32,7 @@ class RNViewControl : public Panel {
 	std::function<void(const Variant &, const Point2 &)> dropped;
 	std::function<void(bool)> drag_ended;
 	RNBoxShadows shadows;
+	RNChildClip child_clip;
 	// Left, top, right and bottom distances that hitSlop adds to the hit area.
 	Vector4 hit_slop;
 	RNAccessibility accessibility;
@@ -43,6 +44,7 @@ class RNViewControl : public Panel {
 	void _accessibility_custom(const Variant &p_data);
 	String _descendant_text() const;
 	void _update_shadow_clip();
+	void _update_transform_notification();
 
 protected:
 	static void _bind_methods() {}
@@ -59,6 +61,9 @@ public:
 	// Paints the view box, or nothing when p_visible is false.
 	void set_paint(const RNStyleBox::Paint &p_paint, bool p_visible = true);
 	Ref<RNStyleBox> get_style() const { return style; }
+	// Clips the children to p_shape, which also cuts the view's own paint.
+	void set_child_clip(const std::optional<RNRoundedRect> &p_shape);
+	const RNChildClip &get_child_clip() const { return child_clip; }
 	// Paints the box with p_skin or else p_theme_type's panel StyleBox, in place of
 	// the React Native background and borders.
 	void set_skin(const Ref<StyleBox> &p_skin, const StringName &p_theme_type);

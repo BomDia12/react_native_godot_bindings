@@ -9,6 +9,7 @@
 #include "scene/resources/gradient_texture.h"
 #include "servers/rendering/rendering_server.h"
 
+#include <algorithm>
 #include <variant>
 
 using namespace facebook::react;
@@ -424,6 +425,11 @@ real_t RNStyleBox::Paint::extent() const {
 		}
 	}
 	return Math::ceil(extent) + 1;
+}
+
+bool RNStyleBox::Paint::reaches_outside_padding_box() const {
+	const bool outset_shadow = std::any_of(shadows.begin(), shadows.end(), [](const BoxShadow &p_shadow) { return !p_shadow.inset; });
+	return widths[SIDE_LEFT] > 0 || widths[SIDE_TOP] > 0 || widths[SIDE_RIGHT] > 0 || widths[SIDE_BOTTOM] > 0 || outline_width > 0 || outset_shadow;
 }
 
 void RNStyleBox::_bind_methods() {
