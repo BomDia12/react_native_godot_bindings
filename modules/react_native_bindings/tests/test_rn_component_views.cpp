@@ -40,6 +40,24 @@ ShadowView view(Tag p_tag, const Rect &p_frame, SharedColor p_background = {}) {
 	return result;
 }
 
+// Counts the warnings whose text contains a word while it lives.
+struct WarningCounter {
+	ErrorHandlerList handler;
+	String word;
+	int count = 0;
+
+	explicit WarningCounter(const String &p_word) :
+			word(p_word) {
+		handler.userdata = this;
+		handler.errfunc = [](void *p_self, const char *, const char *, int, const char *p_error, const char *, bool, ErrorHandlerType p_type) {
+			WarningCounter *self = static_cast<WarningCounter *>(p_self);
+			self->count += p_type == ERR_HANDLER_WARNING && String::utf8(p_error).contains(self->word) ? 1 : 0;
+		};
+		add_error_handler(&handler);
+	}
+	~WarningCounter() { remove_error_handler(&handler); }
+};
+
 ::Vector<Tag> react_order(Control *p_container) {
 	::Vector<Tag> tags;
 	for (int i = 0; i < p_container->get_child_count(); ++i) {
@@ -271,13 +289,16 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] transforms use the o
 	CHECK(control->get_offset_transform().xform(Vector2(5, 5)).is_equal_approx(Vector2(15, 25)));
 
 	const ShadowView skewed = with_props(moved, [](ViewProps &p_props) { p_props.transform = Transform::Skew(0.5, 0); });
+	const ShadowView skewed_more = with_props(moved, [](ViewProps &p_props) { p_props.transform = Transform::Skew(0.8, 0); });
+	WarningCounter skew_warnings("skew");
 	ERR_PRINT_OFF;
 	surface.registry->apply({ ShadowViewMutation::UpdateMutation(moved, skewed, 0) });
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(skewed, skewed_more, 0) });
 	ERR_PRINT_ON;
-	CHECK(control->has_meta("_react_native_skew_reported"));
+	CHECK(skew_warnings.count == 1);
 
 	const ShadowView plain = with_props(moved, [](ViewProps &p_props) { p_props.transform = Transform::Identity(); });
-	surface.registry->apply({ ShadowViewMutation::UpdateMutation(skewed, plain, 0) });
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(skewed_more, plain, 0) });
 	CHECK_FALSE(control->is_offset_transform_enabled());
 	CHECK(control->get_position() == Point2(4, 6));
 }
