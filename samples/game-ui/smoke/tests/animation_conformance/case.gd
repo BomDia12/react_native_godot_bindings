@@ -30,8 +30,8 @@ func run() -> void:
 
 	var native := target("native-driven", probe)
 	var driven := target("js-driven", probe)
-	var text := target("js-text", probe) as RNTextControl
-	var native_text := target("native-text", probe) as RNTextControl
+	var text = target("js-text", probe)
+	var native_text = target("native-text", probe)
 	var samples: Array[Vector2] = []
 	var text_reds: Array[float] = []
 	var start := Time.get_ticks_msec()

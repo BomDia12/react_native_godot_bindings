@@ -71,8 +71,8 @@ func border_width_of(panel: Panel) -> int:
 	var style := panel.get_theme_stylebox("panel") as RNStyleBox
 	return 0 if style == null else style.get_border_width(SIDE_TOP)
 
-func find_label_text(node: Node, value: String) -> RNTextControl:
-	if node is RNTextControl and node.get_text() == value:
+func find_label_text(node: Node, value: String) -> Control:
+	if node.is_class("RNTextControl") and node.get_text() == value:
 		return node
 	for child in node.get_children():
 		var found := find_label_text(child, value)

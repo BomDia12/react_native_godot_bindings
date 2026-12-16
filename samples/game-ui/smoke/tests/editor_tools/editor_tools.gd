@@ -1,8 +1,10 @@
 @tool
 extends Node
 
-# Configures a root through the React Native inspector, then runs a scene whose
-# JavaScript throws and reads the source-mapped error in the debugger tab.
+# Checks that Create Node offers ReactNativeRootView alone of React Native's
+# nodes, configures a root through the React Native inspector, then runs a
+# scene whose JavaScript throws and reads the source-mapped error in the
+# debugger tab.
 
 const WAIT_FRAMES := 30 * 60
 const RUN_ARGS := "editor/run/main_run_args"
@@ -59,6 +61,29 @@ func pick(picker: Node, component: String) -> bool:
 			return true
 	return false
 
+func shows_item(item: TreeItem, text: String) -> bool:
+	return item.get_text(0) == text or item.get_children().any(func(child): return shows_item(child, text))
+
+# Names React Native's nodes that the Create Node dialog finds by name. Its
+# nodes are ReactNativeRootView and its RN*Control classes; libraries' nodes,
+# such as the example library's RNExampleCounter, stay public.
+func offered_nodes() -> PackedStringArray:
+	EditorInterface.popup_create_dialog(func(_type): pass, "Node")
+	var dialog: ConfirmationDialog = EditorInterface.get_base_control().find_children("*", "CreateDialog", true, false).filter(func(found): return found.visible)[0]
+	var search: LineEdit = dialog.find_children("*", "LineEdit", true, false)[0]
+	var offered := PackedStringArray()
+	for type in ClassDB.get_inheriters_from_class("Node"):
+		if type != "ReactNativeRootView" and not (type.begins_with("RN") and type.ends_with("Control")):
+			continue
+		search.text = type
+		search.text_changed.emit(type)
+		for tree: Tree in dialog.find_children("*", "Tree", true, false):
+			if tree.get_root() != null and shows_item(tree.get_root(), type):
+				offered.push_back(type)
+				break
+	dialog.get_cancel_button().pressed.emit()
+	return offered
+
 func source_mapped_error(tab: Node) -> bool:
 	var errors: Tree = find_class(tab, "Tree")
 	for error in errors.get_root().get_children():
@@ -74,6 +99,10 @@ func _ready() -> void:
 	for i in 10:
 		await get_tree().process_frame
 	if not await wait_until(func(): return not filesystem.is_scanning(), "the first scan"):
+		return
+	var offered := offered_nodes()
+	if offered != PackedStringArray(["ReactNativeRootView"]):
+		fail("Create Node offers %s instead of ReactNativeRootView alone" % offered)
 		return
 
 	EditorInterface.open_scene_from_path("res://smoke/tests/editor_tools/EditorRoot.tscn")

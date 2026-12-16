@@ -17,13 +17,13 @@ func validate_smoke() -> String:
 		return "flex View is not at the root origin"
 	if flex_panel.size.distance_to(size) > TOLERANCE:
 		return "flex View size does not fill ReactNativeRootView"
-	if flex_panel.get_child_count() != 1 or not flex_panel.get_child(0) is RNTextControl:
+	if flex_panel.get_child_count() != 1 or not flex_panel.get_child(0).is_class("RNTextControl"):
 		var child_types: Array[String] = []
 		for child in flex_panel.get_children():
 			child_types.append(child.get_class())
 		return "expected the sentinel RNTextControl as the direct flex View child, got %s" % ", ".join(child_types)
 
-	var label := flex_panel.get_child(0) as RNTextControl
+	var label = flex_panel.get_child(0)
 	if label.get_text() != SENTINEL:
 		return "direct RNTextControl does not contain the sentinel text"
 	if label.position.distance_to(EXPECTED_OFFSET) > TOLERANCE:

@@ -31,8 +31,8 @@ func wait_until(condition: Callable, label: String) -> bool:
 func row() -> Control:
 	return get_native_node("row")
 
-func find_label(node: Node, text: String) -> RNTextControl:
-	if node is RNTextControl and node.get_text() == text:
+func find_label(node: Node, text: String) -> Control:
+	if node.is_class("RNTextControl") and node.get_text() == text:
 		return node
 	for child in node.get_children():
 		var found := find_label(child, text)
@@ -57,7 +57,7 @@ func item_order() -> Array[String]:
 	var result: Array[String] = []
 	for child in row().get_children():
 		for label in [child] + child.get_children():
-			if label is RNTextControl:
+			if label.is_class("RNTextControl"):
 				result.append(label.get_text())
 	return result
 

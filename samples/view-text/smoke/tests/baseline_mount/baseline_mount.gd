@@ -9,8 +9,8 @@ const EXPECTED_OPACITY := 0.8
 func smoke_id() -> String:
 	return "baseline-mount"
 
-func find_sentinel(node: Node) -> RNTextControl:
-	if node is RNTextControl and node.get_text() == SENTINEL:
+func find_sentinel(node: Node) -> Control:
+	if node.is_class("RNTextControl") and node.get_text() == SENTINEL:
 		return node
 
 	for child in node.get_children():
@@ -35,9 +35,9 @@ func find_styled_panel(node: Node) -> Panel:
 
 func has_only_expected_node_types(node: Node) -> bool:
 	for child in node.get_children():
-		if not child is Panel and not child is RNTextControl:
+		if not child is Panel and not child.is_class("RNTextControl"):
 			return false
-		if child is RNTextControl:
+		if child.is_class("RNTextControl"):
 			continue
 		if not has_only_expected_node_types(child):
 			return false

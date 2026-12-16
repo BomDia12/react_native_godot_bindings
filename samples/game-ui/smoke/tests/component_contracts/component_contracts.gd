@@ -113,7 +113,7 @@ func _process(_delta: float) -> void:
 					return
 			for index in range(3):
 				initial_enemy_ids.append(get_node("Enemy%d" % index).get_instance_id())
-			require_condition(target("asset-image") is RNImageControl, "Asset image host is missing")
+			require_condition(target("asset-image") is TextureRect, "Asset image host is missing")
 			require_condition(target("asset-image").texture != null, "Imported Metro texture is missing")
 			require_condition(target("data-image").texture != null, "Base64 texture is missing")
 			require_condition("asset-load" in fixture().get("events", []), "Asset onLoad was not delivered")
@@ -325,7 +325,7 @@ func image_loaded(uri_part: String) -> bool:
 	return fixture().get("imageLoads", []).any(func(source): return String(source.get("uri", "")).contains(uri_part))
 
 func case_texture_width() -> int:
-	var image := target("case-image") as RNImageControl
+	var image = target("case-image")
 	return 0 if image == null or image.texture == null else image.texture.get_width()
 
 func finish() -> void:

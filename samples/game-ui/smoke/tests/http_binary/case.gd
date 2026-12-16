@@ -39,7 +39,7 @@ func run() -> void:
 	if not await wait_until(func(): return "remote-load" in (await fixture()).events, "the remote image"):
 		return
 	check(inventory.items[0].quantity == 4 and (await fixture()).inventory.items[0].quantity == 4, "HTTP inventory bypassed Godot authority")
-	check(target("remote-image") is RNImageControl and target("remote-image").texture != null, "Shared HTTP image transport did not decode")
+	check(target("remote-image") is TextureRect and target("remote-image").texture != null, "Shared HTTP image transport did not decode")
 	if not await check_image_requests():
 		return
 	var records := FileAccess.get_file_as_string(network.records)

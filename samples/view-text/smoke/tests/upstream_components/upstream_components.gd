@@ -250,7 +250,7 @@ func check_background() -> bool:
 		return false
 	var image := node("background_image")
 	var child := node("background_child")
-	if not image is RNImageControl:
+	if not image is TextureRect:
 		return fail("ImageBackground's nativeID is on %s, not its Image" % image)
 	if child.get_parent() != image.get_parent() or child.get_index() < image.get_index():
 		return fail("ImageBackground's children do not render above its Image")

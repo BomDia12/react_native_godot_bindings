@@ -26,7 +26,7 @@ func props(component: String) -> Dictionary:
 	return contracts.get(component, {}) if contracts is Dictionary else {}
 
 func find_text(node: Node, value: String) -> bool:
-	if node is RNTextControl and node.get_text() == value:
+	if node.is_class("RNTextControl") and node.get_text() == value:
 		return true
 	for child in node.get_children(true):
 		if find_text(child, value):

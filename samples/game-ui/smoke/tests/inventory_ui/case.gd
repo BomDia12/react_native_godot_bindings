@@ -4,7 +4,7 @@ func smoke_id() -> String:
 	return "game-inventory-ui"
 
 func run() -> void:
-	if not await wait_until(func(): return target("asset-image") is RNImageControl and target("asset-image").texture != null, "the inventory asset"):
+	if not await wait_until(func(): return target("asset-image") is TextureRect and target("asset-image").texture != null, "the inventory asset"):
 		return
 	check(target("section-list") is ScrollContainer, "SectionList did not mount")
 	var editor_id := target("inventory-editor").get_child(0).get_instance_id()

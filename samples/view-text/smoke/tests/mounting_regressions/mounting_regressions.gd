@@ -27,8 +27,8 @@ func expect_opacity(value: float, message: String) -> bool:
 func first_host() -> Control:
 	return surface.get_child(0, true).get_child(0)
 
-func find_scroll(node: Node) -> RNScrollControl:
-	if node is RNScrollControl:
+func find_scroll(node: Node) -> ScrollContainer:
+	if node.is_class("RNScrollControl"):
 		return node
 	for child in node.get_children(true):
 		var found := find_scroll(child)

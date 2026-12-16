@@ -20,8 +20,8 @@ func _init() -> void:
 	# Far below the Metro bundle's size, which developer server downloads ignore.
 	ProjectSettings.set_setting("react_native/network/http/max_body_bytes", 65536)
 
-func find_text(node: Node, prefix: String) -> RNTextControl:
-	if node is RNTextControl and node.get_text().begins_with(prefix):
+func find_text(node: Node, prefix: String) -> Control:
+	if node.is_class("RNTextControl") and node.get_text().begins_with(prefix):
 		return node
 	for child in node.get_children():
 		var found := find_text(child, prefix)

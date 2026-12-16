@@ -97,8 +97,8 @@ func _ready() -> void:
 	RenderingServer.frame_pre_draw.connect(_frame_drawing)
 	RenderingServer.frame_post_draw.connect(_frame_drawn)
 
-func find_label_text(node: Node, value: String) -> RNTextControl:
-	if node is RNTextControl and node.get_text() == value:
+func find_label_text(node: Node, value: String) -> Control:
+	if node.is_class("RNTextControl") and node.get_text() == value:
 		return node
 	for child in node.get_children():
 		var found := find_label_text(child, value)
