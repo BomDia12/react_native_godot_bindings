@@ -6,13 +6,20 @@ const ENEMY_PANEL := Rect2(16, 16, 280, 64)
 const ENEMY_PANEL_STEP := 296.0
 const INVENTORY := Rect2(16, 112, 600, 256)
 const ROW_HEIGHT := 32.0
-const ROW_COUNT := 100
+# The inventory's rows: 100, or as many as a run's --rows argument asks for.
+static var row_count := _row_count()
 const HUD := Rect2(960, 16, 304, 688)
 const SLOT_SIZE := 88.0
 const SLOT_STEP := 100.0
 const SLOTS_TOP := 360.0
 const MINIMAP_SIZE := Vector2i(272, 153)
 const OBJECTIVE := "[b]Defeat the three sentries[/b]"
+
+static func _row_count() -> int:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--rows="):
+			return int(argument.trim_prefix("--rows="))
+	return 100
 
 static func enemy_panel(index: int) -> Rect2:
 	return Rect2(ENEMY_PANEL.position + Vector2(ENEMY_PANEL_STEP * index, 0), ENEMY_PANEL.size)
@@ -22,7 +29,7 @@ static func wheel_step() -> float:
 	return INVENTORY.size.y / 8.0
 
 static func max_scroll() -> float:
-	return ROW_HEIGHT * ROW_COUNT - INVENTORY.size.y
+	return ROW_HEIGHT * row_count - INVENTORY.size.y
 
 static func first_visible_row(scroll: float) -> int:
 	return int(floor(scroll / ROW_HEIGHT))

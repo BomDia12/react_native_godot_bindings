@@ -1,0 +1,71 @@
+{
+  "seed": 20261216,
+  "arguments": [
+    "--rows=1000"
+  ],
+  "exports": [
+    "A",
+    "B",
+    "C"
+  ],
+  "slots": [
+    "ABC",
+    "ACB",
+    "BAC",
+    "BCA",
+    "CAB",
+    "CBA",
+    "CBA",
+    "CAB",
+    "BCA",
+    "BAC",
+    "ACB",
+    "ABC"
+  ],
+  "warmupFrames": 300,
+  "windowFrames": 3600,
+  "comparisons": [
+    {
+      "name": "C − B",
+      "pair": [
+        "C",
+        "B"
+      ]
+    },
+    {
+      "name": "C − A",
+      "pair": [
+        "C",
+        "A"
+      ]
+    },
+    {
+      "name": "B − A",
+      "pair": [
+        "B",
+        "A"
+      ]
+    }
+  ],
+  "measures": [
+    "M1",
+    "M2",
+    "M3",
+    "M4",
+    "M5",
+    "M6",
+    "M7",
+    "M8",
+    "M9",
+    "M13"
+  ],
+  "level": 0.95,
+  "warmupRunsPerArm": 1,
+  "invalidRun": [
+    "exit code != 0",
+    "parity hash mismatch",
+    "fewer than windowFrames samples",
+    "more than 5% latency timeouts"
+  ],
+  "redoPerRun": 3
+}

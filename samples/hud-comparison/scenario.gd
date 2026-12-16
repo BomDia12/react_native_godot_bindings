@@ -8,6 +8,8 @@ const WINDOW_FRAMES := 3600
 const CHECKPOINTS := [900, 1500, 2100, 2700, 3300]
 const CHECKPOINT_FRAMES := 30
 const DRAG_FRAMES := 10
+# Parity compares each checkpoint's frame at a quarter of the window's size.
+const CAPTURE_SIZE := Vector2i(320, 180)
 
 var frame := 0
 var arm: Node
@@ -17,6 +19,7 @@ var drag_from := -1
 var drag_started := -1
 var checkpoint_waited := 0
 var checkpoints: Array = []
+var captured_checkpoint := -1
 var finished := false
 
 func _ready() -> void:
@@ -40,7 +43,10 @@ func _process(_delta: float) -> void:
 			return
 		arm = scene
 		FrameProbe.start(arm)
-	if is_parity() and frame in CHECKPOINTS and not _checkpoint_settled():
+	# A settled checkpoint draws one frame without input, which parity captures.
+	if is_parity() and frame in CHECKPOINTS and captured_checkpoint != frame:
+		if _checkpoint_settled():
+			_capture_after_draw(frame)
 		return
 	_inject(frame)
 	frame += 1
@@ -58,6 +64,18 @@ func _checkpoint_settled() -> bool:
 		return true
 	checkpoint_waited += 1
 	return false
+
+# Saves the frame as a PNG to look at and as raw RGB bytes that run.py compares.
+func _capture_after_draw(checkpoint: int) -> void:
+	captured_checkpoint = checkpoint
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	image.convert(Image.FORMAT_RGB8)
+	image.resize(CAPTURE_SIZE.x, CAPTURE_SIZE.y, Image.INTERPOLATE_BILINEAR)
+	var path := output_directory().path_join("checkpoint-%d" % checkpoint)
+	DirAccess.make_dir_recursive_absolute(output_directory())
+	image.save_png(path + ".png")
+	FileAccess.open(path + ".rgb", FileAccess.WRITE).store_buffer(image.get_data())
 
 func _inject(n: int) -> void:
 	if n % 30 == 0:

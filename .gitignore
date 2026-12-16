@@ -44,3 +44,4 @@ __pycache__/
 /samples/libraries/*/godot/build/
 /samples/engine-tests/native/*/godot/bin/
 /samples/engine-tests/native/*/godot/build/
+/documentation/performance/**/*.tar.gz
