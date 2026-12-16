@@ -277,7 +277,7 @@ func check_contract_rejections(roster: ReactNativeRootView) -> void:
 	]
 	for type in ["dynamic", "void", "int64", "Uint8Array"]:
 		invalid_edits.append([{"name": "loot", "value": {"type": type}, "default": null}, "Uint8Array or Object"])
-	invalid_edits.append([{"name": "loot", "value": {"type": "Object", "capability": "Enemy"}, "default": null}, "Uint8Array or Object"])
+	invalid_edits.append([{"name": "loot", "value": {"type": "Object"}, "default": null}, "Uint8Array or Object"])
 	var errors := ContractErrors.new()
 	OS.add_logger(errors)
 	var accepted := []

@@ -199,37 +199,25 @@ TEST_CASE("[ReactNativeBindings][Schema] a closed record's extra key fails even 
 	CHECK(error.message == "unlisted field 'extra'");
 }
 
-TEST_CASE("[ReactNativeBindings][Schema] native payloads count every UTF-8 width to the byte") {
-	constexpr int64_t LIMIT = 16 * 1024 * 1024;
-	// Code points on both sides of each width boundary: 2, 3, 3 and 4 bytes.
-	const String widths = U"\u07ff\u0800\uffff\U00010000";
-	String text = widths.repeat(LIMIT / 12) + String("a").repeat(LIMIT % 12);
-	const RNValueSchema schema = RNValueSchema::value(RNValueType::STRING);
-	RNError error;
-	CHECK(rn_validate_native_value(text, schema, error, "value"));
-	text += "a";
-	CHECK_FALSE(rn_validate_native_value(text, schema, error, "value"));
-	CHECK(error.code == RNErrorCode::LIMIT);
-}
-
 TEST_CASE("[ReactNativeBindings][Schema] native strings can't hold a NUL") {
 	Dictionary item = inventory_item(0);
 	item["title"] = raw_string({ U'a', 0, U'b' });
 	RNError error;
 	CHECK_FALSE(rn_validate_native_value(item, inventory_item_schema(), error, "item"));
-	CHECK(error.message == "native string contains NUL");
-	CHECK(error.path == "item");
+	CHECK(error.message == "strings cannot contain an embedded NUL");
+	CHECK(error.path == "item.title");
 }
 
-TEST_CASE("[ReactNativeBindings][Schema] object capabilities can't hold a NUL") {
+TEST_CASE("[ReactNativeBindings][Schema] options outside a type's grammar are rejected") {
 	Dictionary definition;
 	definition["type"] = "Object";
-	definition["capability"] = raw_string({ U'E', 0, U'x' });
+	definition["capability"] = "Enemy";
 	RNValueSchema schema;
 	RNError error;
 	CHECK_FALSE(rn_parse_value_schema(definition, schema, error));
-	CHECK(error.message == "capability must be a nonempty string");
-	definition["capability"] = "Enemy";
+	CHECK(error.path == "schema.capability");
+	definition.erase("capability");
+	definition["nullable"] = true;
 	CHECK(rn_parse_value_schema(definition, schema, error));
 }
 

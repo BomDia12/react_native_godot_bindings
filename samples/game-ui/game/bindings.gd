@@ -8,7 +8,7 @@ static func enemy() -> RNSceneBinding:
 	var state := Schema.record({"id": Schema.value("string"), "name": Schema.value("string"),
 		"health": Schema.value("integer"), "maxHealth": Schema.value("integer"),
 		"lastDamage": Schema.value("integer"), "revision": Schema.value("integer")})
-	return binding("EnemyStatus", state, {
+	return binding(state, {
 		"damage": Schema.command("apply_damage", [Schema.argument("amount", Schema.value("integer"))], state),
 		"heal": Schema.command("heal", [Schema.argument("amount", Schema.value("integer"))], state)})
 
@@ -19,7 +19,7 @@ static func inventory_state() -> Dictionary:
 
 static func inventory() -> RNSceneBinding:
 	var state := inventory_state()
-	return binding("Inventory", state, {
+	return binding(state, {
 		"use": Schema.command("use_item", [Schema.argument("id", Schema.value("string"))], state),
 		"equip": Schema.command("equip", [Schema.argument("id", Schema.value("string"))], state),
 		"rename": Schema.command("rename", [Schema.argument("title", Schema.value("string"))], state),
@@ -27,9 +27,8 @@ static func inventory() -> RNSceneBinding:
 		"networkUpdate": Schema.command("network_update", [Schema.argument("update", Schema.record({"item": Schema.value("string"), "quantity": Schema.value("integer")}))], state, "queued"),
 		"importItems": Schema.command("import_items", [Schema.argument("definitions", Schema.array(Schema.record({"id": Schema.value("string"), "title": Schema.value("string"), "quantity": Schema.value("integer")})))], state, "queued")})
 
-static func binding(capability: String, snapshot_schema: Dictionary, commands: Dictionary) -> RNSceneBinding:
+static func binding(snapshot_schema: Dictionary, commands: Dictionary) -> RNSceneBinding:
 	var resource := RNSceneBinding.new()
-	resource.capability = capability
 	resource.snapshot_method = &"snapshot"
 	resource.snapshot_schema = snapshot_schema
 	resource.commands = commands

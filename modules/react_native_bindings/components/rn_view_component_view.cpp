@@ -41,7 +41,7 @@ void RNViewComponentView::_load_drag_preview(const String &p_path) {
 	});
 }
 
-// Objects need a declared capability, which a drag has none of.
+// Only a schema can turn an Object handle back into an Object, and drag data has none.
 static bool carries_godot_object(const folly::dynamic &p_value) {
 	if (p_value.isArray()) {
 		return std::any_of(p_value.begin(), p_value.end(), carries_godot_object);

@@ -1,7 +1,6 @@
 #include "rn_dynamic.h"
 
-#include "rn_error.h"
-#include "rn_value_codec.h"
+#include "rn_schema.h"
 
 #include "core/math/color.h"
 #include "core/math/vector2.h"
@@ -13,38 +12,6 @@ namespace {
 
 bool is_string_key(const Variant &p_key) {
 	return p_key.get_type() == Variant::STRING || p_key.get_type() == Variant::STRING_NAME;
-}
-
-// The first place where p_value nests deeper or holds more entries than the
-// react_native/interop limits allow, or an empty string.
-String limit_path(const Variant &p_value, const String &p_path, const RNConversionLimits &p_limits, uint32_t p_depth = 0) {
-	if (p_depth > p_limits.max_depth) {
-		return p_path;
-	}
-	if (p_value.get_type() == Variant::ARRAY) {
-		const Array array = p_value;
-		if (uint32_t(array.size()) > p_limits.max_container_entries) {
-			return p_path;
-		}
-		for (int i = 0; i < array.size(); ++i) {
-			const String path = limit_path(array[i], vformat("%s[%d]", p_path, i), p_limits, p_depth + 1);
-			if (!path.is_empty()) {
-				return path;
-			}
-		}
-	} else if (p_value.get_type() == Variant::DICTIONARY) {
-		const Dictionary dictionary = p_value;
-		if (uint32_t(dictionary.size()) > p_limits.max_container_entries) {
-			return p_path;
-		}
-		for (const Variant &key : dictionary.keys()) {
-			const String path = limit_path(dictionary[key], p_path + "." + String(key), p_limits, p_depth + 1);
-			if (!path.is_empty()) {
-				return path;
-			}
-		}
-	}
-	return String();
 }
 
 } // namespace
@@ -166,8 +133,11 @@ folly::dynamic rn_dynamic_from_variant(const Variant &p_value) {
 	}
 }
 
-String rn_dynamic_unsupported_path(const Variant &p_value, const String &p_path) {
+String rn_dynamic_unsupported_path(const Variant &p_value, const String &p_path, int p_depth) {
 	constexpr int64_t MAX_SAFE_INTEGER = 9007199254740991;
+	if (p_depth > RN_MAX_VALUE_DEPTH) {
+		return p_path;
+	}
 	switch (p_value.get_type()) {
 		case Variant::NIL:
 			return String();
@@ -178,7 +148,7 @@ String rn_dynamic_unsupported_path(const Variant &p_value, const String &p_path)
 		case Variant::ARRAY: {
 			const Array array = p_value;
 			for (int i = 0; i < array.size(); ++i) {
-				const String path = rn_dynamic_unsupported_path(array[i], vformat("%s[%d]", p_path, i));
+				const String path = rn_dynamic_unsupported_path(array[i], vformat("%s[%d]", p_path, i), p_depth + 1);
 				if (!path.is_empty()) {
 					return path;
 				}
@@ -191,7 +161,7 @@ String rn_dynamic_unsupported_path(const Variant &p_value, const String &p_path)
 				if (!is_string_key(key)) {
 					return p_path + "." + String(key);
 				}
-				const String path = rn_dynamic_unsupported_path(dictionary[key], p_path + "." + String(key));
+				const String path = rn_dynamic_unsupported_path(dictionary[key], p_path + "." + String(key), p_depth + 1);
 				if (!path.is_empty()) {
 					return path;
 				}
@@ -205,14 +175,7 @@ String rn_dynamic_unsupported_path(const Variant &p_value, const String &p_path)
 
 Dictionary rn_initial_properties(const Dictionary &p_properties) {
 	Dictionary properties = p_properties.duplicate();
-	const RNConversionLimits limits = RNConversionLimits::configured();
 	for (const Variant &key : p_properties.keys()) {
-		const String over_limit = is_string_key(key) ? limit_path(p_properties[key], key, limits) : String();
-		if (!over_limit.is_empty()) {
-			ERR_PRINT(vformat("%s: the initial property %s exceeds the react_native/interop limits, so the surface starts without %s.", RNErrorCode::LIMIT, over_limit, key));
-			properties.erase(key);
-			continue;
-		}
 		const String path = is_string_key(key) ? rn_dynamic_unsupported_path(p_properties[key], key) : String(key);
 		if (!path.is_empty()) {
 			ERR_PRINT(vformat("The initial property %s can't be passed to React Native, so the surface starts without %s.", path, key));

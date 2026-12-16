@@ -40,7 +40,6 @@ func _ready() -> void:
 func counter_binding() -> RNSceneBinding:
 	var state := {"type": "record", "fields": {"value": {"type": "integer"}}}
 	var binding := RNSceneBinding.new()
-	binding.capability = "StressCounter"
 	binding.snapshot_method = &"snapshot"
 	binding.snapshot_schema = state
 	binding.signals = {"changed": {"event": "changed", "arguments": ["state"], "payload": {"type": "record", "fields": {"state": state}}}}

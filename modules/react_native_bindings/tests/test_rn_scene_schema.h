@@ -46,12 +46,15 @@ TEST_CASE("[ReactNativeBindings][SceneSchema] unknown misplaced invalid default 
 	CHECK_FALSE(rn_parse_value_schema(cyclic, compiled, error));
 	cyclic.erase("element");
 	Dictionary nested = type("string");
-	for (int i = 0; i < 33; ++i) {
+	for (int i = 0; i < RN_MAX_VALUE_DEPTH; ++i) {
 		Dictionary array = type("array");
 		array["element"] = nested;
 		nested = array;
 	}
-	CHECK_FALSE(rn_parse_value_schema(nested, compiled, error));
+	CHECK(rn_parse_value_schema(nested, compiled, error));
+	Dictionary deeper = type("array");
+	deeper["element"] = nested;
+	CHECK_FALSE(rn_parse_value_schema(deeper, compiled, error));
 	Dictionary invalid = type("integer");
 	invalid["default"] = "wrong";
 	Dictionary fields;

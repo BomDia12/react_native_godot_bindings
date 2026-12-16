@@ -56,6 +56,9 @@ public:
 	// around it, which it can't contain again.
 	bool resolve_schema(const Dictionary &p_definition, Dictionary &r_resolved, RNError &r_error, const String &p_path, const Vector<String> &p_enclosing = Vector<String>()) const;
 	bool compile(RNCompiledContract &r_contract, RNError &r_error) const;
+
+private:
+	bool _compile_value(const Dictionary &p_definition, RNValueSchema &r_schema, RNError &r_error, const String &p_path) const;
 };
 
 // The contract of p_component from <react_native/project/root>/contracts/.
@@ -68,4 +71,3 @@ String rn_contract_prop_name(const String &p_name);
 String rn_contract_event_prop(const String &p_event);
 // The value with the record fields it leaves out filled with their schema
 // defaults, as binding snapshots send it.
-Variant rn_contract_value_with_defaults(const Variant &p_value, const RNValueSchema &p_schema);

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "../interop/rn_object_registry.h"
 #include "../interop/rn_scene_binding.h"
 
 #include <ReactNativeGodotSpec/ReactNativeGodotSpecJSI.h>
@@ -13,6 +12,24 @@
 class RNMainThreadQueue;
 struct RNRuntimeTelemetry;
 class ReactNativeRootView;
+
+// Whose binding a call addresses: one running root, or one application module
+// that every root shares.
+struct RNBindingScope {
+	int root_tag = 0;
+	String module;
+
+	RNBindingScope(int p_root_tag = 0) :
+			root_tag(p_root_tag) {}
+	static RNBindingScope of_module(const String &p_module) {
+		RNBindingScope scope;
+		scope.module = p_module;
+		return scope;
+	}
+	bool is_module() const { return !module.is_empty(); }
+	bool operator==(const RNBindingScope &p_other) const { return root_tag == p_other.root_tag && module == p_other.module; }
+	bool operator<(const RNBindingScope &p_other) const { return root_tag != p_other.root_tag ? root_tag < p_other.root_tag : module < p_other.module; }
+};
 
 using RNRootLookup = std::function<ReactNativeRootView *(int p_root_tag)>;
 using RNModuleLookup = std::function<std::shared_ptr<const RNSceneAttachment>(const String &p_module)>;
@@ -35,8 +52,10 @@ class RNSceneBindings : public std::enable_shared_from_this<RNSceneBindings> {
 	std::function<void(std::function<void()>)> post;
 	RNRootLookup find_root;
 	RNModuleLookup find_module;
-	RNObjectRegistry objects;
 	std::map<RNBindingScope, Binding> bindings;
+	// Every attachment gets a new handle, so a handle never names another
+	// root's binding or a replaced one.
+	uint64_t last_handle = 0;
 	uint64_t sequence = 0;
 	std::mutex emit_mutex;
 	std::vector<std::function<bool(const Variant &)>> emitters;

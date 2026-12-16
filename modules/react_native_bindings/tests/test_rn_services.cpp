@@ -110,7 +110,6 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] native signatures remain generic 
 	Node2D *target = memnew(Node2D);
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("TransformProbe");
 	resource->set_snapshot_method("get_position");
 	resource->set_snapshot_schema(schema("Vector2"));
 	Dictionary argument;
@@ -493,7 +492,6 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] signals publish ordered changes a
 	target.instantiate();
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("ResourceProbe");
 	resource->set_snapshot_method("get_path");
 	resource->set_snapshot_schema(schema("string"));
 	Dictionary payload_schema = schema("record");
@@ -535,7 +533,6 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a watched binding sends one snaps
 	target->set_path_cache("res://watched.tres");
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("ResourceProbe");
 	resource->set_snapshot_method("get_path");
 	resource->set_snapshot_schema(schema("string"));
 	Dictionary payload_schema = schema("record");
@@ -592,7 +589,6 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a snapshot without Objects, int64
 	state["fields"] = fields;
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("JsonProbe");
 	resource->set_snapshot_method("get_data");
 	resource->set_snapshot_schema(state);
 	Dictionary potion;
@@ -630,18 +626,16 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a snapshot without Objects, int64
 	data["title"] = "Empty bag";
 	CHECK(exported.recursive_equal(expected, 0));
 
-	Array crowded;
-	for (int i = 0; i < 4097; ++i) {
-		crowded.push_back(expected_potion);
-	}
-	Dictionary over;
-	over["title"] = "Crowded bag";
-	over["items"] = crowded;
+	Dictionary miscounted = expected_potion.duplicate();
+	miscounted["quantity"] = "many";
+	Dictionary invalid;
+	invalid["title"] = "Miscounted bag";
+	invalid["items"] = Array({ miscounted });
 	fixture.scenes->unwatch(11);
-	target->set_data(over);
+	target->set_data(invalid);
 	fixture.scenes->watch(11);
 	fixture.run_posted();
-	CHECK(Dictionary(last_snapshot()["error"])["code"] == Variant(String(RNErrorCode::LIMIT)));
+	CHECK(Dictionary(last_snapshot()["error"])["code"] == Variant(String(RNErrorCode::VALIDATION)));
 }
 Dictionary exported_snapshot(const Dictionary &p_schema, const Variant &p_data) {
 	SceneFixture fixture;
@@ -650,7 +644,6 @@ Dictionary exported_snapshot(const Dictionary &p_schema, const Variant &p_data) 
 	target->set_data(p_data);
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("JsonProbe");
 	resource->set_snapshot_method("get_data");
 	resource->set_snapshot_schema(p_schema);
 	REQUIRE(fixture.root->attach_scene_binding(target.ptr(), resource).is_empty());
@@ -696,7 +689,6 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a snapshot with only a nested int
 Ref<RNSceneBinding> resource_signal_binding() {
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("ResourceProbe");
 	resource->set_snapshot_method("get_path");
 	resource->set_snapshot_schema(schema("string"));
 	Dictionary payload_schema = schema("record");
@@ -738,7 +730,6 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] signal events reach JavaScript on
 	target->set_path_cache("res://listened.tres");
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("ResourceProbe");
 	resource->set_snapshot_method("get_path");
 	resource->set_snapshot_schema(schema("string"));
 	Dictionary payload_schema = schema("record");
@@ -932,10 +923,8 @@ TEST_CASE("[ReactNativeBindings][SceneBinding][SceneTree] Object commands resolv
 	SceneTree::get_singleton()->get_root()->add_child(target);
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("TreeProbe");
 	resource->set_snapshot_method("get_parent");
-	Dictionary object_schema = schema("Object");
-	object_schema["capability"] = "TreeNode";
+	const Dictionary object_schema = schema("Object");
 	resource->set_snapshot_schema(object_schema);
 	Dictionary object_argument;
 	object_argument["name"] = "node";

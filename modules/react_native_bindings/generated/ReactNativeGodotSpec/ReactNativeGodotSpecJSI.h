@@ -902,15 +902,13 @@ private:
 
 #pragma mark - NativeGodotSceneSceneBinding
 
-template <typename P0, typename P1, typename P2, typename P3, typename P4>
+template <typename P0, typename P1, typename P2>
 struct NativeGodotSceneSceneBinding {
   P0 ready{};
   P1 binding{};
-  P2 sequence{};
-  P3 capability{};
-  P4 schemaVersion;
+  P2 sequence;
   bool operator==(const NativeGodotSceneSceneBinding &other) const {
-    return ready == other.ready && binding == other.binding && sequence == other.sequence && capability == other.capability && schemaVersion == other.schemaVersion;
+    return ready == other.ready && binding == other.binding && sequence == other.sequence;
   }
 };
 
@@ -925,9 +923,7 @@ struct NativeGodotSceneSceneBindingBridging {
     T result{
       bridging::fromJs<decltype(types.ready)>(rt, value.getProperty(rt, "ready"), jsInvoker),
       bridging::fromJs<decltype(types.binding)>(rt, value.getProperty(rt, "binding"), jsInvoker),
-      bridging::fromJs<decltype(types.sequence)>(rt, value.getProperty(rt, "sequence"), jsInvoker),
-      bridging::fromJs<decltype(types.capability)>(rt, value.getProperty(rt, "capability"), jsInvoker),
-      bridging::fromJs<decltype(types.schemaVersion)>(rt, value.getProperty(rt, "schemaVersion"), jsInvoker)};
+      bridging::fromJs<decltype(types.sequence)>(rt, value.getProperty(rt, "sequence"), jsInvoker)};
     return result;
   }
 
@@ -941,12 +937,6 @@ struct NativeGodotSceneSceneBindingBridging {
   static double sequenceToJs(jsi::Runtime &rt, decltype(types.sequence) value) {
     return bridging::toJs(rt, value);
   }
-  static jsi::String capabilityToJs(jsi::Runtime &rt, decltype(types.capability) value) {
-    return bridging::toJs(rt, value);
-  }
-  static double schemaVersionToJs(jsi::Runtime &rt, decltype(types.schemaVersion) value) {
-    return bridging::toJs(rt, value);
-  }
 #endif
 
   static jsi::Object toJs(
@@ -957,12 +947,6 @@ struct NativeGodotSceneSceneBindingBridging {
     result.setProperty(rt, "ready", bridging::toJs(rt, value.ready, jsInvoker));
     result.setProperty(rt, "binding", bridging::toJs(rt, value.binding, jsInvoker));
     result.setProperty(rt, "sequence", bridging::toJs(rt, value.sequence, jsInvoker));
-    if (value.capability) {
-      result.setProperty(rt, "capability", bridging::toJs(rt, value.capability.value(), jsInvoker));
-    }
-    if (value.schemaVersion) {
-      result.setProperty(rt, "schemaVersion", bridging::toJs(rt, value.schemaVersion.value(), jsInvoker));
-    }
     return result;
   }
 };
