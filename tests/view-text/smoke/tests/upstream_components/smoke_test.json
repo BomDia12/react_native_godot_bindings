@@ -1,0 +1,5 @@
+{
+  "id": "upstream-components",
+  "scene": "res://smoke/tests/upstream_components/UpstreamComponents.tscn",
+  "timeout_seconds": 90
+}

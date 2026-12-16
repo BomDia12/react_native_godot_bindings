@@ -1,0 +1,5 @@
+{
+  "id": "instrumentation",
+  "scene": "res://smoke/tests/instrumentation/Instrumentation.tscn",
+  "timeout_seconds": 30
+}

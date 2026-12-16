@@ -1,0 +1,5 @@
+{
+  "id": "game-layout-animation",
+  "scene": "res://smoke/tests/layout_animation/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

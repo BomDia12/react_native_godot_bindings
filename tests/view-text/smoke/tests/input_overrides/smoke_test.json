@@ -1,0 +1,5 @@
+{
+  "id": "input-overrides",
+  "scene": "res://smoke/tests/input_overrides/SmokeMain.tscn",
+  "timeout_seconds": 60
+}

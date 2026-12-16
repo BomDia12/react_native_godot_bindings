@@ -1,0 +1,5 @@
+{
+  "id": "stress-lists",
+  "scene": "res://smoke/tests/stress_lists/StressLists.tscn",
+  "timeout_seconds": 120
+}

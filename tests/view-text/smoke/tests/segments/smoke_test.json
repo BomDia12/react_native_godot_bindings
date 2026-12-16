@@ -1,0 +1,6 @@
+{
+  "id": "segments",
+  "scene": "res://smoke/tests/segments/Segments.tscn",
+  "timeout_seconds": 90,
+  "bundle": "build:segments"
+}

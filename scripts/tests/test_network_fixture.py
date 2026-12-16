@@ -12,7 +12,7 @@ from network_fixture import LocalNetworkFixture, MetroFixture
 class NetworkFixtureTests(unittest.TestCase):
     def test_ephemeral_ports_records_and_cleanup_on_failure(self):
         root = Path(__file__).resolve().parents[2]
-        config = Path("samples/game-ui/fixtures/network.json")
+        config = Path("tests/game-ui/fixtures/network.json")
         with tempfile.TemporaryDirectory() as directory:
             first = LocalNetworkFixture(root, config, Path(directory) / "first")
             second = LocalNetworkFixture(root, config, Path(directory) / "second")

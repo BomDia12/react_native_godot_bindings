@@ -1,0 +1,5 @@
+{
+  "id": "glyph-offsets",
+  "scene": "res://smoke/tests/glyph_offsets/GlyphOffsets.tscn",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,5 @@
+{
+  "id": "game-styling",
+  "scene": "res://smoke/tests/game_styling/GameStyling.tscn",
+  "timeout_seconds": 90
+}

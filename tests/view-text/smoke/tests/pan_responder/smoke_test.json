@@ -1,0 +1,5 @@
+{
+  "id": "pan-responder",
+  "scene": "res://smoke/tests/pan_responder/PanResponder.tscn",
+  "timeout_seconds": 90
+}

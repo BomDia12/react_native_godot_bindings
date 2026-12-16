@@ -1,0 +1,5 @@
+{
+  "project": "tests/view-text",
+  "app": "tests/view-text/smoke/tests/dev_server/app",
+  "entry": "index"
+}

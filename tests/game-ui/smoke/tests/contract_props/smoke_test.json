@@ -1,0 +1,5 @@
+{
+  "id": "game-contract-props",
+  "scene": "res://smoke/tests/contract_props/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

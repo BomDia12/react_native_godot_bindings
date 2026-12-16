@@ -92,9 +92,9 @@ def diagnostic_context(lines: list[str], rejected_lines: list[int], preceding: i
     return rendered
 
 
-def validate_log(log: str, allowlist_path: Path, exit_code: int, test_id: str) -> list[str]:
+def validate_log(log: str, allowlist_path: Path | None, exit_code: int, test_id: str) -> list[str]:
     lines = log.splitlines()
-    patterns = load_patterns(allowlist_path)
+    patterns = load_patterns(allowlist_path) if allowlist_path else []
     failures = []
 
     if exit_code != 0:
@@ -142,7 +142,7 @@ def validate_log(log: str, allowlist_path: Path, exit_code: int, test_id: str) -
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--log", type=Path, required=True)
-    parser.add_argument("--allowlist", type=Path, required=True)
+    parser.add_argument("--allowlist", type=Path)
     parser.add_argument("--exit-code", type=int, required=True)
     parser.add_argument("--test-id", required=True)
     args = parser.parse_args()
@@ -157,7 +157,7 @@ def main() -> int:
         print(f"Smoke log validation failed for {args.test_id}:")
         for failure in failures:
             print(f"- {failure}")
-        print(f"Update {args.allowlist} only for reviewed compatibility diagnostics.")
+        print("Allow a diagnostic only once it has been reviewed as expected.")
         return 1
 
     print(f"Smoke log validation passed for {args.test_id}")

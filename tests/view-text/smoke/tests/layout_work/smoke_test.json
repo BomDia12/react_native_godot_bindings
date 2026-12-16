@@ -1,0 +1,5 @@
+{
+  "id": "layout-work",
+  "scene": "res://smoke/tests/layout_work/LayoutWork.tscn",
+  "timeout_seconds": 30
+}

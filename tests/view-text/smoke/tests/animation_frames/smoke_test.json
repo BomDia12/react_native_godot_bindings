@@ -1,0 +1,5 @@
+{
+  "id": "animation-frames",
+  "scene": "res://smoke/tests/animation_frames/AnimationFrames.tscn",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,5 @@
+{
+  "id": "game-script-modules",
+  "scene": "res://smoke/tests/script_modules/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

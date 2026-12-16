@@ -27,7 +27,7 @@ LOG=$(mktemp)
 WORK_DIR=$(mktemp -d)
 trap 'rm -rf "$LOG" "$WORK_DIR"' EXIT
 GODOT_BINARY=$(realpath "$GODOT_BINARY")
-export RN_TEST_FONTS="$REPO_ROOT/samples/game-ui/assets"
+export RN_TEST_FONTS="$REPO_ROOT/tests/game-ui/assets"
 cd "$WORK_DIR"
 set +e
 "$GODOT_BINARY" --headless --test --test-case='[ReactNativeBindings]*' "$@" 2>&1 | tee "$LOG"

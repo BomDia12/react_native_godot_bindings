@@ -1,0 +1,5 @@
+{
+  "id": "game-messages",
+  "scene": "res://smoke/tests/messages/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

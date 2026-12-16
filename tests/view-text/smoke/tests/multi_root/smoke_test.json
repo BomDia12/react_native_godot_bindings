@@ -1,0 +1,5 @@
+{
+  "id": "multi-root",
+  "scene": "res://smoke/tests/multi_root/MultiRoot.tscn",
+  "timeout_seconds": 90
+}

@@ -1,0 +1,5 @@
+{
+  "id": "game-i18n",
+  "scene": "res://smoke/tests/i18n/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

@@ -1,0 +1,5 @@
+{
+  "id": "world-input",
+  "scene": "res://smoke/tests/world_input/WorldInput.tscn",
+  "timeout_seconds": 60
+}

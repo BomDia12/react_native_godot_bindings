@@ -1,0 +1,5 @@
+{
+  "id": "multi-touch",
+  "scene": "res://smoke/tests/multi_touch/MultiTouch.tscn",
+  "timeout_seconds": 60
+}

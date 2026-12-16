@@ -1,0 +1,5 @@
+{
+  "id": "game-translations",
+  "scene": "res://smoke/tests/game_i18n/GameI18n.tscn",
+  "timeout_seconds": 90
+}

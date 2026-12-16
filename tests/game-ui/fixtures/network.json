@@ -1,0 +1,27 @@
+{
+  "routes": {
+    "/inventory": {
+      "json": [
+        {
+          "id": "potion",
+          "title": "Health potion",
+          "quantity": 4
+        }
+      ]
+    },
+    "/icon.png": {
+      "asset": "tests/game-ui/assets/item.png"
+    }
+  },
+  "websocket_messages": [
+    {
+      "item": "potion",
+      "quantity": 7
+    }
+  ],
+  "tls": {
+    "certificate": "tests/game-ui/fixtures/tls/ca.pem",
+    "key": "tests/game-ui/fixtures/tls/server-key.pem",
+    "ca": "tests/game-ui/fixtures/tls/ca.pem"
+  }
+}

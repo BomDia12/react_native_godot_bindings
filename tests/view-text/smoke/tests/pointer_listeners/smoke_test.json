@@ -1,0 +1,5 @@
+{
+  "id": "pointer-listeners",
+  "scene": "res://smoke/tests/pointer_listeners/PointerListeners.tscn",
+  "timeout_seconds": 30
+}

@@ -1,0 +1,9 @@
+{
+  "id": "game-http-binary",
+  "scene": "res://smoke/tests/http_binary/SmokeMain.tscn",
+  "timeout_seconds": 90,
+  "fixture": {
+    "kind": "local_network",
+    "config": "fixtures/network.json"
+  }
+}

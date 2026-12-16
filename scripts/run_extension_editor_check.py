@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks React Native's GDExtension editor library in the official Godot editor.
 
-Runs on a copy of samples/game-ui in artifacts/extension-editor/: imports it,
+Runs on a copy of tests/game-ui in artifacts/extension-editor/: imports it,
 builds its bundle, runs scripts/extension_editor_check.gd in the editor,
 starts and quits the editor, and exports a pack that must hold no JavaScript
 source apart from the bundle and a segment its non-resource filter names.
@@ -19,7 +19,7 @@ from pathlib import Path
 from godot_release import release_editor
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SAMPLE = REPO_ROOT / "samples/game-ui"
+SAMPLE = REPO_ROOT / "tests/game-ui"
 # Two levels below the repository, as the sample is, so the relative links
 # node_modules holds to the repository's packages still resolve.
 PROJECT = REPO_ROOT / "artifacts/extension-editor"

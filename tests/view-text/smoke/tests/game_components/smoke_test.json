@@ -1,0 +1,5 @@
+{
+  "id": "game-components",
+  "scene": "res://smoke/tests/game_components/GameComponents.tscn",
+  "timeout_seconds": 90
+}

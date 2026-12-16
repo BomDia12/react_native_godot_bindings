@@ -1,0 +1,5 @@
+{
+  "id": "frame-wait",
+  "scene": "res://smoke/tests/frame_wait/SmokeMain.tscn",
+  "timeout_seconds": 60
+}

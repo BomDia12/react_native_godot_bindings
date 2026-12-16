@@ -1,0 +1,5 @@
+{
+  "id": "game-animation-conformance",
+  "scene": "res://smoke/tests/animation_conformance/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

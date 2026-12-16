@@ -1,0 +1,6 @@
+{
+  "id": "game-component-contracts",
+  "scene": "res://smoke/tests/component_contracts/SmokeMain.tscn",
+  "timeout_seconds": 90,
+  "bundle": "build:gallery"
+}

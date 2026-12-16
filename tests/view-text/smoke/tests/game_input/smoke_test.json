@@ -1,0 +1,5 @@
+{
+  "id": "game-input",
+  "scene": "res://smoke/tests/game_input/GameInput.tscn",
+  "timeout_seconds": 90
+}

@@ -1,0 +1,5 @@
+{
+  "id": "js-thread",
+  "scene": "res://smoke/tests/js_thread/JSThread.tscn",
+  "timeout_seconds": 30
+}

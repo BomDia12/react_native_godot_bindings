@@ -10,7 +10,7 @@ command -v clang-format >/dev/null
 # Third-party submodules, Hermes, codegen output and what library builds generate
 # keep their own formatting.
 mapfile -t SOURCES < <(
-	find "$MODULE_DIR" "$REPO_ROOT/extension/src" "$REPO_ROOT/samples/libraries" "$REPO_ROOT/samples/engine-tests/native" \
+	find "$MODULE_DIR" "$REPO_ROOT/extension/src" "$REPO_ROOT/samples/libraries" "$REPO_ROOT/tests/native-libraries" \
 		\( -name '*.cpp' -o -name '*.h' \) \
 		-not -path "$MODULE_DIR/thirdparty/*" \
 		-not -path "$MODULE_DIR/engines/*" \

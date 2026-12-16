@@ -135,7 +135,7 @@ def main() -> int:
     # the linked Hermes runs only when they are the same release.
     check_lock(platform_path.with_name("package-lock.json"), "hermes-compiler", baseline["HERMES_VERSION"])
 
-    for package_path in sorted((REPO_ROOT / "samples").glob("*/package.json")):
+    for package_path in sorted([*REPO_ROOT.glob("samples/*/package.json"), *REPO_ROOT.glob("tests/*/package.json")]):
         package = json.loads(package_path.read_text(encoding="utf-8"))
         lock_path = package_path.with_name("package-lock.json")
         declared = {**package.get("dependencies", {}), **package.get("devDependencies", {})}
@@ -156,13 +156,8 @@ def main() -> int:
         failures.append(f"smoke manifest validation: {error}")
         manifests = []
 
-    smoke_inputs = {
-        path
-        for manifest in manifests
-        for path in (manifest.manifest_path, *manifest.inputs)
-    }
-    for relative_path in sorted(smoke_inputs):
-        check_tracked_file(relative_path, failures)
+    for manifest in manifests:
+        check_tracked_file(manifest.manifest_path, failures)
 
     if failures:
         print("Provenance validation failed:")

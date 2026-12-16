@@ -1,0 +1,5 @@
+{
+  "id": "game-hud",
+  "scene": "res://smoke/tests/game_hud/SmokeMain.tscn",
+  "timeout_seconds": 90
+}
