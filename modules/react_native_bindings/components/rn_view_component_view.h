@@ -16,19 +16,22 @@ class RNViewComponentView : public RNComponentView {
 	// which painting doesn't read.
 	std::optional<facebook::react::LayoutMetrics> painted_layout;
 	bool preferred_focus_pending = false;
-	String skin_path;
-	uint64_t skin_request = 0;
-	Ref<StyleBox> skin;
-	String material_path;
-	uint64_t material_request = 0;
+	// A Godot resource that a prop names by path, which loads in the background.
+	template <typename T>
+	struct PropResource {
+		String path;
+		uint64_t request = 0;
+		Ref<T> resource;
+	};
+	PropResource<StyleBox> skin;
+	PropResource<ShaderMaterial> shared_material;
+	// The view's own copy of the shared material, with its own uniform values.
 	Ref<ShaderMaterial> material;
-	String drag_preview_path;
-	uint64_t drag_preview_request = 0;
-	Ref<Texture2D> drag_preview;
-	void _load_drag_preview(const String &p_path);
+	PropResource<Texture2D> drag_preview;
+	template <typename T>
+	void _load(PropResource<T> &r_resource, const String &p_path, const char *p_prop, const char *p_type, const std::function<void()> &p_changed);
 	void _apply_drag();
-	void _load_skin(const String &p_path);
-	void _load_material(const String &p_path);
+	void _apply_material();
 	void _apply_shader_parameters();
 	void _apply_style();
 	void _restructure(bool p_effect, bool p_clip);

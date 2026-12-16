@@ -14,30 +14,32 @@ RNViewComponentView::RNViewComponentView(facebook::react::Tag p_tag) :
 }
 
 RNViewComponentView::~RNViewComponentView() {
-	RNResourceRequests::cancel(skin_request);
-	RNResourceRequests::cancel(material_request);
-	RNResourceRequests::cancel(drag_preview_request);
+	RNResourceRequests::cancel(skin.request);
+	RNResourceRequests::cancel(shared_material.request);
+	RNResourceRequests::cancel(drag_preview.request);
 }
 
-void RNViewComponentView::_load_drag_preview(const String &p_path) {
-	if (p_path == drag_preview_path) {
+// p_changed runs when the resource is unset and again when it loads.
+template <typename T>
+void RNViewComponentView::_load(PropResource<T> &r_resource, const String &p_path, const char *p_prop, const char *p_type, const std::function<void()> &p_changed) {
+	if (p_path == r_resource.path) {
 		return;
 	}
-	drag_preview_path = p_path;
-	RNResourceRequests::cancel(drag_preview_request);
-	drag_preview_request = 0;
-	drag_preview.unref();
-	_apply_drag();
+	r_resource.path = p_path;
+	RNResourceRequests::cancel(r_resource.request);
+	r_resource.request = 0;
+	r_resource.resource.unref();
+	p_changed();
 	if (p_path.is_empty()) {
 		return;
 	}
-	drag_preview_request = RNResourceRequests::request(p_path, "Texture2D", [this](const Ref<Resource> &p_resource, const String &p_error) {
-		drag_preview_request = 0;
-		drag_preview = p_resource;
-		if (drag_preview.is_null()) {
-			ERR_PRINT(vformat("E_RESOURCE: godotDragPreview on React tag %d: %s", get_tag(), p_error.is_empty() ? vformat("'%s' is not a texture.", drag_preview_path) : p_error));
+	r_resource.request = RNResourceRequests::request(p_path, p_type, [this, &r_resource, p_prop, p_type, p_changed](const Ref<Resource> &p_loaded, const String &p_error) {
+		r_resource.request = 0;
+		r_resource.resource = p_loaded;
+		if (r_resource.resource.is_null()) {
+			ERR_PRINT(vformat("E_RESOURCE: %s on React tag %d: %s", p_prop, get_tag(), p_error.is_empty() ? vformat("'%s' is not a %s.", r_resource.path, p_type) : p_error));
 		}
-		_apply_drag();
+		p_changed();
 	});
 }
 
@@ -71,64 +73,24 @@ void RNViewComponentView::_apply_drag() {
 		}
 	}
 	const Array drop_types = props->godotDropTypes.isArray() ? Array(rn_variant_from_dynamic(props->godotDropTypes)) : Array();
-	view->set_drag(data, drag_preview, drop_types);
+	view->set_drag(data, drag_preview.resource, drop_types);
 	if (effect) {
-		effect->get_painter()->set_drag(data, drag_preview, drop_types);
+		effect->get_painter()->set_drag(data, drag_preview.resource, drop_types);
 	}
 }
 
-void RNViewComponentView::_load_skin(const String &p_path) {
-	if (p_path == skin_path) {
-		return;
-	}
-	skin_path = p_path;
-	RNResourceRequests::cancel(skin_request);
-	skin_request = 0;
-	skin.unref();
-	if (painted_layout) {
-		_apply_style();
-	}
-	if (p_path.is_empty()) {
-		return;
-	}
-	skin_request = RNResourceRequests::request(p_path, "StyleBox", [this](const Ref<Resource> &p_resource, const String &p_error) {
-		skin_request = 0;
-		skin = p_resource;
-		if (skin.is_null()) {
-			ERR_PRINT(vformat("E_RESOURCE: godotStyleBox on React tag %d: %s", get_tag(), p_error.is_empty() ? vformat("'%s' is not a StyleBox.", skin_path) : p_error));
-		}
-		_apply_style();
-	});
-}
-
-void RNViewComponentView::_load_material(const String &p_path) {
-	if (p_path == material_path) {
-		return;
-	}
-	material_path = p_path;
-	RNResourceRequests::cancel(material_request);
-	material_request = 0;
+void RNViewComponentView::_apply_material() {
+	// Views using one resource keep their own uniform values.
 	material.unref();
+	if (shared_material.resource.is_valid()) {
+		material = shared_material.resource->duplicate();
+	}
+	_apply_shader_parameters();
 	if (painted_layout) {
 		_apply_style();
 	}
-	if (p_path.is_empty()) {
-		return;
-	}
-	material_request = RNResourceRequests::request(p_path, "ShaderMaterial", [this](const Ref<Resource> &p_resource, const String &p_error) {
-		material_request = 0;
-		const Ref<ShaderMaterial> shared = p_resource;
-		if (shared.is_null()) {
-			ERR_PRINT(vformat("E_RESOURCE: godotMaterial on React tag %d: %s", get_tag(), p_error.is_empty() ? vformat("'%s' is not a ShaderMaterial.", material_path) : p_error));
-		} else {
-			// Views using one resource keep their own uniform values.
-			material = shared->duplicate();
-			_apply_shader_parameters();
-		}
-		_apply_style();
-		// The painter of a new effect host takes the view's drag props.
-		_apply_drag();
-	});
+	// The painter of a new effect host takes the view's drag props.
+	_apply_drag();
 }
 
 void RNViewComponentView::_apply_shader_parameters() {
@@ -292,13 +254,13 @@ void RNViewComponentView::_apply_style() {
 	_restructure(needs_effect, needs_clip);
 	view->set_clip_contents(false);
 	const StringName theme_type = String::utf8(props->godotThemeType.c_str());
-	view->set_skin(effect ? Ref<StyleBox>() : skin, effect ? StringName() : theme_type);
+	view->set_skin(effect ? Ref<StyleBox>() : skin.resource, effect ? StringName() : theme_type);
 	view->set_paint(paint, !effect);
 	const Size2 size = paint.border_box.rect.size;
 	if (effect) {
 		// Filters spread the painted box, shadows and outline included, so their reaches add up.
 		effect->configure(size, paint.extent() + rn_filter_extent(stages), stages, props->mixBlendMode, material);
-		effect->get_painter()->set_skin(skin, theme_type);
+		effect->get_painter()->set_skin(skin.resource, theme_type);
 		effect->get_painter()->set_paint(paint);
 	}
 	if (clip) {
@@ -358,17 +320,21 @@ void RNViewComponentView::update_props(const facebook::react::Props::Shared &p_o
 		view->set_hit_slop(Vector4(props->hitSlop.left, props->hitSlop.top, props->hitSlop.right, props->hitSlop.bottom));
 	}
 	if (first || old->godotStyleBox != props->godotStyleBox) {
-		_load_skin(String::utf8(props->godotStyleBox.c_str()));
+		_load(skin, String::utf8(props->godotStyleBox.c_str()), "godotStyleBox", "StyleBox", [this]() {
+			if (painted_layout) {
+				_apply_style();
+			}
+		});
 	}
 	if (first || old->godotMaterial != props->godotMaterial) {
-		_load_material(String::utf8(props->godotMaterial.c_str()));
+		_load(shared_material, String::utf8(props->godotMaterial.c_str()), "godotMaterial", "ShaderMaterial", [this]() { _apply_material(); });
 	}
 	if (first || old->godotShaderParameters != props->godotShaderParameters) {
 		_apply_shader_parameters();
 	}
 	if (first || old->godotDragPreview != props->godotDragPreview) {
 		const folly::dynamic *preview_uri = props->godotDragPreview.isObject() ? props->godotDragPreview.get_ptr("uri") : nullptr;
-		_load_drag_preview(preview_uri && preview_uri->isString() ? String::utf8(preview_uri->getString().c_str()) : String());
+		_load(drag_preview, preview_uri && preview_uri->isString() ? String::utf8(preview_uri->getString().c_str()) : String(), "godotDragPreview", "Texture2D", [this]() { _apply_drag(); });
 	}
 	preferred_focus_pending = props->hasTVPreferredFocus && (preferred_focus_pending || !(old && old->hasTVPreferredFocus));
 	// Neighbors that GDScript set through the native node stay until React
