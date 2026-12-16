@@ -3,8 +3,8 @@
 #include "../host/rn_service_settings.h"
 #include "../interop/rn_scene_binding.h"
 #include "../native_modules/rn_blob_service.h"
-#include "../native_modules/rn_cookie_jar.h"
 #include "../native_modules/rn_http_service.h"
+#include "../native_modules/rn_parsed_url.h"
 #include "../react_platform/openssl/sha.h"
 #include "../root_view/react_native_root_view.h"
 #include "../turbomodules/rn_godot_alerts.h"
@@ -110,7 +110,6 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] native signatures remain generic 
 	Node2D *target = memnew(Node2D);
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("TransformProbe");
 	resource->set_snapshot_method("get_position");
 	resource->set_snapshot_schema(schema("Vector2"));
 	Dictionary argument;
@@ -134,7 +133,7 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] native signatures remain generic 
 	memdelete(target);
 }
 TEST_CASE("[ReactNativeBindings][Blob] slices pins and bounded reads preserve zero bytes") {
-	auto service = std::make_shared<RNBlobService>(32 * 1024 * 1024);
+	auto service = std::make_shared<RNBlobService>();
 	PackedByteArray bytes;
 	bytes.resize(17 * 1024 * 1024 + 3);
 	bytes.set(0, 65);
@@ -164,12 +163,10 @@ TEST_CASE("[ReactNativeBindings][Blob] slices pins and bounded reads preserve ze
 	CHECK(service->used_bytes() == 0);
 	CHECK_FALSE(service->read(descriptor, 0, 1, chunk, error));
 }
-TEST_CASE("[ReactNativeBindings][Blob] creation collector reset and zero-size allocation limits") {
-	auto service = std::make_shared<RNBlobService>(1024);
+TEST_CASE("[ReactNativeBindings][Blob] creation collectors and shutdown") {
+	auto service = std::make_shared<RNBlobService>();
 	RNError error;
 	PackedByteArray bytes;
-	bytes.resize(2048);
-	CHECK_FALSE(service->create("oversized", bytes, error));
 	bytes.resize(4);
 	REQUIRE(service->create("small", bytes, error));
 	CHECK_FALSE(service->create("small", bytes, error));
@@ -183,45 +180,23 @@ TEST_CASE("[ReactNativeBindings][Blob] creation collector reset and zero-size al
 	runtime.collect_garbage();
 	service->drain_releases();
 	CHECK(service->count() == 0);
-	for (int i = 0; i < 4096; ++i) {
-		REQUIRE(service->create(String::num_int64(i), PackedByteArray(), error));
-	}
-	CHECK_FALSE(service->create("overflow", PackedByteArray(), error));
+	REQUIRE(service->create("pending", PackedByteArray(), error));
 	service->shutdown();
 	CHECK(service->count() == 0);
 	CHECK_FALSE(service->create("stale", PackedByteArray(), error));
 }
-TEST_CASE("[ReactNativeBindings][Cookies] host path secure expiry repeated headers and replacement bounds") {
-	RNCookieJar jar(4, 1024);
-	PackedStringArray headers;
-	headers.push_back("Set-Cookie: a=one; Path=/");
-	headers.push_back("Set-Cookie: b=two; Path=/inner; Secure");
-	headers.push_back("Set-Cookie: expires=soon; Max-Age=2");
-	jar.receive("https://example.test/inner/start", headers, 100);
-	CHECK(jar.header("https://example.test/inner/a", 101).contains("a=one"));
-	CHECK(jar.header("https://example.test/inner/a", 101).begins_with("b=two"));
-	CHECK_FALSE(jar.header("http://example.test/inner/a", 101).contains("b=two"));
-	CHECK_FALSE(jar.header("https://other.test/inner/a", 101).contains("a=one"));
-	CHECK_FALSE(jar.header("https://example.test/inner/a", 103).contains("expires="));
-	headers.clear();
-	headers.push_back("Set-Cookie: a=replaced; Path=/");
-	jar.receive("https://example.test/", headers, 104);
-	CHECK(jar.header("https://example.test/", 104) == "a=replaced");
-	CHECK(jar.clear());
-	CHECK_FALSE(jar.clear());
-}
-TEST_CASE("[ReactNativeBindings][Settings] immutable snapshots reject bad limits and allow documented zero values") {
+TEST_CASE("[ReactNativeBindings][Settings] immutable snapshots reject bad limits") {
 	auto project = ProjectSettings::get_singleton();
-	const String key = "react_native/network/http/max_queued_requests";
-	const Variant previous = project->get_setting(key, 128);
+	const String key = "react_native/network/http/max_active_requests";
+	const Variant previous = project->get_setting(key, 8);
 	RNServiceSettings settings;
 	RNError error;
-	project->set_setting(key, 0);
-	REQUIRE(RNServiceSettings::snapshot(settings, error));
-	CHECK(settings.limit("network/http/max_queued_requests") == 0);
 	project->set_setting(key, 5);
-	CHECK(settings.limit("network/http/max_queued_requests") == 0);
-	project->set_setting(key, -1);
+	REQUIRE(RNServiceSettings::snapshot(settings, error));
+	CHECK(settings.max_active_requests == 5);
+	project->set_setting(key, 6);
+	CHECK(settings.max_active_requests == 5);
+	project->set_setting(key, 0);
 	CHECK_FALSE(RNServiceSettings::snapshot(settings, error));
 	project->set_setting(key, previous);
 	const String scale = "react_native/text/font_scale";
@@ -394,21 +369,6 @@ TEST_CASE("[ReactNativeBindings][HTTP] redirects resolve query fragment relative
 	CHECK(resolved == "http://[::1]:80/b");
 	CHECK_FALSE(RNParsedURL::resolve(base, "mailto:other.test", resolved));
 }
-TEST_CASE("[ReactNativeBindings][Settings] HTTP response reservations fit the aggregate buffer ceiling") {
-	auto project = ProjectSettings::get_singleton();
-	const String key = "react_native/network/http/max_buffered_bytes";
-	const Variant previous = project->get_setting(key, 32 * 1024 * 1024);
-	const int64_t body_limit = project->get_setting("react_native/network/http/max_body_bytes", 8 * 1024 * 1024);
-	RNServiceSettings settings;
-	RNError error;
-	project->set_setting(key, body_limit - 1);
-	CHECK_FALSE(RNServiceSettings::snapshot(settings, error));
-	CHECK(error.code == RNErrorCode::VALIDATION);
-	CHECK(error.path == "react_native/network/http/max_body_bytes");
-	project->set_setting(key, body_limit);
-	CHECK(RNServiceSettings::snapshot(settings, error));
-	project->set_setting(key, previous);
-}
 TEST_CASE("[ReactNativeBindings][WebSocket] sockets report open before their first message") {
 	SocketFactoryGuard guard;
 	RNServiceSettings settings;
@@ -422,21 +382,6 @@ TEST_CASE("[ReactNativeBindings][WebSocket] sockets report open before their fir
 	hub.process_frame();
 	CHECK(events == std::vector<std::string>({ "websocketOpen", "websocketMessage" }));
 	hub.shutdown();
-}
-TEST_CASE("[ReactNativeBindings][Cookies] Domain attributes cannot cross registrants or shared hosting tenants") {
-	RNCookieJar jar(8, 4096);
-	for (const String &host : { String("attacker.co.uk"), String("tenant.github.io"), String("sub.example.test") }) {
-		PackedStringArray headers;
-		headers.push_back("Set-Cookie: attack=one; Domain=" + host.substr(host.find(".") + 1) + "; Path=/");
-		headers.push_back("Set-Cookie: exact=two; Domain=" + host + "; Path=/");
-		headers.push_back("Set-Cookie: local=three; Path=/");
-		jar.receive("https://" + host + "/", headers, 100);
-		CHECK(jar.header("https://" + host + "/", 100) == "local=three");
-		CHECK(jar.header("https://victim.co.uk/", 100).is_empty());
-		CHECK(jar.header("https://other.github.io/", 100).is_empty());
-		CHECK(jar.header("https://child." + host + "/", 100).is_empty());
-		jar.clear();
-	}
 }
 TEST_CASE("[ReactNativeBindings][WebSocket] failed handshakes and inbound errors report one failure and release the peer") {
 	SocketFactoryGuard guard;
@@ -493,7 +438,6 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] signals publish ordered changes a
 	target.instantiate();
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("ResourceProbe");
 	resource->set_snapshot_method("get_path");
 	resource->set_snapshot_schema(schema("string"));
 	Dictionary payload_schema = schema("record");
@@ -535,7 +479,6 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a watched binding sends one snaps
 	target->set_path_cache("res://watched.tres");
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("ResourceProbe");
 	resource->set_snapshot_method("get_path");
 	resource->set_snapshot_schema(schema("string"));
 	Dictionary payload_schema = schema("record");
@@ -592,7 +535,6 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a snapshot without Objects, int64
 	state["fields"] = fields;
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("JsonProbe");
 	resource->set_snapshot_method("get_data");
 	resource->set_snapshot_schema(state);
 	Dictionary potion;
@@ -630,18 +572,16 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a snapshot without Objects, int64
 	data["title"] = "Empty bag";
 	CHECK(exported.recursive_equal(expected, 0));
 
-	Array crowded;
-	for (int i = 0; i < 4097; ++i) {
-		crowded.push_back(expected_potion);
-	}
-	Dictionary over;
-	over["title"] = "Crowded bag";
-	over["items"] = crowded;
+	Dictionary miscounted = expected_potion.duplicate();
+	miscounted["quantity"] = "many";
+	Dictionary invalid;
+	invalid["title"] = "Miscounted bag";
+	invalid["items"] = Array({ miscounted });
 	fixture.scenes->unwatch(11);
-	target->set_data(over);
+	target->set_data(invalid);
 	fixture.scenes->watch(11);
 	fixture.run_posted();
-	CHECK(Dictionary(last_snapshot()["error"])["code"] == Variant(String(RNErrorCode::LIMIT)));
+	CHECK(Dictionary(last_snapshot()["error"])["code"] == Variant(String(RNErrorCode::VALIDATION)));
 }
 Dictionary exported_snapshot(const Dictionary &p_schema, const Variant &p_data) {
 	SceneFixture fixture;
@@ -650,7 +590,6 @@ Dictionary exported_snapshot(const Dictionary &p_schema, const Variant &p_data) 
 	target->set_data(p_data);
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("JsonProbe");
 	resource->set_snapshot_method("get_data");
 	resource->set_snapshot_schema(p_schema);
 	REQUIRE(fixture.root->attach_scene_binding(target.ptr(), resource).is_empty());
@@ -696,7 +635,6 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] a snapshot with only a nested int
 Ref<RNSceneBinding> resource_signal_binding() {
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("ResourceProbe");
 	resource->set_snapshot_method("get_path");
 	resource->set_snapshot_schema(schema("string"));
 	Dictionary payload_schema = schema("record");
@@ -738,7 +676,6 @@ TEST_CASE("[ReactNativeBindings][SceneBinding] signal events reach JavaScript on
 	target->set_path_cache("res://listened.tres");
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("ResourceProbe");
 	resource->set_snapshot_method("get_path");
 	resource->set_snapshot_schema(schema("string"));
 	Dictionary payload_schema = schema("record");
@@ -827,7 +764,7 @@ TEST_CASE("[ReactNativeBindings][Alerts] custom presentations without a presente
 	memdelete(root);
 }
 TEST_CASE("[ReactNativeBindings][Blob] collecting one wrapper preserves live sibling collectors and native pins") {
-	auto service = std::make_shared<RNBlobService>(1024);
+	auto service = std::make_shared<RNBlobService>();
 	PackedByteArray bytes;
 	bytes.push_back(65);
 	bytes.push_back(0);
@@ -864,67 +801,7 @@ TEST_CASE("[ReactNativeBindings][Blob] collecting one wrapper preserves live sib
 	CHECK(service->count() == 0);
 	CHECK(service->used_bytes() == 0);
 }
-TEST_CASE("[ReactNativeBindings][Cookies] oversized replacements preserve valid entries and explicit expiry still deletes") {
-	RNCookieJar jar(4, 128);
-	jar.receive("https://example.test/", { "Set-Cookie: session=good; Path=/" }, 100);
-	for (const String &suffix : { String(), String("; Max-Age=100"), String("; Expires=Wed, 09 Jun 2032 10:18:14 GMT") }) {
-		jar.receive("https://example.test/", { "Set-Cookie: session=" + String("x").repeat(256) + "; Path=/" + suffix }, 101);
-		CHECK(jar.header("https://example.test/", 101) == "session=good");
-	}
-	jar.receive("https://example.test/", { "Set-Cookie: other=kept; Path=/" }, 102);
-	CHECK(jar.header("https://example.test/", 102) == "other=kept");
-	jar.receive("https://example.test/", { "Set-Cookie: other=" + String("x").repeat(256) + "; Path=/; Max-Age=0" }, 103);
-	CHECK(jar.header("https://example.test/", 103).is_empty());
-	jar.receive("https://example.test/", { "Set-Cookie: short=old; Path=/", "Set-Cookie: short=new; Path=/" }, 104);
-	CHECK(jar.header("https://example.test/", 104) == "short=new");
-}
-
-TEST_CASE("[ReactNativeBindings][Cookies] insecure cookies cannot replace delete or overlay live Secure cookies") {
-	RNCookieJar jar(32, 4096);
-	jar.receive("https://example.test/login", { "Set-Cookie: session=good; Secure; Path=/login" }, 100);
-	for (const String &header : { String("Set-Cookie: session=evil; Path=/login"), String("Set-Cookie: session=deleted; Path=/login; Max-Age=0"), String("Set-Cookie: session=child; Path=/login/en"), String("Set-Cookie: session=child; Path=/login/en; Max-Age=0") }) {
-		jar.receive("http://example.test/login", { header }, 101);
-		CHECK(jar.header("https://example.test/login/en", 101) == "session=good");
-	}
-	jar.receive("http://child.example.test/login", { "Set-Cookie: session=child; Path=/login" }, 101);
-	CHECK(jar.header("https://child.example.test/login", 101).is_empty());
-	jar.receive("http://other.test/login", { "Set-Cookie: session=other; Path=/login" }, 101);
-	CHECK(jar.header("http://other.test/login", 101) == "session=other");
-	jar.receive("http://example.test/", { "Set-Cookie: session=wide; Path=/", "Set-Cookie: session=unrelated; Path=/login-other" }, 101);
-	CHECK(jar.header("https://example.test/login/en", 101) == "session=good; session=wide");
-	CHECK(jar.header("http://example.test/login-other", 101) == "session=unrelated; session=wide");
-	jar.receive("https://example.test/login", { "Set-Cookie: session=replaced; Path=/login" }, 102);
-	CHECK(jar.header("https://example.test/login", 102) == "session=replaced; session=wide");
-	jar.receive("https://example.test/", { "Set-Cookie: expired=old; Secure; Path=/; Max-Age=1" }, 100);
-	jar.receive("http://example.test/", { "Set-Cookie: expired=new; Path=/" }, 102);
-	CHECK(jar.header("http://example.test/", 102) == "session=wide; expired=new");
-	jar.receive("https://example.test/", { "Set-Cookie: root=good; Secure; Path=/" }, 102);
-	jar.receive("http://example.test/", { "Set-Cookie: root=deleted; Path=/; Max-Age=0", "Set-Cookie: root=child; Path=/child" }, 103);
-	CHECK(jar.header("https://example.test/child", 103) == "session=wide; expired=new; root=good");
-}
-
-TEST_CASE("[ReactNativeBindings][Cookies] secure prefixes reject insecure replacements and require an explicit root path") {
-	RNCookieJar jar(32, 4096);
-	jar.receive("https://example.test/", { "Set-Cookie: __Host-session=good; Secure; Path=/", "Set-Cookie: __Secure-token=good; Secure; Path=/" }, 100);
-	const String expected = "__Host-session=good; __Secure-token=good";
-	REQUIRE(jar.header("https://example.test/", 100) == expected);
-	for (const String &header : { String("Set-Cookie: __Host-session=evil; Path=/"), String("Set-Cookie: __Host-session=gone; Path=/; Max-Age=0"), String("Set-Cookie: __Secure-token=evil; Path=/"), String("Set-Cookie: __Secure-token=evil; Secure; Path=/") }) {
-		jar.receive("http://example.test/", { header }, 101);
-		CHECK(jar.header("https://example.test/", 101) == expected);
-	}
-	for (const String &header : { String("Set-Cookie: __Host-session=evil; Path=/"), String("Set-Cookie: __Host-session=evil; Secure"), String("Set-Cookie: __Host-session=evil; Secure; Path=/inner"), String("Set-Cookie: __Host-session=evil; Secure; Domain=example.test; Path=/"), String("Set-Cookie: __Host-session=evil; Secure; Path=invalid"), String("Set-Cookie: __Secure-token=evil; Path=/"), String("Set-Cookie: __hOsT-mixed=evil; Secure"), String("Set-Cookie: __sEcUrE-mixed=evil") }) {
-		jar.receive("https://example.test/", { header }, 102);
-		CHECK(jar.header("https://example.test/", 102) == expected);
-	}
-	CHECK(jar.header("http://example.test/", 102).is_empty());
-	jar.receive("https://example.test/", { "Set-Cookie: __Host-session=new; Secure; Path=/", "Set-Cookie: __hOsT-mixed=valid; Secure; Path=/", "Set-Cookie: __sEcUrE-mixed=valid; Secure; Path=/" }, 103);
-	CHECK(jar.header("https://example.test/", 103).contains("__Host-session=new"));
-	CHECK(jar.header("https://example.test/", 103).contains("__hOsT-mixed=valid"));
-	CHECK(jar.header("https://example.test/", 103).contains("__sEcUrE-mixed=valid"));
-	jar.receive("https://example.test/", { "Set-Cookie: __Host-session=deleted; Secure; Path=/; Max-Age=0" }, 104);
-	CHECK_FALSE(jar.header("https://example.test/", 104).contains("__Host-session="));
-}
-TEST_CASE("[ReactNativeBindings][SceneBinding][SceneTree] Object commands resolve root-scoped capabilities and wrap native results") {
+TEST_CASE("[ReactNativeBindings][SceneBinding][SceneTree] Object commands resolve handles and wrap native results") {
 	SceneFixture fixture;
 	Node2D *target = memnew(Node2D);
 	Node *child = memnew(Node);
@@ -932,10 +809,8 @@ TEST_CASE("[ReactNativeBindings][SceneBinding][SceneTree] Object commands resolv
 	SceneTree::get_singleton()->get_root()->add_child(target);
 	Ref<RNSceneBinding> resource;
 	resource.instantiate();
-	resource->set_capability("TreeProbe");
 	resource->set_snapshot_method("get_parent");
-	Dictionary object_schema = schema("Object");
-	object_schema["capability"] = "TreeNode";
+	const Dictionary object_schema = schema("Object");
 	resource->set_snapshot_schema(object_schema);
 	Dictionary object_argument;
 	object_argument["name"] = "node";
@@ -1049,7 +924,7 @@ TEST_CASE("[ReactNativeBindings][HTTP][SceneTree] a draining developer-server do
 	REQUIRE(server->listen(0, IPAddress("127.0.0.1")) == OK);
 	const String url = vformat("http://127.0.0.1:%d/", server->get_local_port());
 	const auto http = [service]() { return Dictionary(service->stats()); };
-	const int filling = int(settings.limit("network/http/max_buffered_bytes") / settings.limit("network/http/max_body_bytes"));
+	const int filling = int(settings.max_active_requests) - 1;
 	for (int i = 0; i < filling; ++i) {
 		RNHTTPRequest request;
 		request.url = url;

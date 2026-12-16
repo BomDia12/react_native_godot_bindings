@@ -26,7 +26,7 @@ public:
 	CompareLessFunc get_compare_less_func() const override { return less; }
 	ObjectID get_object() const override { return target; }
 	void call_custom(const Variant **p_arguments, int p_count) const override {
-		ERR_FAIL_COND_MSG(!rn_is_main_thread(), "Scene capability signals must be emitted on the main thread.");
+		ERR_FAIL_COND_MSG(!rn_is_main_thread(), "Scene binding signals must be emitted on the main thread.");
 		callback(p_arguments, p_count);
 	}
 };
@@ -37,187 +37,47 @@ bool live_target(ObjectID p_target) {
 	return target && (!node || node->is_inside_tree());
 }
 
-enum class SceneValueMode {
-	TO_SCRIPT,
-	TO_TOKEN,
-	TO_WRAPPER,
-};
-
-struct SceneValueContext {
-	RNObjectRegistry &objects;
-	RNBindingScope scope;
-	uint32_t visited = 0;
-	RNConversionLimits limits = RNConversionLimits::configured();
-};
-
-bool within_visit_limits(SceneValueContext &r_context, uint32_t p_depth, RNError &r_error) {
-	if (++r_context.visited > r_context.limits.max_visited_values || p_depth > r_context.limits.max_depth) {
-		r_error = RNError::make(RNErrorCode::LIMIT, "scene value exceeds structural limits", "GodotScene", "value");
-		return false;
-	}
-	return true;
-}
-
-bool within_entry_limit(int p_size, const char *p_message, RNError &r_error) {
-	if (p_size > 4096) {
-		r_error = RNError::make(RNErrorCode::LIMIT, p_message, "GodotScene", "value");
-		return false;
-	}
-	return true;
-}
-
-bool convert_scene_value(const Variant &p_value, const RNValueSchema &p_schema, SceneValueContext &r_context, SceneValueMode p_mode, Variant &r_value, RNError &r_error, uint32_t p_depth = 0) {
-	if (!within_visit_limits(r_context, p_depth, r_error)) {
-		return false;
-	}
-	r_value = p_value;
-	if (p_value.get_type() == Variant::NIL) {
-		return true;
-	}
-	if (p_schema.type == RNValueType::OBJECT && p_mode == SceneValueMode::TO_TOKEN) {
-		if (p_value.get_type() != Variant::OBJECT) {
-			r_error = RNError::make(RNErrorCode::VALIDATION, "scene result requires an Object", "GodotScene", "value");
-			return false;
-		}
-		const ObjectID id = p_value;
-		Object *object = ObjectDB::get_instance(id);
-		if (!object) {
-			if (id.is_valid()) {
-				r_error = RNError::make(RNErrorCode::OBJECT_GONE, "scene result Object was destroyed", "GodotScene", "value");
-				return false;
-			}
-			r_value = Variant();
-			return true;
-		}
-		r_value = r_context.objects.register_object(r_context.scope, ObjectID(object->get_instance_id()), p_schema.capability, r_error);
-		return !r_error.is_set();
-	}
-	if (p_schema.type == RNValueType::OBJECT && p_mode == SceneValueMode::TO_SCRIPT) {
-		Object *object = r_context.objects.resolve_object(p_value, r_context.scope, p_schema.capability, r_error);
-		if (!object) {
-			return false;
-		}
-		r_value = object;
-		return true;
-	}
-	if (p_mode == SceneValueMode::TO_WRAPPER && p_schema.type == RNValueType::OBJECT) {
-		Dictionary wrapper;
-		wrapper["$godot"] = "Object";
-		wrapper["handle"] = p_value;
-		r_value = wrapper;
-	} else if (p_mode == SceneValueMode::TO_WRAPPER && p_schema.type == RNValueType::INT64) {
-		Dictionary wrapper;
-		wrapper["$godot"] = "int64";
-		wrapper["value"] = String::num_int64(int64_t(p_value));
-		r_value = wrapper;
-	} else if (p_schema.type == RNValueType::ARRAY && p_value.get_type() == Variant::ARRAY) {
-		const Array source = p_value;
-		if (!within_entry_limit(source.size(), "scene array exceeds entry limit", r_error)) {
-			return false;
-		}
-		Array converted;
-		for (const Variant &element : source) {
-			Variant value;
-			if (!convert_scene_value(element, *p_schema.element, r_context, p_mode, value, r_error, p_depth + 1)) {
-				return false;
-			}
-			converted.push_back(value);
-		}
-		r_value = converted;
-	} else if (p_schema.type == RNValueType::RECORD && p_value.get_type() == Variant::DICTIONARY) {
-		Dictionary converted = Dictionary(p_value).duplicate();
-		if (!within_entry_limit(converted.size(), "scene record exceeds entry limit", r_error)) {
-			return false;
-		}
-		for (const RNRecordFieldSchema &field : p_schema.fields) {
-			if (converted.has(field.name)) {
-				Variant value;
-				if (!convert_scene_value(converted[field.name], *field.value, r_context, p_mode, value, r_error, p_depth + 1)) {
-					return false;
-				}
-				converted[field.name] = value;
-			}
-		}
-		r_value = converted;
-	}
-	return true;
-}
-
-// Whether exporting changes a value of this schema: it holds an Object or an
-// int64, which convert_scene_value replaces, or a record field has a default,
-// which rn_apply_native_defaults fills in.
-bool schema_converts(const RNValueSchema &p_schema) {
-	if (p_schema.type == RNValueType::OBJECT || p_schema.type == RNValueType::INT64) {
-		return true;
-	}
-	if (p_schema.element && schema_converts(*p_schema.element)) {
-		return true;
-	}
-	for (const RNRecordFieldSchema &field : p_schema.fields) {
-		if (field.has_default || (field.value && schema_converts(*field.value))) {
-			return true;
-		}
-	}
-	return false;
-}
-
-// Applies convert_scene_value's structural limits without building anything.
-bool check_scene_limits(const Variant &p_value, const RNValueSchema &p_schema, SceneValueContext &r_context, RNError &r_error, uint32_t p_depth = 0) {
-	if (!within_visit_limits(r_context, p_depth, r_error)) {
-		return false;
-	}
-	if (p_schema.type == RNValueType::ARRAY && p_value.get_type() == Variant::ARRAY) {
-		const Array source = p_value;
-		if (!within_entry_limit(source.size(), "scene array exceeds entry limit", r_error)) {
-			return false;
-		}
-		for (const Variant &element : source) {
-			if (!check_scene_limits(element, *p_schema.element, r_context, r_error, p_depth + 1)) {
-				return false;
-			}
-		}
-	} else if (p_schema.type == RNValueType::RECORD && p_value.get_type() == Variant::DICTIONARY) {
-		const Dictionary source = p_value;
-		if (!within_entry_limit(source.size(), "scene record exceeds entry limit", r_error)) {
-			return false;
-		}
-		for (const RNRecordFieldSchema &field : p_schema.fields) {
-			if (source.has(field.name) && !check_scene_limits(source[field.name], *field.value, r_context, r_error, p_depth + 1)) {
-				return false;
-			}
-		}
-	}
-	return true;
-}
-
-// Turns a script value into what JavaScript receives: Objects become handles,
-// then the value is checked against its schema and wrapped. A value whose
-// schema converts nothing is checked in place and copied once, since the JS
-// thread reads the export while the script keeps changing its own value.
-bool export_scene_value(const Variant &p_value, const RNValueSchema &p_schema, RNObjectRegistry &p_objects, const RNBindingScope &p_scope, Variant &r_value, RNError &r_error) {
-	SceneValueContext context{ p_objects, p_scope };
-	if (!schema_converts(p_schema)) {
-		if (!check_scene_limits(p_value, p_schema, context, r_error) || !rn_validate_native_value(p_value, p_schema, r_error, "value")) {
-			return false;
-		}
-		r_value = p_value.duplicate(true);
-		return true;
-	}
-	Variant tokens;
-	if (!convert_scene_value(p_value, p_schema, context, SceneValueMode::TO_TOKEN, tokens, r_error) || !rn_validate_native_value(tokens, p_schema, r_error, "value")) {
-		return false;
-	}
-	context.visited = 0;
-	return convert_scene_value(rn_apply_native_defaults(tokens, p_schema), p_schema, context, SceneValueMode::TO_WRAPPER, r_value, r_error);
+// Turns a script value into what JavaScript receives. The copy is complete,
+// since the JS thread reads it while the script keeps changing its own value.
+bool export_scene_value(const Variant &p_value, const RNValueSchema &p_schema, Variant &r_value, RNError &r_error) {
+	return rn_convert_native_value(p_value, p_schema, RNValueTarget::TO_JAVASCRIPT, r_value, r_error);
 }
 
 facebook::jsi::Value to_js(facebook::jsi::Runtime &p_runtime, const Variant &p_value) {
 	facebook::jsi::Value result;
 	RNError error;
-	if (!RNValueCodec::to_js(p_runtime, p_value, RNValueSchema::value(RNValueType::DYNAMIC), result, error)) {
+	if (!RNValueCodec::to_js(p_runtime, p_value, result, error)) {
 		rn_throw_js_error(p_runtime, error.code.utf8().get_data(), error.message.utf8().get_data());
 	}
 	return result;
+}
+
+// Missing arguments take their defaults, and the optional ones without a
+// default end the argument list.
+bool convert_command_arguments(const RNMethodSchema &p_schema, const Array &p_arguments, Array &r_arguments, RNError &r_error) {
+	if (p_arguments.size() > p_schema.arguments.size()) {
+		r_error = RNError::make(RNErrorCode::VALIDATION, "too many command arguments", "GodotScene.call");
+		return false;
+	}
+	for (int index = 0; index < p_schema.arguments.size(); ++index) {
+		const RNArgumentSchema &argument = p_schema.arguments[index];
+		const bool supplied = index < p_arguments.size();
+		if (!supplied && argument.optional && !argument.has_default) {
+			break;
+		}
+		if (!supplied && !argument.has_default) {
+			r_error = RNError::make(RNErrorCode::VALIDATION, "missing command argument", "GodotScene.call");
+			return false;
+		}
+		RNValueSchema schema = argument.value;
+		schema.nullable = schema.nullable || argument.nullable;
+		Variant converted;
+		if (!rn_convert_native_value(supplied ? p_arguments[index] : argument.default_value, schema, RNValueTarget::FROM_JAVASCRIPT, converted, r_error, "command.arguments")) {
+			return false;
+		}
+		r_arguments.push_back(converted);
+	}
+	return true;
 }
 
 } // namespace
@@ -240,9 +100,6 @@ void RNSceneBindings::_disconnect(Binding &p_binding) {
 		}
 	}
 	p_binding.connections.clear();
-	if (!p_binding.handle.is_empty()) {
-		objects.unregister_handle(p_binding.handle);
-	}
 	p_binding.handle = String();
 	p_binding.attachment.reset();
 }
@@ -252,10 +109,6 @@ Dictionary RNSceneBindings::_envelope(const Binding &p_binding) const {
 	value["binding"] = p_binding.handle.is_empty() ? Variant() : Variant(p_binding.handle);
 	value["ready"] = !p_binding.handle.is_empty();
 	value["sequence"] = int64_t(sequence);
-	if (p_binding.attachment) {
-		value["capability"] = p_binding.attachment->capability;
-		value["schemaVersion"] = p_binding.attachment->schema_version;
-	}
 	return value;
 }
 
@@ -379,19 +232,11 @@ bool RNSceneBindings::_refresh(const RNBindingScope &p_scope, Binding &p_binding
 		return true;
 	}
 	_disconnect(p_binding);
-	// A module that is gone or replaced takes its object handles with it; a
-	// root's handles last until the root stops.
-	if (p_scope.is_module()) {
-		objects.close_scope(p_scope);
-	}
 	if (!attachment) {
 		_publish(p_scope, p_binding, "ready", Variant());
 		return true;
 	}
-	p_binding.handle = objects.register_object(p_scope, attachment->target, attachment->capability, r_error);
-	if (r_error.is_set()) {
-		return false;
-	}
+	p_binding.handle = String::num_uint64(++last_handle);
 	p_binding.attachment = attachment;
 	Object *target = ObjectDB::get_instance(attachment->target);
 	for (const KeyValue<StringName, RNSceneSignal> &entry : attachment->signals) {
@@ -412,7 +257,7 @@ bool RNSceneBindings::_refresh(const RNBindingScope &p_scope, Binding &p_binding
 			}
 			RNError error;
 			Variant converted;
-			if (!export_scene_value(payload, signal.payload, objects, p_scope, converted, error)) {
+			if (!export_scene_value(payload, signal.payload, converted, error)) {
 				ERR_PRINT(error.describe());
 				return;
 			}
@@ -456,10 +301,7 @@ bool RNSceneBindings::invoke(const RNBindingScope &p_scope, const String &p_hand
 		r_error = RNError::make(RNErrorCode::STALE_HANDLE, "binding is missing or has changed", "GodotScene");
 		return false;
 	}
-	Object *target = objects.resolve_object(p_handle, p_scope, binding->attachment->capability, r_error);
-	if (!target) {
-		return false;
-	}
+	Object *target = ObjectDB::get_instance(binding->attachment->target);
 	const std::shared_ptr<const RNSceneAttachment> attachment = binding->attachment;
 	StringName method = attachment->snapshot_method;
 	RNValueSchema result_schema = attachment->snapshot_schema;
@@ -474,29 +316,8 @@ bool RNSceneBindings::invoke(const RNBindingScope &p_scope, const String &p_hand
 		method = command->method;
 		result_schema = command->schema.result;
 		emit = command->kind == RNSceneCommand::SIGNAL;
-		if (p_arguments.size() > command->schema.arguments.size()) {
-			r_error = RNError::make(RNErrorCode::VALIDATION, "too many command arguments", "GodotScene.call");
+		if (!convert_command_arguments(command->schema, p_arguments, arguments, r_error)) {
 			return false;
-		}
-		SceneValueContext context{ objects, p_scope };
-		for (int index = 0; index < command->schema.arguments.size(); ++index) {
-			const RNArgumentSchema &argument = command->schema.arguments[index];
-			const bool supplied = index < p_arguments.size();
-			if (!supplied && argument.optional && !argument.has_default) {
-				break;
-			}
-			if (!supplied && !argument.has_default) {
-				r_error = RNError::make(RNErrorCode::VALIDATION, "missing command argument", "GodotScene.call");
-				return false;
-			}
-			RNValueSchema schema = argument.value;
-			schema.nullable = schema.nullable || argument.nullable;
-			const Variant value = supplied ? p_arguments[index] : argument.default_value;
-			Variant converted;
-			if (!rn_validate_native_value(value, schema, r_error, "command.arguments") || !convert_scene_value(rn_apply_native_defaults(value, schema), schema, context, SceneValueMode::TO_SCRIPT, converted, r_error)) {
-				return false;
-			}
-			arguments.push_back(converted);
 		}
 	}
 	Vector<const Variant *> pointers;
@@ -520,7 +341,7 @@ bool RNSceneBindings::invoke(const RNBindingScope &p_scope, const String &p_hand
 		return false;
 	}
 	Variant converted;
-	if (!export_scene_value(value, result_schema, objects, p_scope, converted, r_error)) {
+	if (!export_scene_value(value, result_schema, converted, r_error)) {
 		return false;
 	}
 	if (p_command == StringName()) {
@@ -552,7 +373,6 @@ void RNSceneBindings::close_scope(const RNBindingScope &p_scope) {
 		_disconnect(found->second);
 		bindings.erase(found);
 	}
-	objects.close_scope(p_scope);
 }
 
 void RNSceneBindings::process_frame() {
@@ -603,7 +423,7 @@ jsi::Object RNGodotSceneModule::_get_binding(jsi::Runtime &rt, const RNBindingSc
 jsi::Value RNGodotSceneModule::_invoke(jsi::Runtime &rt, const RNBindingScope &p_scope, const std::string &p_handle, const std::string &p_command, const jsi::Value &p_arguments, bool p_async) {
 	Array arguments;
 	if (!p_arguments.isUndefined()) {
-		RNDecodedValue decoded = RNValueCodec::from_js(rt, p_arguments, RNValueSchema::array(RNValueSchema::value(RNValueType::DYNAMIC)), "GodotScene.call", "args");
+		RNDecodedValue decoded = RNValueCodec::from_js(rt, p_arguments, "GodotScene.call", "args");
 		if (!decoded.ok()) {
 			rn_throw_js_error(rt, decoded.error.code.utf8().get_data(), decoded.error.message.utf8().get_data());
 		}
@@ -623,7 +443,7 @@ jsi::Value RNGodotSceneModule::_invoke(jsi::Runtime &rt, const RNBindingScope &p
 }
 
 jsi::Value RNGodotSceneModule::_invoke_async(jsi::Runtime &rt, const RNBindingScope &p_scope, const std::string &p_handle, const std::string &p_command, jsi::Array p_arguments) {
-	RNDecodedValue decoded = RNValueCodec::from_js(rt, jsi::Value(rt, p_arguments), RNValueSchema::array(RNValueSchema::value(RNValueType::DYNAMIC)), "GodotScene.callAsync", "args");
+	RNDecodedValue decoded = RNValueCodec::from_js(rt, jsi::Value(rt, p_arguments), "GodotScene.callAsync", "args");
 	if (!decoded.ok()) {
 		rn_throw_js_error(rt, decoded.error.code.utf8().get_data(), decoded.error.message.utf8().get_data());
 	}
@@ -718,7 +538,7 @@ void RNGodotSceneModule::emit_changed(const Variant &p_change) {
 		}
 		jsi::Value result;
 		RNError error;
-		return RNValueCodec::to_js(p_runtime, p_change, RNValueSchema::value(RNValueType::DYNAMIC), result, error) ? std::move(result) : jsi::Value::null();
+		return RNValueCodec::to_js(p_runtime, p_change, result, error) ? std::move(result) : jsi::Value::null();
 	});
 }
 

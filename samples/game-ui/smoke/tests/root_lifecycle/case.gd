@@ -56,9 +56,9 @@ func run() -> void:
 	await js("globalThis.probeHandle=probeModule.getBinding(probeTag).binding;globalThis.probeResults={};try{probeModule.read(otherTag,probeHandle);}catch(e){probeResults.cross=e.code;}probeResults.adjust=probeModule.call(probeTag,probeHandle,'adjust',[]);undefined;")
 	check((await js("probeResults")).get("cross") == "E_STALE_HANDLE", "Handle crossed roots")
 	check(probe.temperature == 19.0, "Script optional default was not applied")
-	await js("globalThis.probeObject={$godot:'Object',handle:probeHandle};globalThis.objectArgs={node:probeObject,items:[probeObject,null],counter:{$godot:'int64',value:'7'},wide:{$godot:'int64',value:'9223372036854775807'}};globalThis.objectResult=probeModule.call(probeTag,probeHandle,'objects',[objectArgs]);globalThis.asyncObject=null;probeModule.callAsync(probeTag,probeHandle,'objectsAsync',[objectArgs]).then(value=>{asyncObject=value;});undefined;")
+	await js("globalThis.probeObjectHandle='%d';globalThis.probeObject={$godot:'Object',handle:probeObjectHandle};globalThis.objectArgs={node:probeObject,items:[probeObject,null],counter:{$godot:'int64',value:'7'},wide:{$godot:'int64',value:'9223372036854775807'}};globalThis.objectResult=probeModule.call(probeTag,probeHandle,'objects',[objectArgs]);globalThis.asyncObject=null;probeModule.callAsync(probeTag,probeHandle,'objectsAsync',[objectArgs]).then(value=>{asyncObject=value;});undefined;" % probe.get_instance_id())
 	check(ReactNativeHost.get_last_error().is_empty(), "Object-typed script invocation failed: %s" % ReactNativeHost.get_last_error())
-	var object_check := "%s.node.$godot==='Object' && %s.node.handle===probeHandle && %s.items[0].handle===probeHandle && %s.items[1]===null && %s.counter.$godot==='int64' && %s.counter.value==='7' && %s.wide.$godot==='int64' && %s.wide.value==='9223372036854775807'"
+	var object_check := "%s.node.$godot==='Object' && %s.node.handle===probeObjectHandle && %s.items[0].handle===probeObjectHandle && %s.items[1]===null && %s.counter.$godot==='int64' && %s.counter.value==='7' && %s.wide.$godot==='int64' && %s.wide.value==='9223372036854775807'"
 	check(await js(object_check.replace("%s", "objectResult")), "Nested Object result lost its wrappers or nullable element")
 	check(await js("probeModule.call(probeTag,probeHandle,'nullable',[null])===null && probeModule.call(probeTag,probeHandle,'nullable',['value'])==='value'"), "Nullable Variant argument failed its declared contract")
 	check(await js("probeModule.call(probeTag,probeHandle,'pair',[0.5])===2.5 && (()=>{try{probeModule.call(probeTag,probeHandle,'pair',[]);return false;}catch(e){return e.code==='E_VALIDATION';}})()"), "Trailing native default bypassed the required argument")
@@ -116,7 +116,7 @@ func run() -> void:
 	var delivered: Array = await js("probeEvents")
 	var samples := delivered.filter(func(event): return event.event == "sample")
 	check(not samples.is_empty() and samples.back().payload.temperature == 19.0, "Signal argument mapping failed")
-	check(await js(object_check.replace("%s", "asyncObject") + " && probeEvents.filter(event=>event.event==='reference').every(event=>event.payload.node.$godot==='Object' && event.payload.node.handle===probeHandle)"), "Queued Object results or signal payloads lost their scoped wrappers")
+	check(await js(object_check.replace("%s", "asyncObject") + " && probeEvents.filter(event=>event.event==='reference').every(event=>event.payload.node.$godot==='Object' && event.payload.node.handle===probeObjectHandle)"), "Queued Object results or signal payloads lost their scoped wrappers")
 	check(delivered.back().sequence > delivered.front().sequence, "Scene sequence did not advance")
 
 	var probe_tag := probe_root.get_root_tag()

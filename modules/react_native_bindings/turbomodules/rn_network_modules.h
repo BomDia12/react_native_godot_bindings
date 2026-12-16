@@ -34,6 +34,7 @@ class RNWebSocketHub {
 	RNServiceSettings settings;
 	std::function<void(const std::string &, folly::dynamic)> emit_event;
 	void _emit(const char *p_name, int p_id, folly::dynamic p_payload);
+	int64_t _buffer_bytes() const;
 
 public:
 	RNWebSocketHub(std::shared_ptr<RNBlobService> p_blobs, RNServiceSettings p_settings) :

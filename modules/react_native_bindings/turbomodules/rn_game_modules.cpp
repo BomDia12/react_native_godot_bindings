@@ -31,7 +31,7 @@ jsi::String to_js(jsi::Runtime &rt, const String &p_string) {
 }
 
 Variant value_from_js(jsi::Runtime &rt, const jsi::Value &p_value, const char *p_operation) {
-	RNDecodedValue decoded = RNValueCodec::from_js(rt, p_value, RNValueSchema::value(RNValueType::DYNAMIC), p_operation, "value");
+	RNDecodedValue decoded = RNValueCodec::from_js(rt, p_value, p_operation, "value");
 	if (!decoded.ok()) {
 		rn_throw_js_error(rt, decoded.error.code.utf8().get_data(), decoded.error.message.utf8().get_data());
 	}
@@ -41,7 +41,7 @@ Variant value_from_js(jsi::Runtime &rt, const jsi::Value &p_value, const char *p
 jsi::Value value_to_js(jsi::Runtime &rt, const Variant &p_value, const char *p_operation) {
 	jsi::Value value;
 	RNError error;
-	if (!RNValueCodec::to_js(rt, p_value, RNValueSchema::value(RNValueType::DYNAMIC), value, error, nullptr, p_operation, "value")) {
+	if (!RNValueCodec::to_js(rt, p_value, value, error, p_operation, "value")) {
 		rn_throw_js_error(rt, error.code.utf8().get_data(), error.message.utf8().get_data());
 	}
 	return value;

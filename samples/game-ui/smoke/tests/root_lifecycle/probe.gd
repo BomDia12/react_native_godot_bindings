@@ -40,10 +40,9 @@ func restart_ui() -> void:
 
 func binding() -> RNSceneBinding:
 	var resource := RNSceneBinding.new()
-	resource.capability = "ClimateSensor"
 	resource.snapshot_method = &"snapshot"
 	resource.snapshot_schema = {"type": "record", "fields": {"temperature": {"type": "number"}, "label": {"type": "string"}}}
-	var object_schema := {"type": "Object", "capability": "ClimateSensor", "nullable": true}
+	var object_schema := {"type": "Object", "nullable": true}
 	var object_record := {"type": "record", "fields": {"node": object_schema, "items": {"type": "array", "element": object_schema}, "counter": {"type": "int64"}, "wide": {"type": "int64"}}}
 	resource.commands = {
 		"adjust": {"method": "adjust", "mode": "sync", "arguments": [{"name": "amount", "value": {"type": "number"}, "optional": true}], "result": {"type": "number"}},

@@ -3,12 +3,9 @@
 #include "../godot_compat.h"
 #include "rn_value_path.h"
 
-#include "core/math/math_funcs.h"
 #include "core/templates/hash_set.h"
 
-#include <algorithm>
 #include <cmath>
-#include <vector>
 
 namespace {
 
@@ -55,18 +52,6 @@ String type_name(RNValueType p_type) {
 bool fail(RNError &r_error, const String &p_message, const String &p_path) {
 	r_error = RNError::make(RNErrorCode::VALIDATION, p_message, "schema", p_path);
 	return false;
-}
-
-bool fail(RNError &r_error, const String &p_message, const RNPath &p_path) {
-	return fail(r_error, p_message, p_path.text());
-}
-
-bool finite_number(const Variant &p_value) {
-	return (p_value.get_type() == Variant::FLOAT || p_value.get_type() == Variant::INT) && std::isfinite(double(p_value));
-}
-
-bool string_without_nul(const Variant &p_value) {
-	return p_value.get_type() == Variant::STRING && !rn_has_char(p_value, '\0');
 }
 
 } // namespace
@@ -152,373 +137,368 @@ bool rn_validate_method_schema(const RNMethodSchema &p_schema, RNError &r_error,
 	return rn_validate_value_schema(p_schema.result, r_error, p_path + ".result");
 }
 
-static Variant unlisted_key(const Dictionary &p_record, const RNValueSchema &p_schema) {
-	for (const KeyValue<Variant, Variant> &entry : rn_entries(p_record)) {
-		bool listed = false;
-		for (const RNRecordFieldSchema &field : p_schema.fields) {
-			listed = listed || StringName(entry.key) == field.name;
-		}
-		if (!listed) {
-			return entry.key;
-		}
-	}
-	return Variant();
-}
-
-static bool validate_native_shape(const Variant &p_value, const RNValueSchema &p_schema, RNError &r_error, const RNPath &p_path) {
-	if (p_value.get_type() == Variant::NIL) {
-		if (p_schema.nullable || p_schema.type == RNValueType::NULL_VALUE || p_schema.type == RNValueType::DYNAMIC || p_schema.type == RNValueType::VOID) {
-			return true;
-		}
-		return fail(r_error, "value is null", p_path);
-	}
-	switch (p_schema.type) {
-		case RNValueType::VOID:
-			return fail(r_error, "void schema cannot carry a value", p_path);
-		case RNValueType::DYNAMIC:
-			return true;
-		case RNValueType::NULL_VALUE:
-			return fail(r_error, "expected null", p_path);
-		case RNValueType::BOOL:
-			return p_value.get_type() == Variant::BOOL || fail(r_error, "expected boolean", p_path);
-		case RNValueType::FLOAT:
-			return finite_number(p_value) || fail(r_error, "expected finite number", p_path);
-		case RNValueType::INTEGER: {
-			if (p_value.get_type() != Variant::INT) {
-				return fail(r_error, "expected integer", p_path);
-			}
-			constexpr int64_t MAX_SAFE_INTEGER = 9007199254740991;
-			const int64_t value = p_value;
-			return (value >= -MAX_SAFE_INTEGER && value <= MAX_SAFE_INTEGER) || fail(r_error, "integer is outside Number.MAX_SAFE_INTEGER", p_path);
-		}
-		// The payload bounds, checked first, already reject a string with a NUL.
-		case RNValueType::STRING:
-			return p_value.get_type() == Variant::STRING || fail(r_error, "expected string", p_path);
-		case RNValueType::ARRAY: {
-			if (p_value.get_type() != Variant::ARRAY || !p_schema.element) {
-				return fail(r_error, "expected array", p_path);
-			}
-			const Array array = p_value;
-			for (int i = 0; i < array.size(); ++i) {
-				if (!validate_native_shape(array[i], *p_schema.element, r_error, RNPath(p_path, int64_t(i)))) {
-					return false;
-				}
-			}
-			return true;
-		}
-		case RNValueType::RECORD: {
-			if (p_value.get_type() != Variant::DICTIONARY) {
-				return fail(r_error, "expected record", p_path);
-			}
-			const Dictionary record = p_value;
-			int present = 0;
-			for (const RNRecordFieldSchema &field : p_schema.fields) {
-				if (!record.has(field.name)) {
-					if (!field.optional && !field.has_default) {
-						return fail(r_error, vformat("missing required field '%s'", field.name), p_path);
-					}
-					continue;
-				}
-				++present;
-				const Variant value = record[field.name];
-				if (value.get_type() == Variant::NIL && field.nullable) {
-					continue;
-				}
-				const String name = field.name;
-				if (!validate_native_shape(value, *field.value, r_error, RNPath(p_path, name))) {
-					return false;
-				}
-			}
-			// Field names are unique, so each present field matched a different key
-			// and any other key is unlisted.
-			if (p_schema.closed && present < record.size()) {
-				return fail(r_error, vformat("unlisted field '%s'", unlisted_key(record, p_schema)), p_path);
-			}
-			return true;
-		}
-		case RNValueType::BYTES:
-			return p_value.get_type() == Variant::PACKED_BYTE_ARRAY || fail(r_error, "expected PackedByteArray", p_path);
-		case RNValueType::INT64:
-			return p_value.get_type() == Variant::INT || fail(r_error, "expected int64", p_path);
-		case RNValueType::COLOR: {
-			if (p_value.get_type() != Variant::COLOR) {
-				return fail(r_error, "expected Color", p_path);
-			}
-			const Color color = p_value;
-			return (std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a) && color.r >= 0 && color.r <= 1 && color.g >= 0 && color.g <= 1 && color.b >= 0 && color.b <= 1 && color.a >= 0 && color.a <= 1) || fail(r_error, "Color channels must be finite and in the range 0-1", p_path);
-		}
-		case RNValueType::VECTOR2:
-			return (p_value.get_type() == Variant::VECTOR2 && Vector2(p_value).is_finite()) || fail(r_error, "expected a finite Vector2", p_path);
-		case RNValueType::VECTOR3:
-			return (p_value.get_type() == Variant::VECTOR3 && Vector3(p_value).is_finite()) || fail(r_error, "expected a finite Vector3", p_path);
-		case RNValueType::RECT2: {
-			if (p_value.get_type() != Variant::RECT2) {
-				return fail(r_error, "expected Rect2", p_path);
-			}
-			const Rect2 rect = p_value;
-			return (rect.position.is_finite() && rect.size.is_finite() && (p_schema.allow_negative_size || (rect.size.x >= 0 && rect.size.y >= 0))) || fail(r_error, "Rect2 components must be finite and sizes must satisfy the schema", p_path);
-		}
-		case RNValueType::TRANSFORM2D: {
-			if (p_value.get_type() != Variant::TRANSFORM2D) {
-				return fail(r_error, "expected Transform2D", p_path);
-			}
-			const Transform2D transform = p_value;
-			return (transform.columns[0].is_finite() && transform.columns[1].is_finite() && transform.columns[2].is_finite()) || fail(r_error, "Transform2D components must be finite", p_path);
-		}
-		case RNValueType::OBJECT:
-			return p_value.get_type() == Variant::STRING || fail(r_error, "expected opaque handle token", p_path);
-	}
-	return fail(r_error, "unsupported schema type", p_path);
-}
-
 namespace {
-// The bytes String::utf8() writes for one code point, including the lengths
-// it writes for invalid ones.
-int utf8_width(uint32_t p_code) {
-	if (p_code <= 0x7f) {
-		return 1;
-	}
-	if (p_code <= 0x7ff) {
-		return 2;
-	}
-	if (p_code <= 0xffff) {
-		return 3;
-	}
-	if (p_code <= 0x1fffff) {
-		return 4;
-	}
-	if (p_code <= 0x3ffffff) {
-		return 5;
-	}
-	if (p_code <= 0x7fffffff) {
-		return 6;
-	}
-	return 1;
+
+constexpr int64_t MAX_SAFE_INTEGER = 9007199254740991;
+
+bool string_key(const Variant &p_key) {
+	return p_key.get_type() == Variant::STRING || p_key.get_type() == Variant::STRING_NAME;
 }
 
-bool is_ancestor(const std::vector<Variant> &p_ancestors, const Variant &p_container) {
-	return std::any_of(p_ancestors.begin(), p_ancestors.end(), [&](const Variant &p_ancestor) { return rn_is_same(p_ancestor, p_container); });
-}
-
-// The byte count String::utf8() would produce, without encoding the string.
-uint64_t utf8_length(const String &p_value) {
-	uint64_t length = 0;
-	const char32_t *characters = p_value.ptr();
-	for (int i = 0; i < p_value.length(); ++i) {
-		length += utf8_width(characters[i]);
-	}
-	return length;
-}
-
-struct NativePayloadBounds {
-	std::vector<Variant> ancestors;
-	uint64_t values = 0;
-	uint64_t bytes = 0;
-	bool visit(const Variant &p_value, RNError &r_error, const String &p_path) {
-		if (++values > 65536 || ancestors.size() > 32) {
-			return fail(r_error, "native payload exceeds structural limits", p_path);
+bool finite_components(const Variant &p_value) {
+	switch (p_value.get_type()) {
+		case Variant::FLOAT:
+			return std::isfinite(double(p_value));
+		case Variant::COLOR: {
+			const Color color = p_value;
+			return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a);
 		}
-		const auto type = p_value.get_type();
-		if (type == Variant::STRING || type == Variant::STRING_NAME) {
-			const String value = p_value;
-			if (rn_has_char(value, '\0')) {
-				return fail(r_error, "native string contains NUL", p_path);
-			}
-			bytes += utf8_length(value);
-		} else if (type == Variant::PACKED_BYTE_ARRAY) {
-			bytes += PackedByteArray(p_value).size();
-		} else if (type == Variant::ARRAY || type == Variant::DICTIONARY) {
-			if (is_ancestor(ancestors, p_value)) {
-				return fail(r_error, "cyclic native payload", p_path);
-			}
-			ancestors.push_back(p_value);
-			struct Guard {
-				std::vector<Variant> &ancestors;
-				~Guard() { ancestors.pop_back(); }
-			} guard{ ancestors };
-			if (type == Variant::ARRAY) {
-				const Array array = p_value;
-				if (array.size() > 4096) {
-					return fail(r_error, "native container exceeds entry limit", p_path);
-				}
-				for (const Variant &value : array) {
-					if (!visit(value, r_error, p_path)) {
-						return false;
-					}
-				}
-			} else {
-				const Dictionary record = p_value;
-				if (record.size() > 4096) {
-					return fail(r_error, "native container exceeds entry limit", p_path);
-				}
-				for (const KeyValue<Variant, Variant> &entry : rn_entries(record)) {
-					if (entry.key.get_type() != Variant::STRING && entry.key.get_type() != Variant::STRING_NAME) {
-						return fail(r_error, "record keys must be strings", p_path);
-					}
-					if (!visit(entry.key, r_error, p_path) || !visit(entry.value, r_error, p_path)) {
-						return false;
-					}
-				}
-			}
-		} else if (type == Variant::FLOAT && !std::isfinite(double(p_value))) {
-			return fail(r_error, "native number must be finite", p_path);
-		} else if (type != Variant::NIL && type != Variant::BOOL && type != Variant::INT && type != Variant::FLOAT && type != Variant::COLOR && type != Variant::VECTOR2 && type != Variant::VECTOR3 && type != Variant::RECT2 && type != Variant::TRANSFORM2D) {
-			return fail(r_error, "native value is outside the codec contract", p_path);
-		} else {
-			bytes += 64;
+		case Variant::VECTOR2:
+			return Vector2(p_value).is_finite();
+		case Variant::VECTOR3:
+			return Vector3(p_value).is_finite();
+		case Variant::RECT2:
+			return Rect2(p_value).position.is_finite() && Rect2(p_value).size.is_finite();
+		case Variant::TRANSFORM2D: {
+			const Transform2D transform = p_value;
+			return transform.columns[0].is_finite() && transform.columns[1].is_finite() && transform.columns[2].is_finite();
 		}
-		if (bytes > 16 * 1024 * 1024) {
-			r_error = RNError::make(RNErrorCode::LIMIT, "maximum aggregate payload exceeded", "validate", p_path);
+		default:
+			return true;
+	}
+}
+
+// The handle JavaScript holds for an Object is its instance ID.
+String object_handle(const Object *p_object) {
+	return String::num_int64(int64_t(uint64_t(p_object->get_instance_id())));
+}
+
+Object *object_from_handle(const String &p_handle) {
+	const int64_t id = p_handle.to_int();
+	return String::num_int64(id) == p_handle ? ObjectDB::get_instance(ObjectID(uint64_t(id))) : nullptr;
+}
+
+struct ValueConverter {
+	RNValueTarget target;
+	RNError &error;
+
+	bool fail(const String &p_message, const RNPath &p_path, const char *p_code = RNErrorCode::VALIDATION) {
+		error = RNError::make(p_code, p_message, "schema", p_path.text());
+		return false;
+	}
+
+	bool convert(const Variant &p_value, const RNValueSchema &p_schema, int p_depth, const RNPath &p_path, Variant &r_value) {
+		if (p_depth > RN_MAX_VALUE_DEPTH) {
+			return fail(vformat("values nest deeper than %d levels", RN_MAX_VALUE_DEPTH), p_path, RNErrorCode::LIMIT);
+		}
+		r_value = p_value;
+		if (p_value.get_type() == Variant::NIL) {
+			return p_schema.nullable || p_schema.type == RNValueType::NULL_VALUE || p_schema.type == RNValueType::DYNAMIC || p_schema.type == RNValueType::VOID || fail("value is null", p_path);
+		}
+		if (!finite_components(p_value)) {
+			return fail("numbers must be finite", p_path);
+		}
+		switch (p_schema.type) {
+			case RNValueType::VOID:
+				return fail("void schema cannot carry a value", p_path);
+			case RNValueType::NULL_VALUE:
+				return fail("expected null", p_path);
+			case RNValueType::DYNAMIC:
+				return convert_dynamic(p_value, p_depth, p_path, r_value);
+			case RNValueType::BOOL:
+				return expect(p_value, Variant::BOOL, "expected boolean", p_path);
+			case RNValueType::FLOAT:
+				return p_value.get_type() == Variant::FLOAT || expect(p_value, Variant::INT, "expected finite number", p_path);
+			case RNValueType::INTEGER:
+				return expect(p_value, Variant::INT, "expected integer", p_path) && (safe_integer(p_value) || fail("integer is outside Number.MAX_SAFE_INTEGER", p_path));
+			case RNValueType::STRING:
+				return expect(p_value, Variant::STRING, "expected string", p_path) && (!rn_has_char(p_value, '\0') || fail("strings cannot contain an embedded NUL", p_path));
+			case RNValueType::BYTES:
+				return expect(p_value, Variant::PACKED_BYTE_ARRAY, "expected PackedByteArray", p_path);
+			case RNValueType::INT64:
+				return expect(p_value, Variant::INT, "expected int64", p_path) && wrap_int64(p_value, r_value);
+			case RNValueType::COLOR:
+				return expect(p_value, Variant::COLOR, "expected Color", p_path) && (in_unit_range(p_value) || fail("Color channels must be in the range 0-1", p_path));
+			case RNValueType::VECTOR2:
+				return expect(p_value, Variant::VECTOR2, "expected Vector2", p_path);
+			case RNValueType::VECTOR3:
+				return expect(p_value, Variant::VECTOR3, "expected Vector3", p_path);
+			case RNValueType::RECT2:
+				return expect(p_value, Variant::RECT2, "expected Rect2", p_path) && (p_schema.allow_negative_size || (Rect2(p_value).size.x >= 0 && Rect2(p_value).size.y >= 0) || fail("Rect2 sizes cannot be negative", p_path));
+			case RNValueType::TRANSFORM2D:
+				return expect(p_value, Variant::TRANSFORM2D, "expected Transform2D", p_path);
+			case RNValueType::ARRAY:
+				return convert_array(p_value, *p_schema.element, p_depth, p_path, r_value);
+			case RNValueType::RECORD:
+				return convert_record(p_value, p_schema, p_depth, p_path, r_value);
+			case RNValueType::OBJECT:
+				return convert_object(p_value, p_schema, p_path, r_value);
+		}
+		return fail("unsupported schema type", p_path);
+	}
+
+	bool expect(const Variant &p_value, Variant::Type p_type, const char *p_message, const RNPath &p_path) {
+		return p_value.get_type() == p_type || fail(p_message, p_path);
+	}
+
+	static bool safe_integer(int64_t p_value) {
+		return p_value >= -MAX_SAFE_INTEGER && p_value <= MAX_SAFE_INTEGER;
+	}
+
+	static bool in_unit_range(const Color &p_color) {
+		return p_color.r >= 0 && p_color.r <= 1 && p_color.g >= 0 && p_color.g <= 1 && p_color.b >= 0 && p_color.b <= 1 && p_color.a >= 0 && p_color.a <= 1;
+	}
+
+	bool wrap_int64(int64_t p_value, Variant &r_value) {
+		if (target == RNValueTarget::TO_JAVASCRIPT) {
+			Dictionary wrapper;
+			wrapper["$godot"] = "int64";
+			wrapper["value"] = String::num_int64(p_value);
+			r_value = wrapper;
+		}
+		return true;
+	}
+
+	bool convert_dynamic(const Variant &p_value, int p_depth, const RNPath &p_path, Variant &r_value) {
+		static const RNValueSchema dynamic = RNValueSchema::value(RNValueType::DYNAMIC);
+		switch (p_value.get_type()) {
+			case Variant::BOOL:
+			case Variant::INT:
+			case Variant::FLOAT:
+			case Variant::PACKED_BYTE_ARRAY:
+			case Variant::COLOR:
+			case Variant::VECTOR2:
+			case Variant::VECTOR3:
+			case Variant::RECT2:
+			case Variant::TRANSFORM2D:
+				return true;
+			case Variant::STRING:
+			case Variant::STRING_NAME:
+				return !rn_has_char(p_value, '\0') || fail("strings cannot contain an embedded NUL", p_path);
+			case Variant::ARRAY:
+				return convert_array(p_value, dynamic, p_depth, p_path, r_value);
+			case Variant::DICTIONARY:
+				return convert_record(p_value, RNValueSchema::record({}, false), p_depth, p_path, r_value);
+			default:
+				return fail(vformat("%s values need a schema that declares them", Variant::get_type_name(p_value.get_type())), p_path);
+		}
+	}
+
+	bool convert_array(const Variant &p_value, const RNValueSchema &p_element, int p_depth, const RNPath &p_path, Variant &r_value) {
+		if (!expect(p_value, Variant::ARRAY, "expected array", p_path)) {
 			return false;
+		}
+		const Array source = p_value;
+		Array result;
+		for (int i = 0; i < source.size(); ++i) {
+			Variant converted;
+			if (!convert(source[i], p_element, p_depth + 1, RNPath(p_path, int64_t(i)), converted)) {
+				return false;
+			}
+			result.push_back(converted);
+		}
+		if (target != RNValueTarget::CHECK) {
+			r_value = result;
+		}
+		return true;
+	}
+
+	static bool declares(const RNValueSchema &p_schema, const StringName &p_name) {
+		for (const RNRecordFieldSchema &field : p_schema.fields) {
+			if (field.name == p_name) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	bool convert_record(const Variant &p_value, const RNValueSchema &p_schema, int p_depth, const RNPath &p_path, Variant &r_value) {
+		if (!expect(p_value, Variant::DICTIONARY, "expected record", p_path)) {
+			return false;
+		}
+		const Dictionary source = p_value;
+		Dictionary result;
+		for (const RNRecordFieldSchema &field : p_schema.fields) {
+			const String name = field.name;
+			const RNPath path(p_path, name);
+			Variant converted;
+			if (source.has(field.name)) {
+				const Variant value = source[field.name];
+				if ((value.get_type() != Variant::NIL || !field.nullable) && !convert(value, *field.value, p_depth + 1, path, converted)) {
+					return false;
+				}
+			} else if (field.has_default) {
+				if (!convert(field.default_value, *field.value, p_depth + 1, path, converted)) {
+					return false;
+				}
+			} else if (field.optional) {
+				continue;
+			} else {
+				return fail(vformat("missing required field '%s'", field.name), p_path);
+			}
+			result[name] = converted;
+		}
+		static const RNValueSchema dynamic = RNValueSchema::value(RNValueType::DYNAMIC);
+		for (const Variant &key : source.keys()) {
+			if (!string_key(key)) {
+				return fail("record keys must be strings", p_path);
+			}
+			const String name = key;
+			if (declares(p_schema, name)) {
+				continue;
+			}
+			if (p_schema.closed) {
+				return fail(vformat("unlisted field '%s'", name), p_path);
+			}
+			Variant converted;
+			if (!convert(source[key], dynamic, p_depth + 1, RNPath(p_path, name), converted)) {
+				return false;
+			}
+			result[key] = converted;
+		}
+		if (target != RNValueTarget::CHECK) {
+			r_value = result;
+		}
+		return true;
+	}
+
+	bool convert_object(const Variant &p_value, const RNValueSchema &p_schema, const RNPath &p_path, Variant &r_value) {
+		if (target == RNValueTarget::FROM_JAVASCRIPT) {
+			if (!expect(p_value, Variant::STRING, "expected an Object handle", p_path)) {
+				return false;
+			}
+			Object *object = object_from_handle(p_value);
+			if (!object) {
+				return fail("the handle's Object no longer exists", p_path, RNErrorCode::OBJECT_GONE);
+			}
+			r_value = object;
+			return true;
+		}
+		if (!expect(p_value, Variant::OBJECT, "expected Object", p_path)) {
+			return false;
+		}
+		const Object *object = p_value;
+		if (!object) {
+			const ObjectID id = p_value;
+			if (id.is_valid()) {
+				return fail("the Object was freed", p_path, RNErrorCode::OBJECT_GONE);
+			}
+			r_value = Variant();
+			return p_schema.nullable || fail("value is null", p_path);
+		}
+		if (target == RNValueTarget::TO_JAVASCRIPT) {
+			Dictionary wrapper;
+			wrapper["$godot"] = "Object";
+			wrapper["handle"] = object_handle(object);
+			r_value = wrapper;
 		}
 		return true;
 	}
 };
-} //namespace
+
+} // namespace
+
+bool rn_convert_native_value(const Variant &p_value, const RNValueSchema &p_schema, RNValueTarget p_target, Variant &r_value, RNError &r_error, const String &p_path) {
+	return ValueConverter{ p_target, r_error }.convert(p_value, p_schema, 0, RNPath(p_path), r_value);
+}
+
 bool rn_validate_native_value(const Variant &p_value, const RNValueSchema &p_schema, RNError &r_error, const String &p_path) {
-	NativePayloadBounds bounds;
-	return bounds.visit(p_value, r_error, p_path) && validate_native_shape(p_value, p_schema, r_error, RNPath(p_path));
+	Variant ignored;
+	return rn_convert_native_value(p_value, p_schema, RNValueTarget::CHECK, ignored, r_error, p_path);
 }
 
 namespace {
-struct SchemaParser {
-	std::vector<Variant> ancestors;
-	uint64_t entries = 0;
 
-	bool parse(const Dictionary &p_definition, RNValueSchema &r_schema, RNError &r_error, const String &p_path, bool p_field = false) {
-		if (ancestors.size() >= 32 || p_definition.size() > 4096 || entries + p_definition.size() > 65536) {
-			return fail(r_error, "schema exceeds structural limits", p_path);
+bool check_options(const Dictionary &p_definition, RNValueType p_type, bool p_field, RNError &r_error, const String &p_path) {
+	for (const Variant &key : p_definition.keys()) {
+		if (!string_key(key)) {
+			return fail(r_error, "schema keys must be strings", p_path);
 		}
-		if (is_ancestor(ancestors, p_definition)) {
-			return fail(r_error, "cyclic schema", p_path);
+		const String option = key;
+		const bool allowed = option == "type" || option == "nullable" ||
+				(p_type == RNValueType::ARRAY && option == "element") ||
+				(p_type == RNValueType::RECORD && (option == "fields" || option == "closed")) ||
+				(p_type == RNValueType::RECT2 && option == "allow_negative_size") ||
+				(p_field && (option == "optional" || option == "default"));
+		if (!allowed) {
+			return fail(r_error, "unknown or misplaced schema option", p_path + "." + option);
 		}
-		ancestors.push_back(p_definition);
-		struct Guard {
-			std::vector<Variant> &ancestors;
-			~Guard() { ancestors.pop_back(); }
-		} guard{ ancestors };
-		entries += p_definition.size();
-		if (p_definition.get("type", Variant()).get_type() != Variant::STRING) {
-			return fail(r_error, "type must be a string", p_path);
+		if ((option == "nullable" || option == "closed" || option == "optional" || option == "allow_negative_size") && p_definition[key].get_type() != Variant::BOOL) {
+			return fail(r_error, "schema flag must be boolean", p_path + "." + option);
 		}
-		const String name = p_definition["type"];
-		bool found = false;
-		for (int type = int(RNValueType::VOID); type <= int(RNValueType::OBJECT); ++type) {
-			if (type_name(RNValueType(type)) == name) {
-				r_schema = RNValueSchema::value(RNValueType(type));
-				found = true;
-				break;
+	}
+	return true;
+}
+
+bool parse_schema(const Dictionary &p_definition, RNValueSchema &r_schema, RNError &r_error, const String &p_path, int p_depth, bool p_field = false) {
+	if (p_depth > RN_MAX_VALUE_DEPTH) {
+		return fail(r_error, vformat("schemas nest deeper than %d levels", RN_MAX_VALUE_DEPTH), p_path);
+	}
+	if (p_definition.get("type", Variant()).get_type() != Variant::STRING) {
+		return fail(r_error, "type must be a string", p_path);
+	}
+	const String name = p_definition["type"];
+	bool found = false;
+	for (int type = int(RNValueType::VOID); type <= int(RNValueType::OBJECT); ++type) {
+		if (type_name(RNValueType(type)) == name) {
+			r_schema = RNValueSchema::value(RNValueType(type));
+			found = true;
+			break;
+		}
+	}
+	if (!found) {
+		return fail(r_error, "unknown schema type", p_path + ".type");
+	}
+	if (!check_options(p_definition, r_schema.type, p_field, r_error, p_path)) {
+		return false;
+	}
+	r_schema.nullable = p_definition.get("nullable", false);
+	r_schema.allow_negative_size = p_definition.get("allow_negative_size", false);
+	if (r_schema.type == RNValueType::ARRAY) {
+		if (p_definition.get("element", Variant()).get_type() != Variant::DICTIONARY) {
+			return fail(r_error, "array requires an element schema", p_path);
+		}
+		r_schema.element = std::make_shared<RNValueSchema>();
+		if (!parse_schema(p_definition["element"], *r_schema.element, r_error, p_path + ".element", p_depth + 1)) {
+			return false;
+		}
+	}
+	if (r_schema.type == RNValueType::RECORD) {
+		if (p_definition.get("fields", Variant()).get_type() != Variant::DICTIONARY) {
+			return fail(r_error, "record requires fields", p_path);
+		}
+		const Dictionary fields = p_definition["fields"];
+		r_schema.closed = p_definition.get("closed", true);
+		for (const Variant &field_name : fields.keys()) {
+			if (!string_key(field_name) || String(field_name).is_empty() || fields[field_name].get_type() != Variant::DICTIONARY) {
+				return fail(r_error, "invalid record field", p_path);
 			}
-		}
-		if (!found) {
-			return fail(r_error, "unknown schema type", p_path + ".type");
-		}
-		const Array keys = p_definition.keys();
-		for (const Variant &key : keys) {
-			if (key.get_type() != Variant::STRING && key.get_type() != Variant::STRING_NAME) {
-				return fail(r_error, "schema keys must be strings", p_path);
-			}
-			const String option = key;
-			const bool allowed = option == "type" || option == "nullable" ||
-					(r_schema.type == RNValueType::ARRAY && option == "element") ||
-					(r_schema.type == RNValueType::RECORD && (option == "fields" || option == "closed")) ||
-					(r_schema.type == RNValueType::OBJECT && option == "capability") ||
-					(r_schema.type == RNValueType::RECT2 && option == "allow_negative_size") ||
-					(p_field && (option == "optional" || option == "default"));
-			if (!allowed) {
-				return fail(r_error, "unknown or misplaced schema option", p_path + "." + option);
-			}
-			if ((option == "nullable" || option == "closed" || option == "optional" || option == "allow_negative_size") && p_definition[key].get_type() != Variant::BOOL) {
-				return fail(r_error, "schema flag must be boolean", p_path + "." + option);
-			}
-		}
-		r_schema.nullable = p_definition.get("nullable", false);
-		r_schema.allow_negative_size = p_definition.get("allow_negative_size", false);
-		if (p_definition.has("capability")) {
-			if (!string_without_nul(p_definition["capability"]) || String(p_definition["capability"]).is_empty()) {
-				return fail(r_error, "capability must be a nonempty string", p_path);
-			}
-			r_schema.capability = p_definition["capability"];
-		}
-		if (r_schema.type == RNValueType::ARRAY) {
-			if (p_definition.get("element", Variant()).get_type() != Variant::DICTIONARY) {
-				return fail(r_error, "array requires an element schema", p_path);
-			}
-			r_schema.element = std::make_shared<RNValueSchema>();
-			if (!parse(p_definition["element"], *r_schema.element, r_error, p_path + ".element")) {
+			const Dictionary definition = fields[field_name];
+			RNRecordFieldSchema field;
+			field.name = StringName(field_name);
+			field.value = std::make_shared<RNValueSchema>();
+			if (!parse_schema(definition, *field.value, r_error, p_path + "." + String(field.name), p_depth + 1, true)) {
 				return false;
 			}
+			field.optional = definition.get("optional", false);
+			field.nullable = field.value->nullable;
+			field.has_default = definition.has("default");
+			if (field.has_default) {
+				field.default_value = Variant(definition["default"]).duplicate(true);
+			}
+			r_schema.fields.push_back(field);
 		}
-		if (r_schema.type == RNValueType::RECORD) {
-			if (p_definition.get("fields", Variant()).get_type() != Variant::DICTIONARY) {
-				return fail(r_error, "record requires fields", p_path);
-			}
-			const Dictionary fields = p_definition["fields"];
-			if (fields.size() > 4096) {
-				return fail(r_error, "too many record fields", p_path);
-			}
-			r_schema.closed = p_definition.get("closed", true);
-			const Array names = fields.keys();
-			for (const Variant &field_name : names) {
-				if ((field_name.get_type() != Variant::STRING && field_name.get_type() != Variant::STRING_NAME) || String(field_name).is_empty() || fields[field_name].get_type() != Variant::DICTIONARY) {
-					return fail(r_error, "invalid record field", p_path);
-				}
-				const Dictionary definition = fields[field_name];
-				RNRecordFieldSchema field;
-				field.name = StringName(field_name);
-				field.value = std::make_shared<RNValueSchema>();
-				if (!parse(definition, *field.value, r_error, p_path + "." + String(field.name), true)) {
-					return false;
-				}
-				field.optional = definition.get("optional", false);
-				field.nullable = field.value->nullable;
-				field.has_default = definition.has("default");
-				if (field.has_default) {
-					field.default_value = definition["default"];
-					RNError default_error;
-					if (!rn_validate_native_value(field.default_value, *field.value, default_error, p_path + ".default")) {
-						r_error = default_error;
-						return false;
-					}
-					field.default_value = field.default_value.duplicate(true);
-				}
-				r_schema.fields.push_back(field);
-			}
-		}
-		return rn_validate_value_schema(r_schema, r_error, p_path);
 	}
-};
-} //namespace
+	return rn_validate_value_schema(r_schema, r_error, p_path);
+}
+
+} // namespace
 
 bool rn_parse_value_schema(const Dictionary &p_definition, RNValueSchema &r_schema, RNError &r_error, const String &p_path) {
-	SchemaParser parser;
 	RNValueSchema compiled;
-	if (!parser.parse(p_definition, compiled, r_error, p_path)) {
+	if (!parse_schema(p_definition, compiled, r_error, p_path, 0)) {
 		return false;
 	}
 	r_schema = std::move(compiled);
 	return true;
-}
-
-Variant rn_apply_native_defaults(const Variant &p_value, const RNValueSchema &p_schema) {
-	if (p_schema.type == RNValueType::ARRAY && p_value.get_type() == Variant::ARRAY && p_schema.element) {
-		Array result;
-		for (const Variant &value : Array(p_value)) {
-			result.push_back(rn_apply_native_defaults(value, *p_schema.element));
-		}
-		return result;
-	}
-	if (p_schema.type == RNValueType::RECORD && p_value.get_type() == Variant::DICTIONARY) {
-		Dictionary result = Dictionary(p_value).duplicate(true);
-		for (const RNRecordFieldSchema &field : p_schema.fields) {
-			if (!result.has(field.name) && field.has_default) {
-				result[field.name] = field.default_value.duplicate(true);
-			}
-			if (result.has(field.name) && field.value) {
-				result[field.name] = rn_apply_native_defaults(result[field.name], *field.value);
-			}
-		}
-		return result;
-	}
-	return p_value.duplicate(true);
 }

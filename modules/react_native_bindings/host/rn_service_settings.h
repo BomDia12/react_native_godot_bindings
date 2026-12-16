@@ -2,7 +2,6 @@
 
 #include "../interop/rn_error.h"
 
-#include "core/templates/hash_map.h"
 #include "core/variant/variant.h"
 
 struct RNDevServerSettings {
@@ -14,7 +13,9 @@ struct RNDevServerSettings {
 };
 
 struct RNServiceSettings {
-	HashMap<String, int64_t> limits;
+	int64_t max_active_requests = 8;
+	int64_t max_body_bytes = 8 * 1024 * 1024;
+	int64_t max_websocket_message_bytes = 1024 * 1024;
 	double font_scale = 1;
 	// The share of the frame period that a frame may wait for React work it started.
 	double max_frame_wait = 0.5;
@@ -24,10 +25,6 @@ struct RNServiceSettings {
 	RNDevServerSettings dev_server;
 	// Entries of the segments every runtime evaluates after its bundle, in order.
 	PackedStringArray segments;
-	int64_t limit(const String &p_name) const {
-		const int64_t *value = limits.getptr(p_name);
-		return value ? *value : 0;
-	}
 	static bool snapshot(RNServiceSettings &r_settings, RNError &r_error);
 	static bool read_max_frame_wait(double &r_max_frame_wait, RNError &r_error);
 };

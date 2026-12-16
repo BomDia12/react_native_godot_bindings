@@ -12,7 +12,6 @@ func smoke_id() -> String:
 
 func counter_binding() -> RNSceneBinding:
 	var binding := RNSceneBinding.new()
-	binding.capability = "JSThreadCounter"
 	binding.snapshot_method = &"read"
 	binding.snapshot_schema = {"type": "record", "fields": {"value": {"type": "number"}, "position": {"type": "Vector2"}}}
 	return binding

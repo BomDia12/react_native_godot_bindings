@@ -63,6 +63,30 @@ bool is_free_on_root(const StringName &p_name) {
 	return !rn_class_has_member("ReactNativeRootView", p_name);
 }
 
+// Each name becomes a React prop, which must stay distinct and can't be one
+// React or withGodotContract takes for itself.
+bool has_distinct_react_props(const RNCompiledContract &p_contract, RNError &r_error) {
+	HashMap<String, String> react_props = { { "key", String() }, { "ref", String() }, { "rootTag", String() } };
+	const auto claim = [&](const String &p_prop, const StringName &p_name, const String &p_path) {
+		if (react_props.has(p_prop)) {
+			return invalid(r_error, vformat("'%s' becomes the React prop '%s', which %s", p_name, p_prop, react_props[p_prop].is_empty() ? "React reserves" : "'" + react_props[p_prop] + "' also becomes"), p_path);
+		}
+		react_props[p_prop] = p_name;
+		return true;
+	};
+	for (const RNContractProperty &property : p_contract.properties) {
+		if (!claim(rn_contract_prop_name(property.name), property.name, "properties")) {
+			return false;
+		}
+	}
+	for (const RNContractEvent &event : p_contract.events) {
+		if (!claim(rn_contract_event_prop(event.name), event.name, "events")) {
+			return false;
+		}
+	}
+	return true;
+}
+
 } // namespace
 
 const RNContractProperty *RNCompiledContract::find_property(const StringName &p_name) const {
@@ -156,6 +180,18 @@ bool RNComponentContract::resolve_schema(const Dictionary &p_definition, Diction
 	return true;
 }
 
+bool RNComponentContract::_compile_value(const Dictionary &p_definition, RNValueSchema &r_schema, RNError &r_error, const String &p_path) const {
+	const String path = p_path + ".value";
+	Dictionary schema;
+	if (p_definition.get("value", Variant()).get_type() != Variant::DICTIONARY || !resolve_schema(p_definition["value"], schema, r_error, path) || !rn_parse_value_schema(schema, r_schema, r_error, path)) {
+		return r_error.is_set() ? false : invalid(r_error, "a value schema is required", path);
+	}
+	if (!carries_plain_values(r_schema)) {
+		return invalid(r_error, "contract values can't be dynamic, void, int64, Uint8Array or Object", path);
+	}
+	return true;
+}
+
 bool RNComponentContract::compile(RNCompiledContract &r_contract, RNError &r_error) const {
 	RNCompiledContract compiled;
 	compiled.component = component;
@@ -172,12 +208,8 @@ bool RNComponentContract::compile(RNCompiledContract &r_contract, RNError &r_err
 		if (!is_member_name(property.name) || names.has(property.name) || !is_free_on_root(property.name)) {
 			return invalid(r_error, vformat("'%s' must be a unique snake_case name the root doesn't use", property.name), path + ".name");
 		}
-		Dictionary schema;
-		if (definition.get("value", Variant()).get_type() != Variant::DICTIONARY || !resolve_schema(definition["value"], schema, r_error, path + ".value") || !rn_parse_value_schema(schema, property.schema, r_error, path + ".value")) {
-			return r_error.is_set() ? false : invalid(r_error, "property requires a value schema", path + ".value");
-		}
-		if (!carries_plain_values(property.schema)) {
-			return invalid(r_error, "contract values can't be dynamic, void, int64, Uint8Array or Object", path + ".value");
+		if (!_compile_value(definition, property.schema, r_error, path)) {
+			return false;
 		}
 		if (!definition.has("default") || !rn_validate_native_value(definition["default"], property.schema, r_error, path + ".default")) {
 			return r_error.is_set() ? false : invalid(r_error, "property requires a default", path + ".default");
@@ -210,12 +242,8 @@ bool RNComponentContract::compile(RNCompiledContract &r_contract, RNError &r_err
 			if (!is_member_name(argument.name) || argument_names.has(argument.name)) {
 				return invalid(r_error, "argument names must be unique snake_case names", argument_path + ".name");
 			}
-			Dictionary schema;
-			if (argument_definition.get("value", Variant()).get_type() != Variant::DICTIONARY || !resolve_schema(argument_definition["value"], schema, r_error, argument_path + ".value") || !rn_parse_value_schema(schema, argument.value, r_error, argument_path + ".value")) {
-				return r_error.is_set() ? false : invalid(r_error, "argument requires a value schema", argument_path + ".value");
-			}
-			if (!carries_plain_values(argument.value)) {
-				return invalid(r_error, "contract values can't be dynamic, void, int64, Uint8Array or Object", argument_path + ".value");
+			if (!_compile_value(argument_definition, argument.value, r_error, argument_path)) {
+				return false;
 			}
 			argument.nullable = argument.value.nullable;
 			argument_names.insert(argument.name);
@@ -223,22 +251,8 @@ bool RNComponentContract::compile(RNCompiledContract &r_contract, RNError &r_err
 		}
 		compiled.events.push_back(event);
 	}
-	// Each name becomes a React prop, which must stay distinct and can't be one
-	// React or withGodotContract takes for itself.
-	HashMap<String, String> react_props = { { "key", String() }, { "ref", String() }, { "rootTag", String() } };
-	for (const RNContractProperty &property : compiled.properties) {
-		const String prop = rn_contract_prop_name(property.name);
-		if (react_props.has(prop)) {
-			return invalid(r_error, vformat("'%s' becomes the React prop '%s', which %s", property.name, prop, react_props[prop].is_empty() ? "React reserves" : "'" + react_props[prop] + "' also becomes"), "properties");
-		}
-		react_props[prop] = property.name;
-	}
-	for (const RNContractEvent &event : compiled.events) {
-		const String prop = rn_contract_event_prop(event.name);
-		if (react_props.has(prop)) {
-			return invalid(r_error, vformat("'%s' becomes the React prop '%s', which %s", event.name, prop, react_props[prop].is_empty() ? "React reserves" : "'" + react_props[prop] + "' also becomes"), "events");
-		}
-		react_props[prop] = event.name;
+	if (!has_distinct_react_props(compiled, r_error)) {
+		return false;
 	}
 	compiled.snapshot = RNValueSchema::record(snapshot_fields);
 	r_contract = std::move(compiled);
@@ -262,29 +276,6 @@ String rn_contract_prop_name(const String &p_name) {
 String rn_contract_event_prop(const String &p_event) {
 	const String name = rn_contract_prop_name(p_event);
 	return "on" + name.substr(0, 1).to_upper() + name.substr(1);
-}
-
-Variant rn_contract_value_with_defaults(const Variant &p_value, const RNValueSchema &p_schema) {
-	if (p_schema.type == RNValueType::RECORD && p_value.get_type() == Variant::DICTIONARY) {
-		Dictionary record = Dictionary(p_value).duplicate();
-		for (const RNRecordFieldSchema &field : p_schema.fields) {
-			const String name = field.name;
-			if (record.has(name)) {
-				record[name] = rn_contract_value_with_defaults(record[name], *field.value);
-			} else if (field.has_default) {
-				record[name] = field.default_value.duplicate(true);
-			}
-		}
-		return record;
-	}
-	if (p_schema.type == RNValueType::ARRAY && p_schema.element && p_value.get_type() == Variant::ARRAY) {
-		Array result;
-		for (const Variant &item : Array(p_value)) {
-			result.push_back(rn_contract_value_with_defaults(item, *p_schema.element));
-		}
-		return result;
-	}
-	return p_value;
 }
 
 bool rn_is_generating_contracts() {

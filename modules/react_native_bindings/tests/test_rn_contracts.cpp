@@ -148,11 +148,7 @@ TEST_CASE("[ReactNativeBindings][Contracts] invalid names, defaults and types ar
 
 	for (const char *type : { "dynamic", "void", "int64", "Uint8Array", "Object" }) {
 		contract = roster_contract();
-		Dictionary value = schema(type);
-		if (String(type) == "Object") {
-			value["capability"] = "Enemy";
-		}
-		contract->set_properties({ property("value", value, Variant()) });
+		contract->set_properties({ property("value", schema(type), Variant()) });
 		CHECK_MESSAGE(compile_error(contract).contains("Uint8Array or Object"), type);
 	}
 }

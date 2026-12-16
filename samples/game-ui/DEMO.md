@@ -29,7 +29,7 @@ for ordinary game entry; controlled `value` remains available with `onChangeText
 
 `samples/game-ui` is the versioned source. `stage_game_demo.py` copies its built,
 standalone Godot project to `godotProjects/Phase6BGame`, without Node dependencies.
-Rebuild and stage after changing React source. The `.tres`/GDScript capability schemas
+Rebuild and stage after changing React source. The `.tres`/GDScript binding schemas
 are project code; no enemy or inventory rules are compiled into the module.
 
 The local network fixture starts and stops automatically in the HTTP/WebSocket smoke

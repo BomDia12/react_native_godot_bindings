@@ -11,9 +11,6 @@ bool invalid(RNError &r_error, const String &p_message, const String &p_path) {
 	return false;
 }
 bool keys_valid(const Dictionary &p_value, const Vector<String> &p_allowed, RNError &r_error, const String &p_path) {
-	if (p_value.size() > 4096) {
-		return invalid(r_error, "definition exceeds entry limit", p_path);
-	}
 	const Array keys = p_value.keys();
 	for (const Variant &key : keys) {
 		if ((key.get_type() != Variant::STRING && key.get_type() != Variant::STRING_NAME) || !p_allowed.has(String(key))) {
@@ -100,6 +97,107 @@ bool signature_valid(Object *p_target, const StringName &p_method, const Vector<
 	}
 	return true;
 }
+bool is_name(const Variant &p_value) {
+	return (p_value.get_type() == Variant::STRING || p_value.get_type() == Variant::STRING_NAME) && !String(p_value).is_empty();
+}
+bool compile_argument(const Variant &p_value, RNArgumentSchema &r_schema, RNError &r_error) {
+	if (p_value.get_type() != Variant::DICTIONARY) {
+		return invalid(r_error, "invalid command argument", "commands.arguments");
+	}
+	const Dictionary argument = p_value;
+	if (!keys_valid(argument, { "name", "value", "optional", "default", "nullable" }, r_error, "commands.arguments") || argument.get("name", Variant()).get_type() != Variant::STRING || argument.get("value", Variant()).get_type() != Variant::DICTIONARY) {
+		return invalid(r_error, "argument requires name and value schema", "commands.arguments");
+	}
+	for (const char *flag : { "optional", "nullable" }) {
+		if (argument.has(flag) && argument[flag].get_type() != Variant::BOOL) {
+			return invalid(r_error, "argument flag must be boolean", "commands.arguments");
+		}
+	}
+	r_schema.name = StringName(argument["name"]);
+	r_schema.optional = argument.get("optional", false);
+	r_schema.nullable = argument.get("nullable", false);
+	r_schema.has_default = argument.has("default");
+	if (r_schema.has_default) {
+		r_schema.default_value = Variant(argument["default"]).duplicate(true);
+	}
+	return rn_parse_value_schema(argument["value"], r_schema.value, r_error, "commands.arguments.value");
+}
+bool compile_command(Object *p_target, const Variant &p_name, const Variant &p_definition, RNSceneCommand &r_command, RNError &r_error) {
+	if (!is_name(p_name) || p_definition.get_type() != Variant::DICTIONARY) {
+		return invalid(r_error, "invalid command", "commands");
+	}
+	const Dictionary definition = p_definition;
+	if (!keys_valid(definition, { "method", "mode", "arguments", "result" }, r_error, "commands")) {
+		return false;
+	}
+	if (!is_name(definition.get("method", Variant())) || definition.get("arguments", Variant()).get_type() != Variant::ARRAY || definition.get("result", Variant()).get_type() != Variant::DICTIONARY) {
+		return invalid(r_error, "command requires method, arguments and result", "commands");
+	}
+	r_command.method = StringName(definition["method"]);
+	r_command.schema.name = StringName(p_name);
+	const String mode = definition.get("mode", "");
+	if (mode != "sync" && mode != "queued") {
+		return invalid(r_error, "command mode must be sync or queued", "commands.mode");
+	}
+	r_command.schema.mode = mode == "sync" ? RNCallMode::SYNC : RNCallMode::ASYNC;
+	const Array arguments = definition["arguments"];
+	if (!method_valid(p_target, r_command.method, arguments.size(), r_error, "commands.method")) {
+		return false;
+	}
+	for (const Variant &value : arguments) {
+		RNArgumentSchema argument;
+		if (!compile_argument(value, argument, r_error)) {
+			return false;
+		}
+		r_command.schema.arguments.push_back(argument);
+	}
+	return rn_parse_value_schema(definition["result"], r_command.schema.result, r_error, "commands.result") && rn_validate_method_schema(r_command.schema, r_error) && signature_valid(p_target, r_command.method, r_command.schema.arguments, r_command.schema.result, r_error);
+}
+const RNRecordFieldSchema *payload_field(const RNSceneSignal &p_signal, const StringName &p_name) {
+	for (const RNRecordFieldSchema &field : p_signal.payload.fields) {
+		if (field.name == p_name) {
+			return &field;
+		}
+	}
+	return nullptr;
+}
+bool compile_signal(Object *p_target, const Variant &p_name, const Variant &p_definition, RNSceneSignal &r_signal, RNError &r_error) {
+	if (!is_name(p_name) || p_definition.get_type() != Variant::DICTIONARY || !p_target->has_signal(StringName(p_name))) {
+		return invalid(r_error, "declared signal does not exist", "signals");
+	}
+	const Dictionary definition = p_definition;
+	if (!keys_valid(definition, { "event", "arguments", "payload" }, r_error, "signals") || definition.get("event", Variant()).get_type() != Variant::STRING || definition.get("arguments", Variant()).get_type() != Variant::ARRAY || definition.get("payload", Variant()).get_type() != Variant::DICTIONARY) {
+		return invalid(r_error, "signal requires event, arguments and payload", "signals");
+	}
+	r_signal.event = StringName(definition["event"]);
+	const Array arguments = definition["arguments"];
+	MethodInfo declared;
+	const bool arity_valid = rn_signal_info(p_target, StringName(p_name), declared) && declared.arguments.size() == arguments.size();
+	if (!arity_valid || r_signal.event.is_empty() || !rn_parse_value_schema(definition["payload"], r_signal.payload, r_error, "signals.payload") || r_signal.payload.type != RNValueType::RECORD) {
+		return invalid(r_error, "signal arity and record payload must match", "signals");
+	}
+	for (const Variant &argument_name : arguments) {
+		if (argument_name.get_type() != Variant::STRING || String(argument_name).is_empty() || r_signal.arguments.has(StringName(argument_name))) {
+			return invalid(r_error, "signal argument names must be unique strings", "signals");
+		}
+		if (!payload_field(r_signal, StringName(argument_name))) {
+			return invalid(r_error, "signal argument lacks a payload field", "signals");
+		}
+		r_signal.arguments.push_back(StringName(argument_name));
+	}
+	for (const RNRecordFieldSchema &field : r_signal.payload.fields) {
+		if (!r_signal.arguments.has(field.name) && !field.optional && !field.has_default) {
+			return invalid(r_error, "required payload field lacks a signal argument", "signals");
+		}
+	}
+	int index = 0;
+	for (const PropertyInfo &argument : declared.arguments) {
+		if (!compatible(argument, *payload_field(r_signal, r_signal.arguments[index++])->value)) {
+			return invalid(r_error, "signal type does not match payload field", "signals.signature");
+		}
+	}
+	return true;
+}
 } //namespace
 
 void RNSceneBinding::_bind_methods() {
@@ -107,8 +205,6 @@ void RNSceneBinding::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_" #m_name, "value"), &RNSceneBinding::set_##m_name); \
 	ClassDB::bind_method(D_METHOD("get_" #m_name), &RNSceneBinding::get_##m_name); \
 	ADD_PROPERTY(PropertyInfo(m_type, #m_name), "set_" #m_name, "get_" #m_name)
-	RN_BIND_PROPERTY(capability, Variant::STRING);
-	RN_BIND_PROPERTY(schema_version, Variant::INT);
 	RN_BIND_PROPERTY(snapshot_method, Variant::STRING_NAME);
 	RN_BIND_PROPERTY(snapshot_schema, Variant::DICTIONARY);
 	RN_BIND_PROPERTY(commands, Variant::DICTIONARY);
@@ -117,134 +213,28 @@ void RNSceneBinding::_bind_methods() {
 }
 
 bool RNSceneBinding::compile(Object *p_target, RNSceneAttachment &r_attachment, RNError &r_error) const {
-	if (!rn_is_main_thread() || !p_target || capability.is_empty() || schema_version <= 0) {
-		return invalid(r_error, "live target, capability and positive version required on main thread", "binding");
+	if (!rn_is_main_thread() || !p_target) {
+		return invalid(r_error, "a live target is required on the main thread", "binding");
 	}
 	RNSceneAttachment compiled;
 	compiled.target = p_target->get_instance_id();
-	compiled.capability = capability;
-	compiled.schema_version = schema_version;
 	compiled.snapshot_method = snapshot_method;
-	if (!method_valid(p_target, snapshot_method, 0, r_error, "snapshot_method") || !rn_parse_value_schema(snapshot_schema, compiled.snapshot_schema, r_error, "snapshot_schema")) {
+	if (!method_valid(p_target, snapshot_method, 0, r_error, "snapshot_method") || !rn_parse_value_schema(snapshot_schema, compiled.snapshot_schema, r_error, "snapshot_schema") || !signature_valid(p_target, snapshot_method, {}, compiled.snapshot_schema, r_error)) {
 		return false;
 	}
-	if (!signature_valid(p_target, snapshot_method, {}, compiled.snapshot_schema, r_error)) {
-		return false;
-	}
-	if (commands.size() > 4096 || signals.size() > 4096) {
-		return invalid(r_error, "too many commands or signals", "binding");
-	}
-	const Array operations = commands.keys();
-	for (const Variant &operation : operations) {
-		if ((operation.get_type() != Variant::STRING && operation.get_type() != Variant::STRING_NAME) || String(operation).is_empty() || commands[operation].get_type() != Variant::DICTIONARY) {
-			return invalid(r_error, "invalid command", "commands");
-		}
-		const Dictionary definition = commands[operation];
-		if (!keys_valid(definition, { "method", "mode", "arguments", "result" }, r_error, "commands")) {
-			return false;
-		}
-		if ((definition.get("method", Variant()).get_type() != Variant::STRING && definition.get("method", Variant()).get_type() != Variant::STRING_NAME) || definition.get("arguments", Variant()).get_type() != Variant::ARRAY || definition.get("result", Variant()).get_type() != Variant::DICTIONARY) {
-			return invalid(r_error, "command requires method, arguments and result", "commands");
-		}
+	for (const Variant &key : commands.keys()) {
 		RNSceneCommand command;
-		command.method = StringName(definition["method"]);
-		command.schema.name = StringName(operation);
-		const String mode = definition.get("mode", "");
-		if (mode != "sync" && mode != "queued") {
-			return invalid(r_error, "command mode must be sync or queued", "commands.mode");
-		}
-		command.schema.mode = mode == "sync" ? RNCallMode::SYNC : RNCallMode::ASYNC;
-		const Array arguments = definition["arguments"];
-		if (arguments.size() > 64 || !method_valid(p_target, command.method, arguments.size(), r_error, "commands.method")) {
-			return false;
-		}
-		for (const Variant &value : arguments) {
-			if (value.get_type() != Variant::DICTIONARY) {
-				return invalid(r_error, "invalid command argument", "commands.arguments");
-			}
-			const Dictionary argument = value;
-			if (!keys_valid(argument, { "name", "value", "optional", "default", "nullable" }, r_error, "commands.arguments") || argument.get("name", Variant()).get_type() != Variant::STRING || argument.get("value", Variant()).get_type() != Variant::DICTIONARY) {
-				return invalid(r_error, "argument requires name and value schema", "commands.arguments");
-			}
-			for (const char *flag : { "optional", "nullable" }) {
-				if (argument.has(flag) && argument[flag].get_type() != Variant::BOOL) {
-					return invalid(r_error, "argument flag must be boolean", "commands.arguments");
-				}
-			}
-			RNArgumentSchema schema;
-			schema.name = StringName(argument["name"]);
-			schema.optional = argument.get("optional", false);
-			schema.nullable = argument.get("nullable", false);
-			schema.has_default = argument.has("default");
-			if (schema.has_default) {
-				schema.default_value = argument["default"];
-			}
-			if (!rn_parse_value_schema(argument["value"], schema.value, r_error, "commands.arguments.value")) {
-				return false;
-			}
-			if (schema.has_default) {
-				RNValueSchema default_schema = schema.value;
-				default_schema.nullable = default_schema.nullable || schema.nullable;
-				if (!rn_validate_native_value(schema.default_value, default_schema, r_error, "commands.arguments.default")) {
-					return false;
-				}
-				schema.default_value = schema.default_value.duplicate(true);
-			}
-			command.schema.arguments.push_back(schema);
-		}
-		if (!rn_parse_value_schema(definition["result"], command.schema.result, r_error, "commands.result") || !rn_validate_method_schema(command.schema, r_error)) {
-			return false;
-		}
-		if (!signature_valid(p_target, command.method, command.schema.arguments, command.schema.result, r_error)) {
+		if (!compile_command(p_target, key, commands[key], command, r_error)) {
 			return false;
 		}
 		compiled.commands[command.schema.name] = command;
 	}
-	const Array signal_names = signals.keys();
-	for (const Variant &signal_name : signal_names) {
-		if ((signal_name.get_type() != Variant::STRING && signal_name.get_type() != Variant::STRING_NAME) || signals[signal_name].get_type() != Variant::DICTIONARY || !p_target->has_signal(StringName(signal_name))) {
-			return invalid(r_error, "declared signal does not exist", "signals");
-		}
-		const Dictionary definition = signals[signal_name];
-		if (!keys_valid(definition, { "event", "arguments", "payload" }, r_error, "signals") || definition.get("event", Variant()).get_type() != Variant::STRING || definition.get("arguments", Variant()).get_type() != Variant::ARRAY || definition.get("payload", Variant()).get_type() != Variant::DICTIONARY) {
-			return invalid(r_error, "signal requires event, arguments and payload", "signals");
-		}
+	for (const Variant &key : signals.keys()) {
 		RNSceneSignal signal;
-		signal.event = StringName(definition["event"]);
-		const Array arguments = definition["arguments"];
-		MethodInfo declared;
-		const bool signature_valid = rn_signal_info(p_target, StringName(signal_name), declared) && declared.arguments.size() == arguments.size();
-		if (!signature_valid || signal.event.is_empty() || !rn_parse_value_schema(definition["payload"], signal.payload, r_error, "signals.payload") || signal.payload.type != RNValueType::RECORD) {
-			return invalid(r_error, "signal arity and record payload must match", "signals");
+		if (!compile_signal(p_target, key, signals[key], signal, r_error)) {
+			return false;
 		}
-		for (const Variant &argument_name : arguments) {
-			if (argument_name.get_type() != Variant::STRING || String(argument_name).is_empty() || signal.arguments.has(StringName(argument_name))) {
-				return invalid(r_error, "signal argument names must be unique strings", "signals");
-			}
-			bool field_found = false;
-			for (const RNRecordFieldSchema &field : signal.payload.fields) {
-				field_found = field_found || field.name == StringName(argument_name);
-			}
-			if (!field_found) {
-				return invalid(r_error, "signal argument lacks a payload field", "signals");
-			}
-			signal.arguments.push_back(StringName(argument_name));
-		}
-		for (const RNRecordFieldSchema &field : signal.payload.fields) {
-			if (!signal.arguments.has(field.name) && !field.optional && !field.has_default) {
-				return invalid(r_error, "required payload field lacks a signal argument", "signals");
-			}
-		}
-		int index = 0;
-		for (const PropertyInfo &argument : declared.arguments) {
-			for (const RNRecordFieldSchema &field : signal.payload.fields) {
-				if (field.name == signal.arguments[index] && !compatible(argument, *field.value)) {
-					return invalid(r_error, "signal type does not match payload field", "signals.signature");
-				}
-			}
-			++index;
-		}
-		compiled.signals[StringName(signal_name)] = signal;
+		compiled.signals[StringName(key)] = signal;
 	}
 	r_attachment = std::move(compiled);
 	return true;

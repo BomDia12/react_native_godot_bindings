@@ -14,7 +14,6 @@ func echo_binding() -> RNSceneBinding:
 		"bytes": schema("Uint8Array"),
 	}}
 	var binding := RNSceneBinding.new()
-	binding.capability = "ExampleCounter"
 	binding.snapshot_method = &"read"
 	binding.snapshot_schema = {"type": "record", "fields": {"value": schema("number"), "position": schema("Vector2")}}
 	binding.commands = {"echo": {"method": "echo", "mode": "sync", "arguments": [{"name": "value", "value": value}], "result": value}}

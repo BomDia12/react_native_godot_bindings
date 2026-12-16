@@ -88,7 +88,7 @@ void RNGodotHostModule::setBackHandlerEnabled(jsi::Runtime &, bool enabled) {
 // Messages for a root go out through its message_received signal, and
 // application messages through ReactNativeHost's.
 void RNGodotHostModule::postMessage(jsi::Runtime &rt, std::optional<double> rootTag, jsi::String name, jsi::Value payload) {
-	RNDecodedValue decoded = RNValueCodec::from_js(rt, payload, RNValueSchema::value(RNValueType::DYNAMIC), "GodotHost.postMessage", "payload");
+	RNDecodedValue decoded = RNValueCodec::from_js(rt, payload, "GodotHost.postMessage", "payload");
 	if (!decoded.ok()) {
 		rn_throw_js_error(rt, decoded.error.code.utf8().get_data(), decoded.error.message.utf8().get_data());
 	}
@@ -126,7 +126,7 @@ void RNGodotHostModule::emit_drag(int p_root_tag, const Variant &p_data) {
 	static_cast<AsyncEventEmitter<jsi::Value> &>(*eventEmitterMap_["onDragChanged"]).emit([p_root_tag, p_data](jsi::Runtime &p_runtime) -> jsi::Value {
 		jsi::Value data;
 		RNError error;
-		if (!RNValueCodec::to_js(p_runtime, p_data, RNValueSchema::value(RNValueType::DYNAMIC), data, error, nullptr, "dragChanged", "data")) {
+		if (!RNValueCodec::to_js(p_runtime, p_data, data, error, "dragChanged", "data")) {
 			data = jsi::Object(p_runtime);
 		}
 		jsi::Object change(p_runtime);
@@ -140,7 +140,7 @@ void RNGodotHostModule::emit_message(std::optional<int> p_root_tag, const String
 	static_cast<AsyncEventEmitter<jsi::Value> &>(*eventEmitterMap_["onMessage"]).emit([p_root_tag, p_name, p_payload](jsi::Runtime &p_runtime) -> jsi::Value {
 		jsi::Value payload;
 		RNError error;
-		if (!RNValueCodec::to_js(p_runtime, p_payload, RNValueSchema::value(RNValueType::DYNAMIC), payload, error, nullptr, "postMessage", "payload")) {
+		if (!RNValueCodec::to_js(p_runtime, p_payload, payload, error, "postMessage", "payload")) {
 			ERR_PRINT(vformat("The message '%s' was dropped: %s", p_name, error.describe()));
 			return jsi::Value::null();
 		}
