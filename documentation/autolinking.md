@@ -216,15 +216,33 @@ the interface a library compiles against or how it links, `api_version`, `build_
 `use_hot_reload`, `disable_exceptions`, `use_static_cpp` and `symbols_visibility`, keep the
 SDK's values, and the build stops when they're given others.
 Sources include the same headers as in an engine build; each engine header resolves to a
-shim of the godot-cpp headers that replace it. A library that includes an engine header
-React Native's table doesn't map passes its own entries, which also apply to the libraries
-that depend on it, as its headers may include that engine header:
+shim of the godot-cpp headers that replace it. A scene, server or editor header that React
+Native's table doesn't map resolves to the godot-cpp header of the class it's named after, so
+`scene/3d/camera_3d.h` includes `godot_cpp/classes/camera3d.hpp`; that covers only the named
+class, not others the engine header declares. A library that includes any other engine header
+passes its own entries, which also apply to the libraries that depend on it, as its headers may
+include that engine header:
 
 ```python
 env.ReactNativeLibrary("rn_my_library", Glob("*.cpp"), engine_headers={
-    "scene/3d/camera_3d.h": ["godot_cpp/classes/camera3d.hpp"],
+    "scene/resources/3d/primitive_meshes.h": ["godot_cpp/classes/box_mesh.hpp", "godot_cpp/classes/sphere_mesh.hpp"],
 })
 ```
+
+A library's code runs in the official Godot binary, which only exposes the API Godot binds
+for extensions and scripts, the one godot-cpp wraps. The engine's internal classes,
+functions and unbound methods aren't there, so code that uses them builds for engine builds
+only. Code that builds for both writes these with `react_native_bindings/godot_compat.h`, as
+React Native's own sources do:
+
+- **Overrides of Godot's virtual methods.** `RN_OVERRIDE(gui_input)` names the engine's
+  `gui_input` in an engine build and the scripted `_gui_input` in the extension.
+  `RN_BASE_HANDLER` and `RN_BASE_RESULT` call the base method where only the engine build
+  needs it.
+- **Enum members.** Members of the engine's enum classes are spelled by their extension API
+  names, such as `KEY_ENTER` and `MOUSE_BUTTON_LEFT`, which engine builds also accept.
+- **Engine macros.** `SNAME`, `SceneStringName`, `CoreStringName`, `GLOBAL_GET`, `RS` and `TS`
+  work in both.
 
 A library that uses another library's classes or codegen names its package:
 
@@ -247,10 +265,10 @@ env.ReactNativeLibrary("rn_my_library", Glob("*.cpp"), dependencies=["react-nati
   dependencies. Its `config.py` names their modules too, for engine builds;
 - writes `godot/bin/lib<name>.<platform>.<target>.<arch>.so` in the package, and its build
   files into `godot/build/`;
-- records its `dependencies`, and the engine header entries it and they pass, in
-  `godot/bin/<name>.react_native.json`. Autolinking loads libraries in the order these files
-  give, and the libraries that depend on this one compile with its entries. Publish
-  `godot/bin/`.
+- records its `dependencies`, and the engine header entries it and they pass or resolve by
+  name, in `godot/bin/<name>.react_native.json`. Autolinking loads libraries in the order
+  these files give, and the libraries that depend on this one compile with its entries.
+  Publish `godot/bin/`.
 
 `binaries: 'godot/bin'` in `react-native.config.js` names the directory that holds them.
 

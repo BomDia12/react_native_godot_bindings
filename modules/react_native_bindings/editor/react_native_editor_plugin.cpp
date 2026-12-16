@@ -90,6 +90,7 @@ void ReactNativeEditorPlugin::_notification(int p_what) {
 			}
 			_check_file_status(true);
 			EditorInterface::get_singleton()->get_script_editor()->register_syntax_highlighter(javascript_highlighter);
+			rn_disable_javascript_language();
 			connect(SNAME("resource_saved"), callable_mp(this, &ReactNativeEditorPlugin::_resource_saved));
 			if (rn_is_generating_contracts()) {
 				_generate_contracts_and_quit();

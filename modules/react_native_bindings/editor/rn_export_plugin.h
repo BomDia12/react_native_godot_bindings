@@ -20,7 +20,9 @@ class RNExportPlugin : public EditorExportPlugin {
 	bool _build(String &r_output);
 	void _fail(const String &p_message);
 
+#ifndef RN_GDEXTENSION
 	void _check_native_templates(bool p_debug);
+#endif
 
 protected:
 	static void _bind_methods() {}

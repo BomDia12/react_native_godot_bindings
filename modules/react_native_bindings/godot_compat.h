@@ -35,6 +35,15 @@
 #define RN_BASE_RESULT(m_call, m_fallback) m_call
 #endif
 
+// Godot calls a running script's override of a virtual instead of an extension
+// class's own. An engine override does the same when RN_SCRIPT_OVERRIDES holds,
+// leaving the result to the engine's base method, which calls the script.
+#ifdef RN_GDEXTENSION
+#define RN_SCRIPT_OVERRIDES(m_virtual) false
+#else
+#define RN_SCRIPT_OVERRIDES(m_virtual) (get_script_instance() && !get_script_instance()->is_placeholder() && GDVIRTUAL_IS_OVERRIDDEN(m_virtual))
+#endif
+
 // Declares an engine class without including its header. godot-cpp declares
 // Godot's classes in its namespace, which the extension's shims bring into the
 // global one.

@@ -104,6 +104,7 @@ void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) 
 		ClassDB::register_class<RNTextInputControl>();
 		ClassDB::register_class<RNSceneBinding>();
 		ClassDB::register_class<RNComponentContract>();
+		ClassDB::register_internal_class<RNRootContainer>();
 		ClassDB::register_class<ReactNativeRootView>();
 #ifdef TOOLS_ENABLED
 		rn_register_javascript_language();

@@ -7,13 +7,15 @@
 #include "godot_compat.h"
 
 #include "core/config/engine.h"
-#include "core/config/project_settings.h"
 #include "core/io/resource_saver.h"
 #include "editor/editor_interface.h"
 #include "editor/file_system/editor_file_system.h"
-#include "editor/inspector/editor_inspector.h"
 #include "editor/rn_javascript_language.h"
 #include "editor/script/script_editor_plugin.h"
+#include "editor/settings/editor_settings.h"
+#include "scene/gui/option_button.h"
+#include "scene/gui/popup_menu.h"
+#include "scene/main/scene_tree.h"
 #include "servers/display/display_server.h"
 
 namespace {
@@ -22,12 +24,44 @@ RNJavaScriptLanguage *javascript_language = nullptr;
 Ref<RNJavaScriptLoader> javascript_loader;
 Ref<RNJavaScriptSaver> javascript_saver;
 
-void save_project_settings(const String &) {
-	ProjectSettings::get_singleton()->save();
+int javascript_language_index() {
+	for (int i = 0; i < Engine::get_singleton()->get_script_language_count(); i++) {
+		if (Engine::get_singleton()->get_script_language(i) == javascript_language) {
+			return i;
+		}
+	}
+	return -1;
 }
 
-void stop_saving_project_settings() {
-	EditorInterface::get_singleton()->get_inspector()->disconnect("property_edited", callable_mp_static(&save_project_settings));
+int first_enabled_item(const OptionButton *p_items) {
+	for (int i = 0; i < p_items->get_item_count(); i++) {
+		if (!p_items->is_item_disabled(i)) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+// A script dialog lists the languages in their order and creates a script in the
+// language at the chosen item's index, so the item stays in place, disabled.
+void disable_javascript_language(Node *p_node) {
+	if (!p_node->is_class("ScriptCreateDialog")) {
+		return;
+	}
+	const int language = javascript_language_index();
+	if (language < 0) {
+		return;
+	}
+	for (const Variant &child : p_node->find_children("*", "OptionButton", true, false)) {
+		OptionButton *languages = Object::cast_to<OptionButton>(child);
+		if (language >= languages->get_item_count() || languages->get_item_text(language) != javascript_language->_get_name()) {
+			continue;
+		}
+		languages->set_item_disabled(language, true);
+		if (languages->get_selected() == language) {
+			languages->select(first_enabled_item(languages));
+		}
+	}
 }
 
 } // namespace
@@ -59,6 +93,17 @@ void rn_unregister_javascript_language() {
 	Engine::get_singleton()->unregister_script_language(javascript_language);
 	memdelete(javascript_language);
 	javascript_language = nullptr;
+}
+
+void rn_disable_javascript_language() {
+	SceneTree *tree = Object::cast_to<SceneTree>(Engine::get_singleton()->get_main_loop());
+	for (const Variant &dialog : tree->get_root()->find_children("*", "ScriptCreateDialog", true, false)) {
+		disable_javascript_language(Object::cast_to<Node>(dialog));
+	}
+	const Callable disable = callable_mp_static(&disable_javascript_language);
+	if (!tree->is_connected("node_added", disable)) {
+		tree->connect("node_added", disable);
+	}
 }
 
 bool rn_edit_text_file(const String &p_path, int p_line, int p_column) {
@@ -111,15 +156,19 @@ void rn_wait_for_editor_documentation() {
 	EditorInterface::get_singleton()->get_script_editor()->clear_docs_from_script(file);
 }
 
-// The extension can't open the Project Settings dialog, so the settings open in
-// the inspector, which doesn't save them as the dialog does.
+// The extension can't reach the Project Settings dialog, so it picks the item of
+// Godot's Project menu that opens it.
 void rn_open_project_settings() {
-	EditorInterface::get_singleton()->inspect_object(ProjectSettings::get_singleton());
-	EditorInspector *inspector = EditorInterface::get_singleton()->get_inspector();
-	const Callable save = callable_mp_static(&save_project_settings);
-	if (!inspector->is_connected("property_edited", save)) {
-		inspector->connect("property_edited", save);
-		inspector->connect("edited_object_changed", callable_mp_static(&stop_saving_project_settings), Object::CONNECT_ONE_SHOT);
+	const Ref<Shortcut> shortcut = EditorInterface::get_singleton()->get_editor_settings()->get_shortcut("editor/project_settings");
+	ERR_FAIL_COND(shortcut.is_null());
+	for (const Variant &child : EditorInterface::get_singleton()->get_base_control()->find_children("*", "PopupMenu", true, false)) {
+		PopupMenu *menu = Object::cast_to<PopupMenu>(child);
+		for (int i = 0; i < menu->get_item_count(); i++) {
+			if (menu->get_item_shortcut(i) == shortcut) {
+				menu->emit_signal(SceneStringName(id_pressed), menu->get_item_id(i));
+				return;
+			}
+		}
 	}
 }
 
@@ -134,6 +183,7 @@ void rn_open_project_settings() {
 
 void rn_register_javascript_language() {}
 void rn_unregister_javascript_language() {}
+void rn_disable_javascript_language() {}
 
 bool rn_edit_text_file(const String &p_path, int p_line, int p_column) {
 	const Ref<Resource> file = ScriptEditor::get_singleton()->open_file(p_path);
