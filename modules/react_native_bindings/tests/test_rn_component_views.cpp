@@ -341,34 +341,63 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] pointerEvents none d
 	CHECK(child_control->get_mouse_filter_with_override() == Control::MOUSE_FILTER_PASS);
 }
 
-TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] rounded overflow moves children into a clip host that shades them") {
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] overflow clips children in the view unless its borders would be cut") {
 	Surface surface;
 	const ShadowView parent = view(2, { .size = { .width = 40, .height = 40 } });
 	const ShadowView child = view(3, { .size = { .width = 10, .height = 10 } });
 	surface.registry->apply({ ShadowViewMutation::CreateMutation(parent), ShadowViewMutation::CreateMutation(child), ShadowViewMutation::InsertMutation(1, parent, 0), ShadowViewMutation::InsertMutation(2, child, 0) });
 	auto *component = static_cast<RNViewComponentView *>(surface.registry->find(2));
+	Control *control = component->get_control();
 	Control *child_control = surface.registry->find(3)->get_control();
-	CHECK(child_control->get_parent() == component->get_control());
+	CHECK(child_control->get_parent() == control);
 
 	const ShadowView rounded = with_props(parent, [](ViewProps &p_props) {
 		p_props.yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
 		p_props.borderRadii.all = ValueUnit(12, UnitType::Point);
 	});
 	surface.registry->apply({ ShadowViewMutation::UpdateMutation(parent, rounded, 0) });
-	REQUIRE(component->get_clip_host());
-	CHECK(child_control->get_parent() == component->get_clip_host());
-	CHECK(component->get_clip_host()->get_material().is_valid());
+	CHECK_FALSE(component->get_clip_host());
+	CHECK(child_control->get_parent() == control);
+	CHECK(control->get_material().is_valid());
 	CHECK(child_control->get_use_parent_material());
 
 	const ShadowView square = with_props(rounded, [](ViewProps &p_props) { p_props.borderRadii.all = ValueUnit(0, UnitType::Point); });
 	surface.registry->apply({ ShadowViewMutation::UpdateMutation(rounded, square, 0) });
-	CHECK(component->get_clip_host()->is_clipping_contents());
-	CHECK(component->get_clip_host()->get_material().is_null());
-
-	surface.registry->apply({ ShadowViewMutation::UpdateMutation(square, parent, 0) });
-	CHECK_FALSE(component->get_clip_host());
-	CHECK(child_control->get_parent() == component->get_control());
+	CHECK(control->is_clipping_contents());
+	CHECK(control->get_material().is_null());
 	CHECK_FALSE(child_control->get_use_parent_material());
+
+	const ShadowView bordered = with_props(rounded, [](ViewProps &p_props) { p_props.yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(2)); });
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(square, bordered, 0) });
+	REQUIRE(component->get_clip_host());
+	CHECK(child_control->get_parent() == component->get_clip_host());
+	CHECK(component->get_clip_host()->get_material().is_valid());
+	CHECK_FALSE(control->is_clipping_contents());
+	CHECK(control->get_material().is_null());
+	CHECK(child_control->get_use_parent_material());
+
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(bordered, parent, 0) });
+	CHECK_FALSE(component->get_clip_host());
+	CHECK(child_control->get_parent() == control);
+	CHECK_FALSE(control->is_clipping_contents());
+	CHECK_FALSE(child_control->get_use_parent_material());
+}
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a view's own rounded clip leaves its whole box hittable") {
+	Surface surface;
+	const ShadowView parent = with_props(view(2, { .size = { .width = 40, .height = 40 } }), [](ViewProps &p_props) {
+		p_props.yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+		p_props.borderRadii.all = ValueUnit(20, UnitType::Point);
+	});
+	const ShadowView child = view(3, { .size = { .width = 40, .height = 40 } });
+	surface.registry->apply({ ShadowViewMutation::CreateMutation(parent), ShadowViewMutation::CreateMutation(child), ShadowViewMutation::InsertMutation(1, parent, 0), ShadowViewMutation::InsertMutation(2, child, 0) });
+	Control *control = surface.registry->find(2)->get_control();
+	Control *child_control = surface.registry->find(3)->get_control();
+	const Point2 corner = control->get_global_transform().xform(Point2(1, 1));
+	const Point2 center = control->get_global_transform().xform(Point2(20, 20));
+	CHECK(rn_clip_contains(rn_clip_stack(control->get_parent()), corner));
+	CHECK_FALSE(rn_clip_contains(rn_clip_stack(child_control->get_parent()), corner));
+	CHECK(rn_clip_contains(rn_clip_stack(child_control->get_parent()), center));
 }
 
 TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] effect hosts render children in their viewport and bridge focus") {

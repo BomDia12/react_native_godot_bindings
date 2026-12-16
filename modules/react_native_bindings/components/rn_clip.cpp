@@ -4,6 +4,7 @@
 #include "../mounting/rn_component_view.h"
 #include "rn_accessibility.h"
 #include "rn_shader_cache.h"
+#include "rn_view_control.h"
 
 #include "scene/main/viewport.h"
 #include "servers/rendering/rendering_server.h"
@@ -25,9 +26,28 @@ bool owns_material(const CanvasItem *p_item) {
 	return p_item->get_material().is_valid();
 }
 
+const RNChildClip *child_clip_of(const Node *p_node) {
+	if (const RNClipControl *host = Object::cast_to<RNClipControl>(p_node)) {
+		return &host->get_clip();
+	}
+	if (const RNViewControl *view = Object::cast_to<RNViewControl>(p_node)) {
+		return &view->get_child_clip();
+	}
+	return nullptr;
+}
+
 bool is_rounded_host(const Node *p_node) {
-	const RNClipControl *host = Object::cast_to<RNClipControl>(p_node);
-	return host && host->get_shape().has_radius();
+	const RNChildClip *clip = child_clip_of(p_node);
+	return clip && clip->is_rounded();
+}
+
+int react_tag_of(const Node *p_node) {
+	for (const Node *node = p_node; node; node = node->get_parent()) {
+		if (node->has_meta(RNComponentView::TAG_META)) {
+			return node->get_meta(RNComponentView::TAG_META);
+		}
+	}
+	return 0;
 }
 
 bool encloses_clip(const Node *p_parent) {
@@ -122,8 +142,9 @@ void rn_set_clip_uniforms(ShaderMaterial *p_material, const Vector<RNClip> &p_st
 Vector<RNClip> rn_clip_stack(const Node *p_node) {
 	Vector<RNClip> stack;
 	for (const Node *node = p_node; node && !Object::cast_to<Viewport>(node); node = node->get_parent()) {
-		if (const RNClipControl *host = Object::cast_to<RNClipControl>(node); host && host->get_shape().has_radius()) {
-			stack.push_back({ host->get_global_transform().affine_inverse(), host->get_shape() });
+		if (is_rounded_host(node)) {
+			const Control *host = Object::cast_to<Control>(node);
+			stack.push_back({ host->get_global_transform().affine_inverse(), *child_clip_of(node)->get_shape() });
 		}
 	}
 	return stack;
@@ -142,34 +163,38 @@ void rn_inherit_clip(Control *p_subtree) {
 	inherit(p_subtree, encloses_clip(p_subtree->get_parent()));
 }
 
+void RNChildClip::set_shape(Control *p_host, const std::optional<RNRoundedRect> &p_shape) {
+	if (!p_shape && !shape) {
+		return;
+	}
+	shape = p_shape;
+	if (is_rounded() && material.is_null()) {
+		material.instantiate();
+		material->set_shader(rn_cached_shader(vformat(CLIP_HOST_SHADER, rn_clip_shader_code(), RN_CLIP_VERTEX)));
+	}
+	p_host->set_clip_contents(shape && !shape->has_radius());
+	p_host->set_material(is_rounded() ? Ref<Material>(material) : Ref<Material>());
+	rn_inherit_clip(p_host);
+	p_host->queue_redraw();
+	p_host->propagate_notification(RN_NOTIFICATION_CLIP_CHANGED);
+}
+
+void RNChildClip::update(const Control *p_host) {
+	if (!is_rounded()) {
+		return;
+	}
+	const Vector<RNClip> stack = rn_clip_stack(p_host);
+	if (stack.size() > RN_MAX_CLIPS && !reported_depth) {
+		reported_depth = true;
+		WARN_PRINT(vformat("E_UNSUPPORTED_STYLE: React tag %d nests more than %d rounded clips; the outermost ones are ignored.", react_tag_of(p_host), RN_MAX_CLIPS));
+	}
+	rn_set_clip_uniforms(material.ptr(), stack);
+}
+
 RNClipControl::RNClipControl() {
 	set_mouse_filter(MOUSE_FILTER_IGNORE);
 	set_focus_mode(FOCUS_NONE);
-	set_clip_contents(true);
 	set_notify_transform(true);
-	clip_material.instantiate();
-	clip_material->set_shader(rn_cached_shader(vformat(CLIP_HOST_SHADER, rn_clip_shader_code(), RN_CLIP_VERTEX)));
-}
-
-void RNClipControl::set_shape(const RNRoundedRect &p_shape) {
-	shape = p_shape;
-	// Square clips use Godot's own rectangle clipping, which batches better.
-	set_clip_contents(!shape.has_radius());
-	set_material(shape.has_radius() ? Ref<Material>(clip_material) : Ref<Material>());
-	rn_inherit_clip(this);
-	_update_uniforms();
-	queue_redraw();
-	propagate_notification(RN_NOTIFICATION_CLIP_CHANGED);
-}
-
-void RNClipControl::_update_uniforms() {
-	const Vector<RNClip> stack = rn_clip_stack(this);
-	if (stack.size() > RN_MAX_CLIPS && !reported_depth) {
-		reported_depth = true;
-		const Node *view = get_parent();
-		WARN_PRINT(vformat("E_UNSUPPORTED_STYLE: React tag %d nests more than %d rounded clips; the outermost ones are ignored.", view ? int(view->get_meta(RNComponentView::TAG_META, 0)) : 0, RN_MAX_CLIPS));
-	}
-	rn_set_clip_uniforms(clip_material.ptr(), stack);
 }
 
 void RNClipControl::_notification(int p_what) {
@@ -181,14 +206,14 @@ void RNClipControl::_notification(int p_what) {
 			// Rectangle clipping uses the canvas item's rectangle, which Control
 			// sets to the whole host as it draws, so square clips narrow it to
 			// the padding box that rounded clips use.
-			if (!shape.has_radius()) {
-				RS::get_singleton()->canvas_item_set_custom_rect(get_canvas_item(), true, shape.rect);
+			if (clip.get_shape() && !clip.is_rounded()) {
+				RS::get_singleton()->canvas_item_set_custom_rect(get_canvas_item(), true, clip.get_shape()->rect);
 			}
 		} break;
 		case NOTIFICATION_ENTER_TREE:
 		case NOTIFICATION_TRANSFORM_CHANGED:
 		case RN_NOTIFICATION_CLIP_CHANGED: {
-			_update_uniforms();
+			clip.update(this);
 		} break;
 	}
 }

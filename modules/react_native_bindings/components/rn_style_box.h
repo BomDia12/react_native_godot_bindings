@@ -42,6 +42,8 @@ public:
 		RNRoundedRect padding_box() const { return border_box.inset(widths[SIDE_LEFT], widths[SIDE_TOP], widths[SIDE_RIGHT], widths[SIDE_BOTTOM]); }
 		// How far painting reaches outside the border box on each side.
 		real_t extent() const;
+		// Whether borders, outlines or outset shadows paint outside the padding box.
+		bool reaches_outside_padding_box() const;
 	};
 
 	struct Batch {

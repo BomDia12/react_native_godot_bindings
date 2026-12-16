@@ -5,11 +5,12 @@
 #include "scene/gui/control.h"
 #include "scene/resources/material.h"
 
+#include <optional>
+
 // Rounded overflow clipping without canvas groups, so clips nest freely. A
-// clip host's material discards outside its rounded padding box and the boxes
-// of the clip hosts above it; descendants inherit it through
-// use_parent_material. Controls with a material of their own compose the same
-// stack into their shader.
+// rounded clip's material discards outside its shape and the rounded clips
+// above it; descendants inherit it through use_parent_material. Controls with
+// a material of their own compose the same stack into their shader.
 
 constexpr int RN_MAX_CLIPS = 8;
 // Sent down a clip host's subtree when its shape changes, so controls that
@@ -21,13 +22,27 @@ struct RNClip {
 	RNRoundedRect shape;
 };
 
+// What a control clips its descendants to. Square shapes use Godot's own
+// rectangle clipping, which batches better, and rounded ones a material, which
+// the host refreshes through update() as it moves.
+class RNChildClip {
+	std::optional<RNRoundedRect> shape;
+	Ref<ShaderMaterial> material;
+	bool reported_depth = false;
+
+public:
+	void set_shape(Control *p_host, const std::optional<RNRoundedRect> &p_shape);
+	const std::optional<RNRoundedRect> &get_shape() const { return shape; }
+	bool is_rounded() const { return shape && shape->has_radius(); }
+	void update(const Control *p_host);
+};
+
+// Clips the children of a view whose paint reaches outside its padding box,
+// which the view's own clip would cut.
 class RNClipControl : public Control {
 	GDCLASS(RNClipControl, Control);
 
-	RNRoundedRect shape;
-	Ref<ShaderMaterial> clip_material;
-	bool reported_depth = false;
-	void _update_uniforms();
+	RNChildClip clip;
 
 protected:
 	static void _bind_methods() {}
@@ -35,12 +50,12 @@ protected:
 
 public:
 	RNClipControl();
-	void set_shape(const RNRoundedRect &p_shape);
-	const RNRoundedRect &get_shape() const { return shape; }
+	void set_shape(const RNRoundedRect &p_shape) { clip.set_shape(this, p_shape); }
+	const RNChildClip &get_clip() const { return clip; }
 };
 
-// Clips that apply to p_node, nearest first, up to the enclosing viewport. A
-// clip host includes its own clip.
+// Rounded clips that apply to p_node, nearest first, up to the enclosing
+// viewport. A clip host includes its own clip, which also cuts its own paint.
 Vector<RNClip> rn_clip_stack(const Node *p_node);
 bool rn_clip_contains(const Vector<RNClip> &p_stack, const Point2 &p_canvas_point);
 

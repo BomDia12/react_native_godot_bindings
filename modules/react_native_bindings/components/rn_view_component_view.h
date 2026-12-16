@@ -10,6 +10,7 @@
 class RNViewComponentView : public RNComponentView {
 	RNViewControl *view;
 	RNEffectHost *effect = nullptr;
+	// Clips the children when the painter can't clip them itself.
 	RNClipControl *clip = nullptr;
 	bool reported_drop_shadows = false;
 	// The layout the style was last painted for, without the view's position,
@@ -35,9 +36,12 @@ class RNViewComponentView : public RNComponentView {
 	void _apply_shader_parameters();
 	void _apply_style();
 	void _restructure(bool p_effect, bool p_clip);
+	RNViewControl *_painter() const;
 
 protected:
 	Control *get_child_container() override;
+	// _apply_style clips, as its paint decides how.
+	void apply_overflow(bool) override {}
 
 public:
 	explicit RNViewComponentView(facebook::react::Tag p_tag);

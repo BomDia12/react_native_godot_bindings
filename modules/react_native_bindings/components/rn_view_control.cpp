@@ -88,9 +88,19 @@ void RNViewControl::set_paint(const RNStyleBox::Paint &p_paint, bool p_visible) 
 		outline->set_paint(outline_paint);
 	}
 	shadows.update(get_canvas_item(), p_visible ? p_paint : RNStyleBox::Paint());
-	set_notify_transform(!shadows.is_empty());
+	_update_transform_notification();
 	_update_shadow_clip();
 	queue_redraw();
+}
+
+void RNViewControl::set_child_clip(const std::optional<RNRoundedRect> &p_shape) {
+	child_clip.set_shape(this, p_shape);
+	_update_transform_notification();
+}
+
+// Shadows and rounded clips compose the clips above the view, which move with it.
+void RNViewControl::_update_transform_notification() {
+	set_notify_transform(!shadows.is_empty() || child_clip.is_rounded());
 }
 
 void RNViewControl::set_accessibility(const RNAccessibility &p_accessibility) {
@@ -241,6 +251,7 @@ void RNViewControl::_notification(int p_what) {
 		case NOTIFICATION_ENTER_TREE:
 		case NOTIFICATION_TRANSFORM_CHANGED:
 		case RN_NOTIFICATION_CLIP_CHANGED: {
+			child_clip.update(this);
 			_update_shadow_clip();
 		} break;
 	}

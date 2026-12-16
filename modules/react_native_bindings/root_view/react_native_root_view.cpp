@@ -725,12 +725,13 @@ RNComponentView *ReactNativeRootView::_box_only_target(RNComponentView *p_view) 
 }
 
 // Godot picks controls by rectangle; a point outside a rounded clip belongs to
-// the view that owns the clip.
+// the view that owns the clip. A view's own clip cuts only its children's
+// hit areas, as views are hit by their bounds.
 RNComponentView *ReactNativeRootView::_view_inside_clips(RNComponentView *p_view, const Point2 &p_canvas_point) const {
 	Node *node = p_view->get_control();
 	while (node && node != container && !Object::cast_to<Viewport>(node)) {
 		Control *control = Object::cast_to<Control>(node);
-		if (control && control->has_meta(RNComponentView::TAG_META) && rn_clip_contains(rn_clip_stack(control), p_canvas_point)) {
+		if (control && control->has_meta(RNComponentView::TAG_META) && rn_clip_contains(rn_clip_stack(control->get_parent()), p_canvas_point)) {
 			return control == p_view->get_control() ? p_view : views->find_for_control(control);
 		}
 		node = node->get_parent();

@@ -183,11 +183,15 @@ RNStyleBox::Paint rn_view_paint(const facebook::react::ViewProps &p_props, const
 	return paint;
 }
 
+RNViewControl *RNViewComponentView::_painter() const {
+	return effect ? effect->get_painter() : view;
+}
+
 Control *RNViewComponentView::get_child_container() {
 	if (clip) {
 		return clip;
 	}
-	return effect ? effect->get_painter() : view;
+	return _painter();
 }
 
 void RNViewComponentView::_restructure(bool p_effect, bool p_clip) {
@@ -226,8 +230,7 @@ void RNViewComponentView::_restructure(bool p_effect, bool p_clip) {
 	}
 	if (p_clip) {
 		clip = memnew(RNClipControl);
-		Control *parent = effect ? effect->get_painter() : view;
-		parent->add_child(clip, false, Node::INTERNAL_MODE_FRONT);
+		_painter()->add_child(clip, false, Node::INTERNAL_MODE_FRONT);
 	}
 	Control *container = get_child_container();
 	for (Control *child : children) {
@@ -250,10 +253,16 @@ void RNViewComponentView::_apply_style() {
 	const RNStyleBox::Paint paint = rn_view_paint(*props, layout_metrics);
 	const ::Vector<RNFilterStage> stages = rn_filter_stages(props->filter);
 	const bool needs_effect = !stages.is_empty() || props->mixBlendMode != BlendMode::Normal || props->isolation == Isolation::Isolate || material.is_valid();
-	const bool needs_clip = props->getClipsContentToBounds();
-	_restructure(needs_effect, needs_clip);
-	view->set_clip_contents(false);
 	const StringName theme_type = String::utf8(props->godotThemeType.c_str());
+	const bool skinned = skin.resource.is_valid() || theme_type != StringName();
+	// The painter clips its children itself unless that would cut its own
+	// paint or let them take input inside its hit slop.
+	const bool clips_children = props->getClipsContentToBounds();
+	const bool painter_clips = clips_children && !skinned && !paint.reaches_outside_padding_box() && props->hitSlop == EdgeInsets();
+	_restructure(needs_effect, clips_children && !painter_clips);
+	if (effect) {
+		view->set_child_clip(std::nullopt);
+	}
 	view->set_skin(effect ? Ref<StyleBox>() : skin.resource, effect ? StringName() : theme_type);
 	view->set_paint(paint, !effect);
 	const Size2 size = paint.border_box.rect.size;
@@ -263,10 +272,10 @@ void RNViewComponentView::_apply_style() {
 		effect->get_painter()->set_skin(skin.resource, theme_type);
 		effect->get_painter()->set_paint(paint);
 	}
+	_painter()->set_child_clip(painter_clips ? std::optional(paint.padding_box()) : std::nullopt);
 	if (clip) {
 		clip->set_size(size);
-		RNRoundedRect shape = paint.padding_box();
-		clip->set_shape(shape);
+		clip->set_shape(paint.padding_box());
 	}
 }
 
@@ -280,7 +289,7 @@ static bool paint_changed(const facebook::react::ViewProps &p_old, const faceboo
 			p_old.backgroundSize != p_new.backgroundSize || p_old.backgroundPosition != p_new.backgroundPosition || p_old.backgroundRepeat != p_new.backgroundRepeat ||
 			p_old.boxShadow != p_new.boxShadow || p_old.outlineColor != p_new.outlineColor || p_old.outlineWidth != p_new.outlineWidth || p_old.outlineOffset != p_new.outlineOffset ||
 			p_old.outlineStyle != p_new.outlineStyle || p_old.filter != p_new.filter || p_old.mixBlendMode != p_new.mixBlendMode || p_old.isolation != p_new.isolation ||
-			p_old.getClipsContentToBounds() != p_new.getClipsContentToBounds() || p_old.godotThemeType != p_new.godotThemeType;
+			p_old.getClipsContentToBounds() != p_new.getClipsContentToBounds() || p_old.hitSlop != p_new.hitSlop || p_old.godotThemeType != p_new.godotThemeType;
 }
 
 static bool accessibility_changed(const facebook::react::ViewProps &p_old, const facebook::react::ViewProps &p_new) {

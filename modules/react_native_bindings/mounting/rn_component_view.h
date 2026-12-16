@@ -59,6 +59,8 @@ protected:
 	void apply_view_props(const facebook::react::ViewProps *p_previous, const facebook::react::ViewProps &p_props);
 	void apply_transform();
 	virtual Control *get_child_container() { return get_control(); }
+	// overflow: hidden as rectangle clipping of the control.
+	virtual void apply_overflow(bool p_clips) { control->set_clip_contents(p_clips); }
 
 public:
 	static constexpr const char *TAG_META = "_react_native_tag";

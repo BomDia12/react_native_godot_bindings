@@ -162,7 +162,7 @@ void RNComponentView::synchronously_update_props(const ComponentDescriptor &p_de
 
 void RNComponentView::apply_view_props(const ViewProps *p_previous, const ViewProps &p_props) {
 	control->set_modulate(::Color(1, 1, 1, p_props.opacity));
-	control->set_clip_contents(p_props.getClipsContentToBounds());
+	apply_overflow(p_props.getClipsContentToBounds());
 	const bool branch_enabled = p_props.pointerEvents != PointerEventsMode::None;
 	// Godot then skips a box-none view when it picks a control, so the press
 	// reaches its children or whatever is behind it.
