@@ -12,8 +12,6 @@ export type SceneBinding = {
   ready: boolean,
   binding: ?string,
   sequence: number,
-  capability?: string,
-  schemaVersion?: number,
 };
 
 export type SceneSnapshot = {

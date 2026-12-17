@@ -7,6 +7,7 @@
 #include "../mounting/rn_component_view_registry.h"
 #include "support/rn_upstream_test_macros.h"
 
+#include "scene/gui/color_rect.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
 #include "scene/resources/image_texture.h"
@@ -39,6 +40,24 @@ ShadowView view(Tag p_tag, const Rect &p_frame, SharedColor p_background = {}) {
 	result.layoutMetrics.frame = p_frame;
 	return result;
 }
+
+// Counts the warnings whose text contains a word while it lives.
+struct WarningCounter {
+	ErrorHandlerList handler;
+	String word;
+	int count = 0;
+
+	explicit WarningCounter(const String &p_word) :
+			word(p_word) {
+		handler.userdata = this;
+		handler.errfunc = [](void *p_self, const char *, const char *, int, const char *p_error, const char *, bool, ErrorHandlerType p_type) {
+			WarningCounter *self = static_cast<WarningCounter *>(p_self);
+			self->count += p_type == ERR_HANDLER_WARNING && String::utf8(p_error).contains(self->word) ? 1 : 0;
+		};
+		add_error_handler(&handler);
+	}
+	~WarningCounter() { remove_error_handler(&handler); }
+};
 
 ::Vector<Tag> react_order(Control *p_container) {
 	::Vector<Tag> tags;
@@ -271,13 +290,16 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] transforms use the o
 	CHECK(control->get_offset_transform().xform(Vector2(5, 5)).is_equal_approx(Vector2(15, 25)));
 
 	const ShadowView skewed = with_props(moved, [](ViewProps &p_props) { p_props.transform = Transform::Skew(0.5, 0); });
+	const ShadowView skewed_more = with_props(moved, [](ViewProps &p_props) { p_props.transform = Transform::Skew(0.8, 0); });
+	WarningCounter skew_warnings("skew");
 	ERR_PRINT_OFF;
 	surface.registry->apply({ ShadowViewMutation::UpdateMutation(moved, skewed, 0) });
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(skewed, skewed_more, 0) });
 	ERR_PRINT_ON;
-	CHECK(control->has_meta("_react_native_skew_reported"));
+	CHECK(skew_warnings.count == 1);
 
 	const ShadowView plain = with_props(moved, [](ViewProps &p_props) { p_props.transform = Transform::Identity(); });
-	surface.registry->apply({ ShadowViewMutation::UpdateMutation(skewed, plain, 0) });
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(skewed_more, plain, 0) });
 	CHECK_FALSE(control->is_offset_transform_enabled());
 	CHECK(control->get_position() == Point2(4, 6));
 }
@@ -320,34 +342,106 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] pointerEvents none d
 	CHECK(child_control->get_mouse_filter_with_override() == Control::MOUSE_FILTER_PASS);
 }
 
-TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] rounded overflow moves children into a clip host that shades them") {
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] overflow clips children in the view unless its borders would be cut") {
 	Surface surface;
 	const ShadowView parent = view(2, { .size = { .width = 40, .height = 40 } });
 	const ShadowView child = view(3, { .size = { .width = 10, .height = 10 } });
 	surface.registry->apply({ ShadowViewMutation::CreateMutation(parent), ShadowViewMutation::CreateMutation(child), ShadowViewMutation::InsertMutation(1, parent, 0), ShadowViewMutation::InsertMutation(2, child, 0) });
 	auto *component = static_cast<RNViewComponentView *>(surface.registry->find(2));
+	Control *control = component->get_control();
 	Control *child_control = surface.registry->find(3)->get_control();
-	CHECK(child_control->get_parent() == component->get_control());
+	CHECK(child_control->get_parent() == control);
 
 	const ShadowView rounded = with_props(parent, [](ViewProps &p_props) {
 		p_props.yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
 		p_props.borderRadii.all = ValueUnit(12, UnitType::Point);
 	});
 	surface.registry->apply({ ShadowViewMutation::UpdateMutation(parent, rounded, 0) });
-	REQUIRE(component->get_clip_host());
-	CHECK(child_control->get_parent() == component->get_clip_host());
-	CHECK(component->get_clip_host()->get_material().is_valid());
+	CHECK_FALSE(component->get_clip_host());
+	CHECK(child_control->get_parent() == control);
+	CHECK(control->get_material().is_valid());
 	CHECK(child_control->get_use_parent_material());
 
 	const ShadowView square = with_props(rounded, [](ViewProps &p_props) { p_props.borderRadii.all = ValueUnit(0, UnitType::Point); });
 	surface.registry->apply({ ShadowViewMutation::UpdateMutation(rounded, square, 0) });
-	CHECK(component->get_clip_host()->is_clipping_contents());
-	CHECK(component->get_clip_host()->get_material().is_null());
-
-	surface.registry->apply({ ShadowViewMutation::UpdateMutation(square, parent, 0) });
-	CHECK_FALSE(component->get_clip_host());
-	CHECK(child_control->get_parent() == component->get_control());
+	CHECK(control->is_clipping_contents());
+	CHECK(control->get_material().is_null());
 	CHECK_FALSE(child_control->get_use_parent_material());
+
+	const ShadowView bordered = with_props(rounded, [](ViewProps &p_props) { p_props.yogaStyle.setBorder(facebook::yoga::Edge::All, facebook::yoga::StyleLength::points(2)); });
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(square, bordered, 0) });
+	REQUIRE(component->get_clip_host());
+	CHECK(child_control->get_parent() == component->get_clip_host());
+	CHECK(component->get_clip_host()->get_material().is_valid());
+	CHECK_FALSE(control->is_clipping_contents());
+	CHECK(control->get_material().is_null());
+	CHECK(child_control->get_use_parent_material());
+
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(bordered, parent, 0) });
+	CHECK_FALSE(component->get_clip_host());
+	CHECK(child_control->get_parent() == control);
+	CHECK_FALSE(control->is_clipping_contents());
+	CHECK_FALSE(child_control->get_use_parent_material());
+}
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a view inside a rounded clip that becomes rounded clips with its own material") {
+	Surface surface;
+	const ShadowView outer = with_props(view(2, { .size = { .width = 40, .height = 40 } }), [](ViewProps &p_props) {
+		p_props.yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+		p_props.borderRadii.all = ValueUnit(12, UnitType::Point);
+	});
+	const ShadowView inner = view(3, { .size = { .width = 30, .height = 30 } });
+	surface.registry->apply({ ShadowViewMutation::CreateMutation(outer), ShadowViewMutation::CreateMutation(inner), ShadowViewMutation::InsertMutation(1, outer, 0), ShadowViewMutation::InsertMutation(2, inner, 0) });
+	Control *inner_control = surface.registry->find(3)->get_control();
+	CHECK(inner_control->get_use_parent_material());
+
+	const ShadowView rounded_inner = with_props(inner, [](ViewProps &p_props) {
+		p_props.yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+		p_props.borderRadii.all = ValueUnit(6, UnitType::Point);
+	});
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(inner, rounded_inner, 0) });
+	CHECK(inner_control->get_material().is_valid());
+	CHECK_FALSE(inner_control->get_use_parent_material());
+
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(rounded_inner, inner, 0) });
+	CHECK(inner_control->get_material().is_null());
+	CHECK(inner_control->get_use_parent_material());
+}
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] rounded clips leave the material choice of a game node with its own material alone") {
+	Surface surface;
+	const ShadowView outer = with_props(view(2, { .size = { .width = 40, .height = 40 } }), [](ViewProps &p_props) {
+		p_props.yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+		p_props.borderRadii.all = ValueUnit(12, UnitType::Point);
+	});
+	const ShadowView inner = view(3, { .size = { .width = 30, .height = 30 } });
+	surface.registry->apply({ ShadowViewMutation::CreateMutation(outer), ShadowViewMutation::CreateMutation(inner), ShadowViewMutation::InsertMutation(1, outer, 0), ShadowViewMutation::InsertMutation(2, inner, 0) });
+	ColorRect *game_node = memnew(ColorRect);
+	game_node->set_material(memnew(ShaderMaterial));
+	game_node->set_use_parent_material(true);
+	surface.registry->find(3)->get_control()->add_child(game_node);
+
+	const ShadowView square_outer = with_props(outer, [](ViewProps &p_props) { p_props.borderRadii.all = ValueUnit(0, UnitType::Point); });
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(outer, square_outer, 0) });
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(square_outer, outer, 0) });
+	CHECK(game_node->get_use_parent_material());
+}
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a view's own rounded clip leaves its whole box hittable") {
+	Surface surface;
+	const ShadowView parent = with_props(view(2, { .size = { .width = 40, .height = 40 } }), [](ViewProps &p_props) {
+		p_props.yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+		p_props.borderRadii.all = ValueUnit(20, UnitType::Point);
+	});
+	const ShadowView child = view(3, { .size = { .width = 40, .height = 40 } });
+	surface.registry->apply({ ShadowViewMutation::CreateMutation(parent), ShadowViewMutation::CreateMutation(child), ShadowViewMutation::InsertMutation(1, parent, 0), ShadowViewMutation::InsertMutation(2, child, 0) });
+	Control *control = surface.registry->find(2)->get_control();
+	Control *child_control = surface.registry->find(3)->get_control();
+	const Point2 corner = control->get_global_transform().xform(Point2(1, 1));
+	const Point2 center = control->get_global_transform().xform(Point2(20, 20));
+	CHECK(rn_clip_contains(rn_clip_stack(control->get_parent()), corner));
+	CHECK_FALSE(rn_clip_contains(rn_clip_stack(child_control->get_parent()), corner));
+	CHECK(rn_clip_contains(rn_clip_stack(child_control->get_parent()), center));
 }
 
 TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] effect hosts render children in their viewport and bridge focus") {

@@ -1,0 +1,5 @@
+{
+  "id": "flex-padding",
+  "scene": "res://smoke/tests/flex_padding/SmokeMain.tscn",
+  "timeout_seconds": 30
+}

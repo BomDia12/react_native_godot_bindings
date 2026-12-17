@@ -3,7 +3,6 @@ import {AppRegistry, Image, Pressable, ScrollView, StyleSheet, Text, View} from 
 import GodotRichText from 'react-native-godot/GodotRichText';
 import GodotViewportView from 'react-native-godot/GodotViewportView';
 import {call, useGodotScene} from 'react-native-godot/scene';
-import 'react-native-godot/setup';
 
 const ROW_HEIGHT = 32;
 const SLOT_SIZE = 88;

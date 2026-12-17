@@ -1,0 +1,5 @@
+{
+  "id": "game-accessibility-info",
+  "scene": "res://smoke/tests/accessibility_info/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

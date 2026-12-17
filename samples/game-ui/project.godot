@@ -14,26 +14,13 @@ config/name="React Native Godot Game"
 run/main_scene="res://game/GameDemo.tscn"
 config/features=PackedStringArray("4.7")
 
-[autoload]
-
-ScriptExampleScoreboard="*uid://bv4awg6f70wmm"
-
 [display]
 
 window/size/viewport_width=1024
 window/size/viewport_height=768
 
-[editor]
-
-import/use_multiple_threads=false
-
-[editor_plugins]
-
-enabled=PackedStringArray("res://addons/editor_smoke/plugin.cfg", "res://addons/godot_script_example/plugin.cfg")
-
 [react_native]
 
-network/tls/trusted_certificates="res://fixtures/tls/ca.pem"
 project/root="res://"
 
 [rendering]

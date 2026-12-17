@@ -1,0 +1,5 @@
+{
+  "id": "godot-scene",
+  "scene": "res://smoke/tests/godot_scene/GodotScene.tscn",
+  "timeout_seconds": 90
+}

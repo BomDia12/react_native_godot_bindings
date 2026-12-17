@@ -31,6 +31,8 @@ func _init() -> void:
 		enemy.changed.connect(func(_state: Dictionary): hud_changed.emit(hud_snapshot()))
 	inventory = Inventory.new()
 	inventory.name = "Inventory"
+	for index in range(inventory.items.size(), Layout.row_count):
+		inventory.items.append({"id": "item-%d" % index, "title": "Item %d" % index, "quantity": 1, "equipped": false})
 	add_child(inventory)
 	if not InputMap.has_action(POTION_ACTION):
 		InputMap.add_action(POTION_ACTION)
@@ -97,7 +99,7 @@ func state_hash() -> String:
 # the only quantity that keeps changing once the clicks have used up the rest.
 func checked_rows(first_visible_row: int) -> Array:
 	var visible_rows := int(Layout.INVENTORY.size.y / Layout.ROW_HEIGHT)
-	return [0] + range(first_visible_row, mini(first_visible_row + visible_rows, Layout.ROW_COUNT))
+	return [0] + range(first_visible_row, mini(first_visible_row + visible_rows, Layout.row_count))
 
 # What a HUD that is up to date shows, for the parity checkpoints.
 func expected_display(first_visible_row: int) -> Dictionary:

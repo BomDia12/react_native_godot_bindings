@@ -1,0 +1,5 @@
+{
+  "id": "pressable-interaction",
+  "scene": "res://smoke/tests/pressable_interaction/SmokeMain.tscn",
+  "timeout_seconds": 60
+}

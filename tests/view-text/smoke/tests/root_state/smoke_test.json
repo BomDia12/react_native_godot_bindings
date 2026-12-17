@@ -1,0 +1,5 @@
+{
+  "id": "root-state",
+  "scene": "res://smoke/tests/root_state/RootState.tscn",
+  "timeout_seconds": 90
+}

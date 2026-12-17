@@ -1,0 +1,5 @@
+{
+  "id": "mounting-regressions",
+  "scene": "res://smoke/tests/mounting_regressions/MountingRegressions.tscn",
+  "timeout_seconds": 60
+}

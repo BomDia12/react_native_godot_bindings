@@ -79,9 +79,10 @@ OUTPUTS = {
 PRESENTED_FPS = 60
 
 
-def run_game(export: str, lane: str, out: Path, output: str, parity: bool = False) -> dict:
-    """Runs one export and returns its exit code, wall time and host readings.
-    The wrapper's own exit code is not the game's, so the game writes its own."""
+def run_game(export: str, lane: str, out: Path, output: str, arguments: list[str], parity: bool = False) -> dict:
+    """Runs one export with the protocol's arguments and returns its exit code,
+    wall time and host readings. The wrapper's own exit code is not the
+    game's, so the game writes its own."""
     out.mkdir(parents=True, exist_ok=True)
     binary = EXPORTS / export / "game.x86_64"
     driver = "wayland" if output == "display" and os.environ.get("WAYLAND_DISPLAY") else "x11"
@@ -90,7 +91,7 @@ def run_game(export: str, lane: str, out: Path, output: str, parity: bool = Fals
         game += ["--disable-vsync"]
     elif output != "display":
         game += ["--disable-vsync", "--max-fps", str(PRESENTED_FPS)]
-    game += ["--", f"--out={out}"] + (["--parity"] if parity else [])
+    game += ["--", f"--out={out}"] + arguments + (["--parity"] if parity else [])
     exit_file = out / "exit_code"
     exit_file.unlink(missing_ok=True)
     command = OUTPUTS[output] + ["sh", "-c", '"$@"; echo $? > "$EXIT_FILE"', "sh"] + game
@@ -124,12 +125,31 @@ def validity(out: Path, result: dict, protocol: dict, reference_hash: str | None
     return ""
 
 
-def parity(output: str, exports: list[str], extension: bool) -> int:
+def frame_failures(directory: Path, exports: list[str], frames: list[int]) -> tuple[dict, list[str]]:
+    """Each HUD's share of differing pixels against the first HUD's at every
+    checkpoint, and the frames that differ or are missing."""
+    shares: dict = {}
+    failures = []
+    for export in exports[1:]:
+        shares[export] = {}
+        for frame in frames:
+            captures = [directory / name / f"checkpoint-{frame}.rgb" for name in (exports[0], export)]
+            if not all(capture.is_file() for capture in captures):
+                failures.append(f"{export} or {exports[0]} saved no frame at checkpoint {frame}")
+                continue
+            share = analyze.differing_share(captures[0].read_bytes(), captures[1].read_bytes())
+            shares[export][frame] = share
+            if share > analyze.FRAME_TOLERANCE:
+                failures.append(f"{export}'s frame at checkpoint {frame} differs from {exports[0]}'s in {share:.1%} of its pixels")
+    return shares, failures
+
+
+def parity(output: str, exports: list[str], extension: bool, arguments: list[str]) -> int:
     directory = parity_directory(extension)
     binaries = export_binaries(exports, extension)
     runs = {}
     for export in exports:
-        result = run_game(binaries[export], "presented", directory / export, output, parity=True)
+        result = run_game(binaries[export], "presented", directory / export, output, arguments, parity=True)
         if result["exitCode"] != 0:
             print(f"Parity run {export} failed with exit code {result['exitCode']}; see {directory / export / 'output.log'}")
             return 1
@@ -149,7 +169,10 @@ def parity(output: str, exports: list[str], extension: bool) -> int:
     shown = {export: [checkpoint["shown"] for checkpoint in runs[export]["checkpoints"]] for export in with_hud}
     if len({json.dumps(value, sort_keys=True) for value in shown.values()}) > 1:
         failures.append(f"{', '.join(with_hud)} showed different content at the checkpoints")
-    (directory / "parity.json").write_text(json.dumps({"stateHash": hashes[exports[0]], "exports": binaries, "failures": failures}, indent=2) + "\n", encoding="utf-8")
+    frames, frame_differences = frame_failures(directory, with_hud, [checkpoint["frame"] for checkpoint in runs[with_hud[0]]["checkpoints"]] if with_hud else [])
+    failures += frame_differences
+    result = {"stateHash": hashes[exports[0]], "exports": binaries, "differingPixels": frames, "failures": failures}
+    (directory / "parity.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     for failure in failures:
         print("Parity failure: " + failure)
     print("Parity passed" if not failures else "Parity failed")
@@ -158,7 +181,7 @@ def parity(output: str, exports: list[str], extension: bool) -> int:
 
 def self_check(output: str, export: str) -> int:
     out = OUTPUT / ("self-check" if export == "check" else f"self-check-{export}")
-    result = run_game(export, "unlimited", out, output)
+    result = run_game(export, "unlimited", out, output, [])
     if result["exitCode"] != 0:
         print(f"The self-check failed with exit code {result['exitCode']}")
         return 1
@@ -189,13 +212,14 @@ def run_slots(campaign: Path, lanes: tuple[str, ...], slots: list[int], protocol
     exports = protocol.get("exports", BASELINE_EXPORTS)
     measured = exports + (["A-control"] if control else [])
     binaries = export_binaries(measured, extension)
+    arguments = protocol.get("arguments", [])
     record_exports(campaign, binaries, resume)
     for lane in lanes:
         if not any((lane, slot, export) not in done for slot in slots for export in exports):
             continue
         for export in measured:
             for warmup in range(protocol["warmupRunsPerArm"]):
-                run_game(binaries[export], lane, campaign / lane / "warmup" / f"{export}-{warmup}", output)
+                run_game(binaries[export], lane, campaign / lane / "warmup" / f"{export}-{warmup}", output, arguments)
         for slot in slots:
             order = list(protocol["slots"][slot % len(protocol["slots"])]) + (["A-control"] if control else [])
             for export in order:
@@ -203,7 +227,7 @@ def run_slots(campaign: Path, lanes: tuple[str, ...], slots: list[int], protocol
                     continue
                 for attempt in range(1, protocol["redoPerRun"] + 2):
                     directory = f"{lane}/slot{slot:02d}/{export}-attempt{attempt}"
-                    result = run_game(binaries[export], lane, campaign / directory, output)
+                    result = run_game(binaries[export], lane, campaign / directory, output, arguments)
                     reason = validity(campaign / directory, result, protocol, expected_hash)
                     attempts.append({"lane": lane, "slot": slot, "export": export, "attempt": attempt, "dir": directory, "valid": not reason, "reason": reason, **result})
                     attempts_file.write_text(json.dumps(attempts, indent=2) + "\n", encoding="utf-8")
@@ -268,7 +292,7 @@ def main(argv: list[str]) -> int:
     arguments = parser.parse_args(argv)
     protocol = json.loads(arguments.protocol.read_text(encoding="utf-8"))
     if arguments.command == "parity":
-        return parity(arguments.output, protocol.get("exports", BASELINE_EXPORTS), arguments.extension)
+        return parity(arguments.output, protocol.get("exports", BASELINE_EXPORTS), arguments.extension, protocol.get("arguments", []))
     if arguments.command == "self-check":
         return self_check(arguments.output, arguments.export)
     if arguments.command == "campaign":

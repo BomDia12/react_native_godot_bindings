@@ -1,0 +1,5 @@
+{
+  "id": "gamepad-focus",
+  "scene": "res://smoke/tests/gamepad_focus/GamepadFocus.tscn",
+  "timeout_seconds": 90
+}

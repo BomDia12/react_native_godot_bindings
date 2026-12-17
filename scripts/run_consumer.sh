@@ -47,7 +47,7 @@ check_fallback() {
 	timeout 300s "$GODOT_BINARY" --path "$PROJECT_DIR" --headless --audio-driver Dummy --script res://consumer_check.gd > "$LOG_DIR/consumer-fallback.log" 2>&1
 	local run_exit=$?
 	set -e
-	python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-fallback.log" --allowlist "$REPO_ROOT/documentation/expected-warnings-metro-fallback.txt" --exit-code "$run_exit" --test-id consumer
+	python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-fallback.log" --allowlist "$SCRIPT_DIR/consumer_expected_warnings.txt" --exit-code "$run_exit" --test-id consumer
 }
 
 if [[ -f "$PUBLISHED_PACKAGE" ]]; then
@@ -97,9 +97,9 @@ if [[ ! -f "$PROJECT_DIR/react_native/components/Scoreboard.tsx" ]]; then
 fi
 (cd "$PROJECT_DIR/react_native" && npx tsc --noEmit)
 "$GODOT_BINARY" --headless --editor --import --path "$PROJECT_DIR" > "$LOG_DIR/consumer-import.log" 2>&1
-check consumer-file "$REPO_ROOT/documentation/expected-warnings.txt" --no-packager
+check consumer-file /dev/null --no-packager
 check_fallback
-RN_CONSUMER_EXPECT_METRO=1 check consumer-metro "$REPO_ROOT/documentation/expected-warnings-dev-server.txt"
+RN_CONSUMER_EXPECT_METRO=1 check consumer-metro "$REPO_ROOT/tests/view-text/smoke/tests/dev_server/expected-warnings.txt"
 
 # An export builds the release bundle into a pack that runs without the
 # JavaScript project.
@@ -119,7 +119,7 @@ set +e
 (cd "$PACKAGE_DIR" && timeout 300s "$GODOT_BINARY" --headless --audio-driver Dummy --main-pack game.pck --react-native-no-dev-server --script res://consumer_check.gd) > "$LOG_DIR/consumer-export-run.log" 2>&1
 RUN_EXIT=$?
 set -e
-python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-export-run.log" --allowlist "$REPO_ROOT/documentation/expected-warnings.txt" --exit-code "$RUN_EXIT" --test-id consumer
+python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-export-run.log" --exit-code "$RUN_EXIT" --test-id consumer
 
 # Export templates ignore --script, so the exported game starts the check as
 # its main loop. Editor runs don't read the .template override.
@@ -153,7 +153,7 @@ if [[ -n "${RN_CONSUMER_TEMPLATES:-}" || -n $EXTENSION_BIN ]]; then
 		(cd "$EXPORT_DIR" && timeout 300s ./game.x86_64 --headless --audio-driver Dummy) > "$LOG_DIR/consumer-export-$template-run.log" 2>&1
 		RUN_EXIT=$?
 		set -e
-		python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-export-$template-run.log" --allowlist "$REPO_ROOT/documentation/expected-warnings.txt" --exit-code "$RUN_EXIT" --test-id consumer
+		python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-export-$template-run.log" --exit-code "$RUN_EXIT" --test-id consumer
 	done
 fi
 

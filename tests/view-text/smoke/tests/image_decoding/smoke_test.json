@@ -1,0 +1,5 @@
+{
+  "id": "image-decoding",
+  "scene": "res://smoke/tests/image_decoding/ImageDecoding.tscn",
+  "timeout_seconds": 30
+}

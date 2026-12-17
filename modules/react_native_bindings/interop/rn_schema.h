@@ -6,8 +6,10 @@
 #include "core/templates/vector.h"
 #include "core/variant/variant.h"
 
-#include <functional>
 #include <memory>
+
+// How deeply values and schemas nest. A cyclic value fails at this depth.
+constexpr int RN_MAX_VALUE_DEPTH = 100;
 
 enum class RNValueType {
 	VOID,
@@ -47,7 +49,6 @@ struct RNValueSchema {
 	bool closed = true;
 	bool nullable = false;
 	bool allow_negative_size = false;
-	String capability;
 
 	static RNValueSchema value(RNValueType p_type);
 	static RNValueSchema array(const RNValueSchema &p_element);
@@ -78,6 +79,22 @@ struct RNMethodSchema {
 bool rn_validate_value_schema(const RNValueSchema &p_schema, RNError &r_error, const String &p_path = "schema");
 bool rn_parse_value_schema(const Dictionary &p_definition, RNValueSchema &r_schema, RNError &r_error, const String &p_path = "schema");
 bool rn_validate_method_schema(const RNMethodSchema &p_schema, RNError &r_error, const String &p_path = "method");
-bool rn_validate_native_value(const Variant &p_value, const RNValueSchema &p_schema, RNError &r_error, const String &p_path);
 
-Variant rn_apply_native_defaults(const Variant &p_value, const RNValueSchema &p_schema);
+// What a value matching its schema becomes. Every target but CHECK builds a deep
+// copy with the defaults of missing record fields filled in.
+enum class RNValueTarget {
+	CHECK,
+	WITH_DEFAULTS,
+	// Objects become {$godot: 'Object', handle} and int64 values {$godot: 'int64', value}.
+	TO_JAVASCRIPT,
+	// Object wrappers from JavaScript become their Objects.
+	FROM_JAVASCRIPT,
+};
+
+// How an Object crosses to and from JavaScript: {$godot: 'Object', handle},
+// where the handle is its instance ID.
+Dictionary rn_object_wrapper(const String &p_handle);
+bool rn_is_object_wrapper(const Variant &p_value);
+
+bool rn_convert_native_value(const Variant &p_value, const RNValueSchema &p_schema, RNValueTarget p_target, Variant &r_value, RNError &r_error, const String &p_path = "value");
+bool rn_validate_native_value(const Variant &p_value, const RNValueSchema &p_schema, RNError &r_error, const String &p_path);

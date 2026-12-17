@@ -96,27 +96,17 @@ def run_bundle_command(command: list[str], cwd: Path) -> tuple[float, float]:
 def build_bundles(repo_root: Path, groups: list[BundleGroup]) -> None:
     installed: set[Path] = set()
     for group in groups:
-        bundle = group.bundle
-        package_dir = repo_root / bundle.package_dir
-        if bundle.package_dir not in installed:
-            duration, peak_rss_mib = run_bundle_command(["npm", "ci"], package_dir)
-            installed.add(bundle.package_dir)
+        project = repo_root / group.project_dir
+        if group.project_dir not in installed:
+            duration, peak_rss_mib = run_bundle_command(["npm", "ci"], project)
+            installed.add(group.project_dir)
             print(
-                f"Installed {bundle.package_dir.as_posix()} in {duration:.1f}s "
+                f"Installed {group.project_dir.as_posix()} in {duration:.1f}s "
                 f"(peak child RSS so far: {peak_rss_mib:.0f} MiB)"
             )
-
-        output = repo_root / bundle.output
-        if output.exists():
-            if not output.is_file():
-                raise RuntimeError(f"bundle output is not a file: {bundle.output.as_posix()}")
-            output.unlink()
-
-        duration, peak_rss_mib = run_bundle_command(["npm", "run", bundle.script], package_dir)
-        if not output.is_file():
-            raise RuntimeError(f"bundle build did not create {bundle.output.as_posix()}")
+        duration, peak_rss_mib = run_bundle_command(["npm", "run", group.script], project)
         print(
-            f"Built {bundle.output.as_posix()} for {', '.join(group.test_ids)} in {duration:.1f}s "
+            f"Built {group.project_dir.as_posix()}'s {group.script} for {', '.join(group.test_ids)} in {duration:.1f}s "
             f"(peak child RSS so far: {peak_rss_mib:.0f} MiB)"
         )
 
@@ -210,7 +200,7 @@ def run_test(
     log_path.write_text(log, encoding="utf-8")
     failures = validate_log(
         log=log,
-        allowlist_path=repo_root / manifest.allowlist,
+        allowlist_path=repo_root / manifest.allowlist if manifest.allowlist else None,
         exit_code=exit_code,
         test_id=manifest.id,
     )

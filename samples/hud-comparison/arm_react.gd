@@ -46,7 +46,6 @@ func _hud_binding() -> RNSceneBinding:
 	var state := Schema.record({"party": Schema.record({"health": Schema.value("integer"), "maximum": Schema.value("integer")}),
 		"slots": Schema.array(Schema.value("string")), "revision": Schema.value("integer")})
 	var binding := RNSceneBinding.new()
-	binding.capability = "ComparisonHud"
 	binding.snapshot_method = &"hud_snapshot"
 	binding.snapshot_schema = state
 	binding.commands = {"move": Schema.command("move_slot", [Schema.argument("from", Schema.value("integer")), Schema.argument("to", Schema.value("integer"))], state)}
@@ -57,7 +56,6 @@ func _hud_binding() -> RNSceneBinding:
 func _inventory_binding() -> RNSceneBinding:
 	var state := Bindings.inventory_state()
 	var binding := RNSceneBinding.new()
-	binding.capability = "ComparisonInventory"
 	binding.snapshot_method = &"inventory_snapshot"
 	binding.snapshot_schema = state
 	binding.commands = {"use": Schema.command("use_item", [Schema.argument("id", Schema.value("string"))], Schema.value("void"))}

@@ -1,0 +1,9 @@
+{
+  "id": "dev-server",
+  "scene": "res://smoke/tests/dev_server/DevServer.tscn",
+  "timeout_seconds": 240,
+  "fixture": {
+    "kind": "metro",
+    "config": "smoke/tests/dev_server/metro.json"
+  }
+}

@@ -135,11 +135,8 @@ RNEffectHost::RNEffectHost() {
 	viewport->set_disable_3d(true);
 	viewport->connect("gui_focus_changed", callable_mp(this, &RNEffectHost::_inner_focus_changed));
 	add_child(viewport);
-	content = memnew(Control);
-	content->set_mouse_filter(MOUSE_FILTER_IGNORE);
-	viewport->add_child(content);
 	painter = memnew(RNViewControl);
-	content->add_child(painter);
+	viewport->add_child(painter);
 	filtered_material.instantiate();
 	filtered_material->set_shader(rn_cached_shader(vformat(COMPOSITE_SHADER, "blend_mix", rn_clip_shader_code(), RN_CLIP_VERTEX)));
 	filter_material.instantiate();
@@ -150,34 +147,23 @@ RNEffectHost::RNEffectHost() {
 
 void RNEffectHost::configure(const Size2 &p_size, real_t p_margin, const ::Vector<RNFilterStage> &p_stages, BlendMode p_blend, const Ref<ShaderMaterial> &p_material) {
 	margin = p_margin;
-	set_position(-Vector2(margin, margin));
-	set_size(p_size + Vector2(margin, margin) * 2);
-	content->set_position(Vector2(margin, margin));
-	content->set_size(p_size);
 	stages = p_stages;
-	_use_filtered_viewport(!stages.is_empty() || p_material.is_valid());
+	const Vector2 offset(margin, margin);
+	set_position(-offset);
+	set_size(p_size + offset * 2);
+	_arrange(!stages.is_empty(), !stages.is_empty() || p_material.is_valid());
+	if (content) {
+		content->set_position(offset);
+		content->set_size(p_size);
+		_update_filters();
+	}
 	if (filtered) {
 		filtered->set_material(p_material.is_valid() ? p_material : filtered_material);
-		filtered->set_position(-Vector2(margin, margin));
-		filtered->set_size(p_size + Vector2(margin, margin) * 2);
-		painter->set_position(Vector2(margin, margin));
+		filtered->set_position(content ? -offset : Vector2());
+		filtered->set_size(p_size + offset * 2);
 	}
+	painter->set_position(offset);
 	painter->set_size(p_size);
-
-	const RID group = content->get_canvas_item();
-	if (stages.is_empty()) {
-		RS::get_singleton()->canvas_item_set_canvas_group_mode(group, RSE::CANVAS_GROUP_MODE_DISABLED);
-		content->set_material(Ref<Material>());
-	} else {
-		RS::get_singleton()->canvas_item_set_canvas_group_mode(group, RSE::CANVAS_GROUP_MODE_TRANSPARENT, margin, true, margin, rn_filter_blurs(stages));
-		const String shader = rn_filter_shader(stages);
-		if (shader != filter_shader) {
-			filter_shader = shader;
-			filter_material->set_shader(rn_cached_shader(shader));
-		}
-		rn_set_filter_uniforms(filter_material.ptr(), stages);
-		content->set_material(filter_material);
-	}
 	if (blend != p_blend) {
 		blend = p_blend;
 		_update_blend();
@@ -185,30 +171,57 @@ void RNEffectHost::configure(const Size2 &p_size, real_t p_margin, const ::Vecto
 	_update_clip();
 }
 
-void RNEffectHost::_use_filtered_viewport(bool p_filtered) {
-	if (p_filtered == (filtered != nullptr)) {
+void RNEffectHost::_update_filters() {
+	RS::get_singleton()->canvas_item_set_canvas_group_mode(content->get_canvas_item(), RSE::CANVAS_GROUP_MODE_TRANSPARENT, margin, true, margin, rn_filter_blurs(stages));
+	const String shader = rn_filter_shader(stages);
+	if (shader != filter_shader) {
+		filter_shader = shader;
+		filter_material->set_shader(rn_cached_shader(shader));
+	}
+	rn_set_filter_uniforms(filter_material.ptr(), stages);
+}
+
+// Builds viewport > [content >] [filtered > filtered_viewport >] painter.
+void RNEffectHost::_arrange(bool p_grouped, bool p_filtered) {
+	if (p_grouped == (content != nullptr) && p_filtered == (filtered != nullptr)) {
 		return;
 	}
 	painter->get_parent()->remove_child(painter);
-	if (p_filtered) {
+	if (filtered) {
+		filtered->get_parent()->remove_child(filtered);
+	}
+	if (filtered && !p_filtered) {
+		memdelete(filtered);
+		filtered = nullptr;
+		filtered_viewport = nullptr;
+	}
+	if (content && !p_grouped) {
+		viewport->remove_child(content);
+		memdelete(content);
+		content = nullptr;
+	}
+	if (p_grouped && !content) {
+		content = memnew(Control);
+		content->set_mouse_filter(MOUSE_FILTER_IGNORE);
+		content->set_material(filter_material);
+		viewport->add_child(content);
+	}
+	if (p_filtered && !filtered) {
 		filtered = memnew(SubViewportContainer);
 		filtered->set_stretch(true);
 		filtered->set_mouse_filter(MOUSE_FILTER_PASS);
-		filtered->set_material(filtered_material);
 		filtered_viewport = memnew(SubViewport);
 		filtered_viewport->set_transparent_background(true);
 		filtered_viewport->set_disable_3d(true);
 		filtered_viewport->connect("gui_focus_changed", callable_mp(this, &RNEffectHost::_inner_focus_changed));
 		filtered->add_child(filtered_viewport);
+	}
+	Node *top = content ? static_cast<Node *>(content) : viewport;
+	if (filtered) {
 		filtered_viewport->add_child(painter);
-		content->add_child(filtered);
+		top->add_child(filtered);
 	} else {
-		content->remove_child(filtered);
-		memdelete(filtered);
-		filtered = nullptr;
-		filtered_viewport = nullptr;
-		painter->set_position(Point2());
-		content->add_child(painter);
+		top->add_child(painter);
 	}
 }
 

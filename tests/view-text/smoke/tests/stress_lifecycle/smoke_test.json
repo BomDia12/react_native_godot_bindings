@@ -1,0 +1,9 @@
+{
+  "id": "stress-lifecycle",
+  "scene": "res://smoke/tests/stress_lifecycle/StressLifecycle.tscn",
+  "timeout_seconds": 300,
+  "fixture": {
+    "kind": "local_network",
+    "config": "fixtures/stress_network.json"
+  }
+}

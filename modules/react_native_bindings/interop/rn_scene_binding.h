@@ -24,8 +24,6 @@ struct RNSceneSignal {
 };
 struct RNSceneAttachment {
 	ObjectID target;
-	String capability;
-	int schema_version = 1;
 	StringName snapshot_method;
 	RNValueSchema snapshot_schema;
 	HashMap<StringName, RNSceneCommand> commands;
@@ -36,8 +34,6 @@ struct RNSceneAttachment {
 class RNSceneBinding : public Resource {
 	GDCLASS(RNSceneBinding, Resource);
 
-	String capability;
-	int schema_version = 1;
 	StringName snapshot_method;
 	Dictionary snapshot_schema;
 	Dictionary commands;
@@ -47,10 +43,6 @@ protected:
 	static void _bind_methods();
 
 public:
-	void set_capability(const String &p_value) { capability = p_value; }
-	String get_capability() const { return capability; }
-	void set_schema_version(int p_value) { schema_version = p_value; }
-	int get_schema_version() const { return schema_version; }
 	void set_snapshot_method(const StringName &p_value) { snapshot_method = p_value; }
 	StringName get_snapshot_method() const { return snapshot_method; }
 	void set_snapshot_schema(const Dictionary &p_value) { snapshot_schema = p_value; }

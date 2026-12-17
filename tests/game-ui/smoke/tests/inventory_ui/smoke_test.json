@@ -1,0 +1,5 @@
+{
+  "id": "game-inventory-ui",
+  "scene": "res://smoke/tests/inventory_ui/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

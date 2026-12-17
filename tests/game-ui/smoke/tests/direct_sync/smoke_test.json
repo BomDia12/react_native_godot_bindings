@@ -1,0 +1,5 @@
+{
+  "id": "game-direct-sync",
+  "scene": "res://smoke/tests/direct_sync/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

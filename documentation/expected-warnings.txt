@@ -1,1 +1,0 @@
-# Diagnostics that any smoke test may print. None are expected.

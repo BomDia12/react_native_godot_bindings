@@ -1,0 +1,5 @@
+{
+  "id": "native-animated",
+  "scene": "res://smoke/tests/native_animated/NativeAnimated.tscn",
+  "timeout_seconds": 30
+}

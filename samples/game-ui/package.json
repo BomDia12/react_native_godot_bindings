@@ -4,8 +4,6 @@
   "private": true,
   "scripts": {
     "build:godot": "react-native build-godot --entry godot.entry.js --out dist/game.bundle.js",
-    "build:gallery": "react-native build-godot --entry gallery.entry.js --out dist/godot.bundle.js",
-    "build:fidelity": "react-native build-godot --entry fidelity.entry.js --out dist/fidelity.bundle.js",
     "start:godot": "react-native-godot-start"
   },
   "dependencies": {
@@ -13,8 +11,7 @@
     "@react-native-community/slider": "5.2.2",
     "react": "19.2.3",
     "react-native": "0.87.1",
-    "react-native-godot": "file:../../packages/react-native-godot",
-    "react-native-godot-script-example": "file:../libraries/react-native-godot-script-example"
+    "react-native-godot": "file:../../packages/react-native-godot"
   },
   "devDependencies": {
     "@react-native-community/cli": "20.2.0"

@@ -1,0 +1,5 @@
+{
+  "id": "baseline-mount",
+  "scene": "res://smoke/tests/baseline_mount/SmokeMain.tscn",
+  "timeout_seconds": 30
+}

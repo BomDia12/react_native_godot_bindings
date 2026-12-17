@@ -67,6 +67,7 @@
 #include <react/renderer/components/switch/GodotSwitchShadowNode.h>
 #include <react/renderer/components/text/ParagraphComponentDescriptor.h>
 #include <react/renderer/components/text/RawTextComponentDescriptor.h>
+#include <react/renderer/components/text/SelectableParagraphComponentDescriptor.h>
 #include <react/renderer/components/text/TextComponentDescriptor.h>
 #include <react/renderer/components/textinput/GodotTextInputComponentDescriptor.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
@@ -91,6 +92,7 @@ ComponentRegistryFactory component_registry_factory() {
 			auto registry = std::make_shared<ComponentDescriptorProviderRegistry>();
 			registry->add(concreteComponentDescriptorProvider<ViewComponentDescriptor>());
 			registry->add(concreteComponentDescriptorProvider<ParagraphComponentDescriptor>());
+			registry->add(concreteComponentDescriptorProvider<SelectableParagraphComponentDescriptor>());
 			registry->add(concreteComponentDescriptorProvider<TextComponentDescriptor>());
 			registry->add(concreteComponentDescriptorProvider<RawTextComponentDescriptor>());
 			registry->add(concreteComponentDescriptorProvider<ImageComponentDescriptor>());
@@ -126,7 +128,10 @@ std::shared_ptr<RNComponentViewFactories> component_view_factories(const std::sh
 	factories->add("View", view);
 	factories->add("UnimplementedNativeView", view);
 	factories->set_fallback(view);
-	factories->add("Paragraph", [p_shaper](const ShadowView &p_view) { return std::make_unique<RNParagraphComponentView>(p_view.tag, p_shaper); });
+	auto paragraph = [p_shaper](const ShadowView &p_view) { return std::make_unique<RNParagraphComponentView>(p_view.tag, p_shaper); };
+	// React Native names selectable text apart when paragraphs draw prepared layouts.
+	factories->add("Paragraph", paragraph);
+	factories->add("SelectableParagraph", paragraph);
 	factories->add("Image", [p_main_thread](const ShadowView &p_view) { return std::make_unique<RNImageComponentView>(p_view.tag, p_main_thread); });
 	factories->add("ScrollView", [](const ShadowView &p_view) { return std::make_unique<RNScrollComponentView>(p_view.tag); });
 	factories->add(GodotTextInputComponentName, [p_shaper](const ShadowView &p_view) { return std::make_unique<RNTextInputComponentView>(p_view.tag, p_view.surfaceId, p_shaper); });
@@ -286,7 +291,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	application = std::make_shared<RNGodotApplication>(display_readings);
 	// JavaScript reads dimensions, appearance and locale while the bundle loads.
 	application->poll();
-	blobs = std::make_shared<RNBlobService>(p_setup.settings.limit("binary/max_blob_bytes"));
+	blobs = std::make_shared<RNBlobService>();
 	RNHTTPService *http_node = memnew(RNHTTPService(p_setup.settings));
 	tree->get_root()->call_deferred("add_child", http_node, false, Node::INTERNAL_MODE_BACK);
 	http = std::shared_ptr<RNHTTPService>(http_node, [id = http_node->get_instance_id()](RNHTTPService *p_service) {
@@ -301,13 +306,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	images = RNImageService::for_generation(p_setup.generation);
 	images->set_transport(rn_http_image_transport(http));
 	websockets = std::make_shared<RNWebSocketHub>(blobs, p_setup.settings);
-	RNConversionLimits limits;
-	limits.max_depth = uint32_t(p_setup.settings.limit("interop/max_depth"));
-	limits.max_container_entries = uint32_t(p_setup.settings.limit("interop/max_container_entries"));
-	limits.max_visited_values = uint32_t(p_setup.settings.limit("interop/max_visited_values"));
-	limits.max_payload_bytes = uint64_t(p_setup.settings.limit("interop/max_payload_bytes"));
-	RNConversionLimits::configure(limits);
-	shaper = std::make_shared<RNTextShaper>(p_setup.theme, size_t(p_setup.settings.limit("text/max_font_variations")));
+	shaper = std::make_shared<RNTextShaper>(p_setup.theme);
 	shaper->set_telemetry(telemetry);
 	scenes = std::make_shared<RNSceneBindings>([queue = main_thread](std::function<void()> p_task) { queue->post(std::move(p_task)); }, p_setup.find_root, p_setup.find_module);
 	host_events = std::make_shared<RNGodotHostEvents>();
@@ -686,7 +685,7 @@ void RNHostInstance::evaluate(const String &p_code, std::function<void(const Var
 		Variant result;
 		try {
 			const jsi::Value value = p_runtime.evaluateJavaScript(std::make_shared<jsi::StringBuffer>(code), "godot://evaluate");
-			const RNDecodedValue decoded = RNValueCodec::from_js(p_runtime, value, RNValueSchema::value(RNValueType::DYNAMIC), "ReactNativeHost.evaluate");
+			const RNDecodedValue decoded = RNValueCodec::from_js(p_runtime, value, "ReactNativeHost.evaluate");
 			result = decoded.ok() ? decoded.value : Variant();
 		} catch (const jsi::JSError &p_error) {
 			if (!retired) {

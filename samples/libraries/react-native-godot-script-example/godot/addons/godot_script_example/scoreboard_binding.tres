@@ -1,7 +1,6 @@
 [gd_resource type="RNSceneBinding" format=3]
 
 [resource]
-capability = "Scoreboard"
 snapshot_method = &"snapshot"
 snapshot_schema = {
 "fields": {

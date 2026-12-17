@@ -1,0 +1,5 @@
+{
+  "id": "mounting-identity",
+  "scene": "res://smoke/tests/mounting_identity/MountingIdentity.tscn",
+  "timeout_seconds": 60
+}

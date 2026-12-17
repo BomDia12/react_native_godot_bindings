@@ -29,12 +29,19 @@ for template in debug release; do
 	cp -p "$BINARY" "$STAGING_ROOT/templates/linux_$template.x86_64"
 done
 echo "$VERSION" > "$STAGING_ROOT/templates/version.txt"
+cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/THIRD_PARTY_NOTICES.txt" "$STAGING_ROOT/templates/"
 
 rm -f "$ARTIFACT_DIR/$ARCHIVE_NAME" "$ARTIFACT_DIR/$ARCHIVE_NAME.sha256"
 (
 	cd "$STAGING_ROOT"
 	zip -qr "$ARTIFACT_DIR/$ARCHIVE_NAME" templates
 )
+for notice in LICENSE THIRD_PARTY_NOTICES.txt; do
+	if ! unzip -Z1 "$ARTIFACT_DIR/$ARCHIVE_NAME" | grep -qx "templates/$notice"; then
+		echo "$ARCHIVE_NAME is missing $notice." >&2
+		exit 1
+	fi
+done
 (
 	cd "$ARTIFACT_DIR"
 	sha256sum "$ARCHIVE_NAME" > "$ARCHIVE_NAME.sha256"

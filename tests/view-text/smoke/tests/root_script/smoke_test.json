@@ -1,0 +1,5 @@
+{
+  "id": "root-script",
+  "scene": "res://smoke/tests/root_script/RootScript.tscn",
+  "timeout_seconds": 60
+}

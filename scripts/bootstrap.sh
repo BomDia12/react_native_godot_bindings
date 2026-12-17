@@ -72,7 +72,7 @@ for entry in "react-native:$REACT_NATIVE_COMMIT" "folly:$FOLLY_COMMIT" "glog:$GL
 done
 
 BOOST_DIR="$THIRDPARTY_DIR/boost"
-if [[ ! -f "$BOOST_DIR/boost/version.hpp" ]]; then
+if [[ ! -f "$BOOST_DIR/boost/version.hpp" || ! -f "$BOOST_DIR/LICENSE_1_0.txt" ]]; then
 	BOOST_ARCHIVE=$(mktemp)
 	trap 'rm -f "$BOOST_ARCHIVE"' EXIT
 	curl -sSLf -o "$BOOST_ARCHIVE" "https://archives.boost.io/release/${BOOST_VERSION//_/.}/source/boost_$BOOST_VERSION.tar.gz"
@@ -81,7 +81,7 @@ if [[ ! -f "$BOOST_DIR/boost/version.hpp" ]]; then
 		exit 1
 	}
 	mkdir -p "$BOOST_DIR"
-	tar -xzf "$BOOST_ARCHIVE" -C "$BOOST_DIR" --strip-components=1 "boost_$BOOST_VERSION/boost"
+	tar -xzf "$BOOST_ARCHIVE" -C "$BOOST_DIR" --strip-components=1 "boost_$BOOST_VERSION/boost" "boost_$BOOST_VERSION/LICENSE_1_0.txt"
 fi
 
 ICU_DIR="$THIRDPARTY_DIR/icu"

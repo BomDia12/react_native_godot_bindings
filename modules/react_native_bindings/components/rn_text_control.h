@@ -8,6 +8,7 @@
 #include "servers/display/accessibility_server_enums.h"
 
 #include <functional>
+#include <memory>
 
 using RNTextShapeFunction = std::function<void(const Size2 &p_size, RNParagraphLayout &r_layout)>;
 
@@ -20,7 +21,10 @@ class RNTextControl : public Control {
 	Color selection_color;
 	bool has_selection_color = false;
 	HorizontalAlignment accessibility_alignment = HORIZONTAL_ALIGNMENT_LEFT;
-	RNParagraphLayout layout;
+	std::shared_ptr<const RNParagraphLayout> layout = std::make_shared<RNParagraphLayout>();
+	// Laid out for this control's content box when React measured it, so it
+	// is drawn without shaping again.
+	std::shared_ptr<const RNParagraphLayout> prepared;
 	Ref<StyleBox> box;
 	AccessibilityServerEnums::AccessibilityRole accessibility_role = AccessibilityServerEnums::ROLE_STATIC_TEXT;
 	String accessibility_role_description;
@@ -37,6 +41,8 @@ class RNTextControl : public Control {
 	bool selecting = false;
 	uint64_t last_double_click_msec = 0;
 	void _shape();
+	void _draw_paragraph();
+	void _update_accessibility();
 	void _select_word(int p_character);
 	void _select_paragraph(int p_character);
 
@@ -50,7 +56,8 @@ public:
 	String get_text() const;
 	int get_font_size() const;
 	Color get_text_color() const;
-	void set_content(const String &p_text, RNTextShapeFunction p_shape_function, bool p_selectable);
+	// p_shape_function shapes the text for the content box, unless a p_prepared layout is given.
+	void set_content(const String &p_text, RNTextShapeFunction p_shape_function, bool p_selectable, std::shared_ptr<const RNParagraphLayout> p_prepared = nullptr);
 	void set_selection_color(const Color &p_color);
 	// The Text view's own background, borders and outline, drawn under the text.
 	void set_box(const Ref<StyleBox> &p_box);
@@ -59,7 +66,7 @@ public:
 	// A point in this control's coordinates, in the paragraph's.
 	Point2 to_content(const Point2 &p_local) const { return p_local - content_origin; }
 	void set_accessibility_alignment(HorizontalAlignment p_alignment) { accessibility_alignment = p_alignment; }
-	const RNParagraphLayout &get_layout() const { return layout; }
+	const RNParagraphLayout &get_layout() const { return *layout; }
 	bool is_selectable() const;
 	void set_selection_range(int p_from, int p_to);
 	int get_selection_from() const { return selection_from; }

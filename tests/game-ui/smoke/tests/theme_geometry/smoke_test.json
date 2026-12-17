@@ -1,0 +1,5 @@
+{
+  "id": "game-theme-geometry",
+  "scene": "res://smoke/tests/theme_geometry/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

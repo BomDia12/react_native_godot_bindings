@@ -2,11 +2,11 @@
 """Checks native libraries built against the extension SDK in the official Godot editor.
 
 Packages the SDK and builds the example library and the libraries in
-samples/engine-tests/native/ against it for each target extension/bin holds, after checking
+tests/native-libraries/ against it for each target extension/bin holds, after checking
 that the build refuses godot-cpp options the ABI id covers and codegen from another
 react-native-godot. It links the example library, rn-provider and rn-consumer, which derives
 from rn-provider's class, reads its codegen spec and includes a header of rn-provider's that
-includes an engine header rn-provider's build maps to godot-cpp by its name, into a copy of samples/view-text in
+includes an engine header rn-provider's build maps to godot-cpp by its name, into a copy of tests/view-text in
 artifacts/extension-libraries/ that has the extension installed, and copies in rn_wrong_abi,
 built with another ABI id, and rn_missing_entry, which lacks an entry point, past
 autolinking's checks. There, the editor runs the component-registry and native-module-interop
@@ -36,14 +36,15 @@ from pathlib import Path
 
 from check_baseline_log import validate_log
 from godot_release import release_editor
+from smoke_manifest import SmokeManifest, load_manifest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SAMPLE = REPO_ROOT / "samples/view-text"
+SAMPLE = REPO_ROOT / "tests/view-text"
 PROJECT = REPO_ROOT / "artifacts/extension-libraries"
 LOGS = REPO_ROOT / "artifacts/extension-libraries-logs"
 SDK = REPO_ROOT / "extension/sdk"
 TEMPLATE = REPO_ROOT / "artifacts/godot-release/templates/linux_debug.x86_64"
-NATIVE = REPO_ROOT / "samples/engine-tests/native"
+NATIVE = REPO_ROOT / "tests/native-libraries"
 EXAMPLE = REPO_ROOT / "samples/libraries/react-native-godot-example/godot/rn_godot_example"
 # Built in this order, as rn-consumer links against rn-provider.
 LIBRARIES = {
@@ -208,14 +209,15 @@ def level_failures(lines: list[str]) -> list[str]:
     return failures
 
 
-def check_smoke(build: Build, name: str, command: list[str], smoke: dict, target: str, cwd: Path = PROJECT) -> None:
+def check_smoke(build: Build, name: str, command: list[str], smoke: SmokeManifest, target: str, cwd: Path = PROJECT) -> None:
     result = attempt(name, command, cwd)
     output = result.stdout + result.stderr
     lines = output.splitlines()
     errors = [wrong_abi_error(build, target), MISSING_ENTRY_ERROR]
     allowlist = LOGS / f"{name}.allowlist"
-    allowlist.write_text((REPO_ROOT / smoke["allowlist"]).read_text(encoding="utf-8") + "\n" + "".join(re.escape(error) + "\n" for error in errors), encoding="utf-8")
-    failures = validate_log(output, allowlist, result.returncode, smoke["id"])
+    expected = (REPO_ROOT / smoke.allowlist).read_text(encoding="utf-8") if smoke.allowlist else ""
+    allowlist.write_text(expected + "\n" + "".join(re.escape(error) + "\n" for error in errors), encoding="utf-8")
+    failures = validate_log(output, allowlist, result.returncode, smoke.id)
     failures += [f"missing: {line}" for line in errors + CONSUMER_LINES if line not in lines]
     failures += level_failures(lines)
     if failures:
@@ -235,19 +237,19 @@ def install_default_template() -> dict[str, str]:
 
 
 # Official templates take no scene on the command line, so each smoke exports as the main scene.
-def check_export(build: Build, editor: str, smoke: dict, environment: dict[str, str]) -> None:
+def check_export(build: Build, editor: str, smoke: SmokeManifest, environment: dict[str, str]) -> None:
     settings = PROJECT / "project.godot"
-    settings.write_text(re.sub(r'run/main_scene=".*"', f'run/main_scene="{smoke["scene"]}"', settings.read_text(encoding="utf-8")), encoding="utf-8")
-    game = LOGS / f"export-{smoke['id']}/game.x86_64"
+    settings.write_text(re.sub(r'run/main_scene=".*"', f'run/main_scene="{smoke.scene}"', settings.read_text(encoding="utf-8")), encoding="utf-8")
+    game = LOGS / f"export-{smoke.id}/game.x86_64"
     shutil.rmtree(game.parent, ignore_errors=True)
     game.parent.mkdir()
-    output = run(f"export-{smoke['id']}-build", [editor, "--headless", "--path", ".", "--export-debug", "Linux", str(game)], env=environment)
+    output = run(f"export-{smoke.id}-build", [editor, "--headless", "--path", ".", "--export-debug", "Linux", str(game)], env=environment)
     if "RN_AUTOLINKING" in output:
-        sys.exit(f"The export warned about custom templates; see {LOGS}/export-{smoke['id']}-build.log")
+        sys.exit(f"The export warned about custom templates; see {LOGS}/export-{smoke.id}-build.log")
     for library in ("libreact_native", "librn_godot_example", "librn_provider", "librn_consumer", "librn_wrong_abi", "librn_missing_entry"):
         if not (game.parent / f"{library}.linux.template_debug.x86_64.so").is_file():
             sys.exit(f"The export doesn't hold {library}.linux.template_debug.x86_64.so")
-    check_smoke(build, f"export-{smoke['id']}", [str(game), "--headless"], smoke, "template_debug", game.parent)
+    check_smoke(build, f"export-{smoke.id}", [str(game), "--headless"], smoke, "template_debug", game.parent)
 
 
 def main() -> int:
@@ -266,10 +268,10 @@ def main() -> int:
     copy_unlinked_libraries(build)
     import_project(editor)
     run("bundle", ["npm", "run", "build:godot"], env=environment)
-    smokes = [json.loads(path.read_text(encoding="utf-8")) for path in SMOKES]
+    smokes = [load_manifest(REPO_ROOT, path) for path in SMOKES]
 
     for smoke in smokes:
-        check_smoke(build, f"editor-{smoke['id']}", [editor, "--headless", "--path", ".", smoke["scene"]], smoke, "editor")
+        check_smoke(build, f"editor-{smoke.id}", [editor, "--headless", "--path", ".", smoke.scene], smoke, "editor")
     if build.asan:
         print("Native libraries built against the extension SDK's AddressSanitizer build passed their checks in the editor.")
         return 0

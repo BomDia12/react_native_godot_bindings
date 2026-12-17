@@ -31,7 +31,7 @@ runs:
       uses: actions/cache@v5
       with:
         path: ~/.npm
-        key: npm-${{ runner.os }}-${{ hashFiles('.nvmrc', 'packages/react-native-godot/package-lock.json', 'samples/view-text/package-lock.json', 'samples/game-ui/package-lock.json') }}
+        key: npm-${{ runner.os }}-${{ hashFiles('.nvmrc', 'packages/react-native-godot/package-lock.json', 'tests/view-text/package-lock.json', 'tests/game-ui/package-lock.json', 'samples/game-ui/package-lock.json') }}
         restore-keys: |
           npm-${{ runner.os }}-
 
@@ -40,7 +40,7 @@ runs:
       uses: actions/cache/restore@v5
       with:
         path: ~/.npm
-        key: npm-${{ runner.os }}-${{ hashFiles('.nvmrc', 'packages/react-native-godot/package-lock.json', 'samples/view-text/package-lock.json', 'samples/game-ui/package-lock.json') }}
+        key: npm-${{ runner.os }}-${{ hashFiles('.nvmrc', 'packages/react-native-godot/package-lock.json', 'tests/view-text/package-lock.json', 'tests/game-ui/package-lock.json', 'samples/game-ui/package-lock.json') }}
         restore-keys: |
           npm-${{ runner.os }}-
 

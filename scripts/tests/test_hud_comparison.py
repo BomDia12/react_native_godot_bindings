@@ -2,7 +2,6 @@ import json
 import math
 import shutil
 import sys
-import tarfile
 import tempfile
 import unittest
 from unittest import mock
@@ -19,7 +18,7 @@ import run as hud_run  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROTOCOL = json.loads((REPO_ROOT / "samples/hud-comparison/protocol.json").read_text(encoding="utf-8"))
 REACT_UI_PROTOCOL = json.loads((REPO_ROOT / "samples/hud-comparison/protocol-react-ui.json").read_text(encoding="utf-8"))
-BASELINE = REPO_ROOT / "documentation/performance/hud-comparison"
+STRESS_PROTOCOL = json.loads((REPO_ROOT / "samples/hud-comparison/protocol-stress.json").read_text(encoding="utf-8"))
 SLOTS = range(12)
 
 
@@ -124,10 +123,10 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(set(first["budgets"]), set(analyze.BUDGETED) | {"M13"})
         self.assertAlmostEqual(first["level"], 1 - 0.025 / 8)
 
-    def test_draw_call_budget_is_the_largest_difference(self):
-        measures = campaign(lambda slot: 1.0 + 0.01 * slot)["measures"]
+    def test_draw_call_budget_is_the_most_draw_calls_c_issued(self):
+        measures = campaign(lambda slot: 1.0 + 0.01 * slot, b_scale=lambda slot: 2.0)["measures"]
         quantities = analyze.budget_quantities(measures["unlimited"], measures["presented"])
-        self.assertAlmostEqual(analyze.budgets(quantities, PROTOCOL)["budgets"]["M13"], 40 * 1.11 - 40)
+        self.assertAlmostEqual(analyze.budgets(quantities, PROTOCOL)["budgets"]["M13"], 40 * 1.11)
 
     def test_reported_quantities_are_printed_without_a_budget(self):
         measures = campaign(lambda slot: 2.0)["measures"]
@@ -232,14 +231,6 @@ class ReactUiProtocolTests(unittest.TestCase):
         self.assertNotIn("M7", results["D − A"])
         self.assertEqual(len(results["C − A"]["M1"]["slots"]), 12)
 
-    def test_the_baseline_report_is_regenerated_unchanged(self):
-        with tempfile.TemporaryDirectory() as directory:
-            campaign_dir = Path(directory) / "baseline"
-            with tarfile.open(BASELINE / "campaign.tar.gz") as archive:
-                archive.extractall(campaign_dir, filter="data")
-            summary = analyze.analyze(campaign_dir, PROTOCOL, False, BASELINE / "exports.json")
-            self.assertEqual(analyze.report_markdown(summary), (BASELINE / "report.md").read_text(encoding="utf-8"))
-
 
 class ModuleFreeTests(unittest.TestCase):
     def test_the_arms_without_react_native_name_no_module_class(self):
@@ -278,6 +269,51 @@ class ExtensionExportTests(unittest.TestCase):
         self.assertEqual(export.native_library("D"), export.REACT_UI_LIBRARY)
         for name in ("A", "C", "A-official", "B-official", "check-js"):
             self.assertIsNone(export.native_library(name))
+
+
+class FrameParityTests(unittest.TestCase):
+    def test_a_pixel_differs_past_the_channel_tolerance(self):
+        tolerance = analyze.PIXEL_TOLERANCE
+        first = bytes([0, 0, 0] * 4)
+        second = bytes([tolerance, 0, 0, 0, tolerance + 1, 0, 0, 0, 0, 255, 255, 255])
+        self.assertEqual(analyze.differing_share(first, second), 0.5)
+
+    def write_frame(self, directory: Path, export_name: str, frame: int, pixels: bytes) -> None:
+        (directory / export_name).mkdir(parents=True, exist_ok=True)
+        (directory / export_name / f"checkpoint-{frame}.rgb").write_bytes(pixels)
+
+    def test_each_hud_is_compared_with_the_first_at_every_checkpoint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parity_dir = Path(directory)
+            same, other = bytes(300), bytes([255] * 3) + bytes(297)
+            for frame in (900, 1500):
+                self.write_frame(parity_dir, "B", frame, same)
+            self.write_frame(parity_dir, "C", 900, same)
+            self.write_frame(parity_dir, "C", 1500, other)
+            shares, failures = hud_run.frame_failures(parity_dir, ["B", "C"], [900, 1500])
+            self.assertEqual(shares, {"C": {900: 0.0, 1500: 0.01}})
+            self.assertEqual(failures, [])
+            self.write_frame(parity_dir, "C", 1500, bytes([255] * 9) + bytes(291))
+            shares, failures = hud_run.frame_failures(parity_dir, ["B", "C"], [900, 1500, 2100])
+            self.assertEqual(len(failures), 2)
+            self.assertIn("checkpoint 1500 differs", failures[0])
+            self.assertIn("no frame at checkpoint 2100", failures[1])
+
+
+class StressProtocolTests(unittest.TestCase):
+    def test_every_run_gets_the_protocol_arguments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "run"
+            completed = mock.Mock(stdout="", stderr="")
+            with mock.patch.object(hud_run.subprocess, "run", return_value=completed) as run:
+                hud_run.run_game("C", "unlimited", out, "display", STRESS_PROTOCOL["arguments"])
+            command = run.call_args.args[0]
+            self.assertEqual(command[command.index("--") + 1:], [f"--out={out}", "--rows=1000"])
+
+    def test_the_stress_comparison_describes_c_against_b(self):
+        results = analyze.describe_comparisons(campaign(lambda slot: 1.2), STRESS_PROTOCOL)["results"]
+        self.assertAlmostEqual(results["C − B"]["M1"]["estimate"], math.log(1.2))
+        self.assertEqual(len(results["C − B"]["M1"]["slots"]), 12)
 
 
 class CampaignExportsTests(unittest.TestCase):

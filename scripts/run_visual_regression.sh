@@ -8,7 +8,7 @@ if [[ -z "$GODOT_BINARY" ]]; then
     echo "Build the pinned dev editor before running visual checks." >&2
     exit 1
 fi
-PROJECT_DIR="$REPO_ROOT/samples/game-ui"
+PROJECT_DIR="$REPO_ROOT/tests/game-ui"
 OUTPUT_DIR="$REPO_ROOT/artifacts/visual"
 mkdir -p "$REPO_ROOT/artifacts/smoke-logs" "$OUTPUT_DIR"
 trap 'uninstall_extension "$PROJECT_DIR"' EXIT
@@ -33,5 +33,5 @@ for SCENE in "$PROJECT_DIR"/smoke/visual/*.tscn; do
     fi
     VISUAL_EXIT=$?
     set -e
-    python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$VISUAL_LOG" --allowlist "$REPO_ROOT/documentation/expected-warnings-component-display.txt" --exit-code "$VISUAL_EXIT" --test-id "$TEST_ID"
+    python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$VISUAL_LOG" --allowlist "$REPO_ROOT/tests/game-ui/smoke/visual/expected-warnings.txt" --exit-code "$VISUAL_EXIT" --test-id "$TEST_ID"
 done

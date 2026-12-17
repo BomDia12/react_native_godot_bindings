@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../host/rn_service_settings.h"
-#include "rn_cookie_jar.h"
 #include "rn_image_service.h"
 
 #include "core/templates/hash_map.h"
@@ -17,8 +16,7 @@ struct RNHTTPRequest {
 	PackedByteArray body;
 	double timeout_ms = 0;
 	uint64_t response_limit = 0;
-	bool credentials = true;
-	// Developer tools download bundles of any size, outside max_body_bytes and max_buffered_bytes.
+	// Developer tools download bundles of any size, outside max_body_bytes and the buffer budget.
 	bool tooling = false;
 };
 struct RNHTTPResponse {
@@ -38,19 +36,18 @@ class RNHTTPService : public Node {
 		bool cancelled = false;
 		std::function<void(RNHTTPResponse)> completion;
 	};
-	enum class State { IDLE,
+	enum class State { FREE,
 		LEASED,
 		DRAINING };
 	struct Slot {
 		ObjectID node;
-		State state = State::IDLE;
+		State state = State::FREE;
 		uint64_t sequence = 0;
 		uint64_t request = 0;
 		uint64_t reservation = 0;
 		Callable callback;
 	};
 	RNServiceSettings settings;
-	RNCookieJar cookies;
 	std::map<uint64_t, Request> requests;
 	std::deque<uint64_t> waiting;
 	std::vector<Slot> slots;
@@ -81,10 +78,10 @@ public:
 	bool cancel(uint64_t p_request);
 	void process_requests();
 	bool has_pending_work() const;
-	bool clear_cookies() { return cookies.clear(); }
 	void shutdown();
 	Dictionary stats() const;
-	uint64_t upload_limit() const { return settings.limit("network/http/max_buffered_bytes"); }
+	// Every active request can buffer a response of the largest size at once.
+	uint64_t buffer_budget() const { return uint64_t(settings.max_active_requests) * uint64_t(settings.max_body_bytes); }
 	bool set_trust_resource(const String &p_path, RNError &r_error);
 };
 std::shared_ptr<RNImageTransport> rn_http_image_transport(const std::shared_ptr<RNHTTPService> &p_service);

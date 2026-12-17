@@ -12,20 +12,21 @@ resolveAssetSource.setCustomSourceTransformer(godotAssetSource);
 // DevTools first saw it is never released and keeps its whole surface alive.
 // Creating the public instances before DevTools sees a commit keeps them stable.
 if (__DEV__ && global.__REACT_DEVTOOLS_GLOBAL_HOOK__) {
-  const {getPublicInstanceFromInternalInstanceHandle} = require('react-native/Libraries/ReactNative/RendererProxy');
   const HOST_COMPONENT = 5;
-  const createPublicInstances = first => {
+  const createPublicInstances = (first, getPublicInstance) => {
     for (let fiber = first; fiber != null; fiber = fiber.sibling) {
       if (fiber.tag === HOST_COMPONENT) {
-        getPublicInstanceFromInternalInstanceHandle(fiber);
+        getPublicInstance(fiber);
       }
-      createPublicInstances(fiber.child);
+      createPublicInstances(fiber.child, getPublicInstance);
     }
   };
   const hook = global.__REACT_DEVTOOLS_GLOBAL_HOOK__;
   const onCommitFiberRoot = hook.onCommitFiberRoot;
   hook.onCommitFiberRoot = function (rendererID, root, ...rest) {
-    createPublicInstances(root.current.child);
+    // The renderer loads this module, so RendererProxy is only required once it commits.
+    const {getPublicInstanceFromInternalInstanceHandle} = require('react-native/Libraries/ReactNative/RendererProxy');
+    createPublicInstances(root.current.child, getPublicInstanceFromInternalInstanceHandle);
     return onCommitFiberRoot.call(this, rendererID, root, ...rest);
   };
 }

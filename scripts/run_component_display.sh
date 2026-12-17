@@ -9,14 +9,14 @@ if [[ -z "$GODOT_BINARY" ]]; then
     exit 1
 fi
 mkdir -p "$REPO_ROOT/artifacts/smoke-logs"
-trap 'uninstall_extension "$REPO_ROOT/samples/game-ui"; uninstall_extension "$REPO_ROOT/samples/view-text"' EXIT
-install_extension "$REPO_ROOT/samples/game-ui"
-install_extension "$REPO_ROOT/samples/view-text"
+trap 'uninstall_extension "$REPO_ROOT/tests/game-ui"; uninstall_extension "$REPO_ROOT/tests/view-text"' EXIT
+install_extension "$REPO_ROOT/tests/game-ui"
+install_extension "$REPO_ROOT/tests/view-text"
 # Runs one smoke scene with a display: Xvfb unless one is ready.
 run_display() {
     local PROJECT=$1 SCENE=$2 TEST_ID=$3
     local DISPLAY_LOG="$REPO_ROOT/artifacts/smoke-logs/$TEST_ID-display.log"
-    local COMMAND=("$GODOT_BINARY" --path "$REPO_ROOT/samples/$PROJECT" --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy "$SCENE")
+    local COMMAND=("$GODOT_BINARY" --path "$REPO_ROOT/tests/$PROJECT" --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy "$SCENE")
     set +e
     if [[ ${COMPONENT_DISPLAY_READY:-0} == 1 ]]; then
         timeout 90s "${COMMAND[@]}" > "$DISPLAY_LOG" 2>&1
@@ -26,7 +26,7 @@ run_display() {
     fi
     local DISPLAY_EXIT=$?
     set -e
-    python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$DISPLAY_LOG" --allowlist "$REPO_ROOT/documentation/expected-warnings-component-display.txt" --exit-code "$DISPLAY_EXIT" --test-id "$TEST_ID"
+    python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$DISPLAY_LOG" --allowlist "$REPO_ROOT/tests/game-ui/smoke/visual/expected-warnings.txt" --exit-code "$DISPLAY_EXIT" --test-id "$TEST_ID"
 }
 
 for CASE in component_contracts presentations theme_geometry; do

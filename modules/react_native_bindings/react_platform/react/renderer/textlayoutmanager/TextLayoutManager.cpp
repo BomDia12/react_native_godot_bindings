@@ -3,6 +3,7 @@
 #include "components/rn_text_shaper.h"
 
 #include <cmath>
+#include <limits>
 
 namespace facebook::react {
 
@@ -16,26 +17,44 @@ Size2 available_size(const Size &p_size) {
 
 TextLayoutManager::TextLayoutManager(const std::shared_ptr<const ContextContainer> &contextContainer) :
 		contextContainer_(contextContainer),
-		textMeasureCache_(kSimpleThreadSafeCacheSizeCap),
+		paragraphCache_(kSimpleThreadSafeCacheSizeCap),
 		shaper_(contextContainer->at<std::shared_ptr<const RNTextShaper>>(RNTextShaper::CONTEXT_KEY)) {
 }
 
 TextMeasurement TextLayoutManager::measure(const AttributedStringBox &attributedStringBox, const ParagraphAttributes &paragraphAttributes, const TextLayoutContext &textLayoutContext, const LayoutConstraints &layoutConstraints) const {
-	const AttributedString &attributedString = attributedStringBox.getValue();
-	const SurfaceId surface = textLayoutContext.surfaceId;
-	const RNTextMeasureCacheKey key{ .text = { attributedString, paragraphAttributes, layoutConstraints }, .theme_revision = shaper_->get_theme_metrics(surface)->revision };
-	return textMeasureCache_.get(key, [&]() {
-		RNParagraphLayout layout;
-		shaper_->shape(attributedString, paragraphAttributes, available_size(layoutConstraints.maximumSize), surface, layout);
-		TextMeasurement::Attachments attachments;
-		for (const auto &fragment : attributedString.getFragments()) {
-			if (fragment.isAttachment()) {
-				attachments.push_back(TextMeasurement::Attachment{ .frame = {}, .isClipped = true });
-			}
-		}
-		const Size2 size = layout.get_size().ceil();
-		return TextMeasurement{ .size = layoutConstraints.clamp({ .width = size.x, .height = size.y }), .attachments = attachments };
+	return prepareLayout(attributedStringBox.getValue(), paragraphAttributes, textLayoutContext, layoutConstraints)->measurement;
+}
+
+TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(const AttributedString &attributedString, const ParagraphAttributes &paragraphAttributes, const TextLayoutContext &layoutContext, const LayoutConstraints &layoutConstraints) const {
+	const SurfaceId surface = layoutContext.surfaceId;
+	// Yoga measures a paragraph under several heights; only text that scales
+	// to fit is shaped differently for them.
+	LayoutConstraints shaping = layoutConstraints;
+	shaping.minimumSize.height = 0;
+	if (!paragraphAttributes.adjustsFontSizeToFit) {
+		shaping.maximumSize.height = std::numeric_limits<Float>::infinity();
+	}
+	const RNTextLayoutCacheKey key{ .text = { attributedString, paragraphAttributes, shaping, layoutContext.pointScaleFactor }, .theme_revision = shaper_->get_theme_metrics(surface)->revision };
+	const std::shared_ptr<const RNParagraphLayout> paragraph = paragraphCache_.get(key, [&]() -> std::shared_ptr<const RNParagraphLayout> {
+		const std::shared_ptr<RNParagraphLayout> shaped = std::make_shared<RNParagraphLayout>();
+		shaper_->shape(attributedString, paragraphAttributes, available_size(shaping.maximumSize), surface, *shaped);
+		// The paragraph is drawn in a box as wide as it measures.
+		shaped->align(shaping.clamp({ .width = std::ceil(shaped->get_size().x), .height = 0 }).width);
+		return shaped;
 	});
+	TextMeasurement::Attachments attachments;
+	for (const auto &fragment : attributedString.getFragments()) {
+		if (fragment.isAttachment()) {
+			attachments.push_back(TextMeasurement::Attachment{ .frame = {}, .isClipped = true });
+		}
+	}
+	const Size2 shaped = paragraph->get_size().ceil();
+	const Size size = layoutConstraints.clamp({ .width = shaped.x, .height = shaped.y });
+	return std::make_shared<const RNPreparedTextLayout>(RNPreparedTextLayout{ .paragraph = paragraph, .measurement = { .size = size, .attachments = attachments } });
+}
+
+TextMeasurement TextLayoutManager::measurePreparedLayout(const PreparedTextLayout &layout, const TextLayoutContext &, const LayoutConstraints &) const {
+	return layout->measurement;
 }
 
 LinesMeasurements TextLayoutManager::measureLines(const AttributedStringBox &attributedStringBox, const ParagraphAttributes &paragraphAttributes, const Size &size) const {

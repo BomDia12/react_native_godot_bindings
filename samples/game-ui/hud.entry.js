@@ -1,6 +1,6 @@
-import AsyncStorage, {createAsyncStorage} from '@react-native-async-storage/async-storage';
+import {createAsyncStorage} from '@react-native-async-storage/async-storage';
 import Slider from '@react-native-community/slider';
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {AppRegistry, Pressable, StyleSheet, Text, View} from 'react-native';
 import GodotProgressBar from 'react-native-godot/GodotProgressBar';
 import GodotRichText from 'react-native-godot/GodotRichText';
@@ -15,14 +15,12 @@ import {useGodotDrag} from 'react-native-godot/root';
 const FRAME = 'res://game/ui/frame.tres';
 const POTION_ACTION = 'game_potion';
 const settings = createAsyncStorage('game-settings');
-const observations = (global.__gameHud = {AsyncStorage, GodotInput, settings, drops: []});
 
 function PartyStatus() {
   const [party, setParty] = useState({health: 0, maximum: 1});
   const post = usePostGodotMessage();
   useGodotMessage('party', setParty);
   useEffect(() => post('ready'), [post]);
-  observations.party = party;
   return (
     <View nativeID="party" tooltip="The health of every enemy" style={styles.row}>
       <GodotProgressBar nativeID="party-health" value={party.health} maximumValue={party.maximum} style={styles.grow} />
@@ -58,7 +56,6 @@ function Slot({index, item, onDrop}) {
 function Slots() {
   const [slots, setSlots] = useState(['Sword', null, 'Shield']);
   const move = (from, to) => {
-    observations.drops.push([from, to]);
     setSlots(current => {
       const next = [...current];
       next[to] = current[from];
@@ -66,7 +63,6 @@ function Slots() {
       return next;
     });
   };
-  observations.slots = slots;
   return (
     <View style={styles.row}>
       {slots.map((item, index) => (
@@ -77,15 +73,9 @@ function Slots() {
 }
 
 function Settings() {
-  const {tr, locale} = useTranslation();
+  const {tr} = useTranslation();
   const master = useAudioBus('Master');
   const [binding, setBinding] = useState(() => GodotInput.getActionEvents(POTION_ACTION)[0]?.label ?? '');
-  const restored = useRef(false);
-  observations.locale = locale;
-  observations.volumeLabel = tr('VOLUME');
-  observations.languageLabel = tr('LANGUAGE');
-  observations.volume = master.volume;
-  observations.binding = binding;
   useEffect(() => {
     settings.getMany(['volume', 'locale', 'binding']).then(saved => {
       if (saved.volume != null) {
@@ -99,8 +89,6 @@ function Settings() {
         GodotInput.setActionEvents(POTION_ACTION, [event]);
         setBinding(event.label);
       }
-      restored.current = true;
-      observations.restored = true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -114,9 +102,7 @@ function Settings() {
     setBinding(event.label);
     settings.setItem('binding', JSON.stringify(event));
   };
-  observations.rebind = rebind;
-  observations.changeLocale = changeLocale;
-  observations.setVolume = next => {
+  const setVolume = next => {
     master.setVolume(next);
     settings.setItem('volume', String(next));
   };
@@ -129,13 +115,13 @@ function Settings() {
         minimumValue={0}
         maximumValue={1}
         step={0.05}
-        onSlidingComplete={observations.setVolume}
+        onSlidingComplete={setVolume}
         style={styles.slider}
       />
       <Text style={styles.label}>{tr('LANGUAGE')}</Text>
       <View style={styles.row}>
         {['en', 'pt_BR'].map(option => (
-          <Pressable key={option} onPress={() => changeLocale(option)} style={styles.button}>
+          <Pressable key={option} nativeID={`locale-${option}`} onPress={() => changeLocale(option)} style={styles.button}>
             <Text style={styles.label}>{option}</Text>
           </Pressable>
         ))}

@@ -1,0 +1,5 @@
+{
+  "id": "native-sizing",
+  "scene": "res://smoke/tests/native_sizing/NativeSizing.tscn",
+  "timeout_seconds": 60
+}

@@ -39,7 +39,6 @@ public:
 		Color shadow_color = Color(0, 0, 0, 0);
 		Vector2 shadow_offset;
 		float shadow_radius = 0;
-		int tag = 0;
 	};
 
 	struct Attributes {
@@ -82,6 +81,7 @@ private:
 	Vector<Line> lines;
 	mutable LocalVector<LineGlyphs> line_glyphs;
 	Size2 size;
+	HorizontalAlignment alignment = HORIZONTAL_ALIGNMENT_LEFT;
 	bool truncated = false;
 	// Characters a head or middle ellipsis hides, in the original text. Layout
 	// indices after the ellipsis are shifted by the hidden length minus one.
@@ -89,6 +89,7 @@ private:
 
 	void _clear();
 	void _shape(const Vector<Fragment> &p_fragments, const Attributes &p_attributes);
+	void _add_line(const Vector2i &p_range, RID p_line, float p_line_height, float p_ascent, float p_descent, bool p_shadowed);
 	bool _elide(const Vector<Fragment> &p_fragments, const Attributes &p_attributes);
 	int _to_layout(int p_index) const;
 	int _to_original(int p_index) const;
@@ -103,6 +104,10 @@ public:
 	~RNParagraphLayout();
 
 	void shape(const Vector<Fragment> &p_fragments, const Attributes &p_attributes);
+	// Places the lines in a box p_width wide, as the paragraph's alignment
+	// asks. Lines don't wrap again, so p_width shouldn't be narrower than
+	// the size.
+	void align(float p_width);
 	Size2 get_size() const { return size; }
 	const Vector<Line> &get_lines() const { return lines; }
 	RID get_line_rid(int p_line) const { return line_rids[p_line]; }

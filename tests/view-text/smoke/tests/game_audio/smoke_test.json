@@ -1,0 +1,5 @@
+{
+  "id": "game-audio",
+  "scene": "res://smoke/tests/game_audio/GameAudio.tscn",
+  "timeout_seconds": 90
+}

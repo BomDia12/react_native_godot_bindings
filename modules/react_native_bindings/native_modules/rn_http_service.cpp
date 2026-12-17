@@ -3,6 +3,7 @@
 #include "../godot_compat.h"
 #include "../interop/rn_resource_path.h"
 #include "rn_blob_service.h"
+#include "rn_parsed_url.h"
 
 #include "core/crypto/crypto.h"
 #include "core/io/file_access.h"
@@ -15,6 +16,9 @@
 #include <cstring>
 
 namespace {
+// HTTPRequest's default.
+constexpr int MAX_REDIRECTS = 8;
+
 RNError http_error(const String &p_message, const String &p_code = RNErrorCode::NATIVE) {
 	return RNError::make(p_code, p_message, "HTTP");
 }
@@ -54,7 +58,7 @@ double RNHTTPService::now() {
 	return double(Time::get_singleton()->get_ticks_usec()) / 1000;
 }
 RNHTTPService::RNHTTPService(const RNServiceSettings &p_settings) :
-		settings(p_settings), cookies(p_settings.limit("network/cookies/max_entries"), p_settings.limit("network/cookies/max_bytes")) {
+		settings(p_settings) {
 	set_process_mode(Node::PROCESS_MODE_ALWAYS);
 	RNError error;
 	if (!set_trust_resource(settings.trusted_certificates, error)) {
@@ -99,24 +103,15 @@ uint64_t RNHTTPService::submit(const RNHTTPRequest &p_request, std::function<voi
 			return 0;
 		}
 	}
-	if (requests.size() >= uint64_t(settings.limit("network/http/max_active_requests") + settings.limit("network/http/max_queued_requests")) || uint64_t(p_request.body.size()) > _available_budget()) {
-		r_error = http_error("HTTP queue or upload budget exceeded", RNErrorCode::LIMIT);
+	if (uint64_t(p_request.body.size()) > _available_budget()) {
+		r_error = http_error("HTTP upload budget exceeded", RNErrorCode::LIMIT);
 		return 0;
 	}
-	const uint64_t max_body = settings.limit("network/http/max_body_bytes");
+	const uint64_t max_body = settings.max_body_bytes;
 	const uint64_t requested_limit = p_request.response_limit ? std::min(p_request.response_limit, max_body) : max_body;
 	const uint64_t response_limit = p_request.tooling ? 0 : requested_limit;
-	if (uint64_t(p_request.body.size()) + response_limit > uint64_t(settings.limit("network/http/max_buffered_bytes"))) {
+	if (uint64_t(p_request.body.size()) + response_limit > buffer_budget()) {
 		r_error = http_error("Upload and response reservation exceed the buffer ceiling", RNErrorCode::LIMIT);
-		return 0;
-	}
-	bool available_slot = slots.size() < uint64_t(settings.limit("network/http/max_active_requests"));
-	for (const Slot &slot : slots) {
-		available_slot = available_slot || slot.state == State::IDLE;
-	}
-	const bool immediate = waiting.empty() && available_slot && uint64_t(p_request.body.size()) + response_limit <= _available_budget();
-	if (!immediate && waiting.size() >= uint64_t(settings.limit("network/http/max_queued_requests"))) {
-		r_error = http_error("HTTP FIFO is full", RNErrorCode::LIMIT);
 		return 0;
 	}
 	Request request;
@@ -145,7 +140,7 @@ void RNHTTPService::settle(uint64_t p_request, RNHTTPResponse p_response) {
 	}
 }
 uint64_t RNHTTPService::_available_budget() const {
-	const uint64_t budget = settings.limit("network/http/max_buffered_bytes");
+	const uint64_t budget = buffer_budget();
 	return buffered >= budget ? 0 : budget - buffered;
 }
 // HTTPRequest's cancel_request joins its thread, which blocks reading the
@@ -168,7 +163,7 @@ void RNHTTPService::quarantine(size_t p_slot, bool p_in_flight) {
 		// it until the node finishes.
 		const auto request = requests.find(slot.request);
 		const bool tooling = request != requests.end() && request->second.spec.tooling;
-		const uint64_t held = tooling ? uint64_t(settings.limit("network/http/max_body_bytes")) : slot.reservation;
+		const uint64_t held = tooling ? uint64_t(settings.max_body_bytes) : slot.reservation;
 		buffered += held - slot.reservation;
 		retired[slot.node] = held;
 		slot.reservation = 0;
@@ -206,7 +201,7 @@ void RNHTTPService::_drained(int p_slot, int64_t p_sequence) {
 	slot.callback = Callable();
 	buffered -= slot.reservation;
 	slot.reservation = 0;
-	slot.state = State::IDLE;
+	slot.state = State::FREE;
 	const uint64_t request_id = slot.request;
 	slot.request = 0;
 	auto request = requests.find(request_id);
@@ -215,17 +210,11 @@ void RNHTTPService::_drained(int p_slot, int64_t p_sequence) {
 		response.error = http_error("HTTP request cancelled", RNErrorCode::CANCELLED);
 		settle(request_id, std::move(response));
 	}
-	size_t idle = 0;
-	for (const auto &entry : slots) {
-		if (entry.state == State::IDLE && entry.node.is_valid()) {
-			++idle;
-		}
-	}
-	if (node && idle > uint64_t(settings.limit("network/http/max_idle_requests"))) {
+	if (node) {
 		remove_child(node);
 		memdelete(node);
-		slots[p_slot].node = ObjectID();
 	}
+	slots[p_slot].node = ObjectID();
 	if (!closed) {
 		process_requests();
 	}
@@ -236,7 +225,7 @@ bool RNHTTPService::cancel(uint64_t p_request) {
 		return true;
 	}
 	for (size_t index = 0; index < slots.size(); ++index) {
-		if (slots[index].request == p_request && slots[index].state != State::IDLE) {
+		if (slots[index].request == p_request && slots[index].state != State::FREE) {
 			found->second.cancelled = true;
 			quarantine(index, true);
 			return false;
@@ -272,14 +261,7 @@ void RNHTTPService::lease(size_t p_slot, uint64_t p_request) {
 	// cancel the request on the main thread, waiting for its thread.
 	node->set_timeout(0);
 	node->set_tls_options(tls_options.is_valid() ? tls_options : TLSOptions::client());
-	PackedStringArray headers = request.spec.headers;
-	if (request.spec.credentials) {
-		const String cookie = cookies.header(request.spec.url, Time::get_singleton()->get_unix_time_from_system());
-		if (!cookie.is_empty() && header_value(headers, "cookie").is_empty()) {
-			headers.push_back("Cookie: " + cookie);
-		}
-	}
-	const Error error = node->request_raw(request.spec.url, headers, method_of(request.spec.method), request.spec.body);
+	const Error error = node->request_raw(request.spec.url, request.spec.headers, method_of(request.spec.method), request.spec.body);
 	if (error != OK) {
 		RNHTTPResponse response;
 		response.error = http_error(vformat("HTTPRequest failed to start (%d)", error));
@@ -326,7 +308,7 @@ void RNHTTPService::process_requests() {
 		}
 		bool draining = false;
 		for (const Slot &slot : slots) {
-			draining = draining || (slot.state != State::IDLE && slot.request == id);
+			draining = draining || (slot.state != State::FREE && slot.request == id);
 		}
 		if (draining) {
 			break;
@@ -335,11 +317,11 @@ void RNHTTPService::process_requests() {
 			break;
 		}
 		size_t index = 0;
-		while (index < slots.size() && slots[index].state != State::IDLE) {
+		while (index < slots.size() && slots[index].state != State::FREE) {
 			++index;
 		}
 		if (index == slots.size()) {
-			if (slots.size() >= uint64_t(settings.limit("network/http/max_active_requests"))) {
+			if (slots.size() >= uint64_t(settings.max_active_requests)) {
 				break;
 			}
 			slots.emplace_back();
@@ -362,16 +344,13 @@ void RNHTTPService::_completed(int p_result, int p_status, const PackedStringArr
 		return;
 	}
 	Request &request = found->second;
-	if (request.spec.credentials) {
-		cookies.receive(request.spec.url, p_headers, Time::get_singleton()->get_unix_time_from_system());
-	}
 	RNHTTPResponse response;
 	response.url = request.spec.url;
 	response.status = p_status;
 	response.headers = p_headers;
 	const String location = header_value(p_headers, "location");
 	if ((p_status == 301 || p_status == 302 || p_status == 303 || p_status == 307 || p_status == 308) && !location.is_empty() && (p_result == HTTPRequest::RESULT_REDIRECT_LIMIT_REACHED || p_result == HTTPRequest::RESULT_SUCCESS)) {
-		if (request.redirects >= settings.limit("network/http/max_redirects")) {
+		if (request.redirects >= MAX_REDIRECTS) {
 			response.error = http_error("HTTP redirect limit exceeded");
 		} else {
 			RNParsedURL old_url;
@@ -427,7 +406,7 @@ bool RNHTTPService::has_pending_work() const {
 		return true;
 	}
 	for (const auto &slot : slots) {
-		if (slot.state != State::IDLE) {
+		if (slot.state != State::FREE) {
 			return true;
 		}
 	}
@@ -450,7 +429,7 @@ void RNHTTPService::shutdown() {
 		}
 		slot.node = ObjectID();
 		slot.callback = Callable();
-		slot.state = State::IDLE;
+		slot.state = State::FREE;
 	}
 	for (const KeyValue<ObjectID, uint64_t> &entry : retired) {
 		if (HTTPRequest *node = Object::cast_to<HTTPRequest>(ObjectDB::get_instance(entry.key))) {
@@ -463,27 +442,22 @@ void RNHTTPService::shutdown() {
 	requests.clear();
 	waiting.clear();
 	buffered = 0;
-	cookies.clear();
 }
 Dictionary RNHTTPService::stats() const {
 	Dictionary value;
-	int active = 0, idle = 0, draining = 0;
+	int active = 0, draining = 0;
 	for (const auto &slot : slots) {
 		if (slot.state == State::LEASED) {
 			++active;
 		} else if (slot.state == State::DRAINING) {
 			++draining;
-		} else if (slot.node.is_valid()) {
-			++idle;
 		}
 	}
 	value["active"] = active;
-	value["idle"] = idle;
 	value["draining"] = draining + int(retired.size());
 	value["queued"] = int(waiting.size());
 	value["bufferedBytes"] = int64_t(buffered);
 	value["started"] = int64_t(started);
-	value["cookies"] = int(cookies.count());
 	return value;
 }
 
@@ -506,7 +480,6 @@ public:
 		RNHTTPRequest request;
 		request.url = p_source.uri;
 		request.response_limit = p_limit;
-		request.credentials = !p_source.stateless;
 		for (const Variant &key : p_source.headers.keys()) {
 			request.headers.push_back(String(key) + ": " + String(p_source.headers[key]));
 		}
@@ -569,14 +542,13 @@ bool rn_build_http_request(const Variant &p_data, const std::shared_ptr<RNBlobSe
 		return false;
 	}
 	const Dictionary data = p_data;
-	if (data.get("url", Variant()).get_type() != Variant::STRING || data.get("method", Variant()).get_type() != Variant::STRING || data.get("credentials", Variant()).get_type() != Variant::BOOL || (data.get("timeout", Variant()).get_type() != Variant::FLOAT && data.get("timeout", Variant()).get_type() != Variant::INT)) {
+	if (data.get("url", Variant()).get_type() != Variant::STRING || data.get("method", Variant()).get_type() != Variant::STRING || (data.get("timeout", Variant()).get_type() != Variant::FLOAT && data.get("timeout", Variant()).get_type() != Variant::INT)) {
 		r_error = http_error("Invalid HTTP request fields", RNErrorCode::VALIDATION);
 		return false;
 	}
 	r_request.url = data.get("url", String());
 	r_request.method = String(data.get("method", "GET")).to_upper();
 	r_request.timeout_ms = data.get("timeout", 0.0);
-	r_request.credentials = data.get("credentials", true);
 	if (data.get("headers", Variant()).get_type() != Variant::DICTIONARY) {
 		r_error = http_error("HTTP headers require a record", RNErrorCode::VALIDATION);
 		return false;

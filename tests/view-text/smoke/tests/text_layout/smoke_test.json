@@ -1,0 +1,5 @@
+{
+  "id": "text-layout",
+  "scene": "res://smoke/tests/text_layout/TextLayout.tscn",
+  "timeout_seconds": 60
+}

@@ -456,7 +456,6 @@ void ReactNativeRootView::_apply_contract() {
 	_fit_contract_values();
 	auto attachment = std::make_shared<RNSceneAttachment>();
 	attachment->target = get_instance_id();
-	attachment->capability = contract->component;
 	attachment->snapshot_method = "get_contract_values";
 	attachment->snapshot_schema = contract->snapshot;
 	RNRecordFieldSchema values;
@@ -520,9 +519,11 @@ void ReactNativeRootView::_fit_contract_values() {
 	Dictionary values;
 	for (const RNContractProperty &property : contract->properties) {
 		RNError error;
-		const Variant current = contract_values.get(property.name, Variant());
-		const bool fits = contract_values.has(property.name) && rn_validate_native_value(current, property.schema, error, "value");
-		values[property.name] = rn_contract_value_with_defaults(fits ? current : property.default_value, property.schema);
+		Variant value;
+		if (!contract_values.has(property.name) || !rn_convert_native_value(contract_values[property.name], property.schema, RNValueTarget::WITH_DEFAULTS, value, error)) {
+			rn_convert_native_value(property.default_value, property.schema, RNValueTarget::WITH_DEFAULTS, value, error);
+		}
+		values[property.name] = value;
 	}
 	contract_values = values;
 }
@@ -557,11 +558,12 @@ bool ReactNativeRootView::_set(const StringName &p_name, const Variant &p_value)
 		return false;
 	}
 	RNError error;
-	if (!rn_validate_native_value(p_value, property->schema, error, String(p_name))) {
+	Variant value;
+	if (!rn_convert_native_value(p_value, property->schema, RNValueTarget::WITH_DEFAULTS, value, error, String(p_name))) {
 		ERR_PRINT(vformat("%s cannot be set to %s: %s", p_name, p_value, error.describe()));
 		return true;
 	}
-	contract_values[p_name] = rn_contract_value_with_defaults(p_value, property->schema);
+	contract_values[p_name] = value;
 	_contract_values_changed();
 	return true;
 }
@@ -725,12 +727,13 @@ RNComponentView *ReactNativeRootView::_box_only_target(RNComponentView *p_view) 
 }
 
 // Godot picks controls by rectangle; a point outside a rounded clip belongs to
-// the view that owns the clip.
+// the view that owns the clip. A view's own clip cuts only its children's
+// hit areas, as views are hit by their bounds.
 RNComponentView *ReactNativeRootView::_view_inside_clips(RNComponentView *p_view, const Point2 &p_canvas_point) const {
 	Node *node = p_view->get_control();
 	while (node && node != container && !Object::cast_to<Viewport>(node)) {
 		Control *control = Object::cast_to<Control>(node);
-		if (control && control->has_meta(RNComponentView::TAG_META) && rn_clip_contains(rn_clip_stack(control), p_canvas_point)) {
+		if (control && control->has_meta(RNComponentView::TAG_META) && rn_clip_contains(rn_clip_stack(control->get_parent()), p_canvas_point)) {
 			return control == p_view->get_control() ? p_view : views->find_for_control(control);
 		}
 		node = node->get_parent();

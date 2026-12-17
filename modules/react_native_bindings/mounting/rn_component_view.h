@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../components/rn_color.h"
 #include "../components/rn_rounded_rect.h"
 
 #include "scene/gui/control.h"
@@ -17,7 +18,6 @@
 #include <memory>
 #include <vector>
 
-::Color rn_godot_color(const facebook::react::SharedColor &p_color, const ::Color &p_default = ::Color(0, 0, 0, 0));
 // Applies each React Native control's cursor to p_subtree, inheriting from the
 // nearest React Native ancestor where the cursor is auto, as CSS does.
 void rn_refresh_cursors(Control *p_subtree);
@@ -36,6 +36,10 @@ class RNComponentView {
 	// The React children's controls in React order. A child leaves as soon as
 	// it is removed, though its control stays in place until finish_removal.
 	std::vector<Control *> react_children;
+	// Removed from its React parent, with its control still in place.
+	bool detaching = false;
+	bool reported_cursor = false;
+	bool reported_skew = false;
 
 protected:
 	facebook::react::Tag tag = 0;
@@ -55,10 +59,11 @@ protected:
 	void apply_view_props(const facebook::react::ViewProps *p_previous, const facebook::react::ViewProps &p_props);
 	void apply_transform();
 	virtual Control *get_child_container() { return get_control(); }
+	// overflow: hidden as rectangle clipping of the control.
+	virtual void apply_overflow(bool p_clips) { control->set_clip_contents(p_clips); }
 
 public:
 	static constexpr const char *TAG_META = "_react_native_tag";
-	static constexpr const char *DETACHING_META = "_react_native_detaching";
 
 	RNComponentView(facebook::react::Tag p_tag, Control *p_control);
 	virtual ~RNComponentView();

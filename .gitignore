@@ -11,36 +11,37 @@ __pycache__/
 /extension/bin/
 /extension/sdk/
 /extension/.sconsign*.dblite
-/samples/view-text/node_modules/
-/samples/view-text/dist/
-/samples/view-text/.godot/
-/samples/view-text/smoke/**/*.uid
-/samples/view-text/dev-server-*/
 *.import
 *.log
 
-/samples/game-ui/node_modules/
-/samples/game-ui/dist/
-/samples/game-ui/.godot/
-/samples/game-ui/**/*.uid
+# Sample and test projects' installs, bundles and Godot caches.
+/samples/*/node_modules/
+/samples/*/dist/
+/samples/*/.godot/
+/samples/**/*.uid
+/tests/*/node_modules/
+/tests/*/dist/
+/tests/*/.godot/
+/tests/**/*.uid
+/tests/view-text/dev-server-*/
+# The GDExtension that run_smoke_tests.py --extension installs.
+/samples/*/addons/react_native/
+/tests/*/addons/react_native/
 # Autoloads refer to linked addons' scripts by UID.
-!/samples/game-ui/addons/**/*.uid
+!/tests/game-ui/addons/**/*.uid
 
 /packages/react-native-godot/node_modules/
 /modules/react_native_bindings/thirdparty/boost/
 /modules/react_native_bindings/thirdparty/icu/
 /modules/react_native_bindings/thirdparty/configured/
 
-/samples/hud-comparison/node_modules/
-/samples/hud-comparison/dist/
-/samples/hud-comparison/.godot/
 /samples/hud-comparison/game/
-/samples/hud-comparison/**/*.uid
 /samples/hud-comparison/react_ui/node_modules/
 /samples/hud-comparison/addons/
 
 # Native libraries' binaries and build files, which builds against the extension SDK write.
 /samples/libraries/*/godot/bin/
 /samples/libraries/*/godot/build/
-/samples/engine-tests/native/*/godot/bin/
-/samples/engine-tests/native/*/godot/build/
+/tests/native-libraries/*/godot/bin/
+/tests/native-libraries/*/godot/build/
+/documentation/performance/**/*.tar.gz

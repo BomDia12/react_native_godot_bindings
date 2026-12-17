@@ -41,6 +41,6 @@ copy extension/build/include extension/build/abi.*
 copy "${packaged[@]}"
 copy "$GODOT_CPP/gen/include" "$GODOT_CPP"/*.py
 cp -r "$GODOT_CPP/tools" "$SDK/tools"
-cp extension/library.py extension/library_codegen.cjs extension/library_dependency.cjs "$SDK"
+cp extension/library.py extension/library_codegen.cjs extension/library_dependency.cjs LICENSE THIRD_PARTY_NOTICES.txt "$SDK"
 
 echo "Wrote the SDK for ${packaged[*]#extension/bin/} to $SDK"

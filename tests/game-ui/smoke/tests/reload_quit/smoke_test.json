@@ -1,0 +1,6 @@
+{
+  "id": "game-reload-quit",
+  "scene": "res://smoke/tests/reload_quit/SmokeMain.tscn",
+  "timeout_seconds": 90,
+  "cpus": "0,1"
+}

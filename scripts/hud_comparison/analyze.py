@@ -38,6 +38,11 @@ BUDGETED = ["M1", "M4", "M7", "M8", "M9"] + [f"M10.{kind}" for kind in DURATIONS
 # Printed by budget checks without a budget: M16, the share of presented frames
 # over 1.2 periods, C − A, and M17, C's share of damage updates over one period.
 REPORTED = ["M16", "M17"]
+# Parity compares the HUDs' frames at a quarter of their size: a pixel differs
+# when one of its channels differs by more than PIXEL_TOLERANCE, and a frame
+# when more than FRAME_TOLERANCE of its pixels do.
+PIXEL_TOLERANCE = 16
+FRAME_TOLERANCE = 0.01
 
 
 def percentile(values: list[float], fraction: float) -> float:
@@ -341,6 +346,13 @@ def describe_comparisons(campaign: dict, protocol: dict) -> dict:
 # Budgets
 
 
+def differing_share(first: bytes, second: bytes) -> float:
+    """The share of two RGB frames' pixels that differ."""
+    pixels = range(0, len(first), 3)
+    differing = sum(1 for i in pixels if max(abs(a - b) for a, b in zip(first[i:i + 3], second[i:i + 3])) > PIXEL_TOLERANCE)
+    return differing / len(pixels)
+
+
 def budget_quantities(unlimited: dict, presented: dict) -> dict[str, dict[int, float]]:
     """The budgeted quantity of each slot: C against A, or C's own value."""
     quantities: dict[str, dict[int, float]] = {name: {} for name in BUDGETED + ["M13"] + REPORTED}
@@ -359,14 +371,14 @@ def budget_quantities(unlimited: dict, presented: dict) -> dict[str, dict[int, f
         if "M7" in c:
             quantities["M7"][slot] = c["M7"]
             quantities["M17"][slot] = c["M17"]
-    for slot in complete_slots(unlimited, ("B", "C")):
-        quantities["M13"][slot] = unlimited[slot]["C"]["M13"] - unlimited[slot]["B"]["M13"]
+    for slot in complete_slots(unlimited, ("C",)):
+        quantities["M13"][slot] = unlimited[slot]["C"]["M13"]
     return quantities
 
 
 def budgets(quantities: dict[str, dict[int, float]], protocol: dict) -> dict:
     """Prediction bounds for a check of slotsPerCheck slots. Draw calls don't
-    drift with load, so their budget is the largest paired difference seen."""
+    drift with load, so their budget is the most C issued."""
     settings = protocol["budgetBootstrap"]
     generator = random.Random(protocol["seed"])
     level = 1 - 0.025 / len(BUDGETED)

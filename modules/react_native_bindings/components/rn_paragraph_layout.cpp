@@ -26,6 +26,20 @@ BitField<TextServer::TextOverrunFlag> overrun_flags(TextServer::OverrunBehavior 
 	}
 }
 
+// Trims the last line that fits, with an ellipsis when lines were cut off.
+void trim(RID p_line, const RNParagraphLayout::Attributes &p_attributes, bool p_lines_cut) {
+	// TextServer trims a line in the direction it inferred but draws it in
+	// the declared one, which reads AUTO as left to right.
+	if (TS->shaped_text_get_inferred_direction(p_line) == TextServer::DIRECTION_RTL) {
+		TS->shaped_text_set_direction(p_line, TextServer::DIRECTION_RTL);
+	}
+	BitField<TextServer::TextOverrunFlag> flags = overrun_flags(p_attributes.overrun);
+	if (p_lines_cut && p_attributes.overrun != TextServer::OVERRUN_NO_TRIMMING) {
+		flags.set_flag(TextServer::OVERRUN_ENFORCE_ELLIPSIS);
+	}
+	TS->shaped_text_overrun_trim_to_width(p_line, p_attributes.width > 0 ? p_attributes.width : TS->shaped_text_get_width(p_line), flags);
+}
+
 // The pieces of p_fragments between p_from and p_to, in characters of their joined text.
 void slice(const Vector<RNParagraphLayout::Fragment> &p_fragments, int p_from, int p_to, Vector<RNParagraphLayout::Fragment> &r_result) {
 	int offset = 0;
@@ -180,6 +194,24 @@ int RNParagraphLayout::_to_original(int p_index) const {
 	return p_index - elided.x - 1 + elided.y;
 }
 
+void RNParagraphLayout::_add_line(const Vector2i &p_range, RID p_line, float p_line_height, float p_ascent, float p_descent, bool p_shadowed) {
+	line_rids.push_back(p_line);
+	LineGlyphs glyphs;
+	const int first = fragment_at(p_range.x);
+	if (p_range.y <= fragment_ranges[first].y) {
+		glyphs.fragment = first;
+	}
+	glyphs.shadowed = p_shadowed;
+	line_glyphs.push_back(glyphs);
+	const float height = p_line_height > 0 ? p_line_height : p_ascent + p_descent;
+	Line record;
+	record.range = p_range;
+	record.bounds = Rect2(0, size.y, TS->shaped_text_get_width(p_line), height);
+	record.baseline = size.y + p_ascent + (height - p_ascent - p_descent) / 2;
+	lines.push_back(record);
+	size = Size2(MAX(size.x, record.bounds.size.x), size.y + height);
+}
+
 void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attributes &p_attributes) {
 	_clear();
 	fragments = p_fragments;
@@ -204,23 +236,6 @@ void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attrib
 	if (limited) {
 		line_count = p_attributes.max_lines;
 	}
-	auto add_line = [this](const Vector2i &p_range, RID p_line, float p_line_height, float p_ascent, float p_descent, bool p_shadowed) {
-		line_rids.push_back(p_line);
-		LineGlyphs glyphs;
-		const int first = fragment_at(p_range.x);
-		if (p_range.y <= fragment_ranges[first].y) {
-			glyphs.fragment = first;
-		}
-		glyphs.shadowed = p_shadowed;
-		line_glyphs.push_back(glyphs);
-		const float height = p_line_height > 0 ? p_line_height : p_ascent + p_descent;
-		Line record;
-		record.range = p_range;
-		record.bounds = Rect2(0, size.y, TS->shaped_text_get_width(p_line), height);
-		record.baseline = size.y + p_ascent + (height - p_ascent - p_descent) / 2;
-		lines.push_back(record);
-		size = Size2(MAX(size.x, record.bounds.size.x), size.y + height);
-	};
 	for (int i = 0; i < line_count; ++i) {
 		const Vector2i range(breaks[i * 2], breaks[i * 2 + 1]);
 		const RID line = TS->shaped_text_substr(paragraph, range.x, range.y - range.x);
@@ -231,16 +246,7 @@ void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attrib
 		const bool overflows = wraps && TS->shaped_text_get_width(line) > p_attributes.width;
 		truncated = truncated || (last && overflows);
 		if (last && (limited || overflows)) {
-			// TextServer trims a line in the direction it inferred but draws it in
-			// the declared one, which reads AUTO as left to right.
-			if (TS->shaped_text_get_inferred_direction(line) == TextServer::DIRECTION_RTL) {
-				TS->shaped_text_set_direction(line, TextServer::DIRECTION_RTL);
-			}
-			BitField<TextServer::TextOverrunFlag> flags = overrun_flags(p_attributes.overrun);
-			if (limited && p_attributes.overrun != TextServer::OVERRUN_NO_TRIMMING) {
-				flags.set_flag(TextServer::OVERRUN_ENFORCE_ELLIPSIS);
-			}
-			TS->shaped_text_overrun_trim_to_width(line, wraps ? p_attributes.width : TS->shaped_text_get_width(line), flags);
+			trim(line, p_attributes, limited);
 		}
 		float line_height = 0;
 		bool shadowed = false;
@@ -250,23 +256,29 @@ void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attrib
 				shadowed = shadowed || fragments[j].shadow_color.a > 0;
 			}
 		}
-		add_line(range, line, line_height, TS->shaped_text_get_ascent(line), TS->shaped_text_get_descent(line), shadowed);
+		_add_line(range, line, line_height, TS->shaped_text_get_ascent(line), TS->shaped_text_get_descent(line), shadowed);
 	}
 
 	// A trailing newline starts an empty last line, as in an editor.
 	const Fragment &last_fragment = fragments[fragments.size() - 1];
 	const bool room = p_attributes.max_lines <= 0 || lines.size() < p_attributes.max_lines;
 	if (!limited && room && !lines.is_empty() && lines[lines.size() - 1].range.x < offset && last_fragment.text.ends_with("\n") && last_fragment.font.is_valid()) {
-		add_line(Vector2i(offset, offset), TS->create_shaped_text(), last_fragment.line_height, last_fragment.font->get_ascent(last_fragment.font_size), last_fragment.font->get_descent(last_fragment.font_size), false);
+		_add_line(Vector2i(offset, offset), TS->create_shaped_text(), last_fragment.line_height, last_fragment.font->get_ascent(last_fragment.font_size), last_fragment.font->get_descent(last_fragment.font_size), false);
 	}
 
-	const float container = wraps ? p_attributes.width : size.x;
+	alignment = p_attributes.alignment;
+	align(wraps ? p_attributes.width : size.x);
+}
+
+void RNParagraphLayout::align(float p_width) {
 	for (Line &line : lines) {
-		const float free_space = container - line.bounds.size.x;
-		if (p_attributes.alignment == HORIZONTAL_ALIGNMENT_CENTER) {
+		const float free_space = p_width - line.bounds.size.x;
+		if (alignment == HORIZONTAL_ALIGNMENT_CENTER) {
 			line.bounds.position.x = Math::floor(free_space / 2);
-		} else if (p_attributes.alignment == HORIZONTAL_ALIGNMENT_RIGHT) {
+		} else if (alignment == HORIZONTAL_ALIGNMENT_RIGHT) {
 			line.bounds.position.x = free_space;
+		} else {
+			line.bounds.position.x = 0;
 		}
 	}
 }

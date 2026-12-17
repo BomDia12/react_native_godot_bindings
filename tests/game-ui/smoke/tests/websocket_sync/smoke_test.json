@@ -1,0 +1,9 @@
+{
+  "id": "game-websocket-sync",
+  "scene": "res://smoke/tests/websocket_sync/SmokeMain.tscn",
+  "timeout_seconds": 90,
+  "fixture": {
+    "kind": "local_network",
+    "config": "fixtures/network.json"
+  }
+}

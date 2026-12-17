@@ -21,11 +21,11 @@ String RNTextControl::get_text() const {
 }
 
 int RNTextControl::get_font_size() const {
-	return layout.get_fragments().is_empty() ? 0 : layout.get_fragments()[0].font_size;
+	return layout->get_fragments().is_empty() ? 0 : layout->get_fragments()[0].font_size;
 }
 
 Color RNTextControl::get_text_color() const {
-	return layout.get_fragments().is_empty() ? Color() : layout.get_fragments()[0].color;
+	return layout->get_fragments().is_empty() ? Color() : layout->get_fragments()[0].color;
 }
 
 RNTextControl::RNTextControl() {
@@ -41,16 +41,7 @@ void RNTextControl::_notification(int p_what) {
 			_shape();
 		} break;
 		case NOTIFICATION_DRAW: {
-			if (box.is_valid()) {
-				box->draw(get_canvas_item(), Rect2(Point2(), get_size()));
-			}
-			if (selection_to > selection_from) {
-				const Color color = has_selection_color ? selection_color : get_theme_color(SNAME("selection_color"), SNAME("RichTextLabel"));
-				for (const Rect2 &rect : layout.get_range_rects(selection_from, selection_to)) {
-					draw_rect(Rect2(rect.position + content_origin, rect.size), color);
-				}
-			}
-			layout.draw(get_canvas_item(), content_origin);
+			_draw_paragraph();
 		} break;
 		case NOTIFICATION_FOCUS_EXIT: {
 			set_selection_range(-1, -1);
@@ -63,45 +54,62 @@ void RNTextControl::_notification(int p_what) {
 			accessibility_runs.clear();
 		} break;
 		case NOTIFICATION_ACCESSIBILITY_UPDATE: {
-			const RID element = get_accessibility_element();
-			ERR_FAIL_COND(!element.is_valid());
-			AccessibilityServer *server = AccessibilityServer::get_singleton();
-			server->update_set_role(element, accessibility_role);
-			if (!accessibility_role_description.is_empty()) {
-				server->update_set_role_description(element, accessibility_role_description);
-			}
-			server->update_set_value(element, text);
-			server->update_set_text_align(element, accessibility_alignment);
-			const Vector<RNParagraphLayout::Line> &lines = layout.get_lines();
-			if (accessibility_runs.is_empty()) {
-				for (int i = 0; i < lines.size(); ++i) {
-					accessibility_runs.push_back(server->create_sub_text_edit_elements(element, layout.get_line_rid(i), lines[i].bounds.size.y, -1, i == lines.size() - 1));
-				}
-			}
-			for (int i = 0; i < accessibility_runs.size(); ++i) {
-				server->update_set_transform(accessibility_runs[i], Transform2D(0, lines[i].bounds.position + content_origin));
-			}
-			if (selection_to > selection_from && !accessibility_runs.is_empty()) {
-				// Lines are substrings of the paragraph's shaped text, so their runs
-				// take indices into the whole shaped text.
-				auto run_at = [&lines, this](int p_index) {
-					int line = 0;
-					for (int i = 0; i < lines.size(); ++i) {
-						if (lines[i].range.x < lines[i].range.y && lines[i].range.x <= p_index && p_index <= lines[i].range.y) {
-							line = i;
-							if (p_index < lines[i].range.y) {
-								break;
-							}
-						}
-					}
-					return accessibility_runs[line];
-				};
-				const int from = layout.to_layout_index(selection_from);
-				const int to = layout.to_layout_index(selection_to);
-				server->update_set_text_selection(element, run_at(from), from, run_at(to), to);
-			}
+			_update_accessibility();
 			rn_hide_inside_grouped_view(this);
 		} break;
+	}
+}
+
+void RNTextControl::_draw_paragraph() {
+	if (box.is_valid()) {
+		box->draw(get_canvas_item(), Rect2(Point2(), get_size()));
+	}
+	if (selection_to > selection_from) {
+		const Color color = has_selection_color ? selection_color : get_theme_color(SNAME("selection_color"), SNAME("RichTextLabel"));
+		for (const Rect2 &rect : layout->get_range_rects(selection_from, selection_to)) {
+			draw_rect(Rect2(rect.position + content_origin, rect.size), color);
+		}
+	}
+	layout->draw(get_canvas_item(), content_origin);
+}
+
+void RNTextControl::_update_accessibility() {
+	const RID element = get_accessibility_element();
+	ERR_FAIL_COND(!element.is_valid());
+	AccessibilityServer *server = AccessibilityServer::get_singleton();
+	server->update_set_role(element, accessibility_role);
+	if (!accessibility_role_description.is_empty()) {
+		server->update_set_role_description(element, accessibility_role_description);
+	}
+	server->update_set_value(element, text);
+	server->update_set_text_align(element, accessibility_alignment);
+	const Vector<RNParagraphLayout::Line> &lines = layout->get_lines();
+	if (accessibility_runs.is_empty()) {
+		for (int i = 0; i < lines.size(); ++i) {
+			accessibility_runs.push_back(server->create_sub_text_edit_elements(element, layout->get_line_rid(i), lines[i].bounds.size.y, -1, i == lines.size() - 1));
+		}
+	}
+	for (int i = 0; i < accessibility_runs.size(); ++i) {
+		server->update_set_transform(accessibility_runs[i], Transform2D(0, lines[i].bounds.position + content_origin));
+	}
+	if (selection_to > selection_from && !accessibility_runs.is_empty()) {
+		// Lines are substrings of the paragraph's shaped text, so their runs
+		// take indices into the whole shaped text.
+		auto run_at = [&lines, this](int p_index) {
+			int line = 0;
+			for (int i = 0; i < lines.size(); ++i) {
+				if (lines[i].range.x < lines[i].range.y && lines[i].range.x <= p_index && p_index <= lines[i].range.y) {
+					line = i;
+					if (p_index < lines[i].range.y) {
+						break;
+					}
+				}
+			}
+			return accessibility_runs[line];
+		};
+		const int from = layout->to_layout_index(selection_from);
+		const int to = layout->to_layout_index(selection_to);
+		server->update_set_text_selection(element, run_at(from), from, run_at(to), to);
 	}
 }
 
@@ -115,7 +123,7 @@ void RNTextControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 		if (!button->is_pressed()) {
 			return;
 		}
-		const int position = layout.hit_test(to_content(button->get_position()));
+		const int position = layout->hit_test(to_content(button->get_position()));
 		const uint64_t now = Time::get_singleton()->get_ticks_msec();
 		if (button->is_double_click()) {
 			last_double_click_msec = now;
@@ -139,7 +147,7 @@ void RNTextControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 		selecting = false;
 	}
 	if (motion.is_valid() && selecting) {
-		const int position = layout.hit_test(to_content(motion->get_position()));
+		const int position = layout->hit_test(to_content(motion->get_position()));
 		set_selection_range(MIN(selection_anchor, position), MAX(selection_anchor, position));
 		return;
 	}
@@ -209,8 +217,12 @@ void RNTextControl::_refresh_accessible_groups() {
 void RNTextControl::_shape() {
 	_free_accessibility_runs();
 	_refresh_accessible_groups();
-	if (shape_function) {
-		shape_function((get_size() - content_inset).maxf(0), layout);
+	if (prepared) {
+		layout = prepared;
+	} else if (shape_function) {
+		std::shared_ptr<RNParagraphLayout> shaped = std::make_shared<RNParagraphLayout>();
+		shape_function((get_size() - content_inset).maxf(0), *shaped);
+		layout = shaped;
 	}
 	queue_redraw();
 	queue_accessibility_update();
@@ -234,12 +246,13 @@ void RNTextControl::set_selection_range(int p_from, int p_to) {
 	queue_accessibility_update();
 }
 
-void RNTextControl::set_content(const String &p_text, RNTextShapeFunction p_shape_function, bool p_selectable) {
+void RNTextControl::set_content(const String &p_text, RNTextShapeFunction p_shape_function, bool p_selectable, std::shared_ptr<const RNParagraphLayout> p_prepared) {
 	if (p_text != text) {
 		set_selection_range(-1, -1);
 	}
 	text = p_text;
 	shape_function = std::move(p_shape_function);
+	prepared = std::move(p_prepared);
 	selectable = p_selectable;
 	set_focus_mode(selectable ? FOCUS_ALL : FOCUS_ACCESSIBILITY);
 	_shape();

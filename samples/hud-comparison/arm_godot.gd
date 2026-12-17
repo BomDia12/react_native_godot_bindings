@@ -1,8 +1,9 @@
 extends "res://arm.gd"
 
-# The HUD the way a Godot game writes it: Controls built in GDScript.
+# The HUD the way a Godot game writes it: Controls built in GDScript, with a
+# theme that draws the React Native HUD's flat colors and spacing.
 const ICON := preload("res://assets/icon.png")
-const THEME := preload("res://hud_theme.tres")
+const THEME := preload("res://godot_hud_theme.tres")
 
 # An equipment slot that drags its item onto another slot.
 class Slot extends Panel:
@@ -11,6 +12,7 @@ class Slot extends Panel:
 	var label := Label.new()
 
 	func _ready() -> void:
+		theme_type_variation = &"SlotPanel"
 		label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -66,9 +68,12 @@ func _add_enemy_panel(index: int) -> void:
 	var title := Label.new()
 	title.text = enemy.display_name
 	column.add_child(title)
+	# Spreads the title, the bar and the label over the panel, as React's
+	# space-between does.
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
 	bar.custom_minimum_size.y = 8
+	bar.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
 	column.add_child(bar)
 	var label := Label.new()
 	column.add_child(label)
@@ -105,6 +110,8 @@ func _add_inventory() -> void:
 		row.pressed.connect(world.use_item.bind(item.id))
 		var line := HBoxContainer.new()
 		line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		line.offset_left = 4
+		line.offset_right = -4
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(line)
 		var icon := TextureRect.new()
@@ -115,10 +122,12 @@ func _add_inventory() -> void:
 		line.add_child(icon)
 		var title := Label.new()
 		title.text = item.title
+		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_child(title)
 		var quantity := Label.new()
+		quantity.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		quantity.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_child(quantity)
 		column.add_child(row)

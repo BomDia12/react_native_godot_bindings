@@ -1,0 +1,5 @@
+{
+  "id": "game-storage",
+  "scene": "res://smoke/tests/game_storage/GameStorage.tscn",
+  "timeout_seconds": 90
+}
