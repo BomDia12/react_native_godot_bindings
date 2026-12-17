@@ -87,9 +87,14 @@ enum class RNValueTarget {
 	WITH_DEFAULTS,
 	// Objects become {$godot: 'Object', handle} and int64 values {$godot: 'int64', value}.
 	TO_JAVASCRIPT,
-	// Object handles from JavaScript become their Objects.
+	// Object wrappers from JavaScript become their Objects.
 	FROM_JAVASCRIPT,
 };
+
+// How an Object crosses to and from JavaScript: {$godot: 'Object', handle},
+// where the handle is its instance ID.
+Dictionary rn_object_wrapper(const String &p_handle);
+bool rn_is_object_wrapper(const Variant &p_value);
 
 bool rn_convert_native_value(const Variant &p_value, const RNValueSchema &p_schema, RNValueTarget p_target, Variant &r_value, RNError &r_error, const String &p_path = "value");
 bool rn_validate_native_value(const Variant &p_value, const RNValueSchema &p_schema, RNError &r_error, const String &p_path);

@@ -113,7 +113,8 @@ func run() -> void:
 
 	if not await wait_until(func(): return await js("asyncObject !== null && probeEvents.filter(event=>event.event==='reference').length===2"), "queued Object results and signals"):
 		return
-	var delivered: Array = await js("probeEvents")
+	# Evaluated values can't carry Objects, so the reference events stay in JavaScript.
+	var delivered: Array = await js("probeEvents.filter(event=>event.event!=='reference')")
 	var samples := delivered.filter(func(event): return event.event == "sample")
 	check(not samples.is_empty() and samples.back().payload.temperature == 19.0, "Signal argument mapping failed")
 	check(await js(object_check.replace("%s", "asyncObject") + " && probeEvents.filter(event=>event.event==='reference').every(event=>event.payload.node.$godot==='Object' && event.payload.node.handle===probeObjectHandle)"), "Queued Object results or signal payloads lost their scoped wrappers")

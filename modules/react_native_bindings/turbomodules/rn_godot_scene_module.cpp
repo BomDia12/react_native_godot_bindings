@@ -423,7 +423,7 @@ jsi::Object RNGodotSceneModule::_get_binding(jsi::Runtime &rt, const RNBindingSc
 jsi::Value RNGodotSceneModule::_invoke(jsi::Runtime &rt, const RNBindingScope &p_scope, const std::string &p_handle, const std::string &p_command, const jsi::Value &p_arguments, bool p_async) {
 	Array arguments;
 	if (!p_arguments.isUndefined()) {
-		RNDecodedValue decoded = RNValueCodec::from_js(rt, p_arguments, "GodotScene.call", "args");
+		RNDecodedValue decoded = RNValueCodec::from_js(rt, p_arguments, "GodotScene.call", "args", RNObjectWrappers::KEPT);
 		if (!decoded.ok()) {
 			rn_throw_js_error(rt, decoded.error.code.utf8().get_data(), decoded.error.message.utf8().get_data());
 		}
@@ -443,7 +443,7 @@ jsi::Value RNGodotSceneModule::_invoke(jsi::Runtime &rt, const RNBindingScope &p
 }
 
 jsi::Value RNGodotSceneModule::_invoke_async(jsi::Runtime &rt, const RNBindingScope &p_scope, const std::string &p_handle, const std::string &p_command, jsi::Array p_arguments) {
-	RNDecodedValue decoded = RNValueCodec::from_js(rt, jsi::Value(rt, p_arguments), "GodotScene.callAsync", "args");
+	RNDecodedValue decoded = RNValueCodec::from_js(rt, jsi::Value(rt, p_arguments), "GodotScene.callAsync", "args", RNObjectWrappers::KEPT);
 	if (!decoded.ok()) {
 		rn_throw_js_error(rt, decoded.error.code.utf8().get_data(), decoded.error.message.utf8().get_data());
 	}

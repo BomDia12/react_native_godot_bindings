@@ -306,14 +306,16 @@ without an embedded NUL, arrays, plain records, `Uint8Array` (copied into a
 {$godot: 'Object', handle: '123456789'}
 ```
 
-Without a schema, safe integers become Godot ints and other numbers floats. Functions,
-symbols, BigInt, sparse arrays, class instances, non-finite numbers, unknown wrappers and a
-top-level `undefined` are rejected. Values nest at most 100 levels, which also stops cycles;
-there are no other size limits. A conversion either succeeds completely or fails with an
-error naming the path, such as `value[3999].name`.
+Without a schema, safe integers become Godot ints and other numbers floats; a schema's
+`number` is always a float. Functions, symbols, BigInt, sparse arrays, class instances,
+non-finite numbers, unknown wrappers, values that contain themselves and a top-level
+`undefined` are rejected. Values nest at most 100 levels; there are no other size limits.
+A conversion either succeeds completely or fails with an error naming the path, such as
+`value[3999].name`.
 
-**Objects** cross only where a schema declares an `Object`. A handle is the Object's instance
-ID as a decimal string, valid while the Object lives. A freed Object fails with
+**Objects** cross only where a schema declares an `Object`, so messages and
+`ReactNativeHost.evaluate` results can't carry them. A handle is the Object's instance ID
+as a decimal string, valid while the Object lives. A freed Object fails with
 `E_OBJECT_GONE`. Godot keeps ownership.
 
 **Errors** reach JavaScript as thrown errors or rejections with a `code` and `message`:

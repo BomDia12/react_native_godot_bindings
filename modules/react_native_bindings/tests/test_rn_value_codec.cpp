@@ -46,16 +46,21 @@ TEST_CASE("[ReactNativeBindings][ValueCodec] native records reject non-string ke
 	CHECK(error.message.contains("record keys must be strings"));
 }
 
-TEST_CASE("[ReactNativeBindings][ValueCodec] empty object handles reject the entire conversion") {
+TEST_CASE("[ReactNativeBindings][ValueCodec] Object wrappers decode only where a schema resolves them") {
 	RNTestRuntime runtime;
+	const RNDecodedValue message = RNValueCodec::from_js(runtime, runtime.evaluate("({valid: 1, target: {$godot: 'Object', handle: '5'}})"), "test");
+	CHECK(message.error.code == RNErrorCode::VALIDATION);
+	CHECK(message.error.message.contains("schema"));
+	CHECK(message.error.path == "value.target");
+
 	for (const char *source : { "({$godot: 'Object', handle: ''})", "({valid: 1, target: {$godot: 'Object', handle: ''}})" }) {
-		const RNDecodedValue decoded = RNValueCodec::from_js(runtime, runtime.evaluate(source), "test");
+		const RNDecodedValue decoded = RNValueCodec::from_js(runtime, runtime.evaluate(source), "test", "value", RNObjectWrappers::KEPT);
 		CHECK(decoded.error.code == RNErrorCode::VALIDATION);
 		CHECK(decoded.error.message.contains("handle"));
 	}
-	const RNDecodedValue valid = RNValueCodec::from_js(runtime, runtime.evaluate("({$godot: 'Object', handle: 'opaque-token'})"), "test");
+	const RNDecodedValue valid = RNValueCodec::from_js(runtime, runtime.evaluate("({$godot: 'Object', handle: 'opaque-token'})"), "test", "value", RNObjectWrappers::KEPT);
 	REQUIRE(valid.ok());
-	CHECK(String(valid.value) == "opaque-token");
+	CHECK(valid.value == Variant(rn_object_wrapper("opaque-token")));
 }
 
 TEST_CASE("[ReactNativeBindings][ValueCodec] dynamic safe integers retain native integer typing without rounding") {
@@ -67,6 +72,23 @@ TEST_CASE("[ReactNativeBindings][ValueCodec] dynamic safe integers retain native
 	CHECK(negative_zero.get_type() == Variant::FLOAT);
 	CHECK(std::signbit(double(negative_zero)));
 	CHECK(decode("9007199254740992").get_type() == Variant::FLOAT);
+}
+
+TEST_CASE("[ReactNativeBindings][ValueCodec] number schemas give GDScript floats for whole JavaScript numbers") {
+	RNTestRuntime runtime;
+	const RNDecodedValue decoded = RNValueCodec::from_js(runtime, runtime.evaluate("({amount: 3})"), "test");
+	REQUIRE(decoded.ok());
+	RNRecordFieldSchema amount;
+	amount.name = "amount";
+	amount.value = std::make_shared<RNValueSchema>(RNValueSchema::value(RNValueType::FLOAT));
+	const RNValueSchema schema = RNValueSchema::record({ amount });
+	Variant converted;
+	RNError error;
+	REQUIRE(rn_convert_native_value(decoded.value, schema, RNValueTarget::FROM_JAVASCRIPT, converted, error));
+	CHECK(Dictionary(converted)["amount"].get_type() == Variant::FLOAT);
+	CHECK(double(Dictionary(converted)["amount"]) == 3.0);
+	REQUIRE(rn_convert_native_value(decoded.value, schema, RNValueTarget::WITH_DEFAULTS, converted, error));
+	CHECK(Dictionary(converted)["amount"].get_type() == Variant::FLOAT);
 }
 
 TEST_CASE("[ReactNativeBindings][ValueCodec] values that can't cross as plain props are found by path") {
@@ -120,8 +142,6 @@ TEST_CASE("[ReactNativeBindings][ValueCodec] values deeper than the nesting limi
 	const RNDecodedValue deep = RNValueCodec::from_js(runtime, runtime.evaluate(("[" + fits + "]").c_str()), "test");
 	CHECK(deep.error.code == RNErrorCode::LIMIT);
 	CHECK(deep.error.path == "value" + String("[0]").repeat(RN_MAX_VALUE_DEPTH + 1));
-	const RNDecodedValue cyclic = RNValueCodec::from_js(runtime, runtime.evaluate("(() => { const a = []; a.push(a); return a; })()"), "test");
-	CHECK(cyclic.error.code == RNErrorCode::LIMIT);
 
 	jsi::Value value;
 	RNError error;
@@ -132,6 +152,44 @@ TEST_CASE("[ReactNativeBindings][ValueCodec] values deeper than the nesting limi
 	const Dictionary properties = rn_initial_properties(Dictionary({ { "deep", nested_in_arrays(1, RN_MAX_VALUE_DEPTH + 1) }, { "label", "kept" } }));
 	ERR_PRINT_ON;
 	CHECK(properties == Dictionary({ { "label", "kept" } }));
+}
+
+TEST_CASE("[ReactNativeBindings][ValueCodec] values that contain themselves fail at once, and shared values still cross") {
+	RNTestRuntime runtime;
+	for (const char *source : { "(() => { const a = []; a.push(a); a.push(a); return a; })()", "(() => { const parent = {}; parent.child = {parent}; return parent; })()" }) {
+		const RNDecodedValue cyclic = RNValueCodec::from_js(runtime, runtime.evaluate(source), "test");
+		CHECK(cyclic.error.message.contains("contains itself"));
+	}
+	const RNDecodedValue shared = RNValueCodec::from_js(runtime, runtime.evaluate("(() => { const s = [1]; return [s, s]; })()"), "test");
+	REQUIRE(shared.ok());
+	CHECK(shared.value == Variant(Array({ Array({ 1 }), Array({ 1 }) })));
+
+	Array twice;
+	twice.push_back(twice);
+	twice.push_back(twice);
+	Dictionary parent;
+	Dictionary child;
+	child["parent"] = parent;
+	parent["child"] = child;
+	const RNValueSchema dynamic = RNValueSchema::value(RNValueType::DYNAMIC);
+	for (const Variant &cyclic : { Variant(twice), Variant(parent) }) {
+		jsi::Value value;
+		RNError error;
+		CHECK_FALSE(RNValueCodec::to_js(runtime, cyclic, value, error));
+		CHECK(error.message.contains("contains itself"));
+		Variant converted;
+		CHECK_FALSE(rn_convert_native_value(cyclic, dynamic, RNValueTarget::TO_JAVASCRIPT, converted, error));
+		CHECK(error.message.contains("contains itself"));
+	}
+	twice.clear();
+	parent.clear();
+
+	const Array inner({ 1 });
+	jsi::Value value;
+	RNError error;
+	CHECK(RNValueCodec::to_js(runtime, Array({ inner, inner }), value, error));
+	Variant converted;
+	CHECK(rn_convert_native_value(Array({ inner, inner }), dynamic, RNValueTarget::CHECK, converted, error));
 }
 
 TEST_CASE("[ReactNativeBindings][ValueCodec] Objects cross only through a schema") {
@@ -164,15 +222,20 @@ TEST_CASE("[ReactNativeBindings][ValueCodec] Object handles round-trip while the
 	CHECK(Array(exported)[1].get_type() == Variant::NIL);
 
 	Variant imported;
-	REQUIRE(rn_convert_native_value(Array({ wrapper["handle"], Variant() }), schema, RNValueTarget::FROM_JAVASCRIPT, imported, error));
+	REQUIRE(rn_convert_native_value(Array({ wrapper, Variant() }), schema, RNValueTarget::FROM_JAVASCRIPT, imported, error));
 	CHECK(Object::cast_to<Object>(Array(imported)[0]) == object);
 	for (const String &other : { String(wrapper["handle"]) + "0", "0" + String(wrapper["handle"]), String("ClimateSensor") }) {
-		CHECK_FALSE(rn_convert_native_value(Array({ other }), schema, RNValueTarget::FROM_JAVASCRIPT, imported, error));
+		CHECK_FALSE(rn_convert_native_value(Array({ rn_object_wrapper(other) }), schema, RNValueTarget::FROM_JAVASCRIPT, imported, error));
 		CHECK(error.code == RNErrorCode::OBJECT_GONE);
 	}
+	CHECK_FALSE(rn_convert_native_value(Array({ wrapper["handle"] }), schema, RNValueTarget::FROM_JAVASCRIPT, imported, error));
+	CHECK(error.code == RNErrorCode::VALIDATION);
+	CHECK_FALSE(rn_convert_native_value(wrapper, RNValueSchema::value(RNValueType::STRING), RNValueTarget::FROM_JAVASCRIPT, imported, error));
+	CHECK_FALSE(rn_convert_native_value(wrapper, RNValueSchema::value(RNValueType::DYNAMIC), RNValueTarget::FROM_JAVASCRIPT, imported, error));
+	CHECK(error.message.contains("schema"));
 
 	memdelete(object);
-	CHECK_FALSE(rn_convert_native_value(Array({ wrapper["handle"] }), schema, RNValueTarget::FROM_JAVASCRIPT, imported, error));
+	CHECK_FALSE(rn_convert_native_value(Array({ wrapper }), schema, RNValueTarget::FROM_JAVASCRIPT, imported, error));
 	CHECK(error.code == RNErrorCode::OBJECT_GONE);
 	CHECK(error.path == "value[0]");
 }

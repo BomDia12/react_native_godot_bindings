@@ -146,6 +146,13 @@ inline bool rn_has_char(const String &p_string, char32_t p_char) {
 // godot-cpp's Dictionary has no iterator.
 std::vector<KeyValue<Variant, Variant>> rn_entries(const Dictionary &p_dictionary);
 
+// godot-cpp's Array and Dictionary have no id(). Each holds only the engine's
+// pointer to the shared data, which is what id() returns.
+template <typename T>
+const void *rn_container_id(const T &p_container) {
+	return *reinterpret_cast<const void *const *>(p_container._native_ptr());
+}
+
 // godot-cpp's custom callables report call errors in the extension interface's type.
 class RNCallableCustom : public CallableCustom {
 public:
@@ -160,6 +167,11 @@ public:
 
 inline Dictionary rn_entries(const Dictionary &p_dictionary) {
 	return p_dictionary;
+}
+
+template <typename T>
+const void *rn_container_id(const T &p_container) {
+	return p_container.id();
 }
 
 class RNCallableCustom : public CallableCustom {

@@ -851,12 +851,14 @@ TEST_CASE("[ReactNativeBindings][SceneBinding][SceneTree] Object commands resolv
 	const Dictionary parent_handle = Dictionary(snapshot)["payload"];
 	CHECK(Dictionary(child_handle)["$godot"] == Variant("Object"));
 	CHECK(parent_handle["$godot"] == Variant("Object"));
-	const Variant child_token = Dictionary(child_handle)["handle"];
 	Variant is_ancestor;
-	REQUIRE(fixture.scenes->invoke(11, handle, "ancestor", Array({ child_token }), false, is_ancestor, error));
+	REQUIRE(fixture.scenes->invoke(11, handle, "ancestor", Array({ child_handle }), false, is_ancestor, error));
 	CHECK(bool(is_ancestor));
-	REQUIRE(fixture.scenes->invoke(11, handle, "ancestor", Array({ parent_handle["handle"] }), false, is_ancestor, error));
+	REQUIRE(fixture.scenes->invoke(11, handle, "ancestor", Array({ parent_handle }), false, is_ancestor, error));
 	CHECK_FALSE(bool(is_ancestor));
+	CHECK_FALSE(fixture.scenes->invoke(11, handle, "ancestor", Array({ Dictionary(child_handle)["handle"] }), false, is_ancestor, error));
+	CHECK(error.code == RNErrorCode::VALIDATION);
+	error = RNError();
 	CHECK_FALSE(fixture.scenes->invoke(11, handle, "child", Array({ 0 }), true, child_handle, error));
 	CHECK(error.code == RNErrorCode::VALIDATION);
 	error = RNError();
@@ -864,7 +866,7 @@ TEST_CASE("[ReactNativeBindings][SceneBinding][SceneTree] Object commands resolv
 	REQUIRE(fixture.scenes->invoke(11, handle, "childAsync", Array({ 0 }), true, async_child, error));
 	CHECK(Dictionary(async_child)["handle"] == Dictionary(child_handle)["handle"]);
 	memdelete(child);
-	CHECK_FALSE(fixture.scenes->invoke(11, handle, "ancestor", Array({ child_token }), false, is_ancestor, error));
+	CHECK_FALSE(fixture.scenes->invoke(11, handle, "ancestor", Array({ child_handle }), false, is_ancestor, error));
 	CHECK(error.code == RNErrorCode::OBJECT_GONE);
 	memdelete(target);
 }

@@ -5,7 +5,9 @@
 
 #include "core/templates/hash_set.h"
 
+#include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace {
 
@@ -181,6 +183,7 @@ Object *object_from_handle(const String &p_handle) {
 struct ValueConverter {
 	RNValueTarget target;
 	RNError &error;
+	std::vector<const void *> containers = {};
 
 	bool fail(const String &p_message, const RNPath &p_path, const char *p_code = RNErrorCode::VALIDATION) {
 		error = RNError::make(p_code, p_message, "schema", p_path.text());
@@ -208,7 +211,7 @@ struct ValueConverter {
 			case RNValueType::BOOL:
 				return expect(p_value, Variant::BOOL, "expected boolean", p_path);
 			case RNValueType::FLOAT:
-				return p_value.get_type() == Variant::FLOAT || expect(p_value, Variant::INT, "expected finite number", p_path);
+				return convert_float(p_value, p_path, r_value);
 			case RNValueType::INTEGER:
 				return expect(p_value, Variant::INT, "expected integer", p_path) && (safe_integer(p_value) || fail("integer is outside Number.MAX_SAFE_INTEGER", p_path));
 			case RNValueType::STRING:
@@ -239,6 +242,26 @@ struct ValueConverter {
 
 	bool expect(const Variant &p_value, Variant::Type p_type, const char *p_message, const RNPath &p_path) {
 		return p_value.get_type() == p_type || fail(p_message, p_path);
+	}
+
+	bool convert_float(const Variant &p_value, const RNPath &p_path, Variant &r_value) {
+		if (p_value.get_type() != Variant::INT) {
+			return expect(p_value, Variant::FLOAT, "expected finite number", p_path);
+		}
+		if (target != RNValueTarget::CHECK) {
+			r_value = double(p_value);
+		}
+		return true;
+	}
+
+	// Godot's JSON refuses containers that hold themselves, and so does the
+	// conversion, which would otherwise walk every path through them.
+	bool enter(const void *p_container, const RNPath &p_path) {
+		if (std::find(containers.begin(), containers.end(), p_container) != containers.end()) {
+			return fail("a value contains itself", p_path);
+		}
+		containers.push_back(p_container);
+		return true;
 	}
 
 	static bool safe_integer(int64_t p_value) {
@@ -278,6 +301,9 @@ struct ValueConverter {
 			case Variant::ARRAY:
 				return convert_array(p_value, dynamic, p_depth, p_path, r_value);
 			case Variant::DICTIONARY:
+				if (rn_is_object_wrapper(p_value)) {
+					return fail("Objects need a schema that declares them", p_path);
+				}
 				return convert_record(p_value, RNValueSchema::record({}, false), p_depth, p_path, r_value);
 			default:
 				return fail(vformat("%s values need a schema that declares them", Variant::get_type_name(p_value.get_type())), p_path);
@@ -289,6 +315,9 @@ struct ValueConverter {
 			return false;
 		}
 		const Array source = p_value;
+		if (!enter(rn_container_id(source), p_path)) {
+			return false;
+		}
 		Array result;
 		for (int i = 0; i < source.size(); ++i) {
 			Variant converted;
@@ -297,6 +326,7 @@ struct ValueConverter {
 			}
 			result.push_back(converted);
 		}
+		containers.pop_back();
 		if (target != RNValueTarget::CHECK) {
 			r_value = result;
 		}
@@ -317,6 +347,9 @@ struct ValueConverter {
 			return false;
 		}
 		const Dictionary source = p_value;
+		if (!enter(rn_container_id(source), p_path)) {
+			return false;
+		}
 		Dictionary result;
 		for (const RNRecordFieldSchema &field : p_schema.fields) {
 			const String name = field.name;
@@ -356,6 +389,7 @@ struct ValueConverter {
 			}
 			result[key] = converted;
 		}
+		containers.pop_back();
 		if (target != RNValueTarget::CHECK) {
 			r_value = result;
 		}
@@ -364,10 +398,10 @@ struct ValueConverter {
 
 	bool convert_object(const Variant &p_value, const RNValueSchema &p_schema, const RNPath &p_path, Variant &r_value) {
 		if (target == RNValueTarget::FROM_JAVASCRIPT) {
-			if (!expect(p_value, Variant::STRING, "expected an Object handle", p_path)) {
-				return false;
+			if (!rn_is_object_wrapper(p_value)) {
+				return fail("expected an Object", p_path);
 			}
-			Object *object = object_from_handle(p_value);
+			Object *object = object_from_handle(Dictionary(p_value)["handle"]);
 			if (!object) {
 				return fail("the handle's Object no longer exists", p_path, RNErrorCode::OBJECT_GONE);
 			}
@@ -387,16 +421,28 @@ struct ValueConverter {
 			return p_schema.nullable || fail("value is null", p_path);
 		}
 		if (target == RNValueTarget::TO_JAVASCRIPT) {
-			Dictionary wrapper;
-			wrapper["$godot"] = "Object";
-			wrapper["handle"] = object_handle(object);
-			r_value = wrapper;
+			r_value = rn_object_wrapper(object_handle(object));
 		}
 		return true;
 	}
 };
 
 } // namespace
+
+Dictionary rn_object_wrapper(const String &p_handle) {
+	Dictionary wrapper;
+	wrapper["$godot"] = "Object";
+	wrapper["handle"] = p_handle;
+	return wrapper;
+}
+
+bool rn_is_object_wrapper(const Variant &p_value) {
+	if (p_value.get_type() != Variant::DICTIONARY) {
+		return false;
+	}
+	const Dictionary wrapper = p_value;
+	return wrapper.size() == 2 && wrapper.get("$godot", Variant()) == Variant("Object") && wrapper.get("handle", Variant()).get_type() == Variant::STRING;
+}
 
 bool rn_convert_native_value(const Variant &p_value, const RNValueSchema &p_schema, RNValueTarget p_target, Variant &r_value, RNError &r_error, const String &p_path) {
 	return ValueConverter{ p_target, r_error }.convert(p_value, p_schema, 0, RNPath(p_path), r_value);

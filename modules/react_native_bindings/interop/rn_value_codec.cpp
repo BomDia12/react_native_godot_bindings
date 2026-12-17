@@ -5,6 +5,7 @@
 
 #include <jsi/jsi.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -134,6 +135,9 @@ struct Converter {
 	jsi::Runtime &runtime;
 	const String &operation;
 	RNError &error;
+	RNObjectWrappers objects = RNObjectWrappers::REJECTED;
+	std::vector<jsi::Value> js_containers = {};
+	std::vector<const void *> containers = {};
 
 	bool fail(const String &p_message, const RNPath &p_path, const char *p_code = RNErrorCode::VALIDATION) {
 		error = RNError::make(p_code, p_message, operation, p_path.text());
@@ -142,6 +146,27 @@ struct Converter {
 
 	bool within_depth(int p_depth, const RNPath &p_path) {
 		return p_depth <= RN_MAX_VALUE_DEPTH || fail(vformat("values nest deeper than %d levels", RN_MAX_VALUE_DEPTH), p_path, RNErrorCode::LIMIT);
+	}
+
+	// JSON.stringify refuses containers that hold themselves, and so does the
+	// conversion, which would otherwise walk every path through them.
+	bool enter(const jsi::Object &p_container, const RNPath &p_path) {
+		jsi::Value container(runtime, p_container);
+		for (const jsi::Value &entered : js_containers) {
+			if (jsi::Value::strictEquals(runtime, entered, container)) {
+				return fail("a value contains itself", p_path);
+			}
+		}
+		js_containers.push_back(std::move(container));
+		return true;
+	}
+
+	bool enter(const void *p_container, const RNPath &p_path) {
+		if (std::find(containers.begin(), containers.end(), p_container) != containers.end()) {
+			return fail("a value contains itself", p_path);
+		}
+		containers.push_back(p_container);
+		return true;
 	}
 
 	bool read_string(const jsi::Value &p_value, String &r_value, const RNPath &p_path) {
@@ -239,6 +264,9 @@ struct Converter {
 	}
 
 	bool decode_array(const jsi::Array &p_source, int p_depth, const RNPath &p_path, Variant &r_value) {
+		if (!enter(p_source, p_path)) {
+			return false;
+		}
 		const size_t count = p_source.size(runtime);
 		Array result;
 		result.resize(int(count));
@@ -254,11 +282,15 @@ struct Converter {
 			}
 			result[int(i)] = decoded;
 		}
+		js_containers.pop_back();
 		r_value = result;
 		return true;
 	}
 
 	bool decode_record(const jsi::Object &p_object, int p_depth, const RNPath &p_path, Variant &r_value) {
+		if (!enter(p_object, p_path)) {
+			return false;
+		}
 		jsi::Array names = p_object.getPropertyNames(runtime);
 		Dictionary result;
 		for (size_t i = 0; i < names.size(runtime); ++i) {
@@ -272,6 +304,7 @@ struct Converter {
 			}
 			result[key] = decoded;
 		}
+		js_containers.pop_back();
 		r_value = result;
 		return true;
 	}
@@ -288,10 +321,17 @@ struct Converter {
 			if (p_name == "int64" && !parse_int64(text, number)) {
 				return fail("int64 value must be a canonical signed decimal in range", path);
 			}
-			if (p_name == "Object" && text.is_empty()) {
+			if (p_name == "int64") {
+				r_value = number;
+				return true;
+			}
+			if (objects == RNObjectWrappers::REJECTED) {
+				return fail("Objects need a schema that declares them", p_path);
+			}
+			if (text.is_empty()) {
 				return fail("handle must not be empty", path);
 			}
-			r_value = p_name == "int64" ? Variant(number) : Variant(text);
+			r_value = rn_object_wrapper(text);
 			return true;
 		}
 		for (const MathWrapper &wrapper : MATH_WRAPPERS) {
@@ -377,6 +417,9 @@ struct Converter {
 	}
 
 	bool encode_array(const Array &p_source, int p_depth, const RNPath &p_path, jsi::Value &r_value) {
+		if (!enter(rn_container_id(p_source), p_path)) {
+			return false;
+		}
 		jsi::Array result(runtime, p_source.size());
 		for (int i = 0; i < p_source.size(); ++i) {
 			jsi::Value value;
@@ -385,11 +428,15 @@ struct Converter {
 			}
 			result.setValueAtIndex(runtime, i, std::move(value));
 		}
+		containers.pop_back();
 		r_value = jsi::Value(runtime, result);
 		return true;
 	}
 
 	bool encode_record(const Dictionary &p_source, int p_depth, const RNPath &p_path, jsi::Value &r_value) {
+		if (!enter(rn_container_id(p_source), p_path)) {
+			return false;
+		}
 		jsi::Object result(runtime);
 		for (const Variant &key : p_source.keys()) {
 			if (key.get_type() != Variant::STRING && key.get_type() != Variant::STRING_NAME) {
@@ -405,6 +452,7 @@ struct Converter {
 			}
 			result.setProperty(runtime, to_utf8(name).c_str(), std::move(value));
 		}
+		containers.pop_back();
 		r_value = jsi::Value(runtime, result);
 		return true;
 	}
@@ -429,9 +477,9 @@ struct Converter {
 
 } // namespace
 
-RNDecodedValue RNValueCodec::from_js(jsi::Runtime &p_runtime, const jsi::Value &p_value, const String &p_operation, const String &p_path) {
+RNDecodedValue RNValueCodec::from_js(jsi::Runtime &p_runtime, const jsi::Value &p_value, const String &p_operation, const String &p_path, RNObjectWrappers p_objects) {
 	RNDecodedValue result;
-	Converter{ p_runtime, p_operation, result.error }.decode(p_value, 0, RNPath(p_path), result.value);
+	Converter{ p_runtime, p_operation, result.error, p_objects }.decode(p_value, 0, RNPath(p_path), result.value);
 	return result;
 }
 
