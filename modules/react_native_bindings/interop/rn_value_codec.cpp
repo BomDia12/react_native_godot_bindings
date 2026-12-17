@@ -137,7 +137,7 @@ struct Converter {
 	RNError &error;
 	RNObjectWrappers objects = RNObjectWrappers::REJECTED;
 	std::vector<jsi::Value> js_containers = {};
-	std::vector<const void *> containers = {};
+	std::vector<Variant> containers = {};
 
 	bool fail(const String &p_message, const RNPath &p_path, const char *p_code = RNErrorCode::VALIDATION) {
 		error = RNError::make(p_code, p_message, operation, p_path.text());
@@ -161,9 +161,11 @@ struct Converter {
 		return true;
 	}
 
-	bool enter(const void *p_container, const RNPath &p_path) {
-		if (std::find(containers.begin(), containers.end(), p_container) != containers.end()) {
-			return fail("a value contains itself", p_path);
+	bool enter(const Variant &p_container, const RNPath &p_path) {
+		for (const Variant &entered : containers) {
+			if (rn_is_same(entered, p_container)) {
+				return fail("a value contains itself", p_path);
+			}
 		}
 		containers.push_back(p_container);
 		return true;
@@ -417,7 +419,7 @@ struct Converter {
 	}
 
 	bool encode_array(const Array &p_source, int p_depth, const RNPath &p_path, jsi::Value &r_value) {
-		if (!enter(rn_container_id(p_source), p_path)) {
+		if (!enter(p_source, p_path)) {
 			return false;
 		}
 		jsi::Array result(runtime, p_source.size());
@@ -434,7 +436,7 @@ struct Converter {
 	}
 
 	bool encode_record(const Dictionary &p_source, int p_depth, const RNPath &p_path, jsi::Value &r_value) {
-		if (!enter(rn_container_id(p_source), p_path)) {
+		if (!enter(p_source, p_path)) {
 			return false;
 		}
 		jsi::Object result(runtime);
