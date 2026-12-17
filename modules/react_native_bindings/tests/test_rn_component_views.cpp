@@ -7,6 +7,7 @@
 #include "../mounting/rn_component_view_registry.h"
 #include "support/rn_upstream_test_macros.h"
 
+#include "scene/gui/color_rect.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
 #include "scene/resources/image_texture.h"
@@ -405,6 +406,25 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a view inside a roun
 	surface.registry->apply({ ShadowViewMutation::UpdateMutation(rounded_inner, inner, 0) });
 	CHECK(inner_control->get_material().is_null());
 	CHECK(inner_control->get_use_parent_material());
+}
+
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] rounded clips leave the material choice of a game node with its own material alone") {
+	Surface surface;
+	const ShadowView outer = with_props(view(2, { .size = { .width = 40, .height = 40 } }), [](ViewProps &p_props) {
+		p_props.yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+		p_props.borderRadii.all = ValueUnit(12, UnitType::Point);
+	});
+	const ShadowView inner = view(3, { .size = { .width = 30, .height = 30 } });
+	surface.registry->apply({ ShadowViewMutation::CreateMutation(outer), ShadowViewMutation::CreateMutation(inner), ShadowViewMutation::InsertMutation(1, outer, 0), ShadowViewMutation::InsertMutation(2, inner, 0) });
+	ColorRect *game_node = memnew(ColorRect);
+	game_node->set_material(memnew(ShaderMaterial));
+	game_node->set_use_parent_material(true);
+	surface.registry->find(3)->get_control()->add_child(game_node);
+
+	const ShadowView square_outer = with_props(outer, [](ViewProps &p_props) { p_props.borderRadii.all = ValueUnit(0, UnitType::Point); });
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(outer, square_outer, 0) });
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(square_outer, outer, 0) });
+	CHECK(game_node->get_use_parent_material());
 }
 
 TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a view's own rounded clip leaves its whole box hittable") {

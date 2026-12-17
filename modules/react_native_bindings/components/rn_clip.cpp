@@ -68,11 +68,15 @@ void inherit(Node *p_node, bool p_inside) {
 		return;
 	}
 	CanvasItem *item = Object::cast_to<CanvasItem>(p_node);
-	const bool own_material = item && owns_material(item);
-	if (item) {
-		item->set_use_parent_material(p_inside && !own_material);
+	bool children_inside = p_inside;
+	if (is_rounded_host(p_node)) {
+		item->set_use_parent_material(false);
+		children_inside = true;
+	} else if (item && owns_material(item)) {
+		children_inside = false;
+	} else if (item) {
+		item->set_use_parent_material(p_inside);
 	}
-	const bool children_inside = is_rounded_host(p_node) || (p_inside && !own_material);
 	for (int i = 0; i < p_node->get_child_count(true); ++i) {
 		inherit(p_node->get_child(i, true), children_inside);
 	}
