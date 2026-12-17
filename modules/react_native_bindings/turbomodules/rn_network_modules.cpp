@@ -158,7 +158,6 @@ Dictionary http_record(const folly::dynamic &p_query) {
 	record["url"] = godot_string(p_query["url"].asString());
 	record["method"] = godot_string(p_query.getDefault("method", "GET").asString());
 	record["timeout"] = p_query.getDefault("timeout", 0).asDouble();
-	record["credentials"] = p_query.getDefault("withCredentials", true).asBool();
 	Dictionary headers;
 	if (const folly::dynamic *values = p_query.get_ptr("headers"); values && values->isObject()) {
 		for (const auto &[name, value] : values->items()) {

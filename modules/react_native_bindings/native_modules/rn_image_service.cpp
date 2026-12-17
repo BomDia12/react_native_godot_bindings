@@ -141,12 +141,6 @@ bool RNImageService::normalize(const Dictionary &p_source, RNImageSource &r_sour
 		return false;
 	}
 	r_source.headers = Dictionary(p_source.get("headers", Dictionary())).duplicate(true);
-	const String credentials = p_source.get("credentials", "include");
-	if (credentials != "omit" && credentials != "include") {
-		r_error = RNError::make(RNErrorCode::VALIDATION, "Image credentials must be include or omit", "image.source");
-		return false;
-	}
-	r_source.stateless = credentials == "omit";
 	if (r_source.headers.size() > 128) {
 		r_error = RNError::make(RNErrorCode::LIMIT, "Too many image headers", "image.source");
 		return false;
@@ -178,7 +172,7 @@ bool RNImageService::normalize(const Dictionary &p_source, RNImageSource &r_sour
 			return false;
 		}
 		if (name.to_lower() == "authorization" || name.to_lower() == "cookie") {
-			r_source.stateless = false;
+			r_source.shared = false;
 		}
 		hash_part(name.to_lower());
 		hash_part(value);
@@ -189,7 +183,6 @@ bool RNImageService::normalize(const Dictionary &p_source, RNImageSource &r_sour
 			return false;
 		}
 	}
-	r_source.shared = !r_source.remote || r_source.stateless;
 	const String imported = r_source.remote || r_source.uri.begins_with("data:") ? String() : imported_path(r_source.uri);
 	if (!imported.is_empty() && rn_file_exists(imported)) {
 		hash_part(String::num_uint64(FileAccess::get_modified_time(imported)));

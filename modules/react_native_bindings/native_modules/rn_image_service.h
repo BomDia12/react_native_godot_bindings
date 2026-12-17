@@ -22,7 +22,7 @@ struct RNImageSource {
 	Dictionary headers;
 	double scale = 1;
 	bool remote = false;
-	bool stateless = false;
+	// Requests that carry credentials are neither cached nor deduplicated.
 	bool shared = true;
 	String key;
 };

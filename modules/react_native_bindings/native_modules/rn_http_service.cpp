@@ -480,7 +480,6 @@ public:
 		RNHTTPRequest request;
 		request.url = p_source.uri;
 		request.response_limit = p_limit;
-		request.credentials = !p_source.stateless;
 		for (const Variant &key : p_source.headers.keys()) {
 			request.headers.push_back(String(key) + ": " + String(p_source.headers[key]));
 		}
@@ -543,14 +542,13 @@ bool rn_build_http_request(const Variant &p_data, const std::shared_ptr<RNBlobSe
 		return false;
 	}
 	const Dictionary data = p_data;
-	if (data.get("url", Variant()).get_type() != Variant::STRING || data.get("method", Variant()).get_type() != Variant::STRING || data.get("credentials", Variant()).get_type() != Variant::BOOL || (data.get("timeout", Variant()).get_type() != Variant::FLOAT && data.get("timeout", Variant()).get_type() != Variant::INT)) {
+	if (data.get("url", Variant()).get_type() != Variant::STRING || data.get("method", Variant()).get_type() != Variant::STRING || (data.get("timeout", Variant()).get_type() != Variant::FLOAT && data.get("timeout", Variant()).get_type() != Variant::INT)) {
 		r_error = http_error("Invalid HTTP request fields", RNErrorCode::VALIDATION);
 		return false;
 	}
 	r_request.url = data.get("url", String());
 	r_request.method = String(data.get("method", "GET")).to_upper();
 	r_request.timeout_ms = data.get("timeout", 0.0);
-	r_request.credentials = data.get("credentials", true);
 	if (data.get("headers", Variant()).get_type() != Variant::DICTIONARY) {
 		r_error = http_error("HTTP headers require a record", RNErrorCode::VALIDATION);
 		return false;

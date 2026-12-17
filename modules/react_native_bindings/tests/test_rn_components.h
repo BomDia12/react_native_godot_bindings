@@ -24,11 +24,11 @@ RNTextInputConfig input_config(bool p_multiline = false) {
 	config.multiline = p_multiline;
 	return config;
 }
-Dictionary source(const String &p_uri, bool p_stateless = false) {
+Dictionary source(const String &p_uri, const Dictionary &p_headers = Dictionary()) {
 	Dictionary result;
 	result["uri"] = p_uri;
-	if (p_stateless) {
-		result["credentials"] = "omit";
+	if (!p_headers.is_empty()) {
+		result["headers"] = p_headers;
 	}
 	return result;
 }
@@ -148,17 +148,22 @@ TEST_CASE("[ReactNativeBindings][Images] credentialed sources bypass cache and d
 	RNImageSource stateless;
 	RNImageSource credentialed;
 	RNError error;
-	REQUIRE(RNImageService::normalize(source("https://fixture.invalid/icon.png", true), stateless, error));
-	REQUIRE(RNImageService::normalize(source("https://fixture.invalid/icon.png"), credentialed, error));
+	Dictionary authorization;
+	authorization["aUtHoRiZaTiOn"] = "opaque";
+	REQUIRE(RNImageService::normalize(source("https://fixture.invalid/icon.png"), stateless, error));
+	REQUIRE(RNImageService::normalize(source(stateless.uri, authorization), credentialed, error));
 	CHECK(stateless.shared);
 	CHECK_FALSE(credentialed.shared);
-	Dictionary authorization = source(stateless.uri, true);
-	Dictionary headers;
-	headers["aUtHoRiZaTiOn"] = "opaque";
-	authorization["headers"] = headers;
-	RNImageSource authorized;
-	REQUIRE(RNImageService::normalize(authorization, authorized, error));
-	CHECK_FALSE(authorized.shared);
+	Dictionary cookie;
+	cookie["Cookie"] = "session=1";
+	RNImageSource with_cookie;
+	REQUIRE(RNImageService::normalize(source(stateless.uri, cookie), with_cookie, error));
+	CHECK_FALSE(with_cookie.shared);
+	Dictionary accept;
+	accept["Accept"] = "image/png";
+	RNImageSource with_accept;
+	REQUIRE(RNImageService::normalize(source(stateless.uri, accept), with_accept, error));
+	CHECK(with_accept.shared);
 	int completions = 0;
 	auto first = service->request(stateless, [&completions](RNImageResult result) { CHECK_FALSE(result.error.is_set()); ++completions; });
 	auto second = service->request(stateless, [&completions](RNImageResult result) { CHECK_FALSE(result.error.is_set()); ++completions; });

@@ -16,7 +16,6 @@ struct RNHTTPRequest {
 	PackedByteArray body;
 	double timeout_ms = 0;
 	uint64_t response_limit = 0;
-	bool credentials = true;
 	// Developer tools download bundles of any size, outside max_body_bytes and the buffer budget.
 	bool tooling = false;
 };

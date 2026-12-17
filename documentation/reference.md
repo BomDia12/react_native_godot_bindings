@@ -487,7 +487,8 @@ and `adjustsFontSizeToFit`. Selectable `Text` mounts as `SelectableParagraph`. F
   `Window`.
 - **ActivityIndicator** is an indeterminate `ProgressBar`; **Switch** is a `CheckButton`.
 - **Image** loads PNG, JPEG, static WebP, base64, `res://`, `user://` and HTTP sources,
-  decoding on Godot's worker pool.
+  decoding on Godot's worker pool. Identical sources share one download and cache entry,
+  except HTTP sources whose headers carry `Authorization` or `Cookie`.
 - `@react-native-community/slider` works over `HSlider`/`VSlider`; Godot sliders always seek
   to the click.
 
