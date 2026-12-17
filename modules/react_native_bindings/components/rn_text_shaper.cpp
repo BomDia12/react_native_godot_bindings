@@ -2,7 +2,7 @@
 
 #include "../godot_compat.h"
 #include "../host/rn_runtime_telemetry.h"
-#include "../mounting/rn_component_view.h"
+#include "rn_color.h"
 #include "rn_font.h"
 
 #include <react/renderer/graphics/Color.h>
@@ -271,7 +271,6 @@ void RNTextShaper::_shape(const AttributedString &p_string, const ParagraphAttri
 			output.shadow_offset = Vector2(offset.width, offset.height) * p_scale;
 			output.shadow_radius = std::isnan(attributes.textShadowRadius) ? 0 : attributes.textShadowRadius * p_scale;
 		}
-		output.tag = fragment.parentShadowView.tag;
 		fragments.push_back(output);
 	}
 	const bool rtl_layout = layout_direction == LayoutDirection::RightToLeft;

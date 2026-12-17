@@ -6,19 +6,9 @@
 
 #include "core/templates/hash_map.h"
 
-#include <react/renderer/graphics/Color.h>
-
 #include <algorithm>
 
 using namespace facebook::react;
-
-::Color rn_godot_color(const SharedColor &p_color, const ::Color &p_default) {
-	if (!p_color) {
-		return p_default;
-	}
-	const ColorComponents components = colorComponentsFromColor(p_color);
-	return ::Color(components.red, components.green, components.blue, components.alpha);
-}
 
 namespace {
 

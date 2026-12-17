@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../components/rn_color.h"
 #include "../components/rn_rounded_rect.h"
 
 #include "scene/gui/control.h"
@@ -17,7 +18,6 @@
 #include <memory>
 #include <vector>
 
-::Color rn_godot_color(const facebook::react::SharedColor &p_color, const ::Color &p_default = ::Color(0, 0, 0, 0));
 // Applies each React Native control's cursor to p_subtree, inheriting from the
 // nearest React Native ancestor where the cursor is auto, as CSS does.
 void rn_refresh_cursors(Control *p_subtree);

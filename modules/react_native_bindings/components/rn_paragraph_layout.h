@@ -39,7 +39,6 @@ public:
 		Color shadow_color = Color(0, 0, 0, 0);
 		Vector2 shadow_offset;
 		float shadow_radius = 0;
-		int tag = 0;
 	};
 
 	struct Attributes {
