@@ -54,9 +54,9 @@ cd react_native_godot_bindings
 scripts/bootstrap.sh
 scripts/build_hermes.sh
 npm --prefix packages/react-native-godot ci
-npm --prefix samples/view-text ci
-(cd samples/view-text && npx react-native autolink-godot)
-RN_AUTOLINKING=samples/view-text/node_modules/.cache/react-native-godot/autolinking/autolinking.json scripts/build_godot.sh
+npm --prefix tests/view-text ci
+(cd tests/view-text && npx react-native autolink-godot)
+RN_AUTOLINKING=tests/view-text/node_modules/.cache/react-native-godot/autolinking/autolinking.json scripts/build_godot.sh
 ```
 
 | Script | Does |
