@@ -5,6 +5,8 @@
 
 #include "scene/theme/theme_db.h"
 
+#include <react/renderer/textlayoutmanager/TextLayoutManager.h>
+
 #include <future>
 
 namespace TestRNText {
@@ -87,6 +89,43 @@ TEST_CASE("[ReactNativeBindings][Text][SceneTree] natural, start, end, left and 
 			ParagraphAttributes(), Size2(300, 100), -1, layout);
 	// Left and right swap in right-to-left layouts, as upstream does.
 	CHECK(layout.get_lines()[0].bounds.get_end().x == doctest::Approx(300));
+}
+
+TEST_CASE("[ReactNativeBindings][Text][SceneTree] a prepared layout aligns its lines in the box it measures") {
+	Shaper shaper;
+	auto context = std::make_shared<ContextContainer>();
+	context->insert(RNTextShaper::CONTEXT_KEY, std::shared_ptr<const RNTextShaper>(shaper.theme, &shaper.shaper));
+	const TextLayoutManager manager(context);
+	LayoutConstraints constraints;
+	constraints.minimumSize = { .width = 200, .height = 0 };
+	constraints.maximumSize = { .width = 300, .height = std::numeric_limits<Float>::infinity() };
+	const TextLayoutContext layout_context{ .pointScaleFactor = 1, .surfaceId = -1 };
+
+	const TextLayoutManager::PreparedTextLayout centered = manager.prepareLayout(attributed("aligned", [](TextAttributes &p_attributes) { p_attributes.alignment = TextAlignment::Center; }), ParagraphAttributes(), layout_context, constraints);
+	CHECK(centered->measurement.size.width == doctest::Approx(200));
+	const Rect2 centered_line = centered->paragraph->get_lines()[0].bounds;
+	CHECK(centered_line.position.x == doctest::Approx(Math::floor((200 - centered_line.size.x) / 2)));
+
+	const TextLayoutManager::PreparedTextLayout right = manager.prepareLayout(attributed("aligned", [](TextAttributes &p_attributes) { p_attributes.alignment = TextAlignment::Right; }), ParagraphAttributes(), layout_context, constraints);
+	CHECK(right->paragraph->get_lines()[0].bounds.get_end().x == doctest::Approx(200));
+}
+
+TEST_CASE("[ReactNativeBindings][Text][SceneTree] a paragraph measured at several heights is shaped once") {
+	Shaper shaper;
+	auto context = std::make_shared<ContextContainer>();
+	context->insert(RNTextShaper::CONTEXT_KEY, std::shared_ptr<const RNTextShaper>(shaper.theme, &shaper.shaper));
+	const TextLayoutManager manager(context);
+	LayoutConstraints bounded;
+	bounded.maximumSize = { .width = 300, .height = 400 };
+	LayoutConstraints unbounded = bounded;
+	unbounded.maximumSize.height = std::numeric_limits<Float>::infinity();
+	const TextLayoutContext layout_context{ .pointScaleFactor = 1, .surfaceId = -1 };
+	const AttributedString text = attributed("measured");
+
+	CHECK(manager.prepareLayout(text, ParagraphAttributes(), layout_context, bounded)->paragraph == manager.prepareLayout(text, ParagraphAttributes(), layout_context, unbounded)->paragraph);
+	ParagraphAttributes fitting;
+	fitting.adjustsFontSizeToFit = true;
+	CHECK(manager.prepareLayout(text, fitting, layout_context, bounded)->paragraph != manager.prepareLayout(text, fitting, layout_context, unbounded)->paragraph);
 }
 
 TEST_CASE("[ReactNativeBindings][Text][SceneTree] text transforms keep character indices") {

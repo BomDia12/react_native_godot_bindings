@@ -51,15 +51,17 @@ const ROWS = Array.from({length: 50}, (_, index) => `Row ${index}`);
 // or layout input changes.
 function LayoutWorkApp() {
   const [tick, setTick] = useState(0);
+  const [label, setLabel] = useState('Row');
   useEffect(() => {
     const timer = setInterval(() => setTick(value => value + 1), 16);
+    global.__godotRelabelRows = setLabel;
     return () => clearInterval(timer);
   }, []);
   return (
     <View style={{flex: 1, flexDirection: 'row', flexWrap: 'wrap', backgroundColor: tick % 2 ? '#202020' : '#303030'}}>
-      {ROWS.map(row => (
+      {ROWS.map((row, index) => (
         <Text key={row} style={{width: 100, color: '#f0f0f0'}}>
-          {row}
+          {`${label} ${index}`}
         </Text>
       ))}
     </View>

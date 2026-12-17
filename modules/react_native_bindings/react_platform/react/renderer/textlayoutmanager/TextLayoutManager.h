@@ -62,7 +62,7 @@ public:
 
 protected:
 	std::shared_ptr<const ContextContainer> contextContainer_;
-	SimpleThreadSafeCache<RNTextLayoutCacheKey, PreparedTextLayout, kSimpleThreadSafeCacheSizeCap> textLayoutCache_;
+	SimpleThreadSafeCache<RNTextLayoutCacheKey, std::shared_ptr<const RNParagraphLayout>, kSimpleThreadSafeCacheSizeCap> paragraphCache_;
 
 private:
 	std::shared_ptr<const RNTextShaper> shaper_;
