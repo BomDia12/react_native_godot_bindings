@@ -383,6 +383,30 @@ TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] overflow clips child
 	CHECK_FALSE(child_control->get_use_parent_material());
 }
 
+TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a view inside a rounded clip that becomes rounded clips with its own material") {
+	Surface surface;
+	const ShadowView outer = with_props(view(2, { .size = { .width = 40, .height = 40 } }), [](ViewProps &p_props) {
+		p_props.yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+		p_props.borderRadii.all = ValueUnit(12, UnitType::Point);
+	});
+	const ShadowView inner = view(3, { .size = { .width = 30, .height = 30 } });
+	surface.registry->apply({ ShadowViewMutation::CreateMutation(outer), ShadowViewMutation::CreateMutation(inner), ShadowViewMutation::InsertMutation(1, outer, 0), ShadowViewMutation::InsertMutation(2, inner, 0) });
+	Control *inner_control = surface.registry->find(3)->get_control();
+	CHECK(inner_control->get_use_parent_material());
+
+	const ShadowView rounded_inner = with_props(inner, [](ViewProps &p_props) {
+		p_props.yogaStyle.setOverflow(facebook::yoga::Overflow::Hidden);
+		p_props.borderRadii.all = ValueUnit(6, UnitType::Point);
+	});
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(inner, rounded_inner, 0) });
+	CHECK(inner_control->get_material().is_valid());
+	CHECK_FALSE(inner_control->get_use_parent_material());
+
+	surface.registry->apply({ ShadowViewMutation::UpdateMutation(rounded_inner, inner, 0) });
+	CHECK(inner_control->get_material().is_null());
+	CHECK(inner_control->get_use_parent_material());
+}
+
 TEST_CASE("[ReactNativeBindings][ComponentViews][SceneTree] a view's own rounded clip leaves its whole box hittable") {
 	Surface surface;
 	const ShadowView parent = with_props(view(2, { .size = { .width = 40, .height = 40 } }), [](ViewProps &p_props) {
