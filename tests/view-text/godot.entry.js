@@ -1,6 +1,5 @@
 import React from 'react';
 import {AppRegistry, StyleSheet, Text, View} from 'react-native';
-import 'react-native-godot/setup';
 
 import './interaction.entry';
 import './multi_root.entry';

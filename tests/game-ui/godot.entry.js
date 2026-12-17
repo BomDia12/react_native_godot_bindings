@@ -4,7 +4,6 @@ import {GodotAppRegistry, useGodotAlert} from 'react-native-godot/app-registry';
 import {useGodotScene, call, callAsync} from 'react-native-godot/scene';
 import GodotWindow from 'react-native-godot/GodotWindow';
 import {fontFamily} from 'react-native-godot/fonts';
-import 'react-native-godot/setup';
 import './communication.entry';
 import '../../samples/game-ui/hud.entry';
 import './godot/registry';

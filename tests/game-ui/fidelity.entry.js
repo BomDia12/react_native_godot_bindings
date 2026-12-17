@@ -6,7 +6,6 @@ import GodotTextureProgressBar from 'react-native-godot/GodotTextureProgressBar'
 import GodotViewportView from 'react-native-godot/GodotViewportView';
 import {fontFamily} from 'react-native-godot/fonts';
 import {color} from 'react-native-godot/values';
-import 'react-native-godot/setup';
 
 const rendered = global.__fidelity = {};
 const arabic = fontFamily(require('./assets/NotoSansArabic.ttf'));
