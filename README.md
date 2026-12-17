@@ -67,7 +67,7 @@ RN_AUTOLINKING=tests/view-text/node_modules/.cache/react-native-godot/autolinkin
 | `build_godot.sh --release <editor\|template_debug\|template_release>` | Optimized builds; `--no-module` builds a template without React Native |
 | `build_godot.sh --sanitizer <asan\|tsan>` | A Clang editor under AddressSanitizer with UBSan, or ThreadSanitizer |
 | `run_cpp_tests.sh` | The module's unit tests, failing on leaked objects, RIDs or resources |
-| `run_smoke_tests.py [ids…] [--repeat n]` | Headless smoke tests from `samples/*/smoke/tests/*/smoke_test.json` |
+| `run_smoke_tests.py [ids…] [--repeat n]` | Headless smoke tests from `tests/*/smoke/tests/*/smoke_test.json` |
 | `run_baseline.sh` | Every smoke test, with fresh bundles |
 | `run_component_display.sh`, `run_visual_regression.sh` | Display tests and golden images under Xvfb; `RN_VISUAL_UPDATE=1` rewrites goldens |
 | `run_staged_game.sh`, `run_consumer.sh` | The staged demo, and a project made by `react-native-godot-init`, exported and run |
