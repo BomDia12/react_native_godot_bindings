@@ -1,0 +1,65 @@
+{
+  "exports": {
+    "A": {
+      "export": "A-official",
+      "arm": "A",
+      "editor": {
+        "sha256": "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e"
+      },
+      "template": {
+        "file": "official_template_release.x86_64",
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "binary": {
+        "bytes": 73519416,
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "pck": {
+        "bytes": 39912,
+        "sha256": "7cffdd9e9d838edadb5a1d3350bf925c7529909fddb3dfde015347f0de225dfb"
+      }
+    },
+    "B": {
+      "export": "B-official",
+      "arm": "B",
+      "editor": {
+        "sha256": "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e"
+      },
+      "template": {
+        "file": "official_template_release.x86_64",
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "binary": {
+        "bytes": 73519416,
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "pck": {
+        "bytes": 39912,
+        "sha256": "2d9d93d5e7f11ed1b3595ac89fbaa5062390414338dd505eb197097f7ceba5d2"
+      }
+    },
+    "C": {
+      "export": "C-extension",
+      "arm": "C",
+      "editor": {
+        "sha256": "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e"
+      },
+      "template": {
+        "file": "official_template_release.x86_64",
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "binary": {
+        "bytes": 73519416,
+        "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
+      },
+      "pck": {
+        "bytes": 1014976,
+        "sha256": "b16ab704b18855348cdbbc510d986b5b0cc5e3f1c736d96771f97ee13526603c"
+      },
+      "library": {
+        "bytes": 67307696,
+        "sha256": "eb6ddb464ced50e23faac0532ae67f0755a7072093553b092802529464ec2bf5"
+      }
+    }
+  }
+}
