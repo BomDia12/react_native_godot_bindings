@@ -36,20 +36,20 @@ committed. A published campaign commits only its `report.md`, `report.html`, `re
 [`hud-comparison-gdextension/`](hud-comparison-gdextension/report.md) holds the latest campaign,
 run on the [GDExtension build](../../README.md#gdextension-build) under gamescope: A, B and C
 exported by the official Godot 4.7.2 editor onto its official release template, C with React
-Native's GDExtension. All 72 runs were valid, none redone. It predates B's flat theme: B drew
-Godot's default theme, so its draw calls and frame times aren't like-for-like with C's.
+Native's GDExtension. All 72 runs were valid, none redone, and C's checkpoint frames differed from
+B's in at most 0.37% of their pixels.
 
 | Measure | B (GDScript) | C (React Native) | C − B |
 |---|---|---|---|
-| p95 frame time (primary) | 0.881 ms | 0.829 ms | −5.4% (−7.8 to −3.2) |
-| median frame time | 0.718 ms | 0.623 ms | −13.1% (−13.9 to −12.6) |
-| p99 frame time | 1.11 ms | 1.05 ms | −5.5% (−8.7 to −1.5) |
+| p95 frame time (primary) | 0.891 ms | 0.816 ms | −10.0% (−12.6 to −5.5) |
+| median frame time | 0.718 ms | 0.622 ms | −13.4% (−13.8 to −13.1) |
+| p99 frame time | 1.15 ms | 1.10 ms | −6.6% (−10.4 to −4.9) |
 | share of long frames | 0 | 0 | 0 (0 to 0) |
-| process CPU | 56.2 ms/s | 55.0 ms/s | −2.1% (−2.5 to −0.6) |
-| main-thread CPU | 43.3 ms/s | 38.9 ms/s | −10.2% (−10.8 to −8.6) |
-| median input latency | 1.07 ms | 1.76 ms | +0.71 ms (0.66 to 0.83) |
-| peak RSS | 210 MB | 253 MB | +43 MB (43 to 44) |
-| startup | 680 ms | 720 ms | +40 ms (25 to 50) |
+| process CPU | 55.7 ms/s | 54.1 ms/s | −2.9% (−3.5 to −2.5) |
+| main-thread CPU | 42.9 ms/s | 38.2 ms/s | −10.9% (−11.5 to −10.4) |
+| median input latency | 1.03 ms | 1.68 ms | +0.66 ms (0.64 to 0.68) |
+| peak RSS | 210 MB | 253 MB | +42.8 MB (42.7 to 42.8) |
+| startup | 680 ms | 710 ms | +30 ms (10 to 35) |
 | draw calls | 159 | 110 | −49 in every slot |
 
 Each C − B cell is the Hodges–Lehmann estimate across slots, with its 95% interval; every verdict
@@ -72,12 +72,28 @@ python3 scripts/hud_comparison/analyze.py $C --exports $C/exports.json
 with 1,000 inventory rows instead of 100, passing `--rows=1000` to every run, where both HUDs
 build every row. Its analysis is descriptive: Hodges–Lehmann estimates and intervals of C − B,
 C − A and B − A, with no margins or verdicts.
+[`hud-comparison-stress/`](hud-comparison-stress/report.md) holds its latest campaign, run like the
+one above; all 72 runs were valid.
+
+| Measure | B (GDScript) | C (React Native) | C − B |
+|---|---|---|---|
+| p95 frame time | 1.32 ms | 1.37 ms | +4.2% (3.0 to 6.7) |
+| median frame time | 1.10 ms | 0.903 ms | −18.3% (−18.4 to −18.1) |
+| p99 frame time | 3.16 ms | 3.65 ms | +16.2% (14.5 to 22.3) |
+| share of long frames | 0 | 0 | 0 (0 to 0.0001) |
+| process CPU | 83.1 ms/s | 84.3 ms/s | +1.4% (1.1 to 2.0) |
+| main-thread CPU | 70.6 ms/s | 60.2 ms/s | −14.6% (−14.9 to −14.1) |
+| median input latency | 2.42 ms | 3.28 ms | +0.85 ms (0.83 to 1.01) |
+| peak RSS | 289 MB | 368 MB | +78.9 MB (78.5 to 79.0) |
+| startup | 930 ms | 1,010 ms | +85 ms (75 to 105) |
+| draw calls | 159 | 110 | −49 in every slot |
 
 ```sh
 P=samples/hud-comparison/protocol-stress.json
 python3 scripts/hud_comparison/run.py --protocol $P --extension parity
 python3 scripts/hud_comparison/run.py --output gamescope --protocol $P --extension campaign stress
-python3 scripts/hud_comparison/analyze.py artifacts/hud-comparison/campaigns/stress --protocol $P
+S=artifacts/hud-comparison/campaigns/stress
+python3 scripts/hud_comparison/analyze.py $S --protocol $P --exports $S/exports.json
 ```
 
 ### godot-react-ui
