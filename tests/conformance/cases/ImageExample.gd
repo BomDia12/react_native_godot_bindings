@@ -12,4 +12,5 @@ func run(t) -> void:
 	t.check(modes == STRETCH + STRETCH, "objectFit gave the stretch modes %s" % [modes])
 
 	await t.show("Error Handler")
-	await t.wait_until(func(): return t.text("Unsupported, corrupt or oversized image header") != null, "onError")
+	# The example replaces its image with the error, which depends on the server it asks.
+	await t.wait_until(func(): return t.texts(t.root).any(func(error): return error != "") and t.first(func(control): return control is TextureRect) == null, "onError")
