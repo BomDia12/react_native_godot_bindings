@@ -46,20 +46,6 @@ static String loader_error() {
 	FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, GetLastError(), 0, message, std::size(message), nullptr);
 	return String(message).strip_edges();
 }
-
-// Windows has no global symbol scope, so each library redirects its copy of
-// godot-cpp's construction info, which memnew leaves for Wrapped's constructor, here.
-// An explicit instantiation may name the private function that holds it.
-void *construct_info();
-template <auto p_function>
-struct ConstructInfoAccess {
-	friend void *construct_info() { return &p_function(); }
-};
-template struct ConstructInfoAccess<&godot::Wrapped::_get_construct_info>;
-
-extern "C" RN_LIBRARY_EXPORT void *rn_construct_info() {
-	return construct_info();
-}
 #else
 static String own_library_path() {
 	Dl_info info;
@@ -86,6 +72,23 @@ static T find_symbol(void *p_library, const char *p_name) {
 
 static String loader_error() {
 	return String::utf8(dlerror());
+}
+#endif
+
+#if defined(_WIN32) || defined(__ANDROID__)
+// Windows has no global symbol scope, and Android's loader ignores RTLD_GLOBAL for a
+// library that is already open, so each library redirects its copy of godot-cpp's
+// construction info, which memnew leaves for Wrapped's constructor, here.
+// An explicit instantiation may name the private function that holds it.
+void *construct_info();
+template <auto p_function>
+struct ConstructInfoAccess {
+	friend void *construct_info() { return &p_function(); }
+};
+template struct ConstructInfoAccess<&godot::Wrapped::_get_construct_info>;
+
+extern "C" RN_LIBRARY_EXPORT void *rn_construct_info() {
+	return construct_info();
 }
 #endif
 
