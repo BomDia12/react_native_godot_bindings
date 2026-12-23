@@ -1,0 +1,3 @@
+# The fixture refuses one handshake.
+^ERROR: Invalid status code\. Got: '403', expected '101'\.$
+^ERROR: Invalid response headers\.$

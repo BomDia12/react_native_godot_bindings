@@ -66,7 +66,10 @@ async def run(config, repo_root, records):
             status = 200
             headers = []
             content = b"fixture"
-            if parsed.path in config.get("routes", {}):
+            if parsed.query.startswith("redirect-to="):
+                status = 302
+                headers.append(("Location", parse_qs(parsed.query)["redirect-to"][0]))
+            elif parsed.path in config.get("routes", {}):
                 route = config["routes"][parsed.path]
                 if "json" in route:
                     content = json.dumps(route["json"]).encode()
@@ -130,6 +133,8 @@ async def run(config, repo_root, records):
     http_thread.start()
     async def websocket(socket):
         record({"websocket": "connected", "protocol": socket.subprotocol})
+        if socket.request.path == "/greeting":
+            await socket.send("hello")
         async for message in socket:
             record({"websocket": "received", "binary": isinstance(message, bytes)})
             if message == "updates":
@@ -142,14 +147,18 @@ async def run(config, repo_root, records):
                     if min(start + 32, 300) < 300:
                         if await socket.recv() != "ack":
                             raise ValueError("flood acknowledgement missing")
+            elif message == "oversized":
+                await socket.send(b"x" * 2 * 1024 * 1024)
             elif message == "unclean":
                 socket.transport.abort()
                 return
             else:
                 await socket.send(message)
+    def refuse(connection, request):
+        return connection.respond(403, "refused") if request.path == "/refused" else None
     https = None
     try:
-        async with serve(websocket, "127.0.0.1", 0, subprotocols=["fixture"], select_subprotocol=lambda connection, protocols: "fixture" if "fixture" in protocols else None, max_size=1024*1024) as ws:
+        async with serve(websocket, "127.0.0.1", 0, subprotocols=["fixture"], select_subprotocol=lambda connection, protocols: "fixture" if "fixture" in protocols else None, process_request=refuse, max_size=1024*1024) as ws:
             readiness = {"http": f"http://127.0.0.1:{http.server_port}", "websocket": f"ws://127.0.0.1:{ws.sockets[0].getsockname()[1]}", "records": str(records)}
             if "tls" in config:
                 tls = config["tls"]

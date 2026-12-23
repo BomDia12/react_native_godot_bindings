@@ -68,6 +68,30 @@ export async function runHTTPChecks(base, https) {
   const queryRedirect = await fetch(base + '/nested/query-redirect?old=1');
   check(queryRedirect.url === base + '/nested/query-redirect?page=2' && await queryRedirect.text() === 'query redirect passed', 'query-only redirect preserves current path');
   check(await fetchText('/relative-redirect') === 'A\0B\ufffd', 'root relative redirect has one leading slash');
+  for (const [location, expected] of [
+    ['?page=2', '/foo/bar?page=2'],
+    ['next', '/foo/next'],
+    ['next#section', '/foo/next#section'],
+    ['../next', '/next'],
+    ['./next?query=/../value', '/foo/next?query=/../value'],
+    ['/a/../b//c', '/b//c'],
+    ['/.', '/'],
+    ['/..', '/'],
+    ['%2e%2e/next', '/foo/%2e%2e/next'],
+    [base.replace('http:', '') + '/a', '/a'],
+    [base + '?x=1', '/?x=1'],
+  ]) {
+    const followed = await fetch(base + '/foo/bar?redirect-to=' + encodeURIComponent(location));
+    check(followed.url === base + expected && await followed.text() === 'fixture', `redirect to ${location} answered ${followed.url}`);
+  }
+  const rejects = async url => {
+    try {await fetch(url);} catch (error) {return true;}
+    return false;
+  };
+  check(await rejects(base + '/foo?redirect-to=mailto:other.test'), 'a redirect away from HTTP rejects fetch');
+  for (let i = 0; i < 20; i++) {
+    check(await rejects('http://localhost?unused:invalid'), 'a request that cannot start rejects fetch');
+  }
   await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const states = [];
@@ -147,6 +171,30 @@ export async function runSocketChecks(url, applyUpdate) {
       else if (messages % 32 === 0) {flood.send('ack');}
     };
     flood.onclose = () => {if (messages === 300) {extra.push('bounded flood backpressure and message limit'); resolve();} else {reject(new Error('flood dropped messages'));}};
+  });
+  // A socket that fails reports one error and one close, whether it never
+  // connected, was refused, or received more than it accepts.
+  for (const [address, name] of [['ws://127.0.0.1:1', 'unreachable'], [url + '/refused', 'refused'], [url, 'oversized']]) {
+    const seen = await new Promise(resolve => {
+      const events = [];
+      const failing = new WebSocket(address, ['fixture']);
+      failing.onopen = () => failing.send('oversized');
+      failing.onmessage = () => events.push('message');
+      failing.onerror = () => events.push('error');
+      failing.onclose = () => {events.push('close'); setTimeout(() => resolve(events.join()), 100);};
+    });
+    if (seen !== 'error,close') {throw new Error(`the ${name} socket reported ${seen}`);}
+    extra.push(`${name} socket fails once`);
+  }
+  await new Promise((resolve, reject) => {
+    const greeted = new WebSocket(url + '/greeting', ['fixture']);
+    let opened = false;
+    greeted.onopen = () => {opened = true;};
+    greeted.onerror = reject;
+    greeted.onmessage = event => {
+      if (!opened || event.data !== 'hello') {reject(new Error('a message arrived before open')); return;}
+      extra.push('open precedes the first message'); greeted.close(1000); resolve();
+    };
   });
   await new Promise((resolve, reject) => {
     const broken = new WebSocket(url, ['fixture']);

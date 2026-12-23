@@ -43,10 +43,16 @@ func _run() -> void:
 		return
 	if not await _check_momentum_release():
 		return
+	if not await _check_lost_release():
+		return
+	if not await _check_drag_during_momentum():
+		return
 	Input.emulate_touch_from_mouse = false
 	if not await _check_filtered_click():
 		return
 	if not await _check_filtered_keys():
+		return
+	if not await _check_nested_focus():
 		return
 	print("RN_SMOKE_OK: %s" % TEST_ID)
 	get_tree().quit(0)
@@ -117,6 +123,53 @@ func _check_momentum_release() -> bool:
 		return false
 	return true
 
+# Drags with speed left at the release, so ScrollContainer keeps scrolling.
+func fling(scroll: ScrollContainer) -> void:
+	var start := scroll.get_global_rect().get_center()
+	button(start, true)
+	for i in range(1, 3):
+		motion(start + Vector2(0, -20 * i), Vector2(0, -20))
+		await get_tree().process_frame
+	button(start + Vector2(0, -40), false)
+	await get_tree().process_frame
+
+func expect_phases(scroller: String, expected: Array, label: String) -> bool:
+	if not await wait_until(func(): return (await phases(scroller)).size() >= expected.size(), "the phases of %s" % label):
+		return false
+	for _frame in 10:
+		await get_tree().process_frame
+	var seen: Array = await phases(scroller)
+	if seen != expected:
+		fail("%s sent %s" % [label, seen])
+		return false
+	return true
+
+# Hiding a control makes Godot send its release elsewhere, so the drag goes on
+# until the next press ends it.
+func _check_lost_release() -> bool:
+	await js("__inputOverrides.clearPhases()")
+	var scroll: ScrollContainer = get_native_node("snapping")
+	var at := scroll.get_global_rect().get_center()
+	button(at, true)
+	motion(at + Vector2(0, -40), Vector2(0, -40))
+	scroll.hide()
+	scroll.show()
+	button(at + Vector2(0, -40), false)
+	if not await expect_phases("snapping", ["beginDrag"], "a drag whose release went elsewhere"):
+		return false
+	button(at, true)
+	button(at, false)
+	return await expect_phases("snapping", ["beginDrag", "endDrag"], "the press after a lost release")
+
+func _check_drag_during_momentum() -> bool:
+	await js("__inputOverrides.clearPhases()")
+	var scroll: ScrollContainer = get_native_node("momentum")
+	scroll.scroll_vertical = 0
+	await fling(scroll)
+	await fling(scroll)
+	var drag := ["beginDrag", "endDrag", "momentumBegin", "momentumEnd"]
+	return await expect_phases("momentum", drag + drag, "a drag that starts during another's momentum")
+
 func _check_filtered_click() -> bool:
 	var pressable: Control = get_native_node("inside_press")
 	if pressable.get_viewport() == get_viewport():
@@ -174,3 +227,30 @@ func type_key(keycode: Key) -> void:
 			event.unicode = OS.get_keycode_string(keycode).to_lower().unicode_at(0)
 		event.pressed = pressed
 		get_viewport().push_input(event)
+
+func press_action(action: StringName) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	get_viewport().push_input(event)
+
+# Tab enters and leaves a filtered view inside another, whose children are two
+# viewports away, and keeps the focus path a game gave a view in it.
+func _check_nested_focus() -> bool:
+	var first: Control = get_native_node("nested_first")
+	first.focus_next = ^"authored"
+	for step in [
+		["before_nested", &"ui_focus_next", "nested_first"],
+		["nested_last", &"ui_focus_next", "outside"],
+		["nested_first", &"ui_focus_prev", "before_nested"],
+	]:
+		get_native_node(step[0]).grab_focus()
+		press_action(step[1])
+		if not get_native_node(step[2]).has_focus():
+			var focused := get_tree().root.gui_get_focus_owner()
+			fail("%s from %s did not focus %s but %s" % [step[1], step[0], step[2], focused])
+			return false
+	if first.focus_next != ^"authored":
+		fail("leaving the filtered view changed a child's focus path to %s" % first.focus_next)
+		return false
+	return true

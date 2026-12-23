@@ -2,6 +2,9 @@ import React from 'react';
 import {AppRegistry, Pressable, ScrollView, StyleSheet, TextInput, View} from 'react-native';
 
 const state = {phases: {snapping: [], momentum: []}, presses: 0, text: ''};
+state.clearPhases = () => {
+  state.phases = {snapping: [], momentum: []};
+};
 global.__inputOverrides = state;
 
 const SNAP_INTERVAL = 100;
@@ -48,6 +51,13 @@ function InputOverridesApp() {
             state.text = text;
           }}
         />
+      </View>
+      <View nativeID="before_nested" focusable style={styles.button} />
+      <View style={styles.filtered}>
+        <View style={styles.filtered}>
+          <View nativeID="nested_first" focusable style={styles.button} />
+          <View nativeID="nested_last" focusable style={styles.button} />
+        </View>
       </View>
       <View nativeID="outside" focusable style={styles.button} />
     </View>

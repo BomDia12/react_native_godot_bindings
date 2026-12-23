@@ -4,7 +4,8 @@
 Runs on a copy of tests/game-ui in artifacts/extension-editor/: imports it,
 builds its bundle, runs scripts/extension_editor_check.gd in the editor,
 starts and quits the editor, and exports a pack that must hold no JavaScript
-source apart from the bundle and a segment its non-resource filter names.
+source apart from the bundle and a segment its non-resource filter names, and
+none of the files that only the JavaScript tooling reads.
 Build the editor library first with scripts/build_extension.sh editor.
 GODOT_EDITOR picks the editor, which defaults to the one
 scripts/fetch_godot_release.sh fetches.
@@ -29,6 +30,13 @@ ENTRY = "gallery.entry"
 BUNDLE_FILES = {"dist/godot.bundle.js"}
 # A segment that ships only because the preset's non-resource filter names it.
 LISTED_SEGMENT = "dlc/shop.segment.js"
+# The preset's filter names every JSON file and source map, so only the export
+# plugin can leave the tooling's out.
+INCLUDE_FILTER = f"{LISTED_SEGMENT}, *.json, *.map"
+PROJECT_FILES = {"package.json", "package-lock.json", "tsconfig.json"}
+TOOLING_SUFFIXES = (".map", ".dependencies.json", "assets-manifest.json")
+GAME_JSON = "data/package.json"
+TYPED_SOURCE = "const valid: number = 1;\nconst wrong: number = 'text';\nexport default [valid, wrong];\n"
 IMPORT_ATTEMPTS = 3
 
 
@@ -50,9 +58,14 @@ def copy_sample() -> None:
     shutil.copytree(SAMPLE, PROJECT, symlinks=True, ignore=lambda directory, names: [name for name in names if directory == str(SAMPLE) and (name in {".godot", "dist"} or name.startswith(".dist-build-"))])
     shutil.copy2(REPO_ROOT / "scripts/extension_editor_check.gd", PROJECT)
     presets = (REPO_ROOT / "scripts/consumer_export_presets.cfg").read_text(encoding="utf-8")
-    (PROJECT / "export_presets.cfg").write_text(presets.replace('include_filter=""', f'include_filter="{LISTED_SEGMENT}"'), encoding="utf-8")
+    (PROJECT / "export_presets.cfg").write_text(presets.replace('include_filter=""', f'include_filter="{INCLUDE_FILTER}"'), encoding="utf-8")
     (PROJECT / LISTED_SEGMENT).parent.mkdir()
     (PROJECT / LISTED_SEGMENT).write_text("globalThis.shop = true;\n", encoding="utf-8")
+    (PROJECT / GAME_JSON).parent.mkdir()
+    (PROJECT / GAME_JSON).write_text("{}\n", encoding="utf-8")
+    (PROJECT / "typed.ts").write_text(TYPED_SOURCE, encoding="utf-8")
+    (PROJECT / "tsconfig.json").write_text('{"compilerOptions": {"strict": true}, "files": ["typed.ts"]}\n', encoding="utf-8")
+    (PROJECT / "node_modules/typescript").symlink_to(REPO_ROOT / "packages/godot-react-native/node_modules/typescript")
     settings = PROJECT / "project.godot"
     settings.write_text(settings.read_text(encoding="utf-8").replace("[react_native]\n", f'[react_native]\n\ndev_server/entry="{ENTRY}"\n'), encoding="utf-8")
     subprocess.run([sys.executable, str(REPO_ROOT / "scripts/install_extension.py"), str(PROJECT)], check=True)
@@ -108,6 +121,11 @@ def main() -> int:
         sys.exit(f"The export doesn't hold the bundle: {', '.join(sorted(BUNDLE_FILES))}")
     if LISTED_SEGMENT not in files:
         sys.exit(f"The export doesn't hold {LISTED_SEGMENT}, which its non-resource filter names")
+    if GAME_JSON not in files:
+        sys.exit(f"The export doesn't hold {GAME_JSON}, which its non-resource filter names")
+    tooling = [file for file in files if file in PROJECT_FILES or file.startswith("dist/") and file.endswith(TOOLING_SUFFIXES)]
+    if tooling:
+        sys.exit(f"The export holds JavaScript tooling files: {', '.join(tooling)}")
     sources = [file for file in files if Path(file).suffix in SOURCE_EXTENSIONS and file not in BUNDLE_FILES | {LISTED_SEGMENT}]
     if sources:
         sys.exit(f"The export holds JavaScript sources: {', '.join(sources)}")

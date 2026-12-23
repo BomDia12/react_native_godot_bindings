@@ -95,9 +95,11 @@ def configure_asan(env):
     # one, which also holds UndefinedBehaviorSanitizer's, and Godot runs with it preloaded.
     env.Append(
         CPPDEFINES=["ASAN_ENABLED", "UBSAN_ENABLED"],
-        CCFLAGS=["-fsanitize=address,undefined"],
+        # Line tables name the source files in reports, which tell the module's leaks from others.
+        CCFLAGS=["-fsanitize=address,undefined", "-gline-tables-only"],
         LINKFLAGS=["-fsanitize=address,undefined", "-shared-libasan"],
     )
+    env.Replace(LINKFLAGS=[flag for flag in env["LINKFLAGS"] if flag != "-s"])
 
 
 def library_record(dependencies, engine_headers, dependency_records):

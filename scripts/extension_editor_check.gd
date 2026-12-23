@@ -4,8 +4,9 @@ extends Node
 # Checks the GDExtension's editor in an official Godot editor: JavaScript
 # sources load as scripts that can't be attached, the dialogs that create
 # scripts neither offer nor select the language, a debugger frame opens its
-# source at its line, colored, and the root inspector's Project Settings button
-# opens the Project Settings dialog.
+# source at its line, colored, the TypeScript compiler's errors are listed as
+# problems, and the root inspector's Project Settings button opens the Project
+# Settings dialog.
 # scripts/run_extension_editor_check.py copies it into a project and runs it
 # through the editor_smoke addon.
 
@@ -14,6 +15,27 @@ const RUN_ARGS := "editor/run/main_run_args"
 const SOURCE := "res://gallery.entry.js"
 const ROOT_SCENE := "res://smoke/tests/editor_tools/EditorRoot.tscn"
 const THROWING_SCENE := "res://smoke/tests/editor_tools/ThrowingRoot.tscn"
+# scripts/run_extension_editor_check.py writes the file with this error.
+const PROBLEM := "res://typed.ts:2:7  error TS2322: Type 'string' is not assignable to type 'number'."
+const TOKEN_COLORS: Array[String] = ["symbol", "keyword", "control_flow_keyword", "base_type", "string", "comment", "number", "function", "member_variable"]
+# Lines of one source, each with the columns where a color starts.
+const COLORED_LINES := [
+	["if (x) return new Map(a.b, f(), 'q', 1.5e-3); // done", {
+		0: "control_flow_keyword", 3: "symbol", 4: "text", 5: "symbol", 7: "control_flow_keyword", 14: "keyword", 18: "base_type",
+		21: "symbol", 22: "text", 23: "symbol", 24: "member_variable", 25: "symbol", 27: "function", 28: "symbol", 32: "string",
+		35: "symbol", 37: "number", 43: "symbol", 46: "comment",
+	}],
+	["props.default.delete()", {0: "text", 5: "symbol", 6: "member_variable", 13: "symbol", 14: "function", 20: "symbol"}],
+	["{...rest}", {0: "symbol", 4: "text", 8: "symbol"}],
+	["x /* starts", {0: "text", 2: "comment"}],
+	["still 'inside'", {0: "comment"}],
+	["ends */ y", {0: "comment", 8: "text"}],
+	["const s = `one", {0: "keyword", 6: "text", 8: "symbol", 10: "string"}],
+	["two // \\`", {0: "string"}],
+	["three\\``;", {0: "string", 8: "symbol"}],
+	["'unclosed", {0: "string"}],
+	["if", {0: "control_flow_keyword"}],
+]
 
 func fail(message: String) -> void:
 	printerr("RN_SMOKE_FAILED: extension-editor: %s" % message)
@@ -64,6 +86,55 @@ func current_highlighter(script_editor: Node) -> String:
 					if highlighters.is_item_checked(j):
 						return highlighters.get_item_text(j)
 	return ""
+
+func theme_color(code: CodeEdit, token: String) -> Color:
+	if token == "text":
+		return code.get_theme_color("font_color")
+	return EditorInterface.get_editor_settings().get_setting("text_editor/theme/highlighting/%s_color" % token)
+
+func colors_line(code: CodeEdit, line: int, expected: Dictionary) -> bool:
+	var highlighting := code.syntax_highlighter.get_line_syntax_highlighting(line)
+	return highlighting.keys() == expected.keys() and expected.keys().all(func(column): return highlighting[column].color == theme_color(code, expected[column]))
+
+# The source check_open_source() opened has the highlighter, so its text changes.
+func check_highlighter() -> bool:
+	var colors := TOKEN_COLORS.map(func(token): return EditorInterface.get_editor_settings().get_setting("text_editor/theme/highlighting/%s_color" % token))
+	if range(colors.size()).any(func(i): return colors.find(colors[i]) != i):
+		fail("the editor theme gives two token kinds the same color")
+		return false
+	var code: CodeEdit = EditorInterface.get_script_editor().get_current_editor().get_base_editor()
+	var source := code.text
+	code.text = "\n".join(COLORED_LINES.map(func(line): return line[0]))
+	for i in COLORED_LINES.size():
+		if not colors_line(code, i, COLORED_LINES[i][1]):
+			fail("the JavaScript highlighter colored '%s' as %s" % [code.get_line(i), code.syntax_highlighter.get_line_syntax_highlighting(i)])
+			return false
+	# As with Godot's highlighters, drawing the line above first updates its state.
+	code.set_line(3, "x")
+	code.syntax_highlighter.get_line_syntax_highlighting(3)
+	if not colors_line(code, 4, {0: "text", 6: "string"}):
+		fail("without the comment above it, '%s' is colored %s" % [code.get_line(4), code.syntax_highlighter.get_line_syntax_highlighting(4)])
+		return false
+	code.text = source
+	return true
+
+func check_typescript_problems() -> bool:
+	var panel := find_class(EditorInterface.get_base_control(), "RNEditorPanel")
+	if panel == null:
+		fail("the React Native panel is missing")
+		return false
+	var problems: ItemList = find_class(panel, "ItemList")
+	if not await wait_until(func(): return problems.item_count > 0, "the TypeScript problem"):
+		return false
+	if problems.item_count != 1 or problems.get_item_text(0) != PROBLEM:
+		fail("the panel lists %s" % [range(problems.item_count).map(problems.get_item_text)])
+		return false
+	problems.item_activated.emit(0)
+	var opened := EditorInterface.get_script_editor().get_current_script()
+	if opened == null or opened.resource_path != "res://typed.ts":
+		fail("activating a problem opened %s" % [opened.resource_path if opened else "nothing"])
+		return false
+	return true
 
 func source_frame(tab: Node) -> TreeItem:
 	var errors: Tree = find_class(tab, "Tree")
@@ -155,6 +226,9 @@ func check_open_source() -> bool:
 	if code.get_caret_line() != int(location.line) - 1:
 		fail("activating %s opened line %d" % [location, code.get_caret_line() + 1])
 		return false
+	if not code.get_line(code.get_caret_line()).contains("throw new Error('Editor smoke error')"):
+		fail("the frame opened '%s' instead of the throw" % code.get_line(code.get_caret_line()))
+		return false
 	var highlighter := current_highlighter(script_editor)
 	if highlighter != "JavaScript":
 		fail("%s opened with the %s highlighter" % [SOURCE, highlighter])
@@ -179,6 +253,10 @@ func _ready() -> void:
 	if not await check_project_settings_button():
 		return
 	if not await check_open_source():
+		return
+	if not check_highlighter():
+		return
+	if not await check_typescript_problems():
 		return
 	print("RN_SMOKE_OK: extension-editor")
 	get_tree().quit(0)

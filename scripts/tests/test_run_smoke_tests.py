@@ -33,6 +33,19 @@ class RunSmokeTestsTests(unittest.TestCase):
                 prepare_project_imports(root, Path("/godot"), [mock.Mock(project_dir=Path("sample"))], log_dir)
 
     @mock.patch("run_smoke_tests.run_captured")
+    def test_import_preparation_rejects_leaks_from_module_code_only(self, run):
+        report = "==1==ERROR: LeakSanitizer: detected memory leaks\n\nDirect leak of 48 byte(s) in 1 object(s) allocated from:\n    #0 0x55d0 %s\n\n"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            log_dir = root / "logs"
+            log_dir.mkdir()
+            run.return_value = mock.Mock(returncode=0, stdout="", stderr=report % "(godot.linux.editor.x86_64+0x2)")
+            prepare_project_imports(root, Path("/godot"), [mock.Mock(project_dir=Path("sample"))], log_dir)
+            run.return_value.stderr = report % "in RNBlobStore::create() /src/modules/react_native_bindings/native_modules/rn_blob_store.cpp:20:3"
+            with self.assertRaisesRegex(RuntimeError, "memory allocated by module code leaked"):
+                prepare_project_imports(root, Path("/godot"), [mock.Mock(project_dir=Path("sample"))], log_dir)
+
+    @mock.patch("run_smoke_tests.run_captured")
     def test_import_preparation_reruns_the_quit_race(self, run):
         race = mock.Mock(returncode=0, stdout='ERROR: Parameter "singleton" is null.\n   at: is_cmdline_mode (editor/editor_node.cpp:6618)\n', stderr="")
         run.side_effect = [race, mock.Mock(returncode=0, stdout="", stderr="")]

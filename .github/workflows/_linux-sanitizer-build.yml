@@ -128,10 +128,12 @@ jobs:
 
       # The official editor opens extensions with RTLD_DEEPBIND, which
       # AddressSanitizer refuses, and carries no sanitizer runtime. The smokes
-      # run it through a wrapper that preloads a dlopen without that flag ahead
-      # of clang's shared runtime, which the library links. The editor is
-      # stripped, so its own leaks can't be told apart or suppressed: leaks stay
-      # on the module lane.
+      # run it through a wrapper that preloads a dlopen without that flag, and a
+      # dlclose that keeps libraries loaded, ahead of clang's shared runtime,
+      # which the library links. The editor is stripped, so its own leaks can't
+      # be suppressed: leaks are reported without failing the process, other
+      # errors abort it, and the smoke runner fails on leaks that module code
+      # allocated.
       - name: Run the official editor under AddressSanitizer
         if: matrix.sanitizer == 'extension-asan'
         run: |
@@ -142,12 +144,13 @@ jobs:
             echo "clang++-$CLANG_VERSION has no shared AddressSanitizer runtime: it named $ASAN_RUNTIME." >&2
             exit 1
           fi
-          SHIM="$RUNNER_TEMP/dlopen_without_deepbind.so"
-          gcc -shared -fPIC -o "$SHIM" scripts/sanitizers/dlopen_without_deepbind.c -ldl
+          SHIM="$RUNNER_TEMP/extension_loading.so"
+          gcc -shared -fPIC -o "$SHIM" scripts/sanitizers/extension_loading.c -ldl
           printf '#!/bin/sh\nLD_PRELOAD="%s:%s" exec "%s" "$@"\n' "$SHIM" "$ASAN_RUNTIME" "$RELEASE_EDITOR" > "$RUNNER_TEMP/godot-asan"
           chmod +x "$RUNNER_TEMP/godot-asan"
           {
-            echo "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1:detect_stack_use_after_return=1:verify_asan_link_order=0:suppressions=$RUNNER_TEMP/asan.supp"
+            echo "ASAN_OPTIONS=detect_leaks=1:halt_on_error=1:abort_on_error=1:detect_stack_use_after_return=1:verify_asan_link_order=0:suppressions=$RUNNER_TEMP/asan.supp"
+            echo "LSAN_OPTIONS=exitcode=0:suppressions=$RUNNER_TEMP/lsan.supp"
             echo "GODOT_EDITOR=$RUNNER_TEMP/godot-asan"
           } >> "$GITHUB_ENV"
 

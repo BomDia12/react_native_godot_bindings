@@ -1,0 +1,2 @@
+# The smoke starts the runtime with settings outside their range.
+^ERROR: E_VALIDATION \[settings\.\w+\] .*$

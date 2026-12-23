@@ -1,0 +1,901 @@
+{
+ "before": [
+  {
+   "role": "landmark",
+   "name": "Roles",
+   "clickable": true,
+   "children": [
+    {
+     "role": "button",
+     "name": "button",
+     "clickable": true
+    },
+    {
+     "role": "button",
+     "name": "togglebutton",
+     "clickable": true
+    },
+    {
+     "role": "link",
+     "name": "link",
+     "clickable": true
+    },
+    {
+     "role": "check box",
+     "name": "checkbox",
+     "clickable": true
+    },
+    {
+     "role": "radio button",
+     "name": "radio",
+     "clickable": true
+    },
+    {
+     "role": "toggle button",
+     "name": "switch",
+     "clickable": true
+    },
+    {
+     "role": "slider",
+     "name": "adjustable",
+     "clickable": true
+    },
+    {
+     "role": "slider",
+     "name": "slider",
+     "clickable": true
+    },
+    {
+     "role": "spin button",
+     "name": "spinbutton",
+     "states": [
+      "editable",
+      "selectable-text",
+      "single-line"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "progress bar",
+     "name": "progressbar",
+     "states": [
+      "indeterminate"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "scroll bar",
+     "name": "scrollbar",
+     "clickable": true
+    },
+    {
+     "role": "image",
+     "name": "image",
+     "clickable": true
+    },
+    {
+     "role": "image",
+     "name": "img",
+     "clickable": true
+    },
+    {
+     "role": "label",
+     "name": "",
+     "clickable": true
+    },
+    {
+     "role": "label",
+     "name": "",
+     "clickable": true
+    },
+    {
+     "role": "entry",
+     "name": "search",
+     "states": [
+      "editable",
+      "selectable-text",
+      "single-line"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "list",
+     "name": "list",
+     "clickable": true
+    },
+    {
+     "role": "list item",
+     "name": "listitem",
+     "clickable": true
+    },
+    {
+     "role": "table",
+     "name": "grid",
+     "clickable": true
+    },
+    {
+     "role": "table",
+     "name": "table",
+     "clickable": true
+    },
+    {
+     "role": "table row",
+     "name": "row",
+     "clickable": true
+    },
+    {
+     "role": "table cell",
+     "name": "cell",
+     "clickable": true
+    },
+    {
+     "role": "table cell",
+     "name": "gridcell",
+     "clickable": true
+    },
+    {
+     "role": "row header",
+     "name": "rowheader",
+     "clickable": true
+    },
+    {
+     "role": "column header",
+     "name": "columnheader",
+     "clickable": true
+    },
+    {
+     "role": "menu",
+     "name": "menu",
+     "clickable": true
+    },
+    {
+     "role": "menu bar",
+     "name": "menubar",
+     "clickable": true
+    },
+    {
+     "role": "menu item",
+     "name": "menuitem",
+     "clickable": true
+    },
+    {
+     "role": "page tab",
+     "name": "tab",
+     "clickable": true
+    },
+    {
+     "role": "page tab list",
+     "name": "tablist",
+     "states": [
+      "horizontal"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "page tab list",
+     "name": "tabbar",
+     "states": [
+      "horizontal"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "scroll pane",
+     "name": "tabpanel",
+     "clickable": true
+    },
+    {
+     "role": "dialog",
+     "name": "dialog",
+     "clickable": true
+    },
+    {
+     "role": "dialog",
+     "name": "alertdialog",
+     "clickable": true
+    },
+    {
+     "role": "landmark",
+     "name": "toolbar",
+     "clickable": true
+    },
+    {
+     "role": "landmark",
+     "name": "group",
+     "clickable": true
+    },
+    {
+     "role": "landmark",
+     "name": "region",
+     "clickable": true
+    },
+    {
+     "role": "tool tip",
+     "name": "tooltip",
+     "clickable": true
+    },
+    {
+     "role": "tree",
+     "name": "tree",
+     "clickable": true
+    },
+    {
+     "role": "tree item",
+     "name": "treeitem",
+     "clickable": true
+    },
+    {
+     "role": "list box",
+     "name": "combobox",
+     "states": [
+      "vertical"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "list item",
+     "name": "option",
+     "clickable": true
+    },
+    {
+     "role": "panel",
+     "name": "none"
+    }
+   ]
+  },
+  {
+   "role": "landmark",
+   "name": "States",
+   "clickable": true,
+   "children": [
+    {
+     "role": "slider",
+     "name": "Volume",
+     "description": "Adjusts the music",
+     "states": [
+      "checkable",
+      "read-only",
+      "selected",
+      "disabled"
+     ],
+     "value": [
+      0.0,
+      10.0,
+      4.0
+     ],
+     "clickable": true
+    },
+    {
+     "role": "check box",
+     "name": "Checked",
+     "states": [
+      "checkable",
+      "checked",
+      "selectable"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "panel",
+     "name": "Modal view",
+     "states": [
+      "modal"
+     ]
+    }
+   ]
+  },
+  {
+   "role": "landmark",
+   "name": "Groups",
+   "clickable": true,
+   "children": [
+    {
+     "role": "panel",
+     "name": "Health 80% ready",
+     "clickable": true
+    },
+    {
+     "role": "panel",
+     "name": "Controls",
+     "clickable": true
+    }
+   ]
+  },
+  {
+   "role": "landmark",
+   "name": "Actions",
+   "clickable": true,
+   "children": [
+    {
+     "role": "button",
+     "name": "Update",
+     "states": [
+      "selectable"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "button",
+     "name": "Ungroup",
+     "states": [
+      "selectable"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "button",
+     "name": "Open",
+     "states": [
+      "selectable"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "button",
+     "name": "Announce",
+     "states": [
+      "selectable"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "button",
+     "name": "Amount",
+     "states": [
+      "selectable"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "panel",
+     "name": "Activating",
+     "clickable": true
+    },
+    {
+     "role": "label",
+     "name": "Events: ",
+     "text": "Events: "
+    }
+   ]
+  },
+  {
+   "role": "landmark",
+   "name": "Components",
+   "clickable": true,
+   "children": [
+    {
+     "role": "image",
+     "name": "Potion"
+    },
+    {
+     "role": "toggle button",
+     "name": "Music",
+     "states": [
+      "pressed"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "entry",
+     "name": "Name",
+     "states": [
+      "editable",
+      "selectable-text",
+      "single-line"
+     ],
+     "text": "Ada"
+    },
+    {
+     "role": "panel",
+     "name": "Rows",
+     "children": [
+      {
+       "role": "panel",
+       "name": "",
+       "children": [
+        {
+         "role": "label",
+         "name": "row",
+         "text": "row"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "role": "link",
+     "name": "Read more"
+    },
+    {
+     "role": "heading",
+     "name": "Chapter",
+     "text": "Chapter"
+    },
+    {
+     "role": "label",
+     "name": "first line\nsecond line",
+     "text": "first line\nsecond line",
+     "selected": "second line"
+    },
+    {
+     "role": "label",
+     "name": "abc אבג def",
+     "text": "abc אבג def",
+     "selected": "abc אב"
+    }
+   ]
+  },
+  {
+   "role": "label",
+   "name": ""
+  }
+ ],
+ "after": [
+  {
+   "role": "landmark",
+   "name": "Roles",
+   "clickable": true,
+   "children": [
+    {
+     "role": "button",
+     "name": "button",
+     "clickable": true
+    },
+    {
+     "role": "button",
+     "name": "togglebutton",
+     "clickable": true
+    },
+    {
+     "role": "link",
+     "name": "link",
+     "clickable": true
+    },
+    {
+     "role": "check box",
+     "name": "checkbox",
+     "clickable": true
+    },
+    {
+     "role": "radio button",
+     "name": "radio",
+     "clickable": true
+    },
+    {
+     "role": "toggle button",
+     "name": "switch",
+     "clickable": true
+    },
+    {
+     "role": "slider",
+     "name": "adjustable",
+     "clickable": true
+    },
+    {
+     "role": "slider",
+     "name": "slider",
+     "clickable": true
+    },
+    {
+     "role": "spin button",
+     "name": "spinbutton",
+     "states": [
+      "editable",
+      "selectable-text",
+      "single-line"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "progress bar",
+     "name": "progressbar",
+     "states": [
+      "indeterminate"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "scroll bar",
+     "name": "scrollbar",
+     "clickable": true
+    },
+    {
+     "role": "image",
+     "name": "image",
+     "clickable": true
+    },
+    {
+     "role": "image",
+     "name": "img",
+     "clickable": true
+    },
+    {
+     "role": "label",
+     "name": "",
+     "clickable": true
+    },
+    {
+     "role": "label",
+     "name": "",
+     "clickable": true
+    },
+    {
+     "role": "entry",
+     "name": "search",
+     "states": [
+      "editable",
+      "selectable-text",
+      "single-line"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "list",
+     "name": "list",
+     "clickable": true
+    },
+    {
+     "role": "list item",
+     "name": "listitem",
+     "clickable": true
+    },
+    {
+     "role": "table",
+     "name": "grid",
+     "clickable": true
+    },
+    {
+     "role": "table",
+     "name": "table",
+     "clickable": true
+    },
+    {
+     "role": "table row",
+     "name": "row",
+     "clickable": true
+    },
+    {
+     "role": "table cell",
+     "name": "cell",
+     "clickable": true
+    },
+    {
+     "role": "table cell",
+     "name": "gridcell",
+     "clickable": true
+    },
+    {
+     "role": "row header",
+     "name": "rowheader",
+     "clickable": true
+    },
+    {
+     "role": "column header",
+     "name": "columnheader",
+     "clickable": true
+    },
+    {
+     "role": "menu",
+     "name": "menu",
+     "clickable": true
+    },
+    {
+     "role": "menu bar",
+     "name": "menubar",
+     "clickable": true
+    },
+    {
+     "role": "menu item",
+     "name": "menuitem",
+     "clickable": true
+    },
+    {
+     "role": "page tab",
+     "name": "tab",
+     "clickable": true
+    },
+    {
+     "role": "page tab list",
+     "name": "tablist",
+     "states": [
+      "horizontal"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "page tab list",
+     "name": "tabbar",
+     "states": [
+      "horizontal"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "scroll pane",
+     "name": "tabpanel",
+     "clickable": true
+    },
+    {
+     "role": "dialog",
+     "name": "dialog",
+     "clickable": true
+    },
+    {
+     "role": "dialog",
+     "name": "alertdialog",
+     "clickable": true
+    },
+    {
+     "role": "landmark",
+     "name": "toolbar",
+     "clickable": true
+    },
+    {
+     "role": "landmark",
+     "name": "group",
+     "clickable": true
+    },
+    {
+     "role": "landmark",
+     "name": "region",
+     "clickable": true
+    },
+    {
+     "role": "tool tip",
+     "name": "tooltip",
+     "clickable": true
+    },
+    {
+     "role": "tree",
+     "name": "tree",
+     "clickable": true
+    },
+    {
+     "role": "tree item",
+     "name": "treeitem",
+     "clickable": true
+    },
+    {
+     "role": "list box",
+     "name": "combobox",
+     "states": [
+      "vertical"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "list item",
+     "name": "option",
+     "clickable": true
+    },
+    {
+     "role": "panel",
+     "name": "none"
+    }
+   ]
+  },
+  {
+   "role": "landmark",
+   "name": "States",
+   "clickable": true,
+   "children": [
+    {
+     "role": "slider",
+     "name": "Volume",
+     "description": "Adjusts the music",
+     "states": [
+      "checkable",
+      "read-only",
+      "selected",
+      "disabled"
+     ],
+     "value": [
+      0.0,
+      10.0,
+      4.0
+     ],
+     "clickable": true
+    },
+    {
+     "role": "check box",
+     "name": "Checked",
+     "states": [
+      "checkable",
+      "checked",
+      "selectable"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "panel",
+     "name": "Modal view",
+     "states": [
+      "modal"
+     ]
+    }
+   ]
+  },
+  {
+   "role": "landmark",
+   "name": "Groups",
+   "clickable": true,
+   "children": [
+    {
+     "role": "panel",
+     "name": "Ungrouped",
+     "children": [
+      {
+       "role": "label",
+       "name": "Health",
+       "text": "Health"
+      },
+      {
+       "role": "panel",
+       "name": "",
+       "children": [
+        {
+         "role": "label",
+         "name": "75%",
+         "text": "75%"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "role": "panel",
+     "name": "Controls",
+     "clickable": true
+    }
+   ]
+  },
+  {
+   "role": "landmark",
+   "name": "Actions",
+   "clickable": true,
+   "children": [
+    {
+     "role": "button",
+     "name": "Update",
+     "states": [
+      "selectable"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "button",
+     "name": "Ungroup",
+     "states": [
+      "selectable"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "button",
+     "name": "Open",
+     "states": [
+      "selectable"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "button",
+     "name": "Announce",
+     "states": [
+      "selectable"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "button",
+     "name": "Amount",
+     "states": [
+      "selectable"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "panel",
+     "name": "Activating",
+     "clickable": true
+    },
+    {
+     "role": "label",
+     "name": "Events: press activate",
+     "text": "Events: press activate"
+    }
+   ]
+  },
+  {
+   "role": "landmark",
+   "name": "Components",
+   "clickable": true,
+   "children": [
+    {
+     "role": "image",
+     "name": "Potion"
+    },
+    {
+     "role": "toggle button",
+     "name": "Music",
+     "states": [
+      "pressed"
+     ],
+     "clickable": true
+    },
+    {
+     "role": "entry",
+     "name": "Name",
+     "states": [
+      "editable",
+      "selectable-text",
+      "single-line"
+     ],
+     "text": "Ada"
+    },
+    {
+     "role": "panel",
+     "name": "Rows",
+     "children": [
+      {
+       "role": "panel",
+       "name": "",
+       "children": [
+        {
+         "role": "label",
+         "name": "row",
+         "text": "row"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "role": "link",
+     "name": "Read more"
+    },
+    {
+     "role": "heading",
+     "name": "Chapter",
+     "text": "Chapter"
+    },
+    {
+     "role": "label",
+     "name": "first line\nsecond line",
+     "text": "first line\nsecond line",
+     "selected": "second line"
+    },
+    {
+     "role": "label",
+     "name": "abc אבג def",
+     "text": "abc אבג def",
+     "selected": "abc אב"
+    }
+   ]
+  },
+  {
+   "role": "dialog",
+   "name": "",
+   "states": [
+    "modal"
+   ],
+   "children": [
+    {
+     "role": "panel",
+     "name": "",
+     "children": [
+      {
+       "role": "label",
+       "name": "Dialog text",
+       "text": "Dialog text"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "role": "label",
+   "name": ""
+  }
+ ]
+}
