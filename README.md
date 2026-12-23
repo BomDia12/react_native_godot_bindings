@@ -62,7 +62,7 @@ RN_AUTOLINKING=tests/view-text/node_modules/.cache/godot-react-native/autolinkin
 | Script | Does |
 |---|---|
 | `bootstrap.sh` | Checks out the pinned Godot (`godot/`, or `GODOT_SOURCE_DIR`) and godot-cpp, the submodules, Boost headers, ICU source and the AccessKit SDK |
-| `build_hermes.sh [variant]` | Builds ICU and Hermes as static libraries. `linux-x86_64-debugger` (default) serves the editor and `template_debug`, `linux-x86_64` serves `template_release`, `android-arm64` cross-compiles, and `-asan`/`-tsan` variants serve sanitizer builds |
+| `build_hermes.sh [variant]` | Builds ICU and Hermes as static libraries. `linux-x86_64-debugger` (default) serves the editor and `template_debug`, `linux-x86_64` serves `template_release`, `android-<arm64\|x86_64>[-debugger]` cross-compile, and `-asan`/`-tsan` variants serve sanitizer builds |
 | `build_godot.sh [scons args]` | Builds the development editor with the module through `custom_modules`, plus the native modules `RN_AUTOLINKING` names |
 | `build_godot.sh --release <editor\|template_debug\|template_release>` | Optimized builds; `--no-module` builds a template without React Native |
 | `build_godot.sh --sanitizer <asan\|tsan>` | A Clang editor under AddressSanitizer with UBSan, or ThreadSanitizer |
@@ -96,9 +96,9 @@ scripts/fetch_godot_release.sh
 python3 scripts/install_extension.py path/to/godot-project
 ```
 
-- `build_extension.sh <editor|template_debug|template_release> [--android] [--asan]` writes
+- `build_extension.sh <editor|template_debug|template_release> [--android-<arm64|x86_64>] [--asan]` writes
   `extension/bin/libreact_native.<platform>.<target>.<arch>.so` with `JOBS` compiles (8 by
-  default). Linux builds use link-time optimization; pass `lto=none` to link faster while
+  default). Android builds need `ANDROID_HOME` and its pinned NDK. Linux builds use link-time optimization; pass `lto=none` to link faster while
   developing. `--asan` libraries need clang's ASan runtime in `LD_PRELOAD`.
 - `fetch_godot_release.sh` downloads and checks the official editor and templates, and prints
   the editor's path.
@@ -108,6 +108,9 @@ python3 scripts/install_extension.py path/to/godot-project
   `run_extension_editor_check.py` checks the editor integration, and
   `run_extension_library_check.py` builds native libraries against the SDK
   (`package_extension_sdk.sh`) and checks they load.
+- `run_android_check.py [game|consumer|libraries|phone…]` exports games with the official Android
+  templates and runs them on the device `adb` finds. `--export-only <arm64|x86_64>` only builds
+  the APKs and checks what they hold. See [Android](documentation/reference.md#android).
 
 The sources keep their engine include paths: `extension/engine_headers.py` maps each engine
 header to the godot-cpp headers that replace it, and `godot_compat.h` and
