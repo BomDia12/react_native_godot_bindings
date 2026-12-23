@@ -40,10 +40,18 @@ RNScrollControl::RNScrollControl() {
 	connect("scroll_ended", callable_mp(this, &RNScrollControl::_scroll_ended));
 }
 void RNScrollControl::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("yield_to_responder", "responder", "blocks"), &RNScrollControl::yield_to_responder);
 }
 Rect2 RNScrollControl::usable_viewport() const {
 	const bool horizontal = get_horizontal_scroll_mode() != SCROLL_MODE_DISABLED;
 	return viewport_for(const_cast<RNScrollControl *>(this), horizontal, (horizontal ? get_horizontal_scroll_mode() : get_vertical_scroll_mode()) == SCROLL_MODE_RESERVE, get_size());
+}
+void RNScrollControl::yield_to_responder(Object *p_responder, bool p_blocks) {
+	Node *responder = Object::cast_to<Node>(p_responder);
+	if (responder->is_ancestor_of(this) || (p_blocks && is_ancestor_of(responder))) {
+		// ScrollContainer cancels its drag when its offset is set.
+		set_v_scroll(get_v_scroll());
+	}
 }
 void RNScrollControl::scroll_to(const Point2 &p_offset, bool p_animated) {
 	if (scroll_tween.is_valid()) {
@@ -272,6 +280,13 @@ void RNScrollControl::_snap() {
 void RNScrollControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 	Ref<InputEventMouseButton> button = p_event;
 	Ref<InputEventPanGesture> pan = p_event;
+	if (button.is_valid() && button->get_button_index() == MOUSE_BUTTON_LEFT) {
+		if (button->is_pressed()) {
+			add_to_group(PRESSED_GROUP);
+		} else if (is_in_group(PRESSED_GROUP)) {
+			remove_from_group(PRESSED_GROUP);
+		}
+	}
 	if ((button.is_valid() && button->is_pressed()) || pan.is_valid()) {
 		if (scroll_tween.is_valid()) {
 			scroll_tween->kill();

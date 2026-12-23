@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://smoke/visual/goldens.gd" id="1"]
+
+[node name="Goldens" type="Node"]
+script = ExtResource("1")
+test_id = "visual-conformance"
+
+[node name="Root" type="ReactNativeRootView" parent="."]
+offset_right = 800.0
+offset_bottom = 600.0
+application_key = "RNTesterExamples"
