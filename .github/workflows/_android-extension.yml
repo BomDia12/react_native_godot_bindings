@@ -115,6 +115,11 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-boot-anim -no-snapshot -gpu lavapipe > emulator.log 2>&1 &
           # shellcheck disable=SC2016
           timeout 10m adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done'
+          # Godot opens no virtual keyboard beside a physical one, and the emulator always has one.
+          adb root
+          adb wait-for-device
+          # shellcheck disable=SC2016
+          adb shell 'rm "/dev/input/$(grep -A5 "keyboard" /proc/bus/input/devices | grep -oE "event[0-9]+" | head -1)"'
 
       - name: Run the games on the emulator
         run: python3 -u scripts/run_android_check.py
