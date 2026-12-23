@@ -1,0 +1,5 @@
+{
+  "id": "ecosystem-calendars",
+  "scene": "res://smoke/tests/calendars/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

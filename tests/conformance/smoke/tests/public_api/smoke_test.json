@@ -1,0 +1,6 @@
+{
+  "id": "public-api",
+  "scene": "res://smoke/tests/public_api/PublicApi.tscn",
+  "timeout_seconds": 60,
+  "fixture": {"kind": "local_network", "config": "smoke/tests/public_api/network.json"}
+}

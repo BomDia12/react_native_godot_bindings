@@ -1,7 +1,5 @@
 #include "rn_scroll_component_view.h"
 
-#include "core/object/callable_mp.h"
-
 #include <react/renderer/components/scrollview/ScrollViewEventEmitter.h>
 #include <react/renderer/components/scrollview/ScrollViewProps.h>
 #include <react/renderer/components/scrollview/ScrollViewState.h>
@@ -52,13 +50,10 @@ void RNScrollComponentView::update_props(const Props::Shared &p_old, const Props
 }
 
 void RNScrollComponentView::update_state(const State::Shared &p_state) {
-	scroll->prepare_anchor();
 	RNComponentView::update_state(p_state);
 	const ScrollViewState &data = std::static_pointer_cast<const ConcreteState<ScrollViewState>>(p_state)->getData();
 	const Size content = data.getContentSize();
 	scroll->set_content_extent(Size2(content.width, content.height));
-	// The rows move after the ScrollView's own update in the same transaction.
-	callable_mp(scroll, &RNScrollControl::restore_visible_anchor).call_deferred();
 }
 
 void RNScrollComponentView::_emit(const StringName &p_event) {

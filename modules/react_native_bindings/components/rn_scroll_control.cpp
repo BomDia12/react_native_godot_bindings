@@ -40,16 +40,18 @@ RNScrollControl::RNScrollControl() {
 	connect("scroll_ended", callable_mp(this, &RNScrollControl::_scroll_ended));
 }
 void RNScrollControl::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("yield_to_responder", "responder", "blocks"), &RNScrollControl::yield_to_responder);
 }
 Rect2 RNScrollControl::usable_viewport() const {
 	const bool horizontal = get_horizontal_scroll_mode() != SCROLL_MODE_DISABLED;
 	return viewport_for(const_cast<RNScrollControl *>(this), horizontal, (horizontal ? get_horizontal_scroll_mode() : get_vertical_scroll_mode()) == SCROLL_MODE_RESERVE, get_size());
 }
-void RNScrollControl::set_offset(const Point2 &p_offset) {
-	suppress_events = true;
-	set_h_scroll(int(p_offset.x));
-	set_v_scroll(int(p_offset.y));
-	suppress_events = false;
+void RNScrollControl::yield_to_responder(Object *p_responder, bool p_blocks) {
+	Node *responder = Object::cast_to<Node>(p_responder);
+	if (responder->is_ancestor_of(this) || (p_blocks && is_ancestor_of(responder))) {
+		// ScrollContainer cancels its drag when its offset is set.
+		set_v_scroll(get_v_scroll());
+	}
 }
 void RNScrollControl::scroll_to(const Point2 &p_offset, bool p_animated) {
 	if (scroll_tween.is_valid()) {
@@ -70,8 +72,11 @@ void RNScrollControl::scroll_to(const Point2 &p_offset, bool p_animated) {
 void RNScrollControl::restore_visible_anchor() {
 	auto *child = Object::cast_to<Control>(ObjectDB::get_instance(anchor));
 	if (child && content->is_ancestor_of(child)) {
-		const Point2 position = content->get_global_transform().affine_inverse().xform(child->get_global_position());
-		set_offset(anchor_offset + position - anchor_position);
+		const Point2 moved = _position_in_content(child) - anchor_position;
+		if (moved != Point2()) {
+			set_h_scroll(int(anchor_offset.x + moved.x));
+			set_v_scroll(int(anchor_offset.y + moved.y));
+		}
 	}
 	anchor = ObjectID();
 }
@@ -118,7 +123,7 @@ void RNScrollControl::_notification(int p_what) {
 	}
 }
 void RNScrollControl::_emit_scroll(const StringName &p_event) {
-	if (suppress_events || !callbacks.event) {
+	if (!callbacks.event) {
 		return;
 	}
 	callbacks.event(p_event);
@@ -216,8 +221,14 @@ void RNScrollControl::_scroll_ended() {
 		_snap();
 	}
 }
+// Without the scroll offset or the root's position, which would round the
+// large coordinates some lists place their anchor at.
+Point2 RNScrollControl::_position_in_content(const Control *p_row) const {
+	return p_row->get_parent_control()->get_transform().xform(p_row->get_transform().get_origin());
+}
 void RNScrollControl::_capture_anchor() {
-	if (anchor.is_valid() || !settings.maintain_visible_position || content->get_child_count() == 0) {
+	anchor = ObjectID();
+	if (!settings.maintain_visible_position || content->get_child_count() == 0) {
 		return;
 	}
 	Control *rows = Object::cast_to<Control>(content->get_child(0));
@@ -232,7 +243,7 @@ void RNScrollControl::_capture_anchor() {
 		if (!child || !child->is_visible()) {
 			continue;
 		}
-		Point2 position = content->get_global_transform().affine_inverse().xform(child->get_global_position());
+		const Point2 position = _position_in_content(child);
 		if (position[axis] + child->get_size()[axis] > anchor_offset[axis]) {
 			anchor = child->get_instance_id();
 			anchor_position = position;
@@ -269,6 +280,13 @@ void RNScrollControl::_snap() {
 void RNScrollControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 	Ref<InputEventMouseButton> button = p_event;
 	Ref<InputEventPanGesture> pan = p_event;
+	if (button.is_valid() && button->get_button_index() == MOUSE_BUTTON_LEFT) {
+		if (button->is_pressed()) {
+			add_to_group(PRESSED_GROUP);
+		} else if (is_in_group(PRESSED_GROUP)) {
+			remove_from_group(PRESSED_GROUP);
+		}
+	}
 	if ((button.is_valid() && button->is_pressed()) || pan.is_valid()) {
 		if (scroll_tween.is_valid()) {
 			scroll_tween->kill();

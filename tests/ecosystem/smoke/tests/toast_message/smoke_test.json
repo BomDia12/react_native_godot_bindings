@@ -1,0 +1,5 @@
+{
+  "id": "ecosystem-toast-message",
+  "scene": "res://smoke/tests/toast_message/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

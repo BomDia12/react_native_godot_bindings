@@ -20,7 +20,9 @@ void vertex() {
 	%s
 }
 void fragment() {
-	COLOR.a *= clamp(0.5 - rn_rounded_distance(local_position, image_rect, image_radii_x, image_radii_y), 0.0, 1.0) * rn_clip_coverage();
+	float coverage = clamp(0.5 - rn_rounded_distance(local_position, image_rect, image_radii_x, image_radii_y), 0.0, 1.0);
+	// Only the overlay color's rectangle has negative texture coordinates.
+	COLOR.a *= (UV.x < -0.5 ? 1.0 - coverage : coverage) * rn_clip_coverage();
 }
 )";
 
@@ -28,7 +30,15 @@ void fragment() {
 
 void RNImageControl::set_corners(const RNRoundedRect &p_corners) {
 	corners = p_corners;
+	queue_redraw();
 	_update_rounding();
+}
+
+void RNImageControl::set_overlay_color(const Color &p_color) {
+	if (overlay_color != p_color) {
+		overlay_color = p_color;
+		queue_redraw();
+	}
 }
 
 // Rounded corners and enclosing rounded clips both need this control's own
@@ -67,6 +77,13 @@ void RNImageControl::_notification(int p_what) {
 			ERR_FAIL_COND(!element.is_valid());
 			AccessibilityServer::get_singleton()->update_set_role(element, AccessibilityServerEnums::ROLE_IMAGE);
 			rn_hide_inside_grouped_view(this);
+		} break;
+		case NOTIFICATION_DRAW: {
+			if (corners.has_radius() && overlay_color.a > 0) {
+				const Point2 uv(-1, -1);
+				const Rect2 &box = corners.rect;
+				draw_colored_polygon({ box.position, box.position + Point2(box.size.x, 0), box.get_end(), box.position + Point2(0, box.size.y) }, overlay_color, { uv, uv, uv, uv });
+			}
 		} break;
 		case NOTIFICATION_ENTER_TREE:
 		case NOTIFICATION_TRANSFORM_CHANGED:
