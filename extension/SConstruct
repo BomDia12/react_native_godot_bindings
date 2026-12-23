@@ -131,6 +131,8 @@ env_library.Append(LINKFLAGS=react_native_sources.linker_flags(platform, "own_na
 # Native libraries call any engine wrapper through this library's single copy of godot-cpp.
 env_library.Append(LINKFLAGS=react_native_sources.linker_flags(platform, "whole_archive", archive=godot_cpp_archive.abspath))
 env_library["SHLINKCOM"] = "${TEMPFILE('%s', '$SHLINKCOMSTR')}" % env_library["SHLINKCOM"]
-library = env_library.SharedLibrary(output, objects)
+# Declared, so SCons' cache restores a DLL's import library with it.
+import_library = [output + ".a"] if platform == "windows" else []
+library = env_library.SharedLibrary([output, *import_library], objects)
 env_library.Depends(library, godot_cpp_archive)
 Default(library)
