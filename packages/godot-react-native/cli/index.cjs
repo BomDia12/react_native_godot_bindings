@@ -78,7 +78,7 @@ const commands = [
   },
   {
     name: 'autolink-godot',
-    description: 'Links the native modules and addons of installed React Native Godot libraries into the project',
+    description: 'Links the native libraries and addons of installed React Native Godot libraries into the project',
     options: [
       {name: '--check', description: 'Exit with an error when the linked outputs are out of date, without changing them'},
       {name: '--godot <editor>', description: 'Godot editor that enables linked plugins; defaults to GODOT_EDITOR, then the official editor of the supported Godot release'},

@@ -1,10 +1,8 @@
 'use strict';
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const {spawnSync} = require('child_process');
-const {generateLibrary} = require('./codegen.cjs');
 const {resolveEditor} = require('./editor.cjs');
 const {linkNativeLibraries, staleNativeLibraries, usesExtension} = require('./native-libraries.cjs');
 const {readProjectSettings} = require('./project.cjs');
@@ -12,14 +10,6 @@ const {readProjectSettings} = require('./project.cjs');
 const LOCK_FILE = 'godot-autolinking.lock.json';
 // Their native side is part of React Native for Godot.
 const BUILT_IN = ['@react-native-async-storage/async-storage', '@react-native-community/slider'];
-
-function autolinkingDir(jsRoot) {
-  return path.join(jsRoot, 'node_modules', '.cache', 'godot-react-native', 'autolinking');
-}
-
-function manifestPath(jsRoot) {
-  return path.join(autolinkingDir(jsRoot), 'autolinking.json');
-}
 
 function readJson(file, fallback) {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : fallback;
@@ -33,11 +23,6 @@ function readLock(jsRoot) {
 
 function writeLock(jsRoot, {addons, binaries}) {
   fs.writeFileSync(path.join(jsRoot, LOCK_FILE), JSON.stringify({addons, ...(Object.keys(binaries).length > 0 ? {binaries} : {})}, null, 2) + '\n');
-}
-
-// A project that never linked a native module has no manifest.
-function readManifest(jsRoot) {
-  return readJson(manifestPath(jsRoot), {modules: [], codegen: []});
 }
 
 // What a library declares under dependency.platforms.godot in its
@@ -82,18 +67,13 @@ function warnAboutUnsupportedLibraries(config) {
 function treeFiles(root) {
   return fs
     .readdirSync(root, {recursive: true, withFileTypes: true})
-    // Godot imports a module's config.py, which leaves __pycache__ beside it.
-    .filter(entry => entry.isFile() && !entry.parentPath.includes('__pycache__'))
+    .filter(entry => entry.isFile())
     .map(entry => path.relative(root, path.join(entry.parentPath, entry.name)))
     .sort();
 }
 
 function sameFiles(a, b, files) {
   return files.every(file => fs.readFileSync(path.join(a, file)).equals(fs.readFileSync(path.join(b, file))));
-}
-
-function sameTree(a, b) {
-  return fs.existsSync(a) && fs.existsSync(b) && JSON.stringify(treeFiles(a)) === JSON.stringify(treeFiles(b)) && sameFiles(a, b, treeFiles(a));
 }
 
 // Godot writes .uid and .import files beside an addon's files. Linked copies
@@ -119,39 +99,16 @@ function copyAddon(source, copy) {
   fs.cpSync(source, copy, {recursive: true});
 }
 
-// Native modules, and the codegen they compile against, go into the engine
-// build that names this manifest.
-function nativeManifest(libraries, outputDir, staging) {
-  const native = libraries.filter(library => library.module != null);
-  // Godot names a module after its directory and keeps one module per name.
-  // Codegen output shares include paths, where one library's headers would
-  // shadow another's of the same name, or the bindings' own.
-  const moduleNames = {};
-  const codegenNames = {FBReactNativeSpec: 'React Native', ReactNativeGodotSpec: 'godot-react-native', rncore: 'React Native'};
-  for (const library of native) {
-    const name = path.basename(library.module);
-    if (name in moduleNames) {
-      throw new Error(`${moduleNames[name]} and ${library.name} both link a native module named ${name}.`);
+// Codegen output shares include paths, where one library's headers would shadow
+// another's of the same name, or React Native's own.
+function checkCodegenNames(libraries) {
+  const owners = {FBReactNativeSpec: 'React Native', ReactNativeGodotSpec: 'godot-react-native', rncore: 'React Native'};
+  for (const {name, codegen} of libraries.filter(library => library.module != null && library.codegen != null)) {
+    if (codegen.name in owners) {
+      throw new Error(`${owners[codegen.name]} and ${name} both use the codegen name ${codegen.name}.`);
     }
-    moduleNames[name] = library.name;
-    if (library.codegen) {
-      if (library.codegen.name in codegenNames) {
-        throw new Error(`${codegenNames[library.codegen.name]} and ${library.name} both use the codegen name ${library.codegen.name}.`);
-      }
-      codegenNames[library.codegen.name] = library.name;
-    }
+    owners[codegen.name] = name;
   }
-  const codegen = [];
-  for (const library of native) {
-    const generated = path.join(staging, library.name);
-    if (library.codegen) {
-      generateLibrary(library.codegen.name, library.codegen.sources, generated);
-    }
-    if (fs.existsSync(generated)) {
-      codegen.push(path.join(outputDir, 'codegen', library.name));
-    }
-  }
-  return {modules: native.map(library => library.module), codegen};
 }
 
 function enabledPlugins(godotRoot) {
@@ -195,17 +152,9 @@ function addonOwners(libraries) {
   return owners;
 }
 
-// Codegen output is named after its package, which may be scoped.
-function codegenCurrent(manifest, outputDir, staging) {
-  return manifest.codegen.every(directory => sameTree(path.join(staging, path.relative(path.join(outputDir, 'codegen'), directory)), directory));
-}
-
 // Lists what differs from a fresh autolink, without changing anything.
-function staleOutputs(project, jsRoot, libraries, manifest, staging) {
+function staleOutputs(project, jsRoot, libraries) {
   const problems = [];
-  if (JSON.stringify(readManifest(jsRoot)) !== JSON.stringify(manifest) || !codegenCurrent(manifest, autolinkingDir(jsRoot), staging)) {
-    problems.push('the native module manifest or its codegen is out of date');
-  }
   const addons = libraries.filter(library => library.addon != null);
   const locked = readLock(jsRoot).addons;
   if (addons.length > 0 && JSON.stringify(locked) !== JSON.stringify(addonOwners(libraries))) {
@@ -229,37 +178,24 @@ function staleOutputs(project, jsRoot, libraries, manifest, staging) {
   return problems;
 }
 
-// Links the project's React Native libraries into Godot: codegen and a
-// manifest for the native modules an engine build compiles, or their binaries
-// when the project uses React Native's GDExtension, and copies of their
-// addons, enabled in project.godot.
+// Links the project's React Native libraries into Godot: their native
+// libraries' binaries when the project has React Native's GDExtension, and
+// copies of their addons, enabled in project.godot.
 async function autolink(project, config, {check = false, godot} = {}) {
   const jsRoot = config.root;
-  const outputDir = autolinkingDir(jsRoot);
   const libraries = linkedLibraries(config);
-  const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'godot-react-native-codegen-'));
-  try {
-    const manifest = nativeManifest(libraries, outputDir, staging);
-    if (check) {
-      const problems = staleOutputs(project, jsRoot, libraries, manifest, staging);
-      if (usesExtension(project.godotRoot)) {
-        problems.push(...staleNativeLibraries(project.godotRoot, libraries, readLock(jsRoot).binaries, LOCK_FILE));
-      }
-      return problems;
+  checkCodegenNames(libraries);
+  if (check) {
+    const problems = staleOutputs(project, jsRoot, libraries);
+    if (usesExtension(project.godotRoot)) {
+      problems.push(...staleNativeLibraries(project.godotRoot, libraries, readLock(jsRoot).binaries, LOCK_FILE));
     }
-    warnAboutUnsupportedLibraries(config);
-    if (JSON.stringify(readManifest(jsRoot)) !== JSON.stringify(manifest) || !codegenCurrent(manifest, outputDir, staging)) {
-      fs.rmSync(path.join(outputDir, 'codegen'), {recursive: true, force: true});
-      fs.mkdirSync(outputDir, {recursive: true});
-      fs.cpSync(staging, path.join(outputDir, 'codegen'), {recursive: true});
-      fs.writeFileSync(manifestPath(jsRoot), JSON.stringify(manifest, null, 2) + '\n');
-    }
-    const binaries = usesExtension(project.godotRoot) ? linkNativeLibraries(project.godotRoot, libraries, readLock(jsRoot).binaries) : {};
-    await linkAddons(project, jsRoot, libraries, godot, binaries);
-    return [];
-  } finally {
-    fs.rmSync(staging, {recursive: true, force: true});
+    return problems;
   }
+  warnAboutUnsupportedLibraries(config);
+  const binaries = usesExtension(project.godotRoot) ? linkNativeLibraries(project.godotRoot, libraries, readLock(jsRoot).binaries) : {};
+  await linkAddons(project, jsRoot, libraries, godot, binaries);
+  return [];
 }
 
 async function linkAddons(project, jsRoot, libraries, godot, binaries) {
@@ -304,4 +240,4 @@ async function linkAddons(project, jsRoot, libraries, godot, binaries) {
   }
 }
 
-module.exports = {autolink, dependencyConfig, readManifest};
+module.exports = {autolink, dependencyConfig};

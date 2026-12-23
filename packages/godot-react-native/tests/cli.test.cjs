@@ -8,7 +8,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
-const {autolink, dependencyConfig, readManifest} = require('../cli/autolink.cjs');
+const {autolink, dependencyConfig} = require('../cli/autolink.cjs');
 const {buildBundle, findEntry, segmentConfig, segmentPath} = require('../cli/build.cjs');
 const editorModule = require('../cli/editor.cjs');
 const {downloadEditor, hostPlatform, resolveEditor} = editorModule;
@@ -284,8 +284,6 @@ test('a bundle cannot share its directory with the JavaScript project', async ()
 
 function library(root, name, platform) {
   const directory = path.join(root, 'libraries', name);
-  fs.mkdirSync(path.join(directory, 'godot', 'rn_module'), {recursive: true});
-  fs.writeFileSync(path.join(directory, 'godot', 'rn_module', 'config.py'), 'def can_build(env, platform):\n    return True\n');
   fs.mkdirSync(path.join(directory, 'godot', 'addons', name), {recursive: true});
   fs.writeFileSync(path.join(directory, 'godot', 'addons', name, 'plugin.cfg'), '[plugin]\n');
   fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({name, version: '1.0.0'}));
@@ -315,24 +313,19 @@ fs.writeFileSync(file, text.replace(/\\n\\[editor_plugins\\]\\n\\nenabled=.*\\n/
   return editor;
 }
 
-test('autolinking writes the native manifest and owns the addons it copies', async () => {
+test('autolinking owns the addons it copies', async () => {
   const root = godotProject('config_version=5\n\n[react_native]\n\nproject/root="res://"\n');
   const godot = fakeEditor(root);
   const project = loadGodotProject(root);
-  const config = {root, dependencies: {'lib-a': library(root, 'lib_a', {module: 'godot/rn_module', addon: 'godot/addons/lib_a'}), plain: {root, platforms: {godot: null}}}};
+  const config = {root, dependencies: {'lib-a': library(root, 'lib_a', {addon: 'godot/addons/lib_a'}), plain: {root, platforms: {godot: null}}}};
 
   assert.deepEqual(await autolink(project, config, {godot}), []);
-  const manifest = readManifest(root);
-  assert.deepEqual(manifest.modules, [path.join(root, 'libraries', 'lib_a', 'godot', 'rn_module')]);
-  assert.deepEqual(manifest.codegen, []);
   assert.ok(fs.existsSync(path.join(root, 'addons', 'lib_a', 'plugin.cfg')));
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'godot-autolinking.lock.json'), 'utf8')), {addons: {lib_a: 'lib-a'}});
   assert.match(fs.readFileSync(path.join(root, 'editor-args'), 'utf8'), /--react-native-enable-plugins=lib_a/);
 
   fs.writeFileSync(path.join(root, 'addons', 'lib_a', 'plugin.cfg.uid'), 'uid://kept');
   assert.deepEqual(await autolink(project, config, {check: true, godot}), []);
-  const scriptOnly = {root, dependencies: {'lib-a': library(root, 'lib_a', {addon: 'godot/addons/lib_a'})}};
-  assert.deepEqual(await autolink(project, scriptOnly, {check: true, godot}), ['the native module manifest or its codegen is out of date']);
 
   fs.mkdirSync(path.join(root, 'addons', 'lib_b'));
   const withB = {root, dependencies: {...config.dependencies, 'lib-b': library(root, 'lib_b', {addon: 'godot/addons/lib_b'})}};
@@ -342,7 +335,6 @@ test('autolinking writes the native manifest and owns the addons it copies', asy
   assert.ok(!fs.existsSync(path.join(root, 'addons', 'lib_a')));
   assert.ok(fs.existsSync(path.join(root, 'addons', 'lib_b')));
   assert.match(fs.readFileSync(path.join(root, 'editor-args'), 'utf8'), /--react-native-disable-plugins=lib_a/);
-  assert.deepEqual(readManifest(root), {modules: [], codegen: []});
 });
 
 test('autolinking checks addon ownership, and rejects colliding addons', async () => {
@@ -598,7 +590,7 @@ test('a segment leaves out its base bundle, the prelude and polyfills, but runs 
   assert.equal(segmentPath(base, 'shop.entry.tsx'), path.join(root, 'dist', 'shop.entry.segment.js'));
 });
 
-test('autolinking re-enables updated plugins and rejects colliding native modules', async () => {
+test('autolinking re-enables updated plugins', async () => {
   const root = godotProject('config_version=5\n\n[react_native]\n\nproject/root="res://"\n');
   const godot = fakeEditor(root);
   const project = loadGodotProject(root);
@@ -609,10 +601,6 @@ test('autolinking re-enables updated plugins and rejects colliding native module
   await autolink(project, config, {godot});
   assert.match(fs.readFileSync(path.join(root, 'editor-args'), 'utf8'), /disable-plugins=scores[\s\S]*enable-plugins=scores/);
   assert.deepEqual(await autolink(project, config, {check: true, godot}), []);
-
-  const first = library(path.join(root, 'a'), 'first', {module: 'godot/rn_module'});
-  const second = library(path.join(root, 'b'), 'second', {module: 'godot/rn_module'});
-  await assert.rejects(autolink(project, {root, dependencies: {first, second}}, {godot}), /first and second both link a native module named rn_module/);
 });
 
 test('autolinking rejects colliding or reserved codegen names and incomplete codegen configs', async () => {
