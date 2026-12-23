@@ -13,6 +13,7 @@ AddressSanitizer build of libreact_native, into godot/bin/asan/.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -129,6 +130,21 @@ def dependency_metadata(package, library, binary):
         return json.load(metadata)
 
 
+def nm(*arguments):
+    compiler = env.subst("$CXX")
+    # clang's link-time optimization writes bitcode, which only its own nm reads.
+    own = subprocess.run([compiler, "-print-prog-name=llvm-nm"], capture_output=True, text=True, check=True).stdout.strip() if "clang" in compiler else ""
+    command = [shutil.which(own) or "nm", "-P", "--defined-only", *arguments]
+    return subprocess.run(command, capture_output=True, text=True, check=True).stdout
+
+
+def write_class_flags(target, source, env):
+    objects = [str(file) for file in source if str(file).endswith(env["SHOBJSUFFIX"])]
+    binaries = [str(file) for file in source if str(file) not in objects]
+    inherited = react_native_sdk.class_flags(nm(*objects)) & react_native_sdk.class_flags(nm("-D", *binaries))
+    godot_shims.write_if_changed(str(target[0]), react_native_sdk.class_flags_source(sorted(inherited)))
+
+
 def object_path(object_dir, source, source_dir):
     return os.path.join(object_dir, os.path.splitext(os.path.relpath(source, source_dir))[0] + env["SHOBJSUFFIX"])
 
@@ -203,6 +219,8 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     objects = [env_library.SharedObject(object_path(object_dir, source, source_dir), source) for source in sources]
     objects += env_library.SharedObject(object_path(object_dir, entry, build_dir), entry)
     objects += [env_codegen.SharedObject(object_path(os.path.join(object_dir, "codegen"), source, codegen_dir), source) for source in codegen_sources]
+    class_flags = env_library.Command(os.path.join(build_dir, "rn_class_flags.cpp"), objects + linked, Action(write_class_flags, "Listing the inherited classes of %s" % name))
+    objects += env_library.SharedObject(object_path(object_dir, str(class_flags[0]), build_dir), class_flags)
 
     output = os.path.join(root, "godot", "bin", "asan" if env["asan"] else "", "lib%s%s%s" % (name, env["suffix"], env["SHLIBSUFFIX"]))
     # libreact_native holds the only copy of godot-cpp, which libraries reach through it.
