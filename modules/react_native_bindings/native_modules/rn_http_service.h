@@ -3,11 +3,16 @@
 #include "../host/rn_service_settings.h"
 #include "rn_image_service.h"
 
-#include "core/templates/hash_map.h"
-#include "scene/main/http_request.h"
+#include "core/crypto/crypto.h"
 
+#include <condition_variable>
 #include <deque>
+#include <functional>
 #include <map>
+#include <memory>
+#include <mutex>
+#include <thread>
+#include <vector>
 
 struct RNHTTPRequest {
 	String url;
@@ -26,58 +31,54 @@ struct RNHTTPResponse {
 	PackedByteArray body;
 	RNError error;
 };
-class RNHTTPService : public Node {
-	GDCLASS(RNHTTPService, Node);
+// Runs requests on Godot's HTTPClient. One thread polls every connection and never waits for a
+// server, so cancelling a request or shutting down never does either. Everything else, completions
+// included, happens on the main thread.
+class RNHTTPService {
+	struct Transfer;
 	struct Request {
-		uint64_t id = 0;
 		RNHTTPRequest spec;
 		double deadline = 0;
 		int redirects = 0;
 		bool cancelled = false;
+		std::shared_ptr<Transfer> transfer;
 		std::function<void(RNHTTPResponse)> completion;
 	};
-	enum class State { FREE,
-		LEASED,
-		DRAINING };
-	struct Slot {
-		ObjectID node;
-		State state = State::FREE;
-		uint64_t sequence = 0;
-		uint64_t request = 0;
-		uint64_t reservation = 0;
-		Callable callback;
-	};
-	RNServiceSettings settings;
+	const RNServiceSettings settings;
 	std::map<uint64_t, Request> requests;
-	std::deque<uint64_t> waiting;
-	std::vector<Slot> slots;
-	// Nodes of cancelled requests, which free themselves once their thread ends,
-	// and the response bytes each still holds of the buffer budget.
-	HashMap<ObjectID, uint64_t> retired;
 	uint64_t next_id = 1;
+	Ref<TLSOptions> tls_options;
+
+	std::thread worker;
+	// Guards the members below, which the worker shares.
+	mutable std::mutex mutex;
+	std::condition_variable worker_wake;
+	std::deque<std::shared_ptr<Transfer>> waiting;
+	std::vector<std::shared_ptr<Transfer>> finished;
+	// The bytes of every request body, of every response the main thread hasn't taken yet, and of the
+	// largest response each active request can receive.
 	uint64_t buffered = 0;
 	uint64_t started = 0;
+	int active = 0;
 	bool closed = false;
-	Ref<TLSOptions> tls_options;
-	static double now();
-	void lease(size_t p_slot, uint64_t p_request);
-	void settle(uint64_t p_request, RNHTTPResponse p_response);
-	void quarantine(size_t p_slot, bool p_in_flight);
-	void _completed(int p_result, int p_status, const PackedStringArray &p_headers, const PackedByteArray &p_body, int p_slot, int64_t p_sequence);
-	uint64_t _available_budget() const;
-	void _drained(int p_slot, int64_t p_sequence);
-	void _retired_completed(int p_result, int p_status, const PackedStringArray &p_headers, const PackedByteArray &p_body, uint64_t p_node_id);
 
-protected:
-	static void _bind_methods();
+	static double now();
+	std::shared_ptr<Transfer> make_transfer(uint64_t p_request, const RNHTTPRequest &p_spec) const;
+	bool withdraw(const Request &p_request);
+	void complete(uint64_t p_request, RNHTTPResponse p_response);
+	void settle(uint64_t p_request, RNHTTPResponse p_response);
+	bool follow_redirect(uint64_t p_request, Request &r_request, const RNHTTPResponse &p_response, RNError &r_error);
+	bool can_start_next() const;
+	void run_worker();
 
 public:
 	explicit RNHTTPService(const RNServiceSettings &p_settings = RNServiceSettings());
-	~RNHTTPService() override;
+	~RNHTTPService();
 	uint64_t submit(const RNHTTPRequest &p_request, std::function<void(RNHTTPResponse)> p_completion, RNError &r_error);
+	// Returns whether the request is gone. One on the wire completes with E_CANCELLED at the next frame instead.
 	bool cancel(uint64_t p_request);
 	void process_requests();
-	bool has_pending_work() const;
+	bool has_pending_work() const { return !requests.empty(); }
 	void shutdown();
 	Dictionary stats() const;
 	// Every active request can buffer a response of the largest size at once.

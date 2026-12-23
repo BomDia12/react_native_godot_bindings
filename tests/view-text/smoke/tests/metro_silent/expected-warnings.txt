@@ -1,0 +1,1 @@
+^WARNING: The Metro bundle at http://127\.0\.0\.1:\d+/index\.bundle\?\S+ could not be downloaded \(.+\); loading the prebuilt bundle\.$

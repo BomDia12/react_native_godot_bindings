@@ -73,7 +73,7 @@ All live under `react_native/`:
 | `audio/max_polyphony` | 8 | Voices per audio bus |
 | `images/cache_bytes`, `max_encoded_bytes`, `max_decoded_bytes`, `total_bytes` | 64 MiB, 8 MiB, 64 MiB, 256 MiB | Image memory; a cache of 0 disables caching |
 | `images/max_concurrent_decodes` | 2 | Image decodes at once |
-| `network/http/max_active_requests` | 8 | HTTPRequest nodes at once |
+| `network/http/max_active_requests` | 8 | HTTP requests at once; more wait their turn |
 | `network/http/max_body_bytes` | 8 MiB | Largest response body |
 | `network/websocket/max_message_bytes` | 1 MiB | Largest WebSocket message |
 | `network/tls/trusted_certificates` | empty | Extra trusted certificate file |
@@ -534,7 +534,7 @@ map to Godot's. An `accessible` View is one element. `AccessibilityInfo` announc
 
 | Service | Notes |
 |---|---|
-| fetch, XHR | Godot `HTTPRequest` nodes, at most `max_active_requests` at once: TLS, redirects, timeouts, cancellation, decompression, multipart, Blob and binary bodies. Responses arrive complete, not streamed |
+| fetch, XHR | Godot's `HTTPClient` on a thread of its own, at most `max_active_requests` at once: TLS, redirects, timeouts, cancellation, decompression, multipart, Blob and binary bodies. Responses arrive complete, not streamed. The game never waits for a server, not even to reload or quit |
 | Cookies | None automatically, as in Godot: requests send only the `Cookie` headers JavaScript sets, and `clearCookies` reports `false` |
 | WebSocket | `WebSocketPeer`, text and binary, subprotocols, graceful close; no reconnect |
 | Blob, FileReader | Native Blob storage released when the last wrapper closes |

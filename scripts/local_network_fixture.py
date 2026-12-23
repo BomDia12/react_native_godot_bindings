@@ -10,6 +10,7 @@ import socket
 import ssl
 import struct
 import threading
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -55,6 +56,8 @@ async def run(config, repo_root, records):
             self.respond()
         def do_PUT(self):
             self.respond()
+        def do_HEAD(self):
+            self.respond()
         def respond(self):
             length = int(self.headers.get("Content-Length", 0))
             if not 0 <= length <= 32 * 1024 * 1024:
@@ -88,6 +91,33 @@ async def run(config, repo_root, records):
             elif parsed.path == "/compressed":
                 content = gzip.compress(b"compressed\x00payload")
                 headers.append(("Content-Encoding", "gzip"))
+            elif parsed.path == "/compressed/trailing":
+                content = gzip.compress(b"compressed\x00payload") + b"trailing"
+                headers.append(("Content-Encoding", "gzip"))
+            elif parsed.path == "/compressed/corrupt":
+                content = b"not compressed"
+                headers.append(("Content-Encoding", "gzip"))
+            elif parsed.path in ("/compressed/large", "/compressed/deflate"):
+                compress = gzip.compress if parsed.path.endswith("large") else zlib.compress
+                content = compress(b"x" * int(parse_qs(parsed.query)["bytes"][0]))
+                headers.append(("Content-Encoding", "gzip" if parsed.path.endswith("large") else "deflate"))
+            elif parsed.path == "/headers":
+                content = json.dumps(self.headers.items()).encode()
+            elif parsed.path == "/redirect-loop":
+                status = 302
+                headers.append(("Location", "/redirect-loop"))
+            elif parsed.path == "/redirect-echo":
+                status = int(parse_qs(parsed.query)["status"][0])
+                headers.append(("Location", "/echo"))
+            elif parsed.path == "/chunked":
+                self.send_chunks([b"first ", b"x" * 200000, b" last"], ended=parsed.query != "truncated")
+                return
+            elif parsed.path == "/until-close":
+                self.send_until_close(b"x" * 200000)
+                return
+            elif parsed.path == "/stalled":
+                self.stall()
+                return
             elif parsed.path == "/redirect":
                 status = 302
                 headers.extend([("Location", "/cookies"), ("Set-Cookie", "redirect=seen; Path=/; HttpOnly")])
@@ -117,10 +147,44 @@ async def run(config, repo_root, records):
                 self.send_header(key, value)
             self.send_header("Content-Length", str(len(content)))
             self.end_headers()
+            if self.command == "HEAD" or status in (204, 304):
+                return
             try:
                 self.wfile.write(content)
             except (BrokenPipeError, ConnectionResetError):
                 pass
+        def send_chunks(self, chunks, ended):
+            self.send_response(200)
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            if self.command == "HEAD":
+                return
+            for chunk in chunks:
+                self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk))
+            if ended:
+                self.wfile.write(b"0\r\nTrailer: ignored\r\n\r\n")
+            else:
+                self.close_connection = True
+        # Only the end of the connection marks the end of this body.
+        def send_until_close(self, content):
+            self.send_response(200)
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(content)
+            # The client has read everything by the time the connection ends.
+            threading.Event().wait(0.1)
+            if isinstance(self.connection, ssl.SSLSocket):
+                self.connection.unwrap()
+        # Sends part of a response, then nothing until the client leaves.
+        def stall(self):
+            self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 1024\r\n\r\npart")
+            record({"stalled": "started"})
+            try:
+                self.connection.recv(1)
+            except ConnectionResetError:
+                pass
+            record({"stalled": "closed"})
+            self.close_connection = True
         # Sends part of a response, then a TCP reset.
         def reset_connection(self):
             self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 1024\r\n\r\npart")
@@ -157,9 +221,11 @@ async def run(config, repo_root, records):
     def refuse(connection, request):
         return connection.respond(403, "refused") if request.path == "/refused" else None
     https = None
+    # The system accepts connections to this port, but nothing ever answers them.
+    silent = socket.create_server(("127.0.0.1", 0))
     try:
         async with serve(websocket, "127.0.0.1", 0, subprotocols=["fixture"], select_subprotocol=lambda connection, protocols: "fixture" if "fixture" in protocols else None, process_request=refuse, max_size=1024*1024) as ws:
-            readiness = {"http": f"http://127.0.0.1:{http.server_port}", "websocket": f"ws://127.0.0.1:{ws.sockets[0].getsockname()[1]}", "records": str(records)}
+            readiness = {"http": f"http://127.0.0.1:{http.server_port}", "websocket": f"ws://127.0.0.1:{ws.sockets[0].getsockname()[1]}", "silent": f"tcp://127.0.0.1:{silent.getsockname()[1]}", "records": str(records)}
             if "tls" in config:
                 tls = config["tls"]
                 if set(tls) != {"certificate", "key", "ca"}:
@@ -178,6 +244,7 @@ async def run(config, repo_root, records):
             print(json.dumps(readiness), flush=True)
             await stop.wait()
     finally:
+        silent.close()
         if https:
             https.shutdown()
             https.server_close()
