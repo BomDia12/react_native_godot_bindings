@@ -4,8 +4,11 @@ import asyncio
 import base64
 import gzip
 import json
+import os
 import signal
+import socket
 import ssl
+import struct
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -101,6 +104,9 @@ async def run(config, repo_root, records):
             elif parsed.path == "/slow":
                 delay = min(3.0, max(0.0, float(parse_qs(parsed.query).get("seconds", ["1"])[0])))
                 threading.Event().wait(delay)
+            elif parsed.path == "/reset":
+                self.reset_connection()
+                return
             elif parsed.path == "/large":
                 content = b"x" * min(33 * 1024 * 1024, int(parse_qs(parsed.query).get("bytes", ["1024"])[0]))
             self.send_response(status)
@@ -112,6 +118,12 @@ async def run(config, repo_root, records):
                 self.wfile.write(content)
             except (BrokenPipeError, ConnectionResetError):
                 pass
+        # Sends part of a response, then a TCP reset.
+        def reset_connection(self):
+            self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 1024\r\n\r\npart")
+            self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+            os.close(self.connection.detach())
+            self.close_connection = True
     http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     http.daemon_threads = True
     http_thread = threading.Thread(target=http.serve_forever, daemon=True)
