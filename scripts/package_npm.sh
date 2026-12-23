@@ -43,7 +43,8 @@ const manifestPath = path.join(packageDir, 'package.json');
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 // npm serves the version package.json names. Other versions are previews, which only the release URL serves.
 const preview = version !== manifest.version;
-fs.writeFileSync(manifestPath, JSON.stringify({...manifest, version}, null, 2) + '\n');
+// The scripts need the repository's sources and tools, and npm 10 runs "prepare" even with --ignore-scripts.
+fs.writeFileSync(manifestPath, JSON.stringify({...manifest, version, scripts: undefined}, null, 2) + '\n');
 
 const godot = (file, sha512) => ({url: `https://github.com/godotengine/godot/releases/download/${env.GODOT_RELEASE_VERSION}-stable/Godot_v${env.GODOT_RELEASE_VERSION}-stable_${file}`, sha512});
 const macos = godot('macos.universal.zip', env.GODOT_RELEASE_MACOS_EDITOR_SHA512);
@@ -62,7 +63,7 @@ const platform = {
 };
 fs.writeFileSync(path.join(packageDir, 'godot-platform.json'), JSON.stringify(platform, null, 2) + '\n');
 NODE
-npm pack "$STAGING/package" --ignore-scripts --pack-destination "$RELEASE_DIR" --silent > /dev/null
+npm pack "$STAGING/package" --pack-destination "$RELEASE_DIR" --silent > /dev/null
 TARBALL="$RELEASE_DIR/godot-react-native-$VERSION.tgz"
 FILES=$(tar -tzf "$TARBALL")
 for notice in LICENSE THIRD_PARTY_NOTICES.txt; do
