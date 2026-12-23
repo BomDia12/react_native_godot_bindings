@@ -883,6 +883,10 @@ void RNHostInstance::_run_animation_frame() {
 	}
 }
 
+Rect2 RNHostInstance::get_safe_area() const {
+	return display_readings->get(Time::get_singleton()->get_ticks_usec()).safe_area;
+}
+
 void RNHostInstance::process_frame() {
 	GodotProfileZone("RNHostInstance::process_frame");
 	const uint64_t started = Time::get_singleton()->get_ticks_usec();
