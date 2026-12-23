@@ -36,7 +36,7 @@ async def run(config, repo_root, records):
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for number in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(number, stop.set)
+        signal.signal(number, lambda *_: loop.call_soon_threadsafe(stop.set))
     records_lock = threading.Lock()
     def record(value):
         with records_lock:
