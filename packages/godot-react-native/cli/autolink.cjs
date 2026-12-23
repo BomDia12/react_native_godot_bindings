@@ -10,6 +10,8 @@ const {linkNativeLibraries, staleNativeLibraries, usesExtension} = require('./na
 const {readProjectSettings} = require('./project.cjs');
 
 const LOCK_FILE = 'godot-autolinking.lock.json';
+// Their native side is part of React Native for Godot.
+const BUILT_IN = ['@react-native-async-storage/async-storage', '@react-native-community/slider'];
 
 function autolinkingDir(jsRoot) {
   return path.join(jsRoot, 'node_modules', '.cache', 'godot-react-native', 'autolinking');
@@ -63,6 +65,18 @@ function linkedLibraries(config) {
     .filter(([, dependency]) => dependency.platforms?.godot != null)
     .map(([name, dependency]) => ({name, ...dependency.platforms.godot}))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function hasNativeCode(root) {
+  return ['android', 'ios'].some(directory => fs.existsSync(path.join(root, directory)));
+}
+
+function warnAboutUnsupportedLibraries(config) {
+  for (const [name, dependency] of Object.entries(config.dependencies)) {
+    if (dependency.platforms?.godot == null && !BUILT_IN.includes(name) && hasNativeCode(dependency.root)) {
+      console.warn(`${name} has native code and no Godot implementation; its native components won't work.`);
+    }
+  }
 }
 
 function treeFiles(root) {
@@ -233,6 +247,7 @@ async function autolink(project, config, {check = false, godot} = {}) {
       }
       return problems;
     }
+    warnAboutUnsupportedLibraries(config);
     if (JSON.stringify(readManifest(jsRoot)) !== JSON.stringify(manifest) || !codegenCurrent(manifest, outputDir, staging)) {
       fs.rmSync(path.join(outputDir, 'codegen'), {recursive: true, force: true});
       fs.mkdirSync(outputDir, {recursive: true});

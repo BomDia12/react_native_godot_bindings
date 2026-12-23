@@ -127,7 +127,8 @@ void RNAnnouncer::_notification(int p_what) {
 		AccessibilityServer *server = AccessibilityServer::get_singleton();
 		const RID element = get_accessibility_element();
 		server->update_set_role(element, AccessibilityServerEnums::ROLE_STATIC_TEXT);
-		server->update_set_name(element, announcement);
+		// Screen readers read static text by its value.
+		server->update_set_value(element, announcement);
 		server->update_set_live(element, AccessibilityServerEnums::LIVE_ASSERTIVE);
 	}
 }

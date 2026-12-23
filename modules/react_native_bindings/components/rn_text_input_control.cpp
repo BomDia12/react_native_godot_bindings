@@ -124,12 +124,22 @@ void RNTextInputControl::_set_text(const String &p_text) {
 	if (p_text == get_text()) {
 		return;
 	}
+	const String previous = get_text();
+	const int after_caret = utf16_offset(previous, previous.length()) - get_selection().y;
 	if (auto *line = Object::cast_to<LineEdit>(editor)) {
 		line->set_text(p_text);
 	} else {
 		Object::cast_to<TextEdit>(editor)->set_text(p_text);
 	}
 	observed_text = get_text();
+	if (editor->has_focus()) {
+		// Godot moves the caret to the start. As on iOS, it keeps its distance
+		// from the end, and JavaScript hears about the selection it leaves.
+		const Point2i observed = observed_selection;
+		const int caret = MAX(0, utf16_offset(observed_text, observed_text.length()) - after_caret);
+		_set_selection(caret, caret);
+		observed_selection = observed;
+	}
 }
 void RNTextInputControl::_set_selection(int p_start, int p_end) {
 	if (p_start < 0 || p_end < 0) {

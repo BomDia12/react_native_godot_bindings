@@ -1,10 +1,12 @@
 #include "rn_mounting_manager.h"
 
+#include "../components/rn_scroll_control.h"
 #include "../godot_compat.h"
 #include "../host/rn_main_thread_queue.h"
 #include "../host/rn_runtime_telemetry.h"
 
 #include "core/profiling/profiling.h"
+#include "scene/main/scene_tree.h"
 
 #include <react/renderer/runtimescheduler/RuntimeScheduler.h>
 #include <react/renderer/scheduler/Scheduler.h>
@@ -144,6 +146,23 @@ void RNMountingManager::dispatchCommand(const ShadowView &p_view, const std::str
 		if (view) {
 			view->handle_command(p_command, p_args);
 		}
+	});
+}
+
+// While a view is the JS responder, the ScrollViews inside it don't scroll. As
+// on Android, neither do those around it when it blocks native responders.
+void RNMountingManager::setIsJSResponder(const ShadowView &p_view, bool p_is_responder, bool p_block_native_responder) {
+	if (!p_is_responder) {
+		return;
+	}
+	main_thread->post([this, surface = p_view.surfaceId, tag = p_view.tag, p_block_native_responder] {
+		auto mounted = surfaces.find(surface);
+		RNComponentView *view = mounted == surfaces.end() ? nullptr : mounted->second.views->find(tag);
+		Control *responder = view ? view->get_control() : nullptr;
+		if (!responder || !responder->is_inside_tree() || Object::cast_to<RNScrollControl>(responder)) {
+			return;
+		}
+		responder->get_tree()->call_group(RNScrollControl::PRESSED_GROUP, "yield_to_responder", responder, p_block_native_responder);
 	});
 }
 

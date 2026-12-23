@@ -593,6 +593,10 @@ least `assetScale`, or the largest. Under Metro they load from Metro. `res://` a
 
 ## Native libraries
 
+Packages written only in JavaScript need no setup, and the
+[package matrix](compatibility/ecosystem.md) lists the tested ones. Packages with Android or iOS
+native code need a Godot implementation, and `autolink-godot` warns about those that have none.
+
 Libraries are npm packages with a Godot part. Link it after installing:
 
 ```sh

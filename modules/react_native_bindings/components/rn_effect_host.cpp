@@ -268,8 +268,8 @@ Control *RNEffectHost::_focusable(bool p_last) const {
 		if (control && control != painter && !Object::cast_to<RNEffectHost>(control) && control->is_visible_in_tree() && control->get_focus_mode_with_override() == FOCUS_ALL) {
 			found.push_back(control);
 		}
-		for (int i = node->get_child_count() - 1; i >= 0; --i) {
-			pending.push_back(node->get_child(i));
+		for (int i = node->get_child_count(true) - 1; i >= 0; --i) {
+			pending.push_back(node->get_child(i, true));
 		}
 	}
 	if (found.is_empty()) {

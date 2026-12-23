@@ -1,0 +1,2 @@
+# The fixture gives a root initial properties that JavaScript can't receive.
+^ERROR: The initial property (bytes\[1\]|player\.node|big|ranks\.1) can't be passed to React Native, so the surface starts without (bytes|player|big|ranks)\.$

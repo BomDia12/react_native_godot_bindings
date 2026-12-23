@@ -1,0 +1,5 @@
+{
+  "id": "ecosystem-animatable",
+  "scene": "res://smoke/tests/animatable/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

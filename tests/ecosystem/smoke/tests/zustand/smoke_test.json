@@ -1,0 +1,5 @@
+{
+  "id": "ecosystem-zustand",
+  "scene": "res://smoke/tests/zustand/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

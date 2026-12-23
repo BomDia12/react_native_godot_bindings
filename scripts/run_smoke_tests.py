@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
-from check_baseline_log import validate_log
+from check_baseline_log import lines_outside_reports, sanitizer_failures, validate_log
 from godot_release import release_editor
 from smoke_manifest import BundleGroup, ManifestError, SmokeManifest, discover_manifests, group_bundles
 
@@ -142,11 +142,13 @@ def prepare_project_imports(
             log_path.write_text(log, encoding="utf-8")
             if IMPORT_QUIT_RACE not in log:
                 break
+        lines = log.splitlines()
         import_errors = [
             line
-            for line in log.splitlines()
+            for _, line in lines_outside_reports(lines)
             if "SCRIPT ERROR:" in line or "ERROR:" in line or "Import failed" in line
         ]
+        import_errors += [f"line {line_number}: {finding}" for line_number, finding in sanitizer_failures(lines)]
         if completed.returncode != 0 or import_errors:
             detail = import_errors[0] if import_errors else f"exit status {completed.returncode}"
             raise RuntimeError(f"Godot import failed for {project_dir.as_posix()}: {detail}; see {log_path}")
