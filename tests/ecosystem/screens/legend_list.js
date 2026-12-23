@@ -14,7 +14,11 @@ export default function LegendListScreen() {
     cells,
     rows: rows.length,
     prepend: () => setRows(current => [...page(current[0] - PAGE), ...current]),
-    scrollToIndex: index => list.current.scrollToIndex({index, animated: false}),
+    scrolledTo: null,
+    scrollToIndex: async index => {
+      await list.current.scrollToIndex({index, animated: false});
+      globalThis.__list.scrolledTo = index;
+    },
   };
   return (
     <LegendList

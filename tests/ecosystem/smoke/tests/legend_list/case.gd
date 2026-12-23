@@ -15,6 +15,7 @@ func run() -> void:
 
 	await js("__list.scrollToIndex(50)")
 	await wait_until(func(): return view("cell_50") != null and is_zero_approx(offset_in_list(50)), "scrollToIndex to show row 50 at the top")
+	await wait_until(func(): return await js("__list.scrolledTo") == 50, "the list to finish scrolling")
 	await js("__list.prepend()")
 	await wait_until(func(): return await js("__list.rows") == 400, "rows to be added above")
 	await pause(0.5)
