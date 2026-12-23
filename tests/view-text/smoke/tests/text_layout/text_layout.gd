@@ -2,7 +2,7 @@ extends "res://smoke/support/smoke_case.gd"
 
 const LONG := "a sentence that is far too long for its box"
 const ELLIPSIS := "…"
-const NAMES := ["natural", "naturalRtl", "right", "leftRtl", "start", "startRtl", "end", "endRtl", "capitalize", "uppercase", "head", "middle", "tail", "fitted", "floored"]
+const NAMES := ["natural", "naturalRtl", "right", "leftRtl", "start", "startRtl", "end", "endRtl", "capitalize", "uppercase", "head", "middle", "tail", "fitted", "floored", "inline", "wrapped", "tailViews", "twoLines", "headViews", "middleViews", "clipViews"]
 
 var lines: Dictionary
 
@@ -51,4 +51,80 @@ func validate_smoke():
 	var floored: int = get_native_node("floored").get_font_size()
 	if floored != 14 or line("floored").get("text") == LONG:
 		return "minimumFontScale 0.9 did not stop at 14 and truncate: %d %s" % [floored, line("floored")]
+	return await validate_inline_views()
+
+func rect_of(name: String) -> Rect2:
+	var control := get_native_node(name) as Control
+	return Rect2(control.position, control.size)
+
+func shown(names: Array) -> Array:
+	return names.filter(func(name): return get_native_node(name).visible)
+
+func baseline(measured: Dictionary) -> float:
+	return measured.y + measured.ascender
+
+func click(position: Vector2) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = position
+		event.global_position = position
+		get_viewport().push_input(event)
+		await next_frame()
+
+func validate_inline_views() -> String:
+	var inline: Dictionary = lines.inline[0]
+	var chip := rect_of("chip")
+	var nested := rect_of("nested")
+	# React Native rounds the 20×30 view up to the next pixel.
+	if not is_equal_approx(chip.end.y, baseline(inline)) or chip.size != Vector2(21, 31) or inline.height < 30:
+		return "a view of %s does not sit on the baseline of %s" % [chip, inline]
+	if chip.position.x < 20 or nested.position.x < chip.end.x + 10 or absf(nested.end.x - inline.width) > 1:
+		return "views at %s and %s do not follow the words around them in %s" % [chip, nested, inline]
+	if lines.wrapped.size() != 3 or not is_zero_approx(rect_of("wrapped").position.x) or not is_equal_approx(rect_of("wrapped").end.y, baseline(lines.wrapped[2])):
+		return "a view that does not fit its line went to %s in %s" % [rect_of("wrapped"), lines.wrapped]
+	if not is_equal_approx(rect_of("aligned").end.x, 300):
+		return "a view in right-aligned text went to %s" % rect_of("aligned")
+	if not is_equal_approx(rect_of("justified").end.x, 120):
+		return "a view that ends a justified line went to %s" % rect_of("justified")
+	if rect_of("rtlFirst").position.x <= rect_of("rtlLast").end.x:
+		return "right-to-left text put its first view at %s and its last at %s" % [rect_of("rtlFirst"), rect_of("rtlLast")]
+
+	var kept := shown(["tailKept", "tailHidden", "twoLinesHidden", "headHidden", "headKept", "middleFirst", "middleHidden", "middleLast", "clipKept"])
+	if kept != ["tailKept", "headKept", "middleFirst", "middleLast", "clipKept"]:
+		return "truncated text shows the views %s" % [kept]
+	if not line("tailViews").text.ends_with(ELLIPSIS) or line("tailViews").width > 120 or lines.twoLines.size() != 2 or not lines.twoLines[1].text.ends_with(ELLIPSIS):
+		return "tail ellipses with views shaped %s and %s" % [lines.tailViews, lines.twoLines]
+	if not line("headViews").text.begins_with(ELLIPSIS) or rect_of("headKept").end.x > 120 or not line("middleViews").text.contains(ELLIPSIS) or rect_of("middleLast").end.x > 120:
+		return "head and middle ellipses with views shaped %s and %s" % [lines.headViews, lines.middleViews]
+	if line("clipViews").text.contains(ELLIPSIS):
+		return "clipped text with a view shaped %s" % lines.clipViews
+
+	if get_native_node("inline").get_text() != "before  link ":
+		return "the text around views reads '%s'" % get_native_node("inline").get_text()
+	var origin: Vector2 = get_native_node("inline").get_global_rect().position
+	await click(origin + Vector2(chip.end.x + 12, baseline(inline) - 4))
+	var failure := await wait_until(func(): return await js("__godotTextLayout.linkPresses") == 1, "a press on the span after a view")
+	if not failure.is_empty():
+		return failure
+	await click(origin + chip.get_center())
+	failure = await wait_until(func(): return rect_of("chip").size.x == 61, "a pressed view to grow")
+	if not failure.is_empty():
+		return failure
+	if not is_equal_approx(rect_of("nested").position.x, nested.position.x + 40) or not is_equal_approx(get_native_node("inline").size.x, ceilf(inline.width) + 40):
+		return "the text around a view that grew by 40 went from %s to %s" % [nested, rect_of("nested")]
+	return check_copy()
+
+func check_copy() -> String:
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		return ""
+	get_native_node("copied").grab_focus()
+	for action in ["ui_text_select_all", "ui_copy"]:
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = true
+		get_viewport().push_input(event)
+	if DisplayServer.clipboard_get() != "copied  text":
+		return "text with views copied as '%s'" % DisplayServer.clipboard_get()
 	return ""

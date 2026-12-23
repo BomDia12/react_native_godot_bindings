@@ -6,6 +6,8 @@
 #include "scene/resources/font.h"
 #include "servers/text/text_server.h"
 
+#include <optional>
+
 class RNParagraphLayout {
 public:
 	enum Decoration {
@@ -39,6 +41,10 @@ public:
 		Color shadow_color = Color(0, 0, 0, 0);
 		Vector2 shadow_offset;
 		float shadow_radius = 0;
+		// A view in the text, numbered in text order. Its text is one object
+		// replacement character.
+		int object = -1;
+		Size2 object_size;
 	};
 
 	struct Attributes {
@@ -90,7 +96,7 @@ private:
 	void _clear();
 	void _shape(const Vector<Fragment> &p_fragments, const Attributes &p_attributes);
 	void _add_line(const Vector2i &p_range, RID p_line, float p_line_height, float p_ascent, float p_descent, bool p_shadowed);
-	bool _elide(const Vector<Fragment> &p_fragments, const Attributes &p_attributes);
+	void _elide(const Vector<Fragment> &p_fragments, const Attributes &p_attributes);
 	int _to_layout(int p_index) const;
 	int _to_original(int p_index) const;
 	const LineGlyphs &_copied_glyphs(int p_line) const;
@@ -125,5 +131,7 @@ public:
 	// The character drawn under a point, or -1 when there is none.
 	int character_at(const Point2 &p_point) const;
 	Vector<Rect2> get_range_rects(int p_from, int p_to) const;
+	// Where a view in the text goes, or nothing when truncation hides it.
+	std::optional<Rect2> get_object_rect(int p_object) const;
 	void draw(RID p_canvas_item, const Point2 &p_offset) const;
 };

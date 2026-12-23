@@ -238,10 +238,8 @@ void RNTextShaper::_shape(const AttributedString &p_string, const ParagraphAttri
 	std::optional<TextAlignment> alignment;
 	std::optional<WritingDirection> direction;
 	std::optional<LayoutDirection> layout_direction;
+	int attachments = 0;
 	for (const AttributedString::Fragment &fragment : p_string.getFragments()) {
-		if (fragment.isAttachment()) {
-			continue;
-		}
 		const TextAttributes &attributes = fragment.textAttributes;
 		alignment = alignment ? alignment : attributes.alignment;
 		direction = direction ? direction : attributes.baseWritingDirection;
@@ -254,6 +252,13 @@ void RNTextShaper::_shape(const AttributedString &p_string, const ParagraphAttri
 		const float size = effective_font_size(attributes, theme_type.empty() ? metrics->text_font_size : type.font_size, theme_type);
 		output.font_size = MAX(1, int(Math::round(size * p_scale)));
 		output.color = theme_type.empty() ? rn_godot_color(attributes.foregroundColor, metrics->text_color) : themed_color(attributes.foregroundColor, type);
+		if (fragment.isAttachment()) {
+			const Size view = fragment.parentShadowView.layoutMetrics.frame.size;
+			output.object = attachments++;
+			output.object_size = Size2(view.width, view.height);
+			fragments.push_back(output);
+			continue;
+		}
 		output.background = rn_godot_color(attributes.backgroundColor, ::Color(0, 0, 0, 0));
 		output.line_height = std::isnan(attributes.lineHeight) ? 0 : attributes.lineHeight * font_multiplier(attributes, size) * p_scale;
 		const TextDecorationLineType decoration = attributes.textDecorationLineType.value_or(TextDecorationLineType::None);

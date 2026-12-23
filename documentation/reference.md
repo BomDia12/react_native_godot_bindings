@@ -478,6 +478,9 @@ and `adjustsFontSizeToFit`. Selectable `Text` mounts as `SelectableParagraph`. F
 `text/font_aliases` or `fontFamily(require('./font.woff2'))` from `godot-react-native/fonts`
 (TTF, OTF, WOFF, WOFF2). Font sizes and spacing round to integers.
 
+A View inside `Text` sits on the baseline like a word: it wraps, aligns and orders with the
+text, and is hidden when an ellipsis or `numberOfLines` removes it. Copied text leaves it out.
+
 ### Native components
 
 - **TextInput** uses Godot's `LineEdit`/`TextEdit`, which own editing, IME, undo and the

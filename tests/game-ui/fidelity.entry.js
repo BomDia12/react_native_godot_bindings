@@ -150,6 +150,32 @@ function TextGallery() {
   </Screen>;
 }
 
+// Views between words, on every line shape.
+function InlineViewGallery() {
+  const chip = (width, color = '#d1495b') => <View style={{width, height: 14, borderRadius: 4, backgroundColor: color}} />;
+  return <Screen name="InlineViewGallery">
+    <View style={{width: 220, gap: 6}}>
+      <Text style={line}>One {chip(20)} chip</Text>
+      <Text style={line}>A tall <View style={{width: 24, height: 32, borderWidth: 2, borderColor: '#00798c'}} /> view</Text>
+      <Text style={line}>Text <View style={{padding: 2, backgroundColor: '#edae49'}}><Text style={{fontSize: 12, color: ink}}>inside</Text></View> a view</Text>
+      <Text style={{...line, textDecorationLine: 'underline'}}>Underlined {chip(20)} words</Text>
+      <Text style={line}>Words that wrap around {chip(40)} a chip and {chip(60, '#00798c')} go on</Text>
+      <Text style={{...line, textAlign: 'center'}}>Centered {chip(20)}</Text>
+      <Text style={{...line, textAlign: 'right'}}>Right {chip(20)}</Text>
+      <Text style={{...line, textAlign: 'justify'}}>Justified {chip(20)} text spreads its words {chip(20)} over the whole width.</Text>
+    </View>
+    <View style={{width: 220, gap: 6}}>
+      <Text numberOfLines={1} style={line}>{chip(20)} tail {chip(20, '#00798c')} {long}</Text>
+      <Text numberOfLines={1} ellipsizeMode="head" style={line}>{long} {chip(20)} head</Text>
+      <Text numberOfLines={1} ellipsizeMode="middle" style={line}>{chip(20)} {long} {chip(20, '#00798c')}</Text>
+      <Text numberOfLines={1} ellipsizeMode="clip" style={line}>{chip(20)} {long}</Text>
+      <Text numberOfLines={2} style={line}>{long} {chip(20)} {long}</Text>
+      <Text style={{...line, fontFamily: arabic, writingDirection: 'rtl'}}>مرحبا {chip(20)} بالعالم {chip(40, '#00798c')}</Text>
+    </View>
+  </Screen>;
+}
+
+AppRegistry.registerComponent('InlineViewGallery', () => InlineViewGallery);
 AppRegistry.registerComponent('TextGallery', () => TextGallery);
 // Every animation runs to its end; the golden records where each one stops.
 function AnimationGallery() {

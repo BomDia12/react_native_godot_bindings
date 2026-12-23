@@ -107,9 +107,6 @@ RNTouchTarget RNParagraphComponentView::touch_target_at(const Point2 &p_local) c
 	}
 	int offset = 0;
 	for (const AttributedString::Fragment &fragment : attributed.getFragments()) {
-		if (fragment.isAttachment()) {
-			continue;
-		}
 		offset += String::utf8(fragment.string.c_str()).length();
 		if (character < offset) {
 			auto emitter = std::dynamic_pointer_cast<const TouchEventEmitter>(fragment.parentShadowView.eventEmitter);

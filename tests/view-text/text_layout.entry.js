@@ -1,14 +1,75 @@
-import React from 'react';
-import {AppRegistry, StyleSheet, Text, View} from 'react-native';
+import React, {useState} from 'react';
+import {AppRegistry, Pressable, StyleSheet, Text, View} from 'react-native';
 
 global.__godotTextLayout = {};
 
 const LONG = 'a sentence that is far too long for its box';
 
+const record = name => event => {
+  global.__godotTextLayout[name] = event.nativeEvent.lines;
+};
+
+function Chip({id, width = 20, onPress}) {
+  return <Pressable nativeID={id} onPress={onPress} style={[styles.chip, {width}]} />;
+}
+
+function InlineViews() {
+  const [wide, setWide] = useState(false);
+  const [linkPresses, setLinkPresses] = useState(0);
+  global.__godotTextLayout.linkPresses = linkPresses;
+  return (
+    <View style={styles.column}>
+      <Text nativeID="inline" style={styles.hugging} onTextLayout={record('inline')}>
+        before <Chip id="chip" width={wide ? 60 : 20} onPress={() => setWide(!wide)} />{' '}
+        <Text onPress={() => setLinkPresses(linkPresses + 1)}>
+          link <Chip id="nested" />
+        </Text>
+      </Text>
+      <Text style={styles.narrow} onTextLayout={record('wrapped')}>
+        seven words before it <Chip id="wrapped" width={110} />
+      </Text>
+      <Text style={styles.right}>
+        <Chip id="aligned" />
+      </Text>
+      <Text style={[styles.narrow, styles.justify]}>
+        a bb <Chip id="justified" width={60} /> and some more words on the lines below
+      </Text>
+      <Text style={styles.hebrew}>
+        <Chip id="rtlFirst" /> שלום <Chip id="rtlLast" />
+      </Text>
+      <Text numberOfLines={1} style={styles.narrow} onTextLayout={record('tailViews')}>
+        <Chip id="tailKept" /> {LONG} <Chip id="tailHidden" />
+      </Text>
+      <Text numberOfLines={2} style={styles.narrow} onTextLayout={record('twoLines')}>
+        {LONG}
+        <Chip id="twoLinesHidden" />
+      </Text>
+      <Text numberOfLines={1} ellipsizeMode="head" style={styles.narrow} onTextLayout={record('headViews')}>
+        <Chip id="headHidden" /> {LONG} <Chip id="headKept" />
+      </Text>
+      <Text numberOfLines={1} ellipsizeMode="middle" style={styles.narrow} onTextLayout={record('middleViews')}>
+        <Chip id="middleFirst" /> {LONG} <Chip id="middleHidden" /> {LONG} <Chip id="middleLast" />
+      </Text>
+      <Text numberOfLines={1} ellipsizeMode="clip" style={styles.narrow} onTextLayout={record('clipViews')}>
+        <Chip id="clipKept" /> {LONG}
+      </Text>
+      <Text nativeID="copied" selectable>
+        copied <Chip id="uncopied" /> text
+      </Text>
+    </View>
+  );
+}
+
 function TextLayoutApp() {
-  const record = name => event => {
-    global.__godotTextLayout[name] = event.nativeEvent.lines;
-  };
+  return (
+    <View style={styles.row}>
+      <AlignedText />
+      <InlineViews />
+    </View>
+  );
+}
+
+function AlignedText() {
   return (
     <View style={styles.column}>
       <Text onTextLayout={record('natural')}>aligned</Text>
@@ -65,7 +126,12 @@ function TextLayoutApp() {
 }
 
 const styles = StyleSheet.create({
+  row: {flexDirection: 'row', gap: 20},
   column: {width: 300},
+  chip: {height: 30, backgroundColor: '#d1495b'},
+  hugging: {alignSelf: 'flex-start'},
+  justify: {textAlign: 'justify'},
+  hebrew: {writingDirection: 'rtl'},
   rtl: {direction: 'rtl'},
   right: {textAlign: 'right'},
   left: {textAlign: 'left'},
