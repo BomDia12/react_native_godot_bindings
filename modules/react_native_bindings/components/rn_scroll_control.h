@@ -53,7 +53,6 @@ class RNScrollControl : public ScrollContainer {
 	Variant published_offset;
 	Ref<Tween> scroll_tween;
 	Point2 last_offset;
-	bool suppress_events = false;
 	bool dragging = false;
 	bool momentum = false;
 	bool release_pending = false;
@@ -61,6 +60,7 @@ class RNScrollControl : public ScrollContainer {
 	Point2 anchor_position;
 	Point2 anchor_offset;
 	void _capture_anchor();
+	Point2 _position_in_content(const Control *p_row) const;
 	void _snap();
 	void _scroll_changed(double p_value);
 	void _scroll_started();
@@ -79,11 +79,11 @@ public:
 	Rect2 usable_viewport() const;
 	void set_settings(const RNScrollSettings &p_settings) { settings = p_settings; }
 	void set_callbacks(RNScrollCallbacks p_callbacks) { callbacks = std::move(p_callbacks); }
+	bool maintains_visible_position() const { return settings.maintain_visible_position; }
 	void restore_visible_anchor();
 	void set_overlay_indicators(bool p_horizontal, bool p_vertical);
 	void set_content_extent(const Size2 &p_extent);
 	void refresh_content();
 	void scroll_to(const Point2 &p_offset, bool p_animated);
-	void set_offset(const Point2 &p_offset);
 	void prepare_anchor() { _capture_anchor(); }
 };

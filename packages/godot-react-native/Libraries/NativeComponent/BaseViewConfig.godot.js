@@ -72,6 +72,8 @@ const validAttributes = {
   backgroundColor: colorAttribute,
   borderColor: colorAttribute,
   color: colorAttribute,
+  collapsable: true,
+  collapsableChildren: true,
   display: true,
   focusable: true,
   hasTVPreferredFocus: true,
