@@ -3,6 +3,7 @@
 #include "rn_component_view_registry.h"
 
 #include <react/renderer/animations/LayoutAnimationDriver.h>
+#include <react/renderer/componentregistry/componentNameByReactViewName.h>
 #include <react/renderer/uimanager/IMountingManager.h>
 
 #include <atomic>
@@ -81,7 +82,7 @@ public:
 	void setIsJSResponder(const facebook::react::ShadowView &p_view, bool p_is_responder, bool p_block_native_responder) override;
 	void synchronouslyUpdateViewOnUIThread(facebook::react::Tag p_tag, const folly::dynamic &p_props) override;
 	facebook::react::ComponentRegistryFactory getComponentRegistryFactory() override { return registry_factory; }
-	bool hasComponent(const std::string &p_name) override { return factories->has(p_name); }
+	bool hasComponent(const std::string &p_name) override { return factories->has(facebook::react::componentNameByReactViewName(p_name)); }
 	void setSchedulerTaskExecutor(facebook::react::SchedulerTaskExecutor &&p_executor) noexcept override;
 	std::shared_ptr<facebook::react::IImageLoader> getImageLoader() noexcept override { return image_loader; }
 	void setUIManager(std::weak_ptr<facebook::react::UIManager> p_ui_manager) noexcept override;
