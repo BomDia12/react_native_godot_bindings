@@ -135,7 +135,10 @@ jobs:
         run: scripts/run_staged_game.sh --extension extension/bin
 
       - name: Run a consumer project
-        run: scripts/run_consumer.sh --extension extension/bin
+        run: |
+          scripts/package_addon.py
+          scripts/package_npm.sh
+          scripts/run_consumer.sh
 
       - name: Check the editor library
         run: python3 -u scripts/run_extension_editor_check.py
