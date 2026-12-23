@@ -67,8 +67,11 @@ String RNStorageFile::save() {
 	}
 	// A short write, as on a full disk, must not replace the good file. Nothing
 	// reports one that fails when the file closes, so this reads back the size.
-	const Ref<FileAccess> written = FileAccess::open(temporary, FileAccess::READ);
-	if (written.is_null() || written->get_length() != uint64_t(text.utf8().length())) {
+	// Windows only renames and removes closed files.
+	Ref<FileAccess> written = FileAccess::open(temporary, FileAccess::READ);
+	const bool complete = written.is_valid() && written->get_length() == uint64_t(text.utf8().length());
+	written.unref();
+	if (!complete) {
 		DirAccess::remove_absolute(temporary);
 		return vformat("Could not write all of '%s'.", temporary);
 	}
