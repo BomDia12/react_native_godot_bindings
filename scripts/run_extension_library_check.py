@@ -271,7 +271,7 @@ def check_editor(build: Build, editor: str) -> None:
     failures = [] if result.returncode == 0 else [f"exited with {result.returncode}"]
     failures += [f"unexpected: {line}" for line in lines if "ERROR:" in line and line not in expected]
     failures += [f"missing: {line}" for line in expected + CONSUMER_LINES if line not in lines]
-    failures += level_failures(lines)
+    failures += level_failures(build, lines)
     if failures:
         sys.exit(f"Opening the editor failed; see {LOGS}/editor-open.log\n" + "\n".join(failures))
 
