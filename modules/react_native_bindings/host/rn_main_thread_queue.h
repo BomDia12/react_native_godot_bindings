@@ -22,6 +22,7 @@ class RNMainThreadQueue {
 	mutable std::mutex mutex;
 	std::condition_variable task_added;
 	std::deque<Task> tasks;
+	std::deque<Task> next_frame;
 	std::thread::id main_thread;
 	bool closed = false;
 	bool woken = false;
@@ -34,6 +35,9 @@ public:
 
 	bool is_main_thread() const { return std::this_thread::get_id() == main_thread; }
 	void post(std::function<void()> p_work);
+	// Runs at the next drain. Work that repeats every frame would otherwise keep the queue from
+	// emptying, which frames wait for.
+	void post_next_frame(std::function<void()> p_work);
 	bool run_sync(std::function<void()> p_work);
 	// Runs the tasks queued so far, in order. Returns whether one was a sync call.
 	bool run_queued();

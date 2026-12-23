@@ -152,7 +152,9 @@ struct RNWebSocketClient::State {
 			}
 			return;
 		}
-		post([self](State &state) { state.poll(self); }, self);
+		if (auto queue = mainThread.lock()) {
+			queue->post_next_frame([self]() { self->poll(self); });
+		}
 	}
 };
 

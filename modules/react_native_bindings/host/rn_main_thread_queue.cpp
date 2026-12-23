@@ -49,6 +49,13 @@ void RNMainThreadQueue::post(std::function<void()> p_work) {
 	task_added.notify_one();
 }
 
+void RNMainThreadQueue::post_next_frame(std::function<void()> p_work) {
+	std::lock_guard lock(mutex);
+	if (!closed) {
+		next_frame.push_back({ std::move(p_work), nullptr, {} });
+	}
+}
+
 bool RNMainThreadQueue::run_sync(std::function<void()> p_work) {
 	if (is_main_thread()) {
 		return !is_closed() && run_task(p_work);
@@ -95,6 +102,11 @@ void RNMainThreadQueue::drain() {
 	GodotProfileZone("RNMainThreadQueue::drain");
 	const auto started = std::chrono::steady_clock::now();
 	const auto deadline = started + SYNC_CALLS_BUDGET;
+	{
+		std::lock_guard lock(mutex);
+		std::move(next_frame.begin(), next_frame.end(), std::back_inserter(tasks));
+		next_frame.clear();
+	}
 	while (run_queued()) {
 		const auto wait_until = std::min(std::chrono::steady_clock::now() + NEXT_SYNC_CALL_WAIT, deadline);
 		std::unique_lock lock(mutex);
@@ -128,6 +140,7 @@ void RNMainThreadQueue::close() {
 		}
 	}
 	tasks.clear();
+	next_frame.clear();
 	task_added.notify_all();
 }
 
