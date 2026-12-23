@@ -69,7 +69,7 @@ void RNComponentViewRegistry::create(const ShadowView &p_view) {
 	view->update_layout(p_view.layoutMetrics);
 	RNComponentView *created = view.get();
 	views[p_view.tag] = std::move(view);
-	_track_focus_references(created);
+	_track(created);
 	if (change_listener) {
 		change_listener(created);
 	}
@@ -91,6 +91,7 @@ void RNComponentViewRegistry::destroy(Tag p_tag) {
 	}
 	views.erase(view);
 	focus_references.erase(p_tag);
+	mounting_observers.erase(p_tag);
 	if (destroy_listener) {
 		destroy_listener(p_tag);
 	}
@@ -119,7 +120,7 @@ void RNComponentViewRegistry::update(const ShadowView &p_old, const ShadowView &
 	ERR_FAIL_COND_MSG(!view, vformat("Mounting updated unknown React tag %d.", p_new.tag));
 	if (p_old.props != p_new.props) {
 		view->update_props(p_old.props, p_new.props);
-		_track_focus_references(view);
+		_track(view);
 	}
 	if (p_old.state != p_new.state) {
 		view->update_state(p_new.state);
@@ -140,6 +141,9 @@ void RNComponentViewRegistry::apply(const ShadowViewMutationList &p_mutations) {
 		if (mutation.type == ShadowViewMutation::Delete) {
 			deleting.insert(mutation.oldChildShadowView.tag);
 		}
+	}
+	for (Tag tag : mounting_observers) {
+		find(tag)->mounting_will_start();
 	}
 	for (const ShadowViewMutation &mutation : p_mutations) {
 		switch (mutation.type) {
@@ -171,14 +175,21 @@ void RNComponentViewRegistry::apply(const ShadowViewMutationList &p_mutations) {
 	moving.clear();
 	deleting.clear();
 	_resolve_focus_references();
+	for (Tag tag : mounting_observers) {
+		find(tag)->mounting_did_finish();
+	}
 }
 
-void RNComponentViewRegistry::_track_focus_references(RNComponentView *p_view) {
-	if (p_view->has_focus_references()) {
-		focus_references.insert(p_view->get_tag());
-	} else {
-		focus_references.erase(p_view->get_tag());
-	}
+void RNComponentViewRegistry::_track(RNComponentView *p_view) {
+	const auto keep = [p_view](std::unordered_set<Tag> &r_tags, bool p_member) {
+		if (p_member) {
+			r_tags.insert(p_view->get_tag());
+		} else {
+			r_tags.erase(p_view->get_tag());
+		}
+	};
+	keep(focus_references, p_view->has_focus_references());
+	keep(mounting_observers, p_view->observes_mounting());
 }
 
 // Neighbors are resolved again after every transaction, because the views
@@ -201,6 +212,7 @@ void RNComponentViewRegistry::theme_changed() {
 
 void RNComponentViewRegistry::clear() {
 	focus_references.clear();
+	mounting_observers.clear();
 	views.clear();
 	roots.clear();
 }

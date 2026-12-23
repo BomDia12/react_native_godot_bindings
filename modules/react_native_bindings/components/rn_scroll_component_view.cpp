@@ -50,12 +50,10 @@ void RNScrollComponentView::update_props(const Props::Shared &p_old, const Props
 }
 
 void RNScrollComponentView::update_state(const State::Shared &p_state) {
-	scroll->prepare_anchor();
 	RNComponentView::update_state(p_state);
 	const ScrollViewState &data = std::static_pointer_cast<const ConcreteState<ScrollViewState>>(p_state)->getData();
 	const Size content = data.getContentSize();
 	scroll->set_content_extent(Size2(content.width, content.height));
-	scroll->restore_visible_anchor();
 }
 
 void RNScrollComponentView::_emit(const StringName &p_event) {

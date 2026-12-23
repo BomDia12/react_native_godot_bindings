@@ -1,0 +1,5 @@
+{
+  "id": "ecosystem-legend-list",
+  "scene": "res://smoke/tests/legend_list/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

@@ -1,0 +1,5 @@
+{
+  "id": "ecosystem-i18next",
+  "scene": "res://smoke/tests/i18next/SmokeMain.tscn",
+  "timeout_seconds": 90
+}
