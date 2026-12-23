@@ -84,7 +84,13 @@ def abi_header(abi_id):
         '#define RN_ABI_TAG_PREFIX "%s"\n'
         "// Autolinking reads a binary's ABI id from this string.\n"
         "#define RN_ABI_TAG RN_ABI_TAG_PREFIX RN_ABI_ID\n"
-        '#define RN_LIBRARY_EXPORT __attribute__((visibility("default")))\n\n'
+        # Without dllexport, a library that links another's import library wouldn't export the
+        # entry points they both define.
+        "#ifdef _WIN32\n"
+        "#define RN_LIBRARY_EXPORT __declspec(dllexport)\n"
+        "#else\n"
+        '#define RN_LIBRARY_EXPORT __attribute__((visibility("default")))\n'
+        "#endif\n\n"
         "// Whether a class is bound, which GDCLASS keeps in each library that derives from it.\n"
         "struct RNClassFlag {\n\tconst char *name;\n\tbool *value;\n};\n"
     ) % (abi_id, ABI_TAG_PREFIX)
