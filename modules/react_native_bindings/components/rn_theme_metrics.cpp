@@ -2,6 +2,7 @@
 
 #include "../godot_compat.h"
 
+#include "core/object/class_db.h"
 #include "scene/gui/check_button.h"
 #include "scene/gui/progress_bar.h"
 #include "scene/gui/rich_text_label.h"
@@ -145,7 +146,8 @@ uint32_t rn_theme_color_item(const std::vector<std::string> &p_names) {
 	if (found != theme_color_items.end()) {
 		return found - theme_color_items.begin() + 1;
 	}
-	ThemeColorItem item{ .names = p_names };
+	ThemeColorItem item;
+	item.names = p_names;
 	for (const std::string &name : p_names) {
 		item.keys.push_back(color_keys(name));
 	}
