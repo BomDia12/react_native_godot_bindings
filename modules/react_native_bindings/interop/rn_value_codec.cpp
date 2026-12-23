@@ -314,7 +314,8 @@ struct Converter {
 	bool decode_wrapper(const jsi::Object &p_object, const String &p_name, const RNPath &p_path, Variant &r_value) {
 		if (p_name == "int64" || p_name == "Object") {
 			const char *field = p_name == "int64" ? "value" : "handle";
-			const RNPath path(p_path, String(field));
+			const String field_name = field;
+			const RNPath path(p_path, field_name);
 			String text;
 			if (!read_string(p_object.getProperty(runtime, field), text, path)) {
 				return false;
