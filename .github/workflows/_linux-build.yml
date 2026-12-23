@@ -57,6 +57,7 @@ jobs:
           npm --prefix packages/godot-react-native test
           npm --prefix tests/view-text ci
           npm --prefix tests/game-ui ci
+          npm --prefix tests/ecosystem ci
           (cd tests/view-text && npx react-native autolink-godot)
           (cd tests/game-ui && npx react-native autolink-godot --check)
 
