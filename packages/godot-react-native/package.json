@@ -3,6 +3,11 @@
   "version": "0.1.0",
   "description": "Godot platform for React Native",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BomDia12/react_native_godot_bindings.git",
+    "directory": "packages/godot-react-native"
+  },
   "exports": {
     ".": {
       "types": "./lib/godot.d.ts"
