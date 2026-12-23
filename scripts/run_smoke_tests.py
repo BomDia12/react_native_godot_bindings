@@ -136,8 +136,8 @@ def prepare_project_imports(
 
 def godot_command(repo_root: Path, godot_binary: Path, manifest: SmokeManifest) -> list[str]:
     project = str(repo_root / manifest.project_dir)
-    # Windows has no taskset, so the test runs on every core there.
-    pinning = ["taskset", "-c", manifest.cpus] if manifest.cpus and os.name != "nt" else []
+    # Only Linux has taskset, so the test runs on every core elsewhere.
+    pinning = ["taskset", "-c", manifest.cpus] if manifest.cpus and sys.platform == "linux" else []
     if manifest.editor:
         # The project's editor_smoke addon runs the script inside the editor.
         return pinning + [str(godot_binary), "--headless", "--editor", "--path", project, "--", f"--editor-smoke={manifest.scene}"]

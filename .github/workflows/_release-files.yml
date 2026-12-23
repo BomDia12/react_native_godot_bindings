@@ -97,9 +97,13 @@ jobs:
     name: Windows
     uses: ./.github/workflows/_windows-extension.yml
 
+  macos:
+    name: macOS
+    uses: ./.github/workflows/_macos-extension.yml
+
   package:
     name: Package the release files
-    needs: [linux, android, windows]
+    needs: [linux, android, windows, macos]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -152,6 +156,8 @@ jobs:
             runner: ubuntu-24.04
           - name: Windows
             runner: windows-2025
+          - name: macOS
+            runner: macos-15
     runs-on: ${{ matrix.runner }}
     steps:
       # Bash sources baseline.env, and tests/game-ui/game is a symbolic link.
@@ -169,6 +175,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+
+      # fetch_godot_release.sh uses GNU's tools.
+      - name: Install tools
+        if: runner.os == 'macOS'
+        run: |
+          brew install --quiet coreutils
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
 
       - uses: actions/download-artifact@v6
         with:

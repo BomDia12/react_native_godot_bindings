@@ -1,0 +1,71 @@
+name: Prepare a macOS build
+description: Installs the toolchain, bootstraps the pinned sources and restores or builds Hermes variants
+
+inputs:
+  hermes-variants:
+    description: Hermes variants to restore or build, separated by spaces
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version-file: .nvmrc
+
+    - uses: actions/setup-python@v6
+      with:
+        python-version: "3.12"
+
+    # The scripts need a later Bash than macOS's and GNU's tools.
+    - name: Install build tools
+      shell: bash
+      run: |
+        brew install --quiet bash coreutils gnu-sed ninja
+        for tools in coreutils gnu-sed; do
+          echo "$(brew --prefix "$tools")/libexec/gnubin" >> "$GITHUB_PATH"
+        done
+        python -m pip install --requirement requirements-ci.txt
+
+    - name: Restore Boost headers
+      uses: actions/cache@v5
+      with:
+        path: modules/react_native_bindings/thirdparty/boost
+        key: boost-${{ hashFiles('baseline.env') }}
+
+    - name: Bootstrap pinned sources
+      shell: bash
+      run: scripts/bootstrap.sh
+
+    - name: Load pinned versions
+      shell: bash
+      run: grep -E '^HERMES_COMMIT=' baseline.env >> "$GITHUB_ENV"
+
+    - name: Restore Hermes library cache
+      id: hermes-cache
+      uses: actions/cache/restore@v5
+      with:
+        path: |
+          modules/react_native_bindings/engines/build/macos-*
+          modules/react_native_bindings/engines/build/ios-*
+        key: hermes-${{ inputs.hermes-variants }}-${{ env.HERMES_COMMIT }}-${{ hashFiles('scripts/build_hermes.sh', 'baseline.env', 'extension/godot_cpp_options.py') }}
+
+    - name: Build Hermes
+      if: steps.hermes-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VARIANTS: ${{ inputs.hermes-variants }}
+      run: |
+        set -o pipefail
+        for variant in $VARIANTS; do
+          scripts/build_hermes.sh "$variant"
+        done 2>&1 | tee hermes-build.log
+
+    - name: Save Hermes library cache
+      if: steps.hermes-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: |
+          modules/react_native_bindings/engines/build/macos-*
+          modules/react_native_bindings/engines/build/ios-*
+        key: ${{ steps.hermes-cache.outputs.cache-primary-key }}
