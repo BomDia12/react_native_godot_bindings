@@ -61,4 +61,5 @@ func _run() -> void:
 		fail_smoke(failure)
 		return
 	print("RN_SMOKE_OK: %s" % smoke_id())
+	print("RN_SMOKE_QUIT: ", Time.get_unix_time_from_system())
 	get_tree().quit(0)

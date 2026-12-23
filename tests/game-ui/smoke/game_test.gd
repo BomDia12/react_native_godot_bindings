@@ -88,4 +88,5 @@ func finish(id: String) -> void:
 		push_error(failure)
 	if failures.is_empty():
 		print("RN_SMOKE_OK: ", id)
+	print("RN_SMOKE_QUIT: ", Time.get_unix_time_from_system())
 	get_tree().quit(0 if failures.is_empty() else 1)
