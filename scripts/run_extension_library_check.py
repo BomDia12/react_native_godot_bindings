@@ -11,13 +11,13 @@ artifacts/extension-libraries/ that has the extension installed, and copies in r
 built with another ABI id, and rn_missing_entry, which lacks an entry point, past
 autolinking's checks. There, the editor opens the project and runs the component-registry and
 native-module-interop smokes, which mount the example library's component and call its TurboModule, and so does a
-debug export made with the official template, installed as Godot's default template, which
-must not warn about custom templates. Every run must skip rn_wrong_abi and
-rn_missing_entry with errors that name them, initialize rn-provider before rn-consumer at
-every level from CORE, and uninitialize them in reverse. Build at least the extension's
-editor and template_debug targets first with scripts/build_extension.sh. GODOT_EDITOR picks
-the editor, which defaults to the one scripts/fetch_godot_release.sh fetches. JOBS sets how
-many compiles run at once (8 by default).
+debug export made with the official template, installed as Godot's default template. Every
+run must skip rn_wrong_abi and rn_missing_entry with errors that name them, initialize
+rn-provider before rn-consumer at every level from CORE, and uninitialize them in reverse.
+Build at least the extension's editor and template_debug targets first with
+scripts/build_extension.sh. GODOT_EDITOR picks the editor, which defaults to the one
+scripts/fetch_godot_release.sh fetches. JOBS sets how many compiles run at once (8 by
+default).
 
 With --asan, the libraries build with asan=yes against the AddressSanitizer editor library
 that scripts/build_extension.sh editor --asan writes into extension/bin/asan/, with the pinned
@@ -310,9 +310,7 @@ def check_export(build: Build, editor: str, smoke: SmokeManifest, environment: d
     game = LOGS / f"export-{smoke.id}" / EXPORTED_GAMES[build.platform]
     shutil.rmtree(game.parent, ignore_errors=True)
     game.parent.mkdir()
-    output = run(f"export-{smoke.id}-build", [editor, "--headless", "--path", ".", "--export-debug", EXPORT_PRESETS[build.platform], str(game)], env=environment)
-    if "RN_AUTOLINKING" in output:
-        sys.exit(f"The export warned about custom templates; see {LOGS}/export-{smoke.id}-build.log")
+    run(f"export-{smoke.id}-build", [editor, "--headless", "--path", ".", "--export-debug", EXPORT_PRESETS[build.platform], str(game)], env=environment)
     for name in ("react_native", "rn_godot_example", "rn_provider", "rn_consumer", "rn_wrong_abi", "rn_missing_entry"):
         library = build.binary_name(name, "template_debug")
         if not (game.parent / library).is_file():

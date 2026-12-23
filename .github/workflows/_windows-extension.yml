@@ -62,7 +62,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .scons-cache
-          key: scons-extension-windows-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'modules/react_native_bindings/**', '!modules/react_native_bindings/engines/**', '!modules/react_native_bindings/thirdparty/**', '!modules/react_native_bindings/tests/**', '.github/workflows/_windows-extension.yml') }}
+          key: scons-extension-windows-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'modules/react_native_bindings/**', '!modules/react_native_bindings/engines/**', '!modules/react_native_bindings/thirdparty/**', '.github/workflows/_windows-extension.yml') }}
           restore-keys: |
             scons-extension-windows-
 
@@ -74,7 +74,7 @@ jobs:
             JOBS=$(nproc) scripts/build_extension.sh "$target" --windows
           done 2>&1 | tee extension-build.log
 
-      # godot-cpp's cache has no size limit, unlike Godot's cache_limit.
+      # godot-cpp's cache has no size limit.
       - name: Prune SCons cache
         if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
         run: python3 scripts/prune_scons_cache.py .scons-cache 3
@@ -160,14 +160,13 @@ jobs:
           npm --prefix packages/godot-react-native ci
           npm --prefix tests/view-text ci
           npm --prefix tests/game-ui ci
-          (cd tests/view-text && npx react-native autolink-godot)
           (cd tests/game-ui && npx react-native autolink-godot --check)
 
       - name: Check native library plugins
         run: python -u scripts/run_extension_library_check.py --platform windows --prebuilt
 
       - name: Run headless smoke tests
-        run: python -u scripts/run_smoke_tests.py --extension extension/bin
+        run: python -u scripts/run_smoke_tests.py
 
       - name: Check the editor library
         run: python -u scripts/run_extension_editor_check.py

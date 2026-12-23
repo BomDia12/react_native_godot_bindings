@@ -2,5 +2,5 @@
   "id": "native-module-interop",
   "scene": "res://smoke/tests/native_module_interop/NativeModuleInterop.tscn",
   "timeout_seconds": 60,
-  "extension_skip": "needs the example library's native module, which the extension loads only as a native library plugin that run_extension_library_check.py builds"
+  "skip": "needs the example library's native module, which run_extension_library_check.py builds before it runs this smoke"
 }
