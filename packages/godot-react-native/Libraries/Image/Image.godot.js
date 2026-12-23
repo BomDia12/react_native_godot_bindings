@@ -3,6 +3,7 @@ import React from 'react';
 import ImageViewNativeComponent from 'react-native/Libraries/Image/ImageViewNativeComponent';
 import NativeImageLoaderAndroid from 'react-native/Libraries/Image/NativeImageLoaderAndroid';
 import {getImageSourcesFromImageProps} from 'react-native/Libraries/Image/ImageSourceUtils';
+import {convertObjectFitToResizeMode} from 'react-native/Libraries/Image/ImageUtils';
 import resolveAssetSource from 'react-native/Libraries/Image/resolveAssetSource';
 import StyleSheet from 'react-native/Libraries/StyleSheet/StyleSheet';
 
@@ -21,7 +22,7 @@ const Image = React.forwardRef(function Image(props, ref) {
       {...rest}
       ref={ref}
       source={sources}
-      resizeMode={resizeMode ?? flattened.resizeMode ?? 'cover'}
+      resizeMode={convertObjectFitToResizeMode(flattened.objectFit) ?? resizeMode ?? flattened.resizeMode ?? 'cover'}
       tintColor={tintColor ?? flattened.tintColor}
       style={[size, style]}
     />
