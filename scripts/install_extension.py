@@ -31,14 +31,16 @@ def write_extension_list(project: Path, entries: list[str]) -> None:
 def install(project: Path, bin_dir: Path) -> list[Path]:
     if not (project / "project.godot").is_file():
         raise ValueError(f"{project} is not a Godot project: it has no project.godot")
-    binaries = sorted(bin_dir.glob("libreact_native.*"))
+    binaries = sorted(file for file in bin_dir.glob("libreact_native.*") if file.suffix != ".a")
     if not binaries:
         raise ValueError(f"{bin_dir} has no libreact_native binaries. Run scripts/build_extension.sh.")
     addon = project / ADDON
     (addon / "bin").mkdir(parents=True, exist_ok=True)
     for file in [GDEXTENSION] + NOTICES:
         shutil.copy2(file, addon / file.name)
-    for binary in binaries:
+    # The DLLs of MinGW's C++ runtime, which the Windows libraries load.
+    runtime = [file for file in bin_dir.glob("*.dll") if file not in binaries]
+    for binary in binaries + runtime:
         shutil.copy2(binary, addon / "bin" / binary.name)
     # Godot loads the extensions listed here at startup and only rewrites the list
     # when it imports, so a run that doesn't import first still loads React Native.

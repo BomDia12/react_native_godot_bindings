@@ -76,8 +76,9 @@ WINDOWS_REPLACED_SOURCES = {
     "ReactCommon/cxxreact/JSBigString.cpp",
     "folly/lang/Exception.cpp",
     "folly/system/ThreadName.cpp",
-    # File functions that clash with MinGW's. Nothing else uses them.
+    # File and socket functions that nothing uses and that clash with MinGW's.
     "folly/FileUtil.cpp",
+    "folly/net/NetOps.cpp",
     "folly/portability/SysUio.cpp",
 }
 
@@ -119,6 +120,11 @@ FOLLY_SOURCES = [
     "folly/system/AtFork.cpp",
     "folly/system/ThreadId.cpp",
     "folly/system/ThreadName.cpp",
+]
+# Folly's Windows versions of POSIX functions, which are empty elsewhere.
+WINDOWS_FOLLY_SOURCES = [
+    "folly/portability/SysMman.cpp",
+    "folly/portability/SysResource.cpp",
 ]
 
 GLOG_SOURCES = ["demangle.cc", "logging.cc", "raw_logging.cc", "signalhandler.cc", "symbolize.cc", "utilities.cc", "vlog_is_on.cc"]
@@ -211,7 +217,7 @@ LINKERS = {
         **_ELF_LINKER,
         "own_name": ["-Wl,--export-all-symbols", "-Wl,--out-implib,{import_library}", "-Wl,--no-undefined"],
         "find_beside_itself": [],
-        "system_libraries": ["dbghelp", "winmm", "ws2_32"],
+        "system_libraries": ["dbghelp", "ole32", "uuid", "winmm", "winpthread", "ws2_32"],
     },
     "macos": {
         **_APPLE_LINKER,
@@ -456,9 +462,10 @@ def hermes_include_dirs():
 
 def third_party_sources(platform):
     replaced = replaced_sources(platform)
+    folly = FOLLY_SOURCES + WINDOWS_FOLLY_SOURCES if platform == "windows" else FOLLY_SOURCES
     glog = GLOG_SOURCES + ["windows/port.cc"] if platform == "windows" else GLOG_SOURCES
     return {
-        "folly": [os.path.join(THIRDPARTY_DIR, "folly", path) for path in FOLLY_SOURCES if path not in replaced],
+        "folly": [os.path.join(THIRDPARTY_DIR, "folly", path) for path in folly if path not in replaced],
         "glog": [os.path.join(THIRDPARTY_DIR, "glog", "src", path) for path in glog],
         "fmt": [os.path.join(THIRDPARTY_DIR, "fmt", path) for path in FMT_SOURCES],
         "double-conversion": [os.path.join(THIRDPARTY_DIR, "double-conversion", "src", path) for path in DOUBLE_CONVERSION_SOURCES],

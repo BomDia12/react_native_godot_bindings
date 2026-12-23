@@ -699,9 +699,13 @@ scons react_native_sdk=<sdk> target=template_debug platform=linux arch=x86_64
 
 Build `editor`, `template_debug` and `template_release`. `ReactNativeLibrary` runs codegen,
 adds the entry points React Native calls, links against `libreact_native` (which holds the
-only godot-cpp) and writes `godot/bin/lib<name>.<platform>.<target>.<arch>.so` with a
+only godot-cpp) and writes `godot/bin/lib<name>.<platform>.<target>.<arch>.<so|dll>` with a
 `<name>.react_native.json` record. `dependencies=["<package>"]` builds against another
 library and loads after it.
+
+Windows libraries build on Linux with the toolchain `scripts/fetch_llvm_mingw.sh` downloads:
+`platform=windows use_mingw=yes use_llvm=yes mingw_prefix=<toolchain>`. Each gets an import
+library, `<library>.dll.a`, that only libraries depending on it need.
 
 - **Engine headers.** Sources keep their engine includes; each maps to godot-cpp headers.
   Scene, server and editor headers named after a class map to that class's header

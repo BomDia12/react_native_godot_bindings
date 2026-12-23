@@ -78,7 +78,8 @@ hermes_archives = react_native_sources.link_archives(platform, env["arch"], env.
 
 # Native libraries call this library's functions but never replace them, so its own
 # calls, godot-cpp's included, can bind locally and inline as they do in the engine build.
-env.Append(CCFLAGS=["-fno-semantic-interposition"])
+if platform != "windows":  # Which always binds them locally.
+    env.Append(CCFLAGS=["-fno-semantic-interposition"])
 if env["lto"] == "full" and not env.get("use_llvm", False):
     # GCC's link-time stage otherwise starts a job for every core.
     env.Append(LINKFLAGS=["-flto=%d" % GetOption("num_jobs")])
