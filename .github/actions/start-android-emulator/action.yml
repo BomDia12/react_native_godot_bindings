@@ -1,0 +1,34 @@
+name: Start the Android emulator
+description: Installs an x86_64 emulator, starts it and waits until it has booted
+
+runs:
+  using: composite
+  steps:
+    - name: Install the emulator
+      shell: bash
+      env:
+        EMULATOR_IMAGE: system-images;android-30;default;x86_64
+      run: |
+        # A pipe from yes would fail the step, since yes ends with a broken pipe.
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install platform-tools emulator "$EMULATOR_IMAGE" < <(yes) > /dev/null
+        echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+        # avdmanager and the emulator don't agree on the default folder when XDG_CONFIG_HOME is set.
+        export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+        echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+        mkdir -p "$ANDROID_AVD_HOME"
+        echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name check --package "$EMULATOR_IMAGE" --device pixel_4
+
+    - name: Start the emulator
+      shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+        nohup "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-boot-anim -no-snapshot -gpu lavapipe > emulator.log 2>&1 &
+        # shellcheck disable=SC2016
+        timeout 10m adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done'
+        # Godot opens no virtual keyboard beside a physical one, and the emulator always has one.
+        adb root
+        adb wait-for-device
+        # shellcheck disable=SC2016
+        adb shell 'rm "/dev/input/$(grep -A5 "keyboard" /proc/bus/input/devices | grep -oE "event[0-9]+" | head -1)"'

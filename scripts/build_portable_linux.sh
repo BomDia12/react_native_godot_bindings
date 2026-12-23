@@ -3,7 +3,8 @@
 # godot-cpp, in the manylinux_2_28 container that baseline.env pins. They run with glibc 2.28,
 # GCC 8's libstdc++ and newer. Run it in a checkout that scripts/bootstrap.sh prepared and that
 # holds no host builds, whose objects and CMake caches name the host's compiler.
-# JOBS limits the cores it uses. Extra arguments go to SCons.
+# JOBS limits the cores it uses, SCONS_CACHE names SCons's cache, inside the checkout, and
+# BUILD_HERMES=false keeps the Hermes this script built before. Extra arguments go to SCons.
 # Usage: scripts/build_portable_linux.sh [scons args]
 set -euo pipefail
 
@@ -25,11 +26,13 @@ DOCKERFILE
 
 # A worktree and its submodules keep their Git directories in the main checkout.
 GIT_DIR=$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-common-dir)
-docker run --rm --user "$(id -u):$(id -g)" --cpuset-cpus "0-$((JOBS - 1))" --env HOME=/tmp --env JOBS="$JOBS" \
+docker run --rm --user "$(id -u):$(id -g)" --cpuset-cpus "0-$((JOBS - 1))" --env HOME=/tmp --env JOBS="$JOBS" --env SCONS_CACHE --env BUILD_HERMES="${BUILD_HERMES:-true}" \
 	--volume "$REPO_ROOT:$REPO_ROOT" --volume "$GIT_DIR:$GIT_DIR:ro" --workdir "$REPO_ROOT" "$IMAGE" \
 	bash -euo pipefail -c '
-		scripts/build_hermes.sh linux-x86_64-debugger
-		scripts/build_hermes.sh linux-x86_64
+		if [[ $BUILD_HERMES == true ]]; then
+			scripts/build_hermes.sh linux-x86_64-debugger
+			scripts/build_hermes.sh linux-x86_64
+		fi
 		for target in editor template_debug template_release; do scripts/build_extension.sh "$target" "$@"; done
 	' bash "$@"
 

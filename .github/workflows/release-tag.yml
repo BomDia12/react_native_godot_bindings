@@ -1,0 +1,109 @@
+name: Publish a version
+
+# Publishes the files that release.yml packaged when the tagged commit reached main.
+on:
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: release-tag
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# Unlike the default, Bash by name also fails when part of a pipeline does.
+defaults:
+  run:
+    shell: bash
+
+env:
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  release:
+    name: Create the GitHub release
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Fetch the files packaged on main
+        run: python3 scripts/release_files.py fetch artifacts/release --tag "$TAG" --commit "$(git rev-parse HEAD)"
+
+      # Running the workflow again keeps a release that holds the same files.
+      - name: Create the release
+        run: |
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" artifacts/release/* --verify-tag --title "React Native for Godot ${TAG#v}" \
+              --notes "See [getting started](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/documentation/getting-started.md) and [releases](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/documentation/releases.md)."
+          fi
+          gh release view "$TAG" --json assets | python3 scripts/release_files.py uploaded artifacts/release
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: npm-package
+          if-no-files-found: error
+          overwrite: true
+          path: artifacts/release/godot-react-native-*.tgz
+
+  check:
+    name: Consumer project from the release
+    needs: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - name: Download the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TAG" --dir artifacts/release --pattern "godot-react-native-*.tgz" --pattern "react_native-[0-9]*-linux.zip"
+
+      - name: Run a consumer project
+        run: scripts/run_consumer.sh --published artifacts/release
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: consumer-release-failure
+          if-no-files-found: ignore
+          path: artifacts/smoke-logs/**
+
+  # npm never lets a version be published again, so this comes last. npm trusts this workflow
+  # and environment instead of a token, which the job exchanges its identity for.
+  npm:
+    name: Publish to npm
+    needs: check
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      # Trusted publishing needs npm 11.5.1, which .nvmrc's Node.js doesn't have.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: npm-package
+          path: package
+
+      - name: Publish to npm
+        run: npm publish ./package/*.tgz --provenance --access public

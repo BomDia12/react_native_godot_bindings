@@ -1,0 +1,26 @@
+name: Upload extension libraries
+description: Uploads what packaging a platform's libraries needs, for the package job of _release-files.yml
+
+inputs:
+  platform:
+    description: The platform in the names of its libraries, such as windows
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Windows libraries load the DLLs beside them, and libraries that link React Native's use
+    # its import libraries.
+    - uses: actions/upload-artifact@v5
+      with:
+        name: extension-${{ inputs.platform }}
+        if-no-files-found: error
+        overwrite: true
+        retention-days: 7
+        path: |
+          extension/bin/libreact_native.${{ inputs.platform }}.*
+          ${{ inputs.platform == 'windows' && 'extension/bin/*.dll' || '' }}
+          extension/build/abi.${{ inputs.platform }}.*/
+          extension/build/include/
+          extension/godot-cpp/gen/include/
+          modules/react_native_bindings/thirdparty/configured/

@@ -1,9 +1,6 @@
 name: Linux baseline
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
     branches:
       - main
@@ -31,12 +28,7 @@ jobs:
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/_linux-sanitizer-build.yml
 
-  android:
-    name: Android
+  files:
+    name: Release files
     if: github.event_name != 'pull_request'
-    uses: ./.github/workflows/_android-extension.yml
-
-  windows:
-    name: Windows
-    if: github.event_name != 'pull_request'
-    uses: ./.github/workflows/_windows-extension.yml
+    uses: ./.github/workflows/_release-files.yml

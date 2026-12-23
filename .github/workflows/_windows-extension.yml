@@ -89,12 +89,9 @@ jobs:
       - name: Build native libraries against the SDK
         run: python3 -u scripts/run_extension_library_check.py --platform windows --build-only
 
-      - name: Upload the libraries
-        uses: actions/upload-artifact@v5
+      - uses: ./.github/actions/upload-extension
         with:
-          name: react-native-extension-windows-x86_64
-          if-no-files-found: error
-          path: extension/bin/*.dll
+          platform: windows
 
       - name: Upload the native libraries
         uses: actions/upload-artifact@v5
@@ -150,8 +147,7 @@ jobs:
 
       - uses: actions/download-artifact@v6
         with:
-          name: react-native-extension-windows-x86_64
-          path: extension/bin
+          name: extension-windows
 
       - uses: actions/download-artifact@v6
         with:

@@ -13,7 +13,9 @@ From a Godot project directory, or an empty directory for a new project:
 npx --yes --package=https://github.com/BomDia12/react_native_godot_bindings/releases/download/baseline-linux-latest/godot-react-native.tgz godot-react-native
 ```
 
-It works on the Godot project that contains the current directory, or creates one there, and:
+This is a preview of `main`, until a version is on npm; [releases](releases.md) describes how long
+previews last. The command works on the Godot project that contains the current directory, or
+creates one there, and:
 
 1. creates `project.godot` when the directory has none;
 2. writes the JavaScript project from the template, refusing to overwrite existing files, with

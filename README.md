@@ -84,8 +84,10 @@ done
 | `run_accessibility_check.py` | What a screen reader reads from a running game |
 | `run_extension_editor_check.py` | The editor integration |
 | `run_extension_library_check.py` | Builds native libraries against the SDK (`package_extension_sdk.sh`) and checks they load |
-| `run_android_check.py [game\|consumer\|libraries\|phone…]` | Exports games with the official Android templates and runs them on the device `adb` finds. `--export-only <arm64\|x86_64>` only builds the APKs and checks what they hold. See [Android](documentation/reference.md#android) |
-| `run_staged_game.sh`, `run_consumer.sh` | The staged demo, and a project made by `godot-react-native` from `artifacts/release/`, edited, run and exported |
+| `run_android_check.py [game\|consumer\|libraries\|phone…]` | Exports games with the official Android templates and runs them on the device `adb` finds. `--export-only <arm64\|x86_64>` only builds the APKs and checks what they hold, and `--release <directory>` checks a consumer project with a packaged release. See [Android](documentation/reference.md#android) |
+| `run_staged_game.sh` | The staged demo |
+| `run_consumer.sh [--published] [release dir]` | A project made by `godot-react-native` from `artifacts/release/`, edited, run and exported, on the host. `--published` downloads the addon from the package's release instead |
+| `release_files.py check <release dir>` | A packaged release has every target's archives, each with its libraries, version, `LICENSE` and notices |
 | `check_format.sh` | clang-format for the C++ sources |
 | `verify_provenance.py` | Pins, unmodified sources, the fetched Godot release and an up-to-date `THIRD_PARTY_NOTICES.txt` |
 
@@ -131,7 +133,8 @@ scripts/run_consumer.sh
 - `build_portable_linux.sh [scons args]` builds ICU, Hermes, godot-cpp and the three Linux
   libraries in the manylinux 2.28 container with Docker, and fails when a library needs a newer
   glibc or libstdc++ (`check_portability.py`). Run it in a checkout without host builds. `JOBS`
-  limits its cores.
+  limits its cores, `SCONS_CACHE` names a cache inside the checkout, and `BUILD_HERMES=false` keeps
+  the Hermes it built before.
 - `package_addon.py [--version <version>]` writes `artifacts/release/` from the libraries in
   `extension/bin/`: `react_native-<version>-<target>.zip` per target, `react_native-<version>.zip`
   with every target, `react_native-sdk-<version>-<target>.zip` and `SHA512-SUMS.txt`.
@@ -146,4 +149,16 @@ headers that replace it, and `godot_compat.h` and `godot_editor_compat.h` hold w
 ## Releases and CI
 
 Pull requests build and test Linux. Merges to `main`, the scheduled run and manual runs also
-rehearse the HUD comparison and run the sanitizer, Android and Windows jobs.
+rehearse the HUD comparison, run the sanitizers, and call
+[`_release-files.yml`](.github/workflows/_release-files.yml): it builds and tests each target's
+libraries, packages them once as the `release-files` artifact, and creates, runs and exports a
+consumer project from those files on Linux, Windows and an Android emulator.
+
+| Workflow | Runs on | Publishes |
+|---|---|---|
+| [`linux-baseline.yml`](.github/workflows/linux-baseline.yml) | Pull requests, every three days, and by hand on any branch | Nothing |
+| [`release.yml`](.github/workflows/release.yml) | Merges to `main` | The commit's files, then, once a project created from them works, `godot-react-native.tgz` of the rolling prerelease |
+| [`release-tag.yml`](.github/workflows/release-tag.yml) | `v*` tags | The GitHub release and the npm package, from the files `release.yml` packaged for the commit |
+
+`scripts/release_files.py` chooses the version, checks the packaged files and names the builds that
+expire. [Releases](documentation/releases.md#release-a-version) has the maintainer's checklist.
