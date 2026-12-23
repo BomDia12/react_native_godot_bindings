@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "specs",
+    "outDir": "lib/specs",
+    "allowJs": false,
+    "noEmit": false,
+    "composite": true,
+    "emitDeclarationOnly": true
+  },
+  "include": ["specs"]
+}

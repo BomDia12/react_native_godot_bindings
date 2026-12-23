@@ -11,4 +11,4 @@
 import 'react-native/Libraries/Core/InitializeCore';
 // Metro runs the package's setup before the main module only when the bundle
 // includes it, and every bundle includes this module through the renderer.
-import '../../src/setup';
+import '../../lib/setup';
