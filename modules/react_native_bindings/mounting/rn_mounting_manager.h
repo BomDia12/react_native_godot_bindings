@@ -89,5 +89,4 @@ public:
 	// Advances running layout animations by one frame; their interpolated
 	// mutations arrive as ordinary mount transactions.
 	void tick_layout_animations();
-	bool has_layout_animations() const { return layout_animations != nullptr; }
 };

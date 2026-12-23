@@ -37,7 +37,6 @@ class RNComponentViewRegistry {
 	// Removed views the transaction doesn't delete, which it may insert again.
 	std::vector<std::pair<facebook::react::Tag, facebook::react::Tag>> moving;
 	std::unordered_set<facebook::react::Tag> deleting;
-	uint64_t removal_checks = 0;
 	std::unordered_set<facebook::react::Tag> focus_references;
 	std::unordered_set<facebook::react::Tag> mounting_observers;
 	std::function<void(RNComponentView *)> change_listener;
@@ -66,6 +65,4 @@ public:
 	void apply(const facebook::react::ShadowViewMutationList &p_mutations);
 	void clear();
 	void set_theme(std::shared_ptr<const RNThemeMetrics> p_theme);
-	// Pending removals that deletions examined, for complexity tests.
-	uint64_t get_removal_checks() const { return removal_checks; }
 };

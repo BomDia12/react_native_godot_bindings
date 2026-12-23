@@ -122,7 +122,6 @@ public:
 	int fragment_at(int p_character) const;
 	// More lines than max_lines, or a line wider than the width.
 	bool is_truncated() const { return truncated; }
-	Vector2i get_elided_range() const { return elided; }
 	// An index into the attributed text as an index into the shaped text,
 	// which differs after a head or middle ellipsis.
 	int to_layout_index(int p_index) const { return _to_layout(p_index); }
