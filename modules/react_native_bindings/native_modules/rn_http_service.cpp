@@ -38,7 +38,12 @@ String header_value(const PackedStringArray &p_headers, const String &p_name) {
 	return String();
 }
 bool has_header(const PackedStringArray &p_headers, const String &p_name) {
-	return std::any_of(p_headers.begin(), p_headers.end(), [&p_name](const String &p_header) { return p_header.get_slice(":", 0).to_lower() == p_name; });
+	for (const auto &header : p_headers) {
+		if (header.get_slice(":", 0).to_lower() == p_name) {
+			return true;
+		}
+	}
+	return false;
 }
 HTTPClient::Method method_of(const String &p_name) {
 	for (int method = 0; method < HTTPClient::METHOD_MAX; ++method) {
