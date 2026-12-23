@@ -289,7 +289,7 @@ test('autolinking writes the native manifest and owns the addons it copies', asy
   const root = godotProject('config_version=5\n\n[react_native]\n\nproject/root="res://"\n');
   const godot = fakeEditor(root);
   const project = loadGodotProject(root);
-  const config = {root, dependencies: {'lib-a': library(root, 'lib_a', {module: 'godot/rn_module', addon: 'godot/addons/lib_a'}), plain: {platforms: {godot: null}}}};
+  const config = {root, dependencies: {'lib-a': library(root, 'lib_a', {module: 'godot/rn_module', addon: 'godot/addons/lib_a'}), plain: {root, platforms: {godot: null}}}};
 
   assert.deepEqual(await autolink(project, config, {godot}), []);
   const manifest = readManifest(root);
@@ -524,6 +524,28 @@ test('native libraries load after the packages their builds link against', async
   const cyclic = nativeLibrary(root, 'cyclic', {[`librn_cyclic.${EDITOR}`]: 'e1'}, {dependencies: ['looped']});
   const looped = nativeLibrary(root, 'looped', {[`librn_looped.${EDITOR}`]: 'e1'}, {dependencies: ['cyclic']});
   await assert.rejects(autolink(project, {root, dependencies: {cyclic, looped}}), /depend on each other in a cycle: cyclic -> looped -> cyclic/);
+});
+
+test('autolinking warns about native code without a Godot implementation', async t => {
+  const root = godotProject('config_version=5\n\n[react_native]\n\nproject/root="res://"\n');
+  const warn = t.mock.method(console, 'warn', () => {});
+  const installed = name => ({root: path.dirname(require.resolve(name + '/package.json')), platforms: {godot: null}});
+  const directory = (name, ...children) => {
+    children.forEach(child => fs.mkdirSync(path.join(root, name, child), {recursive: true}));
+    return path.join(root, name);
+  };
+  const dependencies = {
+    '@react-native-async-storage/async-storage': installed('@react-native-async-storage/async-storage'),
+    '@react-native-community/slider': installed('@react-native-community/slider'),
+    'react-native-screens': {root: directory('react-native-screens', 'android', 'ios'), platforms: {godot: null}},
+    zustand: {root: directory('zustand', 'esm'), platforms: {godot: null}},
+    ported: {root: directory('ported', 'android'), ...library(root, 'ported', {addon: 'godot/addons/ported'})},
+  };
+  await autolink(loadGodotProject(root), {root, dependencies}, {godot: fakeEditor(root)});
+  assert.deepEqual(
+    warn.mock.calls.map(call => call.arguments[0]),
+    ["react-native-screens has native code and no Godot implementation; its native components won't work."],
+  );
 });
 
 test('autolinking needs the build record of each binary and links the packages it names', async t => {

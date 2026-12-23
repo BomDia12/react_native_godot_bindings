@@ -13,8 +13,9 @@ Every supported or adapted row links to the test or image that proves it, most o
 
 | Matrix | supported | adapted for Godot | unsupported by design | pending |
 |---|---|---|---|---|
-| [apis](apis.md) | 42 | 15 | 7 | 6 |
+| [apis](apis.md) | 42 | 15 | 7 | 7 |
 | [components](components.md) | 16 | 10 | 6 | 4 |
+| [ecosystem](ecosystem.md) | 12 | 0 | 0 | 0 |
 | [fabric-methods](fabric-methods.md) | 26 | 0 | 2 | 0 |
 | [platforms](platforms.md) | 3 | 1 | 0 | 4 |
 | [styles](styles.md) | 56 | 2 | 2 | 2 |

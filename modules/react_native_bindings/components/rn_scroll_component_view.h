@@ -16,6 +16,9 @@ public:
 	~RNScrollComponentView() override;
 	void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) override;
 	void update_state(const facebook::react::State::Shared &p_state) override;
+	bool observes_mounting() const override { return scroll->maintains_visible_position(); }
+	void mounting_will_start() override { scroll->prepare_anchor(); }
+	void mounting_did_finish() override { scroll->restore_visible_anchor(); }
 	void update_event_emitter(const facebook::react::EventEmitter::Shared &p_emitter) override;
 	void handle_command(const std::string &p_name, const folly::dynamic &p_args) override;
 	RNScrollControl *get_scroll_control() const { return scroll; }

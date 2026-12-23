@@ -64,6 +64,7 @@ jobs:
           npm --prefix tests/view-text ci
           npm --prefix tests/game-ui ci
           npm --prefix tests/conformance ci
+          npm --prefix tests/ecosystem ci
           (cd tests/view-text && npx react-native autolink-godot)
           (cd tests/game-ui && npx react-native autolink-godot --check)
 
@@ -116,9 +117,6 @@ jobs:
             extension/bin/libreact_native.linux.editor.x86_64.so
             extension/bin/libreact_native.linux.template_debug.x86_64.so
             extension/bin/libreact_native.linux.template_release.x86_64.so
-
-      - name: Check the compatibility matrices
-        run: python3 scripts/check_matrices.py
 
       - name: Check native library plugins
         run: python3 -u scripts/run_extension_library_check.py

@@ -1,0 +1,5 @@
+{
+  "id": "ecosystem-flash-list",
+  "scene": "res://smoke/tests/flash_list/SmokeMain.tscn",
+  "timeout_seconds": 90
+}
