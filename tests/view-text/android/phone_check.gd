@@ -5,6 +5,8 @@ extends "res://smoke/support/smoke_case.gd"
 
 const TEXT := "hello"
 
+var steady_frames := 0
+
 func smoke_id() -> String:
 	return "android-phone"
 
@@ -78,9 +80,20 @@ func check_rotation() -> String:
 		return failure
 	return await wait_until(func(): return same_insets(await phone("safeAreaInsets")), "the rotated safe area insets")
 
+func window_sides() -> Vector2i:
+	var window := get_window().size
+	return Vector2i(mini(window.x, window.y), maxi(window.x, window.y))
+
+# A resumed game has a tiny window for a moment, and the home screen may have turned the phone.
 func check_suspension() -> String:
+	var sides := window_sides()
 	perform("suspend")
-	return await wait_until(func(): return await phone("appStates") == ["background", "active"], "AppState to report background and active")
+	var failure := await wait_until(func(): return await phone("appStates") == ["background", "active"], "AppState to report background and active")
+	if not failure.is_empty():
+		return failure
+	return await wait_until(func():
+		steady_frames = steady_frames + 1 if window_sides() == sides else 0
+		return steady_frames == SETTLE_FRAMES, "the resumed window to regain its size")
 
 func check_vibration() -> String:
 	tap("vibrate")

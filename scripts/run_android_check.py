@@ -264,7 +264,7 @@ def perform(action: str, package: str) -> None:
 class PhoneSettings:
     """What the phone check needs from the device, which gets its own settings back."""
 
-    values = {("system", "accelerometer_rotation"): "0", ("system", "user_rotation"): "0", ("secure", "show_ime_with_hard_keyboard"): "1"}
+    values = {("system", "accelerometer_rotation"): "0", ("system", "user_rotation"): "0"}
 
     def __init__(self, emulator: bool):
         self.emulator = emulator
