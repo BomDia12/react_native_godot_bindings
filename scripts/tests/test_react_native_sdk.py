@@ -19,7 +19,6 @@ class ReactNativeSdkTests(unittest.TestCase):
             "modules/react_native_bindings/host/rn_host.h",
             "modules/react_native_bindings/host/rn_host.cpp",
             "modules/react_native_bindings/rn_api_enum_names.gen.h",
-            "modules/react_native_bindings/tests/test_host.h",
             "modules/react_native_bindings/thirdparty/folly/folly/Format.h",
             "modules/react_native_bindings/thirdparty/folly/folly/Format.cpp",
             "extension/godot-cpp/include/godot_cpp/core/object.hpp",
@@ -57,7 +56,6 @@ class ReactNativeSdkTests(unittest.TestCase):
     def test_the_abi_id_ignores_what_the_sdk_does_not_ship(self):
         original = self.abi_id()
         self.write("modules/react_native_bindings/host/rn_host.cpp", "int host;\n")
-        self.write("modules/react_native_bindings/tests/test_host.h", "struct TestHost;\n")
         self.assertEqual(self.abi_id(), original)
 
     def test_the_abi_id_changes_with_the_godot_cpp_options_that_change_the_interface(self):

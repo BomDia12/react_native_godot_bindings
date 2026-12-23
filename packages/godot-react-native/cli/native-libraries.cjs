@@ -12,8 +12,7 @@ const BINARY = /^lib(\w+)\.(\w+)\.(editor|template_debug|template_release)\.(\w+
 // react_native_abi.h's RN_ABI_TAG, which React Native's binaries and ReactNativeLibrary's hold.
 const ABI_TAG = /RN_ABI_ID=(\w+)/;
 
-// Projects that run React Native's GDExtension load native libraries from
-// their binaries instead of from an engine build.
+// Native libraries load only beside React Native's GDExtension.
 function usesExtension(godotRoot) {
   return fs.existsSync(path.join(godotRoot, EXTENSION));
 }
@@ -130,7 +129,7 @@ function nativeBinaries(godotRoot, libraries) {
   const candidates = new Map();
   for (const library of libraries.filter(candidate => candidate.binaries != null || candidate.module != null)) {
     if (library.binaries == null) {
-      errors.push(`${library.name} has a native module but no binaries, which React Native's GDExtension needs. Set binaries in its react-native.config.js.`);
+      errors.push(`${library.name} has a native module but no binaries. Set binaries in its react-native.config.js.`);
     } else if (!fs.existsSync(library.binaries)) {
       errors.push(`${library.name} has no ${library.binaries}. Build its native library against React Native's extension SDK.`);
     } else {

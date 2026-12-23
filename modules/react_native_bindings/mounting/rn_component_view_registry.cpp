@@ -84,7 +84,6 @@ void RNComponentViewRegistry::destroy(Tag p_tag) {
 	// views the transaction doesn't delete can be.
 	Control *control = view->second->get_control();
 	for (const auto &[parent, child] : moving) {
-		++removal_checks;
 		RNComponentView *pending = find(child);
 		if (pending && (parent == p_tag || control->is_ancestor_of(pending->get_control()))) {
 			pending->finish_removal();

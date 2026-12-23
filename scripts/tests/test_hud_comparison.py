@@ -39,7 +39,7 @@ def campaign(c_scale, b_scale=lambda slot: 1.0, skip=()) -> dict:
     measures = {"unlimited": {}, "presented": {}}
     for lane in measures:
         for slot in SLOTS:
-            runs = {"A": run("A", lane, 0.9), "B": run("B", lane, b_scale(slot)), "C": run("C", lane, c_scale(slot)), "A-control": run("A", lane, 0.88)}
+            runs = {"A": run("A", lane, 0.9), "B": run("B", lane, b_scale(slot)), "C": run("C", lane, c_scale(slot))}
             for export_name in skip:
                 if export_name[0] == slot:
                     runs.pop(export_name[1])
@@ -120,8 +120,13 @@ class BudgetTests(unittest.TestCase):
         first = analyze.budgets(quantities, PROTOCOL)
         second = analyze.budgets(quantities, PROTOCOL)
         self.assertEqual(first, second)
-        self.assertEqual(set(first["budgets"]), set(analyze.BUDGETED) | {"M13"})
+        self.assertEqual(set(first["budgets"]), set(PROTOCOL["budgeted"]))
         self.assertAlmostEqual(first["level"], 1 - 0.025 / 8)
+
+    def test_the_committed_budgets_cover_what_the_protocol_names(self):
+        committed = json.loads(analyze.budgets_file(PROTOCOL).read_text(encoding="utf-8"))
+        self.assertEqual(set(committed["budgets"]), set(PROTOCOL["budgeted"]))
+        self.assertEqual(committed["slotsPerCheck"], PROTOCOL["budgetBootstrap"]["slotsPerCheck"])
 
     def test_draw_call_budget_is_the_most_draw_calls_c_issued(self):
         measures = campaign(lambda slot: 1.0 + 0.01 * slot, b_scale=lambda slot: 2.0)["measures"]
@@ -232,8 +237,8 @@ class ReactUiProtocolTests(unittest.TestCase):
         self.assertEqual(len(results["C − A"]["M1"]["slots"]), 12)
 
 
-class ModuleFreeTests(unittest.TestCase):
-    def test_the_arms_without_react_native_name_no_module_class(self):
+class LibraryFreeTests(unittest.TestCase):
+    def test_the_arms_without_react_native_name_no_library_class(self):
         with tempfile.TemporaryDirectory() as directory:
             staged = Path(directory)
             for script in (REPO_ROOT / "samples/hud-comparison").glob("*.gd"):
@@ -241,34 +246,21 @@ class ModuleFreeTests(unittest.TestCase):
                     shutil.copy2(script, staged / script.name)
             for name in export.STATE_SCRIPTS:
                 shutil.copy2(REPO_ROOT / "samples/game-ui/game" / name, staged / name)
-            self.assertEqual(export.module_dependencies(staged), {})
+            self.assertEqual(export.library_dependencies(staged), {})
             shutil.copy2(REPO_ROOT / "samples/game-ui/game/bindings.gd", staged / "bindings.gd")
-            self.assertIn("RNSceneBinding", export.module_dependencies(staged)["bindings.gd"])
+            self.assertIn("RNSceneBinding", export.library_dependencies(staged)["bindings.gd"])
 
     def test_strings_and_comments_name_nothing(self):
         with tempfile.TemporaryDirectory() as directory:
             script = Path(directory) / "probe.gd"
             script.write_text('# ReactNativeRootView\nvar host = Engine.get_singleton("ReactNativeHost")\n', encoding="utf-8")
-            self.assertEqual(export.script_identifiers(script) & export.module_identifiers(), set())
+            self.assertEqual(export.script_identifiers(script) & export.library_identifiers(), set())
 
 
-class ExtensionExportTests(unittest.TestCase):
-    def test_extension_runs_export_every_arm_on_the_official_template(self):
-        self.assertEqual(export.exports_to_make(None, True), ["A-official", "B-official", "C-extension"])
-        self.assertEqual(export.exports_to_make(None, False), export.DEFAULT_EXPORTS)
-        self.assertEqual({export.EXPORTS[name][1] for name in export.EXTENSION_EXPORTS}, {export.OFFICIAL_TEMPLATE})
-        self.assertEqual([export.EXPORTS[name][0] for name in export.EXTENSION_EXPORTS], ["A", "B", "C"])
-
-    def test_the_extension_export_needs_its_binaries(self):
-        with self.assertRaises(SystemExit):
-            export.exports_to_make(["A", "C-extension"], False)
-        self.assertEqual(export.exports_to_make(["C-extension"], True), ["C-extension"])
-
-    def test_only_the_extension_and_react_ui_exports_ship_a_library(self):
-        self.assertEqual(export.native_library("C-extension"), export.EXTENSION_LIBRARY)
-        self.assertEqual(export.native_library("D"), export.REACT_UI_LIBRARY)
-        for name in ("A", "C", "A-official", "B-official", "check-js"):
-            self.assertIsNone(export.native_library(name))
+class ExportTests(unittest.TestCase):
+    def test_only_the_react_huds_ship_a_library(self):
+        libraries = {name: export.native_library(name) for name in export.EXPORTS}
+        self.assertEqual({name: library for name, library in libraries.items() if library}, {"C": export.EXTENSION_LIBRARY, "D": export.REACT_UI_LIBRARY})
 
 
 class FrameParityTests(unittest.TestCase):
@@ -315,38 +307,52 @@ class StressProtocolTests(unittest.TestCase):
         self.assertAlmostEqual(results["C − B"]["M1"]["estimate"], math.log(1.2))
         self.assertEqual(len(results["C − B"]["M1"]["slots"]), 12)
 
+    def test_the_stress_budgets_cover_p99_frame_time_and_peak_memory(self):
+        measures = campaign(lambda slot: 1.2)["measures"]
+        quantities = analyze.budget_quantities(measures["unlimited"], measures["presented"])
+        budget = analyze.budgets(quantities, STRESS_PROTOCOL)
+        self.assertEqual(set(budget["budgets"]), {"M3", "M8"})
+        self.assertAlmostEqual(budget["budgets"]["M3"], math.log(1.2 / 0.9))
+        self.assertAlmostEqual(budget["level"], 1 - 0.025 / 2)
+
+    def test_budgets_are_written_to_the_file_the_protocol_names(self):
+        summary = {"budgets": {"level": 0.9875, "budgets": {"M3": 0.3, "M8": 1e8}}}
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(analyze, "REPO_ROOT", Path(directory)):
+            file = Path(directory) / "documentation/performance/budgets-stress.json"
+            file.parent.mkdir(parents=True)
+            analyze.write_budgets(summary, STRESS_PROTOCOL)
+            self.assertEqual(json.loads(file.read_text(encoding="utf-8")), summary["budgets"])
+            with self.assertRaises(SystemExit):
+                analyze.write_budgets({"budgets": {"budgets": {"M3": 0.3}}}, STRESS_PROTOCOL)
+
 
 class CampaignExportsTests(unittest.TestCase):
-    MANIFEST = {"exports": {name: {"arm": name[0], "binary": {"sha256": name}} for name in ("A", "B", "C", "A-control", "A-official", "B-official", "C-extension")}}
-
-    def test_extension_runs_replace_only_the_arms_the_protocol_names(self):
-        self.assertEqual(hud_run.export_binaries(["A", "B", "C", "A-control"], True), {"A": "A-official", "B": "B-official", "C": "C-extension", "A-control": "A-control"})
-        self.assertEqual(hud_run.export_binaries(["A", "B", "C"], False), {"A": "A", "B": "B", "C": "C"})
-        self.assertEqual(hud_run.export_binaries(["A", "C", "D", "A-js"], True), {"A": "A-official", "C": "C-extension", "D": "D", "A-js": "A-js"})
-
-    def test_the_campaign_records_each_export_by_its_protocol_name(self):
-        recorded = hud_run.campaign_exports(self.MANIFEST, hud_run.export_binaries(["A", "B", "C"], True))
-        self.assertEqual(recorded["exports"]["C"], {"export": "C-extension", "arm": "C", "binary": {"sha256": "C-extension"}})
-        self.assertEqual(set(recorded["exports"]), {"A", "B", "C"})
+    MANIFEST = {"exports": {name: {"arm": name[0], "binary": {"sha256": name}} for name in ("A", "B", "C", "D")}}
 
     def test_a_missing_export_stops_the_campaign(self):
         with self.assertRaises(SystemExit):
-            hud_run.campaign_exports({"exports": {"A": {}}}, hud_run.export_binaries(["A", "B"], True))
+            hud_run.campaign_exports({"exports": {"A": {}}}, ["A", "B"])
 
     def test_a_resumed_campaign_keeps_its_exports(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
-            (output / "exports.json").write_text(json.dumps(self.MANIFEST), encoding="utf-8")
             campaign = output / "campaign"
             campaign.mkdir()
-            module, extension = hud_run.export_binaries(["A", "B", "C"], False), hud_run.export_binaries(["A", "B", "C"], True)
+
+            def record(binary: str, resume: bool) -> None:
+                exports = {**self.MANIFEST["exports"], "C": {"arm": "C", "binary": {"sha256": binary}}}
+                (output / "exports.json").write_text(json.dumps({"exports": exports}), encoding="utf-8")
+                hud_run.record_exports(campaign, ["A", "B", "C"], resume)
+
             with mock.patch.object(hud_run, "OUTPUT", output):
-                hud_run.record_exports(campaign, module, False)
-                hud_run.record_exports(campaign, module, True)
+                record("first", False)
+                record("first", True)
                 with self.assertRaises(SystemExit):
-                    hud_run.record_exports(campaign, extension, True)
-                hud_run.record_exports(campaign, extension, False)
-            self.assertEqual(json.loads((campaign / "exports.json").read_text(encoding="utf-8"))["exports"]["A"]["export"], "A-official")
+                    record("second", True)
+                record("second", False)
+            recorded = json.loads((campaign / "exports.json").read_text(encoding="utf-8"))["exports"]
+            self.assertEqual(set(recorded), {"A", "B", "C"})
+            self.assertEqual(recorded["C"]["binary"]["sha256"], "second")
 
 
 class ReportPageTests(unittest.TestCase):

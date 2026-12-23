@@ -79,8 +79,6 @@ public:
 	::Color get_bg_color() const { return paint.background; }
 	::Color get_border_color(Side p_side) const { return paint.colors[p_side]; }
 	real_t get_border_width(Side p_side) const { return paint.widths[p_side]; }
-	const Paint &get_paint() const { return paint; }
-	const Vector<Batch> &get_batches() const { return batches; }
 
 	void draw_batches(RID p_canvas_item, const Rect2 &p_rect) const;
 #ifdef RN_GDEXTENSION

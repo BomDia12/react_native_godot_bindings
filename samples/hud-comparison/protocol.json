@@ -19,6 +19,8 @@
   "alpha": 0.025,
   "test": "exact Wilcoxon signed-rank, one-sided, Hodges-Lehmann estimate and interval",
   "budgetBootstrap": {"resamples": 10000, "slotsPerCheck": 4, "prng": "python-random"},
+  "budgets": "documentation/performance/budgets.json",
+  "budgeted": ["M1", "M4", "M7", "M8", "M9", "M10.commit", "M10.layout", "M10.mount", "M13"],
   "warmupRunsPerArm": 1,
   "invalidRun": ["exit code != 0", "parity hash mismatch", "fewer than windowFrames samples", "more than 5% latency timeouts"],
   "redoPerRun": 3

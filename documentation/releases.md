@@ -18,7 +18,7 @@ React Native and one of Godot:
 
 | Component | Version |
 |---|---|
-| Godot | 4.7.2, commit `ed1daf0bf001b61586d9930840f2f1394092c079`, unmodified |
+| Godot | 4.7.2, the official release |
 | godot-cpp (GDExtension) | 10.0.0-stable, `api_version=4.7` |
 | React Native | 0.87.1, with React 19.2.3, Metro 0.87.2 and Community CLI 20.2.0 |
 | Hermes | `hermes-v250829098.0.17` |

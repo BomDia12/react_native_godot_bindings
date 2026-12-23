@@ -18,7 +18,6 @@
   --arm-B: #f47230;
   --arm-C: #257de0;
   --arm-D: #6a4ce2;
-  --arm-A-control: #8f8f8f;
   --good: #006c10;
   --warning: #9a6700;
   --critical: #c42b2c;
@@ -40,7 +39,6 @@
     --arm-B: #e76624;
     --arm-C: #338ced;
     --arm-D: #9887ef;
-    --arm-A-control: #7a7a7a;
     --good: #53c556;
     --warning: #fbb315;
     --critical: #eb6263;
@@ -59,7 +57,6 @@
   --arm-B: #e76624;
   --arm-C: #338ced;
   --arm-D: #9887ef;
-  --arm-A-control: #7a7a7a;
   --good: #53c556;
   --warning: #fbb315;
   --critical: #eb6263;
@@ -136,7 +133,7 @@ th { color: var(--ink-2); font-weight: 600; }
   <div class="card" id="verdicts"></div>
 
   <h2>Every run, by arm</h2>
-  <p class="note" id="strips-note">One dot per slot, the line is the median. A on the control template is the game without the module compiled in.</p>
+  <p class="note" id="strips-note">One dot per slot, the line is the median.</p>
   <div class="legend" id="arm-legend"></div>
   <div class="grid" id="strips"></div>
 
@@ -160,12 +157,9 @@ th { color: var(--ink-2); font-weight: 600; }
   </section>
 
   <section id="descriptive-section">
-  <h2>What the HUD costs over no HUD, and what the module costs idle</h2>
-  <p class="note">Descriptive, no hypothesis. C − A is the React Native HUD's total cost. The idle cost is A on the module template against A on the control template.</p>
-  <div class="two">
-    <div class="card"><h3>C − A</h3><div id="c-minus-a"></div></div>
-    <div class="card"><h3>Module idle cost (A − A on control)</h3><div id="idle"></div></div>
-  </div>
+  <h2>What the HUD costs over no HUD</h2>
+  <p class="note">Descriptive, no hypothesis. C − A is the React Native HUD's total cost.</p>
+  <div class="card" id="c-minus-a"></div>
   </section>
 
   <h2>Export size</h2>
@@ -197,7 +191,6 @@ const ARMS = [
   { key: "A-js", label: "A · GodotJS template" },
   { key: "B-js", label: "B · GodotJS template" },
   { key: "D", label: "D · godot-react-ui HUD" },
-  { key: "A-control", label: "A · control template" },
 ];
 // An arm on the GodotJS template keeps its arm's hue and draws hollow or dashed.
 const onGodotJs = key => key.endsWith("-js");
@@ -416,13 +409,6 @@ function drawDescriptiveIntervals() {
   const description = data.description || {};
   intervalRows(document.getElementById("c-minus-a"), Object.entries(description["C-A"] || {}).map(([measure, result]) =>
     pairedRow(measure, result, pairedScale(measure), { sub: measure })));
-  const idleScales = {
-    M2: { map: x => x, format: v => signed(ms(v, 3)) },
-    M5: { map: x => x, format: v => signed(`${v.toFixed(2)} ms/s`) },
-    M8: { map: x => x / 1e6, format: v => signed(`${v.toFixed(1)} MB`) },
-  };
-  intervalRows(document.getElementById("idle"), Object.entries(description.M11 || {}).map(([measure, result]) =>
-    pairedRow(measure, result, idleScales[measure], { sub: measure })));
 }
 
 // One small chart per measure: every slot's value for every arm.
@@ -667,6 +653,7 @@ function drawBudgets() {
   if (!data.budgets) return emptyNote(container, "Not in this report.");
   const names = {
     M1: ["p95 frame time of C over A", v => `log ratio ${v.toFixed(3)} (×${Math.exp(v).toFixed(2)})`],
+    M3: ["p99 frame time of C over A", v => `log ratio ${v.toFixed(3)} (×${Math.exp(v).toFixed(2)})`],
     M4: ["Share of long frames, C − A", v => `${(v * 100).toFixed(3)} pp`],
     M7: ["Median input latency of C", v => ms(v)],
     M8: ["Peak RSS, C − A", megabytes],
@@ -707,7 +694,7 @@ function drawTables() {
 function drawHeader() {
   const valid = data.attempts.filter(a => a.valid).length;
   document.getElementById("lead").textContent = data.comparisons
-    ? `Campaign “${data.campaign}”. The same game and scripted input with no HUD (A), a GDScript HUD (B) and a React Native HUD (C) on this project's release template, and A, B and a godot-react-ui HUD (D) on a GodotJS release template.`
+    ? `Campaign “${data.campaign}”. The same game and scripted input with no HUD (A), a GDScript HUD (B) and a React Native HUD (C) on the official release template, and A, B and a godot-react-ui HUD (D) on a GodotJS release template.`
     : `Campaign “${data.campaign}”. The same game and scripted input with no HUD (A), a GDScript HUD (B) and a React Native HUD (C), on the same release template.`;
   if (data.rehearsal) document.getElementById("banner").replaceChildren(el("div", { class: "banner" }, "Rehearsal: no verdicts."));
   const tiles = [
@@ -731,7 +718,8 @@ drawHeader();
 if (data.comparisons) {
   drawComparisons();
   document.getElementById("strips-note").textContent = "One dot per slot, the line is the median. Hollow dots are arms on the GodotJS template.";
-  for (const id of ["durations-section", "descriptive-section", "budgets-section"]) document.getElementById(id).hidden = true;
+  for (const id of ["durations-section", "descriptive-section"]) document.getElementById(id).hidden = true;
+  document.getElementById("budgets-section").hidden = !data.budgets;
 } else {
   drawVerdicts();
 }

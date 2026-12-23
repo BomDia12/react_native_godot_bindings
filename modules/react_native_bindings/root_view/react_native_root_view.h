@@ -146,7 +146,6 @@ public:
 	PackedStringArray RN_OVERRIDE(get_configuration_warnings)() const override;
 	void set_contract_values(const Dictionary &p_values);
 	Dictionary get_contract_values() const { return contract_values; }
-	bool has_contract() const { return contract != nullptr; }
 	// A contract component starts with its contract values as props.
 	Dictionary get_surface_properties() const { return contract ? contract_values : initial_properties; }
 	void post_message(const String &p_name, const Variant &p_payload);

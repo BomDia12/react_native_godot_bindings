@@ -5,7 +5,6 @@ __pycache__/
 /.phase6a/
 /artifacts/
 /modules/react_native_bindings/engines/build*/
-/modules/react_native_bindings/*.gen.h
 /extension/godot-cpp/
 /extension/build/
 /extension/bin/
@@ -24,7 +23,7 @@ __pycache__/
 /tests/*/.godot/
 /tests/**/*.uid
 /tests/view-text/dev-server-*/
-# The GDExtension that run_smoke_tests.py --extension installs.
+# The GDExtension that run_smoke_tests.py installs.
 /samples/*/addons/react_native/
 /tests/*/addons/react_native/
 # Autoloads refer to linked addons' scripts by UID.

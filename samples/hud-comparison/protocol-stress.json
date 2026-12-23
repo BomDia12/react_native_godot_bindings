@@ -60,6 +60,16 @@
     "M13"
   ],
   "level": 0.95,
+  "budgetBootstrap": {
+    "resamples": 10000,
+    "slotsPerCheck": 4,
+    "prng": "python-random"
+  },
+  "budgets": "documentation/performance/budgets-stress.json",
+  "budgeted": [
+    "M3",
+    "M8"
+  ],
   "warmupRunsPerArm": 1,
   "invalidRun": [
     "exit code != 0",

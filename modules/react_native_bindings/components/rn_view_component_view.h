@@ -53,8 +53,6 @@ public:
 	void handle_command(const std::string &p_name, const folly::dynamic &p_args) override;
 	bool has_focus_references() const override;
 	void resolve_focus_references(const std::function<Control *(facebook::react::Tag p_tag)> &p_find_focus_control) override;
-	RNEffectHost *get_effect_host() const { return effect; }
-	RNClipControl *get_clip_host() const { return clip; }
 };
 
 RNAccessibility rn_view_accessibility(const facebook::react::ViewProps &p_props);

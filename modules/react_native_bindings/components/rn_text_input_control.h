@@ -71,7 +71,6 @@ public:
 	String get_text() const;
 	Point2i get_selection() const;
 	bool is_composing() const;
-	int get_event_count() const { return event_count; }
 	void set_callbacks(std::function<void(const StringName &, const Dictionary &)> p_event, std::function<void()> p_layout);
 	void configure(const RNTextInputConfig &p_config);
 	// The editor fills this control, so it mirrors in place.

@@ -60,24 +60,20 @@ public:
 	void set_menu_callbacks(std::function<void(const String &)> p_action, std::function<void()> p_opening);
 	// Paints the view box, or nothing when p_visible is false.
 	void set_paint(const RNStyleBox::Paint &p_paint, bool p_visible = true);
-	Ref<RNStyleBox> get_style() const { return style; }
 	// Clips the children to p_shape, which also cuts the view's own paint.
 	void set_child_clip(const std::optional<RNRoundedRect> &p_shape);
 	const RNChildClip &get_child_clip() const { return child_clip; }
 	// Paints the box with p_skin or else p_theme_type's panel StyleBox, in place of
 	// the React Native background and borders.
 	void set_skin(const Ref<StyleBox> &p_skin, const StringName &p_theme_type);
-	Ref<StyleBox> get_skin() const { return skin; }
 	// Godot asks for these synchronously, so React declares them ahead of a drag.
 	void set_drag(const Dictionary &p_data, const Ref<Texture2D> &p_preview, const Array &p_drop_types);
-	Ref<Texture2D> get_drag_preview() const { return drag_preview; }
 	void set_drag_callbacks(std::function<void(const Variant &, const Point2 &)> p_dropped, std::function<void(bool)> p_ended);
 	void copy_drag_callbacks_to(RNViewControl *p_other) const { p_other->set_drag_callbacks(dropped, drag_ended); }
 	Variant RN_OVERRIDE(get_drag_data)(const Point2 &p_point) override;
 	bool RN_OVERRIDE(can_drop_data)(const Point2 &p_point, const Variant &p_data) const override;
 	void RN_OVERRIDE(drop_data)(const Point2 &p_point, const Variant &p_data) override;
 	void set_accessibility(const RNAccessibility &p_accessibility);
-	const RNAccessibility &get_accessibility() const { return accessibility; }
 	// An accessible view is one element, as on iOS and Android: its
 	// descendants are hidden from screen readers.
 	bool is_accessibility_grouped() const { return accessibility.grouped; }

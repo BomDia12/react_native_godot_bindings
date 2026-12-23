@@ -69,6 +69,4 @@ public:
 	const RNParagraphLayout &get_layout() const { return *layout; }
 	bool is_selectable() const;
 	void set_selection_range(int p_from, int p_to);
-	int get_selection_from() const { return selection_from; }
-	int get_selection_to() const { return selection_to; }
 };

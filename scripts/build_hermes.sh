@@ -51,19 +51,16 @@ build_icu() {
 	)
 }
 
-# A -asan or -tsan suffix builds Hermes under that sanitizer, with clang,
+# A -asan suffix builds Hermes under AddressSanitizer and UndefinedBehaviorSanitizer, with clang,
 # because GCC's and clang's sanitizer runtimes don't mix.
 SANITIZER=
 BASE_VARIANT=$VARIANT
 case "$VARIANT" in
 	*-asan) SANITIZER=asan BASE_VARIANT=${VARIANT%-asan} ;;
-	*-tsan) SANITIZER=tsan BASE_VARIANT=${VARIANT%-tsan} ;;
 esac
 SANITIZER_ARGS=()
 if [[ $SANITIZER == asan ]]; then
 	SANITIZER_ARGS=(-DHERMES_ENABLE_ADDRESS_SANITIZER=ON -DHERMES_ENABLE_UNDEFINED_BEHAVIOR_SANITIZER=ON)
-elif [[ $SANITIZER == tsan ]]; then
-	SANITIZER_ARGS=(-DHERMES_ENABLE_THREAD_SANITIZER=ON)
 fi
 if [[ -n $SANITIZER ]]; then
 	if [[ $BASE_VARIANT != linux-x86_64-debugger ]]; then
@@ -120,7 +117,7 @@ case "$BASE_VARIANT" in
 		)
 		;;
 	*)
-		echo "Unknown Hermes variant: $VARIANT. Use linux-x86_64, windows-x86_64, android-arm64 or android-x86_64, each also with -debugger, or linux-x86_64-debugger-asan or -tsan." >&2
+		echo "Unknown Hermes variant: $VARIANT. Use linux-x86_64, windows-x86_64, android-arm64 or android-x86_64, each also with -debugger, or linux-x86_64-debugger-asan." >&2
 		exit 1
 		;;
 esac

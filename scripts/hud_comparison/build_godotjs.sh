@@ -10,16 +10,14 @@ set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$(dirname "$SCRIPT_DIR")")
 
-# shellcheck source=../../baseline.env
-source "$REPO_ROOT/baseline.env"
-
+GODOT_REPOSITORY=https://github.com/godotengine/godot.git
+GODOT_COMMIT=ed1daf0bf001b61586d9930840f2f1394092c079
 GODOTJS_REPOSITORY=https://github.com/godotjs/GodotJS.git
 GODOTJS_COMMIT=b1d8b3f4d4688d216657364ddc53db0813444411
 GODOTJS_PNPM=pnpm@10.11.0
 GODOT_REACT_UI_REPOSITORY=https://github.com/BreakaClub/godot-react-ui.git
 GODOT_REACT_UI_TAG=v0.11.0
 
-GODOT_SOURCE_DIR=${GODOT_SOURCE_DIR:-"$REPO_ROOT/godot"}
 OUTPUT="$REPO_ROOT/artifacts/hud-comparison"
 WORK="$OUTPUT/godotjs"
 GODOT="$WORK/godot"
@@ -30,8 +28,10 @@ PATCHES_SHA=$(cat "$SCRIPT_DIR"/godotjs_patches/*.patch | sha256sum | cut -d' ' 
 
 if [[ ! -f "$SOURCES_READY" ]]; then
 	if [[ ! -e "$GODOT/.git" ]]; then
-		git -C "$GODOT_SOURCE_DIR" worktree add --detach "$GODOT" "$GODOT_COMMIT"
+		git init --quiet "$GODOT"
 	fi
+	git -C "$GODOT" fetch --quiet --depth 1 "$GODOT_REPOSITORY" "$GODOT_COMMIT"
+	git -C "$GODOT" checkout --quiet --detach FETCH_HEAD
 	if [[ ! -d "$WORK/godot-react-ui" ]]; then
 		git clone --quiet --depth 1 --branch "$GODOT_REACT_UI_TAG" --filter=blob:none --sparse "$GODOT_REACT_UI_REPOSITORY" "$WORK/godot-react-ui"
 		git -C "$WORK/godot-react-ui" sparse-checkout set engine/stock/patches
@@ -54,8 +54,6 @@ if [[ $(git -C "$GODOT" rev-parse HEAD) != "$GODOT_COMMIT" || $(cut -d' ' -f4 "$
 fi
 
 cd "$GODOT"
-# build_godot.sh --release's flags, without warnings=extra werror=yes: V8's
-# headers warn.
 scons platform=linuxbsd target=template_release production=yes skip_js_runtime=yes
 # godot-react-ui's EDITOR_FLAGS.
 scons platform=linuxbsd target=editor arch=x86_64 module_text_server_fb_enabled=yes skip_js_runtime=yes accesskit=no

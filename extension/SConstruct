@@ -46,7 +46,7 @@ def module_files():
     """The module's own headers and sources, whose engine includes need shims."""
     for directory, subdirectories, files in os.walk(MODULE_DIR):
         if directory == MODULE_DIR:
-            subdirectories[:] = [name for name in subdirectories if name not in ("engines", "thirdparty", "tests")]
+            subdirectories[:] = [name for name in subdirectories if name not in ("engines", "thirdparty")]
         yield from (os.path.join(directory, name) for name in files if name.endswith((".h", ".cpp")))
 
 
@@ -77,7 +77,7 @@ react_native_sources.configure_third_party()
 hermes_archives = react_native_sources.link_archives(platform, env["arch"], env.debug_features, "asan" if asan else "")
 
 # Native libraries call this library's functions but never replace them, so its own
-# calls, godot-cpp's included, can bind locally and inline as they do in the engine build.
+# calls, godot-cpp's included, can bind locally and inline.
 if platform != "windows":  # Which always binds them locally.
     env.Append(CCFLAGS=["-fno-semantic-interposition"])
 if env["lto"] == "full" and not env.get("use_llvm", False):

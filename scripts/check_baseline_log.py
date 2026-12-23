@@ -25,18 +25,15 @@ DIAGNOSTIC_TOKENS = (
 MODULE_CODE = re.compile(r"modules/react_native_bindings/(?!thirdparty/|engines/)\S+:\d+")
 UNDEFINED_BEHAVIOR = re.compile(r"\S+:\d+:\d+: runtime error:")
 UNDEFINED_BEHAVIOR_END = "SUMMARY: UndefinedBehaviorSanitizer:"
-THREAD_REPORT_START = "WARNING: ThreadSanitizer:"
-THREAD_REPORT_END = "SUMMARY: ThreadSanitizer:"
 LEAK_REPORT_START = "ERROR: LeakSanitizer: detected memory leaks"
 LEAK = re.compile(r"(Direct|Indirect) leak of \d+ byte\(s\) in \d+ object\(s\) allocated from:")
 
 
 def sanitizer_reports(lines: list[str]) -> list[tuple[int, int, str | None]]:
-    """The first and last line numbers of each UndefinedBehaviorSanitizer,
-    ThreadSanitizer and LeakSanitizer report, with what it found in module code,
-    if anything. An undefined behavior report is the module's when it happened
-    there; a data race or a leak is when any of its stacks passes through module
-    code."""
+    """The first and last line numbers of each UndefinedBehaviorSanitizer and
+    LeakSanitizer report, with what it found in module code, if anything. An
+    undefined behavior report is the module's when it happened there; a leak is
+    when its stack passes through module code."""
     reports = []
     index = 0
     while index < len(lines):
@@ -46,12 +43,6 @@ def sanitizer_reports(lines: list[str]) -> list[tuple[int, int, str | None]]:
             while end + 1 < len(lines) and UNDEFINED_BEHAVIOR_END not in lines[end] and not UNDEFINED_BEHAVIOR.search(lines[end + 1]):
                 end += 1
             reports.append((index + 1, end + 1, "undefined behavior in module code" if MODULE_CODE.search(line) else None))
-        elif THREAD_REPORT_START in line:
-            end = index
-            while end + 1 < len(lines) and THREAD_REPORT_END not in lines[end]:
-                end += 1
-            module = any(MODULE_CODE.search(report_line) for report_line in lines[index : end + 1])
-            reports.append((index + 1, end + 1, "data race involving module code" if module else None))
         elif LEAK_REPORT_START in line:
             end = index
             reports.append((index + 1, index + 1, None))

@@ -3,7 +3,6 @@
 
 scripts/verify_provenance.py fails when the committed file is out of date.
 """
-import os
 import re
 import sys
 from pathlib import Path
@@ -20,17 +19,14 @@ HEADER = """React Native for Godot includes the third-party software below. Each
 version it ships, the targets that ship it, its license and the license text with the copyright
 notices of its authors.
 
-The editor and export templates built with the engine module contain the Godot Engine, whose own
-third-party components are listed in Godot's COPYRIGHT.txt, in the editor's About dialog and by
-Engine.get_copyright_info(). The GDExtension contains godot-cpp instead and runs in an official
-Godot build.
+It contains godot-cpp and runs in an official Godot build, which lists its own third-party
+components in Godot's COPYRIGHT.txt, in the editor's About dialog and by
+Engine.get_copyright_info().
 """
 
-# Name, baseline.env key or fixed version, license, license files. A license file under
-# GODOT_SOURCE_DIR starts with "godot/"; a C or C++ source gives the comment that holds its
-# copyright notice.
+# Name, baseline.env key or fixed version, license, license files. A C or C++ source
+# gives the comment that holds its copyright notice.
 DEPENDENCIES = (
-    ("Godot Engine", "GODOT_RELEASE_VERSION", "MIT", "godot/LICENSE.txt"),
     ("godot-cpp", "GODOT_CPP_COMMIT", "MIT", "extension/godot-cpp/LICENSE.md"),
     ("Hermes", "HERMES_VERSION", "MIT", f"{HERMES}/LICENSE"),
     ("Hermes: dtoa and g_fmt by David M. Gay", "HERMES_VERSION", "dtoa", (f"{HERMES}/external/dtoa/dtoa.c", f"{HERMES}/external/dtoa/g_fmt.c")),
@@ -55,7 +51,6 @@ DEPENDENCIES = (
 
 # Every target ships the other dependencies.
 SHIPPED_FOR = {
-    "Godot Engine": "the editor and export templates built with the engine module",
     "ICU": "Linux",
     "LLVM libc++ and libunwind of llvm-mingw": "Windows",
     "winpthreads of llvm-mingw": "Windows",
@@ -68,12 +63,6 @@ def load_baseline() -> dict[str, str]:
     return dict(line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))
 
 
-def license_path(relative: str, godot_dir: Path) -> Path:
-    if relative.startswith("godot/"):
-        return godot_dir / relative.removeprefix("godot/")
-    return REPO_ROOT / relative
-
-
 def source_notice(path: Path) -> str:
     for comment in re.findall(r"/\*(.*?)\*/", path.read_text(encoding="utf-8"), re.S):
         if "Copyright" in comment:
@@ -82,27 +71,26 @@ def source_notice(path: Path) -> str:
     raise ValueError(f"{path} has no copyright notice")
 
 
-def license_text(relative: str, godot_dir: Path) -> str:
-    path = license_path(relative, godot_dir)
+def license_text(relative: str) -> str:
+    path = REPO_ROOT / relative
     if path.suffix in (".c", ".cpp"):
         return source_notice(path)
     return path.read_text(encoding="utf-8").strip()
 
 
-def render(godot_dir: Path) -> str:
+def render() -> str:
     baseline = load_baseline()
     sections = [HEADER]
     for name, version_key, license_name, files in DEPENDENCIES:
         files = (files,) if isinstance(files, str) else files
-        text = "\n\n".join(license_text(relative, godot_dir) for relative in files)
+        text = "\n\n".join(license_text(relative) for relative in files)
         sections.append(f"{'=' * 80}\n{name} {baseline[version_key].replace('_', '.')}\nShipped for: {SHIPPED_FOR.get(name, 'every target')}\nLicense: {license_name}\n\n{text}\n")
     return "\n".join(sections)
 
 
 def main() -> int:
-    godot_dir = Path(os.environ.get("GODOT_SOURCE_DIR", REPO_ROOT / "godot")).resolve()
     try:
-        notices = render(godot_dir)
+        notices = render()
     except FileNotFoundError as error:
         sys.exit(f"Missing license file {error.filename}. Run scripts/bootstrap.sh.")
     NOTICES.write_text(notices, encoding="utf-8")

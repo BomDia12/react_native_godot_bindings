@@ -34,10 +34,10 @@ MEASURES = {
 LANE_OF = {"M1": "unlimited", "M2": "unlimited", "M3": "unlimited", "M4": "presented", "M5": "presented",
            "M6": "presented", "M7": "presented", "M8": "unlimited", "M9": "unlimited"}
 DURATIONS = ("commit", "layout", "mount")
-BUDGETED = ["M1", "M4", "M7", "M8", "M9"] + [f"M10.{kind}" for kind in DURATIONS]
-# Printed by budget checks without a budget: M16, the share of presented frames
-# over 1.2 periods, C − A, and M17, C's share of damage updates over one period.
-REPORTED = ["M16", "M17"]
+# What a budget check measures and prints. The protocol names the ones with a
+# budget. M16 is the share of presented frames over 1.2 periods, C − A, and M17
+# C's share of damage updates over one period.
+QUANTITIES = ["M1", "M3", "M4", "M7", "M8", "M9"] + [f"M10.{kind}" for kind in DURATIONS] + ["M13", "M16", "M17"]
 # Parity compares the HUDs' frames at a quarter of their size: a pixel differs
 # when one of its channels differs by more than PIXEL_TOLERANCE, and a frame
 # when more than FRAME_TOLERANCE of its pixels do.
@@ -272,20 +272,13 @@ def compare(campaign: dict, protocol: dict) -> dict:
 
 
 def describe(campaign: dict) -> dict:
-    """M10-M13 and the C - A differences: medians and intervals only."""
+    """M10, M13 and the C - A differences: medians and intervals only."""
     unlimited = campaign["measures"]["unlimited"]
-    presented = campaign["measures"]["presented"]
-    description: dict = {"M10": {}, "M11": {}, "M13": {}, "C-A": {}}
+    description: dict = {"M10": {}, "M13": {}, "C-A": {}}
     for kind in DURATIONS:
         values = [unlimited[slot]["C"]["M10"][kind] for slot in complete_slots(unlimited, ("C",)) if kind in unlimited[slot]["C"]["M10"]]
         if values:
             description["M10"][kind] = {"p95MeanMs": statistics.median(v["p95MeanMs"] for v in values), "maxMs": max(v["maxMs"] for v in values)}
-    for measure, lane in (("M2", unlimited), ("M8", unlimited), ("M5", presented)):
-        slots = complete_slots(lane, ("A", "A-control"))
-        if len(slots) > 1:
-            differences = [lane[slot]["A"][measure] - lane[slot]["A-control"][measure] for slot in slots]
-            estimate, lower, upper = hodges_lehmann(differences, 0.95)
-            description["M11"][measure] = {"estimate": estimate, "interval": [lower, upper]}
     slots = complete_slots(unlimited, ("B", "C"))
     description["M13"] = {
         "perSlot": {slot: unlimited[slot]["C"]["M13"] - unlimited[slot]["B"]["M13"] for slot in slots},
@@ -354,11 +347,12 @@ def differing_share(first: bytes, second: bytes) -> float:
 
 
 def budget_quantities(unlimited: dict, presented: dict) -> dict[str, dict[int, float]]:
-    """The budgeted quantity of each slot: C against A, or C's own value."""
-    quantities: dict[str, dict[int, float]] = {name: {} for name in BUDGETED + ["M13"] + REPORTED}
+    """Each quantity by slot: C against A, or C's own value."""
+    quantities: dict[str, dict[int, float]] = {name: {} for name in QUANTITIES}
     for slot in complete_slots(unlimited, ("A", "C")):
         a, c = unlimited[slot]["A"], unlimited[slot]["C"]
         quantities["M1"][slot] = math.log(c["M1"] / a["M1"])
+        quantities["M3"][slot] = math.log(c["M3"] / a["M3"])
         quantities["M8"][slot] = c["M8"] - a["M8"]
         quantities["M9"][slot] = c["M9"] - a["M9"]
         for kind in DURATIONS:
@@ -377,20 +371,22 @@ def budget_quantities(unlimited: dict, presented: dict) -> dict[str, dict[int, f
 
 
 def budgets(quantities: dict[str, dict[int, float]], protocol: dict) -> dict:
-    """Prediction bounds for a check of slotsPerCheck slots. Draw calls don't
-    drift with load, so their budget is the most C issued."""
+    """Prediction bounds of the protocol's budgeted quantities for a check of
+    slotsPerCheck slots. Draw calls don't drift with load, so their budget is
+    the most C issued."""
     settings = protocol["budgetBootstrap"]
     generator = random.Random(protocol["seed"])
-    level = 1 - 0.025 / len(BUDGETED)
+    level = 1 - 0.025 / len([name for name in protocol["budgeted"] if name != "M13"])
     result = {}
-    for name in BUDGETED:
+    for name in protocol["budgeted"]:
         values = list(quantities[name].values())
         if not values:
             continue
+        if name == "M13":
+            result[name] = max(values)
+            continue
         medians = [statistics.median(generator.choices(values, k=settings["slotsPerCheck"])) for _ in range(settings["resamples"])]
         result[name] = percentile(medians, level)
-    if quantities["M13"]:
-        result["M13"] = max(quantities["M13"].values())
     return {"level": level, "slotsPerCheck": settings["slotsPerCheck"], "budgets": result}
 
 
@@ -508,11 +504,26 @@ def analyze(campaign_dir: Path, protocol: dict, rehearsal: bool, exports: Path =
     elif not rehearsal:
         summary["comparison"] = compare(campaign, protocol)
         summary["description"] = describe(campaign)
+    if not rehearsal and "budgeted" in protocol:
         quantities = budget_quantities(campaign["measures"]["unlimited"], campaign["measures"]["presented"])
         summary["budgets"] = budgets(quantities, protocol)
     if exports.is_file():
         summary.setdefault("description", {})["M12"] = json.loads(exports.read_text(encoding="utf-8"))["exports"]
     return summary
+
+
+def budgets_file(protocol: dict) -> Path:
+    if "budgets" not in protocol:
+        raise SystemExit("The protocol names no budgets.")
+    return REPO_ROOT / protocol["budgets"]
+
+
+def write_budgets(summary: dict, protocol: dict) -> None:
+    file = budgets_file(protocol)
+    missing = set(protocol["budgeted"]) - set(summary.get("budgets", {}).get("budgets", {}))
+    if missing:
+        raise SystemExit(f"The campaign measured no budget for {', '.join(sorted(missing))}.")
+    file.write_text(json.dumps(summary["budgets"], indent=2) + "\n", encoding="utf-8")
 
 
 def main(argv: list[str]) -> int:
@@ -521,11 +532,14 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--protocol", type=Path, default=PROTOCOL)
     parser.add_argument("--rehearsal", action="store_true", help="write the report without verdicts")
     parser.add_argument("--exports", type=Path, default=EXPORTS, help="the export.py manifest whose sizes the report lists")
+    parser.add_argument("--write-budgets", action="store_true", help="write the campaign's budgets to the file the protocol names")
     arguments = parser.parse_args(argv)
     protocol = json.loads(arguments.protocol.read_text(encoding="utf-8"))
     summary = analyze(arguments.campaign, protocol, arguments.rehearsal, arguments.exports)
     (arguments.campaign / "report.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     (arguments.campaign / "report.md").write_text(report_markdown(summary), encoding="utf-8")
+    if arguments.write_budgets:
+        write_budgets(summary, protocol)
     page = report_page.write(arguments.campaign, summary, protocol)
     print(f"Wrote {arguments.campaign / 'report.md'} and {page}")
     return 0

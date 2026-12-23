@@ -17,43 +17,29 @@ import analyze  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = REPO_ROOT / "artifacts/hud-comparison"
 EXPORTS = OUTPUT / "exports"
-BUDGETS = REPO_ROOT / "documentation/performance/budgets.json"
 RUN_TIMEOUT_SECONDS = 300
 LANES = ("unlimited", "presented")
 BASELINE_EXPORTS = ["A", "B", "C"]
-# With --extension, the exports that run where the protocol names each arm, all
-# on the official release template.
-EXTENSION_EXPORTS = {"A": "A-official", "B": "B-official", "C": "C-extension"}
 
 
-def export_binaries(names: list[str], extension: bool) -> dict[str, str]:
-    """The export that runs for each name the protocol uses."""
-    return {name: EXTENSION_EXPORTS.get(name, name) if extension else name for name in names}
-
-
-def campaign_exports(manifest: dict, binaries: dict[str, str]) -> dict:
-    """export.py's record of each export a campaign runs, by the name the
-    protocol and the campaign's attempts use."""
-    missing = sorted(binary for binary in binaries.values() if binary not in manifest["exports"])
+def campaign_exports(manifest: dict, names: list[str]) -> dict:
+    """export.py's record of each export a campaign runs."""
+    missing = sorted(set(names) - set(manifest["exports"]))
     if missing:
         raise SystemExit(f"exports.json has no {', '.join(missing)}; export them with export.py.")
-    return {"exports": {name: {"export": binary, **manifest["exports"][binary]} for name, binary in binaries.items()}}
+    return {"exports": {name: manifest["exports"][name] for name in names}}
 
 
-def record_exports(campaign: Path, binaries: dict[str, str], resume: bool) -> None:
+def record_exports(campaign: Path, names: list[str], resume: bool) -> None:
     """Writes the campaign's exports.json. A resumed campaign must run the
     exports it started with."""
     manifest_file = OUTPUT / "exports.json"
     manifest = json.loads(manifest_file.read_text(encoding="utf-8")) if manifest_file.is_file() else {"exports": {}}
-    recorded = campaign_exports(manifest, binaries)
+    recorded = campaign_exports(manifest, names)
     record = campaign / "exports.json"
     if resume and record.is_file() and json.loads(record.read_text(encoding="utf-8")) != recorded:
         raise SystemExit(f"The exports changed since {campaign.name} started; see {record}.")
     record.write_text(json.dumps(recorded, indent=2) + "\n", encoding="utf-8")
-
-
-def parity_directory(extension: bool) -> Path:
-    return OUTPUT / ("parity-extension" if extension else "parity")
 
 
 def host_readings() -> dict:
@@ -144,12 +130,11 @@ def frame_failures(directory: Path, exports: list[str], frames: list[int]) -> tu
     return shares, failures
 
 
-def parity(output: str, exports: list[str], extension: bool, arguments: list[str]) -> int:
-    directory = parity_directory(extension)
-    binaries = export_binaries(exports, extension)
+def parity(output: str, exports: list[str], arguments: list[str]) -> int:
+    directory = OUTPUT / "parity"
     runs = {}
     for export in exports:
-        result = run_game(binaries[export], "presented", directory / export, output, arguments, parity=True)
+        result = run_game(export, "presented", directory / export, output, arguments, parity=True)
         if result["exitCode"] != 0:
             print(f"Parity run {export} failed with exit code {result['exitCode']}; see {directory / export / 'output.log'}")
             return 1
@@ -171,7 +156,7 @@ def parity(output: str, exports: list[str], extension: bool, arguments: list[str
         failures.append(f"{', '.join(with_hud)} showed different content at the checkpoints")
     frames, frame_differences = frame_failures(directory, with_hud, [checkpoint["frame"] for checkpoint in runs[with_hud[0]]["checkpoints"]] if with_hud else [])
     failures += frame_differences
-    result = {"stateHash": hashes[exports[0]], "exports": binaries, "differingPixels": frames, "failures": failures}
+    result = {"stateHash": hashes[exports[0]], "differingPixels": frames, "failures": failures}
     (directory / "parity.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     for failure in failures:
         print("Parity failure: " + failure)
@@ -192,42 +177,38 @@ def self_check(output: str, export: str) -> int:
     return 1 if failures else 0
 
 
-def reference_hash(extension: bool) -> str:
-    parity_file = parity_directory(extension) / "parity.json"
+def reference_hash() -> str:
+    parity_file = OUTPUT / "parity/parity.json"
     if not parity_file.is_file():
-        raise SystemExit(f"Run parity{' --extension' if extension else ''} first.")
+        raise SystemExit("Run parity first.")
     result = json.loads(parity_file.read_text(encoding="utf-8"))
     if result["failures"]:
         raise SystemExit("Parity failed; arms that fail parity are not measured.")
     return result["stateHash"]
 
 
-def run_slots(campaign: Path, lanes: tuple[str, ...], slots: list[int], protocol: dict, output: str, control: bool, resume: bool, extension: bool) -> list[dict]:
-    """Runs the slots, redoing invalid runs in place, and records every attempt.
-    Attempts name each export as the protocol does."""
+def run_slots(campaign: Path, lanes: tuple[str, ...], slots: list[int], protocol: dict, output: str, resume: bool) -> list[dict]:
+    """Runs the slots, redoing invalid runs in place, and records every attempt."""
     attempts_file = campaign / "attempts.json"
     attempts = json.loads(attempts_file.read_text(encoding="utf-8")) if resume and attempts_file.is_file() else []
     done = {(attempt["lane"], attempt["slot"], attempt["export"]) for attempt in attempts if attempt["valid"] or attempt["attempt"] > protocol["redoPerRun"]}
-    expected_hash = reference_hash(extension)
+    expected_hash = reference_hash()
     exports = protocol.get("exports", BASELINE_EXPORTS)
-    measured = exports + (["A-control"] if control else [])
-    binaries = export_binaries(measured, extension)
     arguments = protocol.get("arguments", [])
-    record_exports(campaign, binaries, resume)
+    record_exports(campaign, exports, resume)
     for lane in lanes:
         if not any((lane, slot, export) not in done for slot in slots for export in exports):
             continue
-        for export in measured:
+        for export in exports:
             for warmup in range(protocol["warmupRunsPerArm"]):
-                run_game(binaries[export], lane, campaign / lane / "warmup" / f"{export}-{warmup}", output, arguments)
+                run_game(export, lane, campaign / lane / "warmup" / f"{export}-{warmup}", output, arguments)
         for slot in slots:
-            order = list(protocol["slots"][slot % len(protocol["slots"])]) + (["A-control"] if control else [])
-            for export in order:
+            for export in protocol["slots"][slot % len(protocol["slots"])]:
                 if (lane, slot, export) in done:
                     continue
                 for attempt in range(1, protocol["redoPerRun"] + 2):
                     directory = f"{lane}/slot{slot:02d}/{export}-attempt{attempt}"
-                    result = run_game(binaries[export], lane, campaign / directory, output, arguments)
+                    result = run_game(export, lane, campaign / directory, output, arguments)
                     reason = validity(campaign / directory, result, protocol, expected_hash)
                     attempts.append({"lane": lane, "slot": slot, "export": export, "attempt": attempt, "dir": directory, "valid": not reason, "reason": reason, **result})
                     attempts_file.write_text(json.dumps(attempts, indent=2) + "\n", encoding="utf-8")
@@ -242,20 +223,22 @@ def campaign_command(arguments: argparse.Namespace, protocol: dict) -> int:
     campaign.mkdir(parents=True, exist_ok=True)
     lanes = LANES if arguments.lane == "both" else (arguments.lane,)
     slots = list(range(arguments.slots if arguments.slots else len(protocol["slots"])))
-    control = not arguments.no_control and not arguments.extension
-    run_slots(campaign, lanes, slots, protocol, arguments.output, control, arguments.resume, arguments.extension)
+    run_slots(campaign, lanes, slots, protocol, arguments.output, arguments.resume)
     return 0
 
 
 def check_budgets(arguments: argparse.Namespace, protocol: dict) -> int:
-    budget = json.loads(BUDGETS.read_text(encoding="utf-8"))
+    budgets = analyze.budgets_file(protocol)
+    if not budgets.is_file():
+        raise SystemExit(f"Missing {budgets}; analyze.py --write-budgets writes it from a campaign.")
+    budget = json.loads(budgets.read_text(encoding="utf-8"))
     slots_per_check = budget["slotsPerCheck"]
     failing: set[str] | None = None
     for round_index in range(2):
         check = OUTPUT / "checks" / f"{time.strftime('%Y%m%d-%H%M%S')}-{round_index + 1}"
         check.mkdir(parents=True)
         slots = list(range(round_index * slots_per_check, (round_index + 1) * slots_per_check))
-        run_slots(check, LANES, slots, protocol, arguments.output, False, False, arguments.extension)
+        run_slots(check, LANES, slots, protocol, arguments.output, False)
         campaign = analyze.load_campaign(check, protocol)
         quantities = analyze.budget_quantities(campaign["measures"]["unlimited"], campaign["measures"]["presented"])
         exceeded = analyze.check_against(quantities, budget)
@@ -276,8 +259,6 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", choices=sorted(OUTPUTS), default="display", help="where games render")
     parser.add_argument("--protocol", type=Path, default=analyze.PROTOCOL)
-    parser.add_argument("--extension", action="store_true",
-                        help=f"run {', '.join(EXTENSION_EXPORTS.values())} where the protocol names {', '.join(EXTENSION_EXPORTS)}, with no control")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("parity", help="run every arm once with --parity in the presented lane")
     self_check_command = commands.add_parser("self-check", help="check that the probe measures main-thread work")
@@ -286,13 +267,12 @@ def main(argv: list[str]) -> int:
     campaign.add_argument("name")
     campaign.add_argument("--lane", choices=LANES + ("both",), default="both")
     campaign.add_argument("--resume", action="store_true")
-    campaign.add_argument("--no-control", action="store_true", help="skip arm A on the control template, as --extension does")
     campaign.add_argument("--slots", type=int, help="run only the first N slots, as CI's rehearsal does")
     commands.add_parser("check-budgets", help="run four slots of both lanes against the budgets")
     arguments = parser.parse_args(argv)
     protocol = json.loads(arguments.protocol.read_text(encoding="utf-8"))
     if arguments.command == "parity":
-        return parity(arguments.output, protocol.get("exports", BASELINE_EXPORTS), arguments.extension, protocol.get("arguments", []))
+        return parity(arguments.output, protocol.get("exports", BASELINE_EXPORTS), protocol.get("arguments", []))
     if arguments.command == "self-check":
         return self_check(arguments.output, arguments.export)
     if arguments.command == "campaign":

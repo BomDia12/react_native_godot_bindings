@@ -10,7 +10,7 @@ from pathlib import Path
 MANIFEST_PATTERN = "tests/*/smoke/tests/*/smoke_test.json"
 ALLOWLIST_NAME = "expected-warnings.txt"
 REQUIRED_FIELDS = {"id", "scene", "timeout_seconds"}
-OPTIONAL_FIELDS = {"bundle", "fixture", "editor", "cpus", "extension_skip"}
+OPTIONAL_FIELDS = {"bundle", "fixture", "editor", "cpus", "skip"}
 CPUS_PATTERN = re.compile(r"[0-9]+(?:[,-][0-9]+)*")
 FIXTURE_KINDS = {"local_network", "metro"}
 ID_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -41,8 +41,8 @@ class SmokeManifest:
     editor: bool = False
     # The CPUs the test runs on, as taskset -c names them.
     cpus: str | None = None
-    # Why the test can't run on the GDExtension build, which skips it.
-    extension_skip: str | None = None
+    # Why run_smoke_tests.py leaves the test to another script.
+    skip: str | None = None
 
 
 @dataclass(frozen=True)
@@ -94,9 +94,9 @@ def load_manifest(repo_root: Path, manifest_path: Path) -> SmokeManifest:
     cpus = data.get("cpus")
     if cpus is not None and (not isinstance(cpus, str) or CPUS_PATTERN.fullmatch(cpus) is None):
         raise ManifestError(f"{test_id}: cpus must be a CPU list such as 0,1 or 0-3")
-    extension_skip = data.get("extension_skip")
-    if extension_skip is not None and (not isinstance(extension_skip, str) or not extension_skip.strip()):
-        raise ManifestError(f"{test_id}: extension_skip must be a non-empty reason")
+    skip = data.get("skip")
+    if skip is not None and (not isinstance(skip, str) or not skip.strip()):
+        raise ManifestError(f"{test_id}: skip must be a non-empty reason")
 
     fixture = None
     if "fixture" in data:
@@ -120,7 +120,7 @@ def load_manifest(repo_root: Path, manifest_path: Path) -> SmokeManifest:
         fixture=fixture,
         editor=editor,
         cpus=cpus,
-        extension_skip=extension_skip,
+        skip=skip,
     )
 
 

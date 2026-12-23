@@ -23,9 +23,7 @@ godot-react-native-example/
 
 [`samples/libraries/`](../samples/libraries/) has a native library and a GDScript-only one.
 
-`autolink-godot` runs codegen for native modules and writes
-`node_modules/.cache/godot-react-native/autolinking/autolinking.json`; copies addons to
-`res://addons/` and enables their plugins; and copies the binaries
+`autolink-godot` copies addons to `res://addons/` and enables their plugins, copies the binaries
 into `addons/react_native/bin/`, lists them in `react_native.gdextension` and writes the
 `native_libraries` load order. `godot-autolinking.lock.json` records what it owns; commit it
 with the addons and `project.godot`. `--check` reports anything out of date.
@@ -71,11 +69,11 @@ registered keeps the first.
   Scene, server and editor headers named after a class map to that class's header
   (`scene/3d/camera_3d.h` to `godot_cpp/classes/camera3d.hpp`). Pass others with
   `engine_headers={"scene/resources/3d/primitive_meshes.h": ["godot_cpp/classes/box_mesh.hpp"]}`.
-- **API.** Library code runs in the official binary, so it uses the API Godot binds. Code
-  that builds both ways uses `react_native_bindings/godot_compat.h`: `RN_OVERRIDE(gui_input)`
-  for virtual overrides, `RN_BASE_HANDLER`/`RN_BASE_RESULT` for base calls, enum members by
-  their extension names (`KEY_ENTER`), and the `SNAME`, `SceneStringName`, `GLOBAL_GET`, `RS`
-  and `TS` macros.
+- **API.** Library code runs in the official binary, so it uses the API Godot binds.
+  `react_native_bindings/godot_compat.h` has what that API spells differently:
+  `RN_OVERRIDE(gui_input)` for virtual overrides, `RN_BASE_HANDLER`/`RN_BASE_RESULT` for base
+  calls, enum members by their extension names (`KEY_ENTER`), and the `SNAME`,
+  `SceneStringName`, `GLOBAL_GET`, `RS` and `TS` macros.
 
 ## Build it for each target
 

@@ -41,23 +41,6 @@ def install_extension(project: Path, *arguments: str) -> None:
     subprocess.run(["node", str(REPO_ROOT / "scripts/install_extension.cjs"), str(project), *arguments], check=True)
 
 
-def find_godot_binary(godot_source_dir: Path) -> Path:
-    candidates = sorted(
-        path
-        for path in (godot_source_dir / "bin").glob("godot.linuxbsd.editor.*.react_native")
-        if path.is_file() and os.access(path, os.X_OK)
-    )
-    dev_candidates = [path for path in candidates if ".editor.dev." in path.name]
-    if len(dev_candidates) == 1:
-        return dev_candidates[0]
-    if len(candidates) == 1:
-        return candidates[0]
-    raise RuntimeError(
-        f"expected one Godot dev editor executable, found {len(dev_candidates)} "
-        f"among {len(candidates)} editor binaries"
-    )
-
-
 # Godot's crash handler starts addr2line, which keeps the output pipes open after
 # Godot dies, so a timeout has to end the whole process group or it never returns.
 def run_captured(command: list[str], timeout: float, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -234,10 +217,10 @@ def run_repeated(
 
 
 def parse_arguments(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Builds the smoke bundles and runs the headless smoke tests.")
+    parser = argparse.ArgumentParser(description="Builds the smoke bundles and runs the headless smoke tests on the official Godot editor with the libraries in extension/bin.")
     parser.add_argument("ids", nargs="*", help="test ids to run; all tests when none are given")
     parser.add_argument("--repeat", type=int, default=1, help="run each test this many times, failing on the first failure")
-    parser.add_argument("--extension", type=Path, metavar="BIN_DIR", help="run on the official Godot editor with React Native's GDExtension from this directory")
+    parser.add_argument("--asan", action="store_true", help="run the AddressSanitizer library in extension/bin/asan, which needs GODOT_EDITOR to name an editor that loads it")
     arguments = parser.parse_args(argv)
     if arguments.repeat < 1:
         parser.error("--repeat must be at least 1")
@@ -254,11 +237,11 @@ def select_manifests(manifests: list[SmokeManifest], ids: list[str]) -> list[Smo
     return [manifest for manifest in manifests if manifest.id in ids]
 
 
-def skipped_on_extension(manifests: list[SmokeManifest]) -> list[SmokeManifest]:
-    skipped = [manifest for manifest in manifests if manifest.extension_skip]
-    for manifest in skipped:
-        print(f"Skipped {manifest.id} on the extension: {manifest.extension_skip}")
-    return skipped
+def without_skipped(manifests: list[SmokeManifest]) -> list[SmokeManifest]:
+    for manifest in manifests:
+        if manifest.skip:
+            print(f"Skipped {manifest.id}: {manifest.skip}")
+    return [manifest for manifest in manifests if not manifest.skip]
 
 
 def summarize(results: list[SmokeResult]) -> bool:
@@ -280,31 +263,24 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     projects: list[Path] = []
     try:
-        manifests = select_manifests(discover_manifests(REPO_ROOT), arguments.ids)
-        if arguments.extension:
-            skipped = skipped_on_extension(manifests)
-            manifests = [manifest for manifest in manifests if manifest not in skipped]
-            if not manifests:
-                print("No smoke tests left to run on the extension.")
-                return 0
+        manifests = without_skipped(select_manifests(discover_manifests(REPO_ROOT), arguments.ids))
+        if not manifests:
+            print("No smoke tests left to run.")
+            return 0
         timeout_scale()
         groups = group_bundles(manifests)
         jobs = int(os.environ.get("SMOKE_JOBS", "2"))
         if jobs < 1:
             raise ValueError("SMOKE_JOBS must be at least 1")
-        if arguments.extension:
-            godot_binary = release_editor()
-        else:
-            godot_dir = Path(os.environ.get("GODOT_SOURCE_DIR", REPO_ROOT / "godot")).resolve()
-            godot_binary = find_godot_binary(godot_dir)
+        godot_binary = release_editor()
         log_dir = Path(os.environ.get("SMOKE_LOG_DIR", REPO_ROOT / "artifacts/smoke-logs")).resolve()
         log_dir.mkdir(parents=True, exist_ok=True)
         # Bundles of projects with component contracts regenerate them with the editor.
         os.environ.setdefault("GODOT_EDITOR", str(godot_binary))
-        if arguments.extension:
-            for project_dir in sorted({manifest.project_dir for manifest in manifests}):
-                projects.append(REPO_ROOT / project_dir)
-                install_extension(REPO_ROOT / project_dir, "--bin", str(arguments.extension.resolve()))
+        extension_bin = REPO_ROOT / "extension/bin" / ("asan" if arguments.asan else "")
+        for project_dir in sorted({manifest.project_dir for manifest in manifests}):
+            projects.append(REPO_ROOT / project_dir)
+            install_extension(REPO_ROOT / project_dir, "--bin", str(extension_bin))
         build_bundles(REPO_ROOT, groups)
         prepare_project_imports(REPO_ROOT, godot_binary, manifests, log_dir)
         return 0 if summarize(run_all(manifests, godot_binary, log_dir, jobs, arguments.repeat)) else 1

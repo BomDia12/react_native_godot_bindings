@@ -5,7 +5,7 @@ covers creating one, [releases](releases.md) the versions that work together, an
 [limitations](limitations.md) what doesn't work in Godot.
 
 - [Project and settings](#project-and-settings)
-- [Module and GDExtension builds](#module-and-gdextension-builds)
+- [GDExtension limits](#gdextension-limits)
 - [Editor](#editor)
 - [Roots](#roots)
 - [Input](#input)
@@ -77,31 +77,25 @@ All live under `react_native/`:
 | `network/http/max_body_bytes` | 8 MiB | Largest response body |
 | `network/websocket/max_message_bytes` | 1 MiB | Largest WebSocket message |
 | `network/tls/trusted_certificates` | empty | Extra trusted certificate file |
-| `native_libraries` | written by autolinking | Native library load order (GDExtension) |
+| `native_libraries` | written by autolinking | Native library load order |
 
 `text/font_scale`, `appearance/*`, `rendering/max_frame_wait` and `dev_server/fast_refresh`
 apply at once. The rest are read when the runtime starts, which fails with an error naming a
 setting that is out of range.
 
-## Module and GDExtension builds
+## GDExtension limits
 
-React Native for Godot ships two ways from the same sources:
+React Native for Godot is the addon that `godot-react-native` installs into
+`addons/react_native/`, a GDExtension for the official Godot 4.7.2 editor and templates. Some
+behavior comes from where the extension API ends:
 
-- **GDExtension.** The addon that `godot-react-native` installs into `addons/react_native/`,
-  which runs in the official Godot 4.7.2 editor and templates. Native libraries ship as
-  prebuilt binaries that the extension loads.
-- **Engine module.** A Godot editor and export templates built from this repository with
-  React Native inside. Native libraries need an editor and templates built with them.
-
-Games behave the same in both, except where the extension API doesn't reach:
-
-| | Module | GDExtension |
-|---|---|---|
-| React files in the editor | text files | scripts of a "JavaScript" language, listed disabled in **Attach Script** and the other script dialogs |
-| Exports | the editor adds the bundle and segments | the same, and other `.js`/`.ts` files ship only if the preset's non-resource filter names them |
-| A root script's `_get_configuration_warnings` | joins the root's warnings | replaces them |
-| `set_drag_forwarding()` on a React view's control | runs only where the view has no `godotDragData`/`godotDropTypes`; the drop callable never runs | runs instead of React's handling |
-| Native libraries | compiled into the editor and templates | prebuilt binaries, see [native libraries](native-libraries.md) |
+- The editor lists React files as scripts of a "JavaScript" language, disabled in **Attach
+  Script** and the other script dialogs.
+- The editor adds the bundle and its segments to exports. Other `.js` and `.ts` files ship only
+  if the preset's non-resource filter names them.
+- `_get_configuration_warnings` in a root's script replaces the root's own warnings.
+- `set_drag_forwarding()` on a React view's control runs instead of React's handling of
+  `godotDragData` and `godotDropTypes`.
 
 ## Editor
 
@@ -204,7 +198,7 @@ A root's script can override any of Control's virtual methods:
 - **`_gui_input`** doesn't see presses React claims; the root accepts them in the handler
   of its own `gui_input` signal, which connected handlers still see.
 - **`_get_minimum_size`** replaces the size `fit_content` sets.
-- **`_get_configuration_warnings`**: see [the builds](#module-and-gdextension-builds).
+- **`_get_configuration_warnings`**: replaces the root's own warnings.
 
 ### The nodes under a root
 
@@ -618,31 +612,6 @@ Packages written only in JavaScript need no setup. [Native libraries](native-lib
 describes how to link the ones with a Godot part and how to write one, and
 [limitations](limitations.md#packages-with-native-code) what the rest can't do.
 
-### Module builds
-
-Native modules compile into the editor and templates, which a bindings checkout builds:
-
-```sh
-RN_AUTOLINKING=<autolinking.json> scripts/build_godot.sh
-RN_AUTOLINKING=<autolinking.json> scripts/build_godot.sh --release template_debug werror=no
-RN_AUTOLINKING=<autolinking.json> scripts/build_godot.sh --release template_release werror=no
-```
-
-Set them as the preset's custom templates; an export warns when native modules are linked and
-the preset uses the default templates.
-
-The module's `config.py` depends on `react_native_bindings`, and its `SCsub` clones
-`env_react_native`, which carries React Native's include paths and every linked library's
-codegen:
-
-```python
-# SCsub
-Import("env")
-Import("env_react_native")
-
-env_example = env_react_native.Clone()
-env_example.add_source_files(env.modules_sources, "*.cpp")
-```
 
 ## Android
 

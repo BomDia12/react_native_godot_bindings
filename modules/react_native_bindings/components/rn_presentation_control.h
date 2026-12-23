@@ -78,7 +78,6 @@ protected:
 
 public:
 	RNWindowControl();
-	Window *get_native_window() const { return window; }
 	Control *get_content() const { return content; }
 	Size2 resolve_size(const Size2 &p_declared) const;
 	void set_callbacks(RNPresentationCallbacks p_callbacks) { callbacks = std::move(p_callbacks); }

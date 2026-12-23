@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
 import json
-import os
-import re
 import subprocess
 from pathlib import Path
 
@@ -34,11 +32,6 @@ def git_head(path: Path) -> str | None:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def android_function_result(detect_path: Path, function: str) -> str | None:
-    match = re.search(rf"def {function}\(\):\n\s+return \"?([^\"\n]+)\"?\n", detect_path.read_text(encoding="utf-8"))
-    return match.group(1) if match else None
-
-
 def check_tracked_file(relative_path: Path, failures: list[str]) -> None:
     display_path = relative_path.as_posix()
     input_path = REPO_ROOT / relative_path
@@ -68,12 +61,12 @@ def check_tracked_file(relative_path: Path, failures: list[str]) -> None:
 def main() -> int:
     baseline = load_baseline()
     failures = []
-    godot_dir = Path(os.environ.get("GODOT_SOURCE_DIR", REPO_ROOT / "godot")).resolve()
+    godot_cpp_dir = REPO_ROOT / "extension/godot-cpp"
     hermes_dir = REPO_ROOT / "modules/react_native_bindings/engines/hermes"
     thirdparty = REPO_ROOT / "modules/react_native_bindings/thirdparty"
 
     revisions = (
-        ("Godot", godot_dir, baseline["GODOT_COMMIT"]),
+        ("godot-cpp", godot_cpp_dir, baseline["GODOT_CPP_COMMIT"]),
         ("Hermes", hermes_dir, baseline["HERMES_COMMIT"]),
         ("React Native", thirdparty / "react-native", baseline["REACT_NATIVE_COMMIT"]),
         ("folly", thirdparty / "folly", baseline["FOLLY_COMMIT"]),
@@ -88,28 +81,24 @@ def main() -> int:
         if actual != expected:
             failures.append(f"{name} revision: expected {expected}, got {actual or 'missing'}")
 
-    if godot_dir.exists():
-        modified = subprocess.run(["git", "-C", str(godot_dir), "diff", "--quiet", "HEAD"], check=False)
+    if godot_cpp_dir.exists():
+        modified = subprocess.run(["git", "-C", str(godot_cpp_dir), "diff", "--quiet", "HEAD"], check=False)
         if modified.returncode != 0:
-            failures.append("Godot checkout has local changes; the module builds against the unmodified pinned commit")
+            failures.append("godot-cpp checkout has local changes; the extension builds against the unmodified pinned commit")
+
+    # What fetch_godot_release.sh records once the downloads match their sums.
+    release = REPO_ROOT / "artifacts/godot-release/.sha512"
+    release_sums = f"{baseline['GODOT_RELEASE_EDITOR_SHA512']} {baseline['GODOT_RELEASE_TEMPLATES_SHA512']}"
+    if not release.is_file() or release.read_text(encoding="utf-8").strip() != release_sums:
+        failures.append(f"Godot {baseline['GODOT_RELEASE_VERSION']} release: missing or not the pinned one; run scripts/fetch_godot_release.sh")
 
     if not (thirdparty / "boost/boost/version.hpp").is_file():
         failures.append("missing provenance file: modules/react_native_bindings/thirdparty/boost/boost/version.hpp")
     try:
-        if third_party_notices.render(godot_dir) != third_party_notices.NOTICES.read_text(encoding="utf-8"):
+        if third_party_notices.render() != third_party_notices.NOTICES.read_text(encoding="utf-8"):
             failures.append("THIRD_PARTY_NOTICES.txt is out of date; run scripts/third_party_notices.py")
     except FileNotFoundError as error:
         failures.append(f"missing license file: {error.filename}")
-
-    android_detect = godot_dir / "platform/android/detect.py"
-    if android_detect.is_file():
-        android_pins = {
-            "ANDROID_NDK_VERSION": android_function_result(android_detect, "get_ndk_version"),
-            "ANDROID_PLATFORM_API": android_function_result(android_detect, "get_min_target_api"),
-        }
-        for key, actual in android_pins.items():
-            if actual != baseline[key]:
-                failures.append(f"{key}: Godot's Android build uses {actual}, baseline.env pins {baseline[key]}")
 
     def check_lock(lock_path: Path, name: str, expected: str) -> None:
         lock = json.loads(lock_path.read_text(encoding="utf-8"))
