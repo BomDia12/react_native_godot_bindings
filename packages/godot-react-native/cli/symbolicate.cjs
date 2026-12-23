@@ -28,7 +28,7 @@ function symbolicateLog(text, directory) {
     return contexts.get(file);
   };
   return text
-    .split('\n')
+    .split(/\r?\n/)
     .map(line => {
       const frame = FRAME.exec(line);
       const output = frame && path.join(directory, path.basename(frame[3]));

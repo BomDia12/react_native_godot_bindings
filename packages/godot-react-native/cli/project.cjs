@@ -41,10 +41,15 @@ function formatValue(value) {
   return typeof value === 'string' ? JSON.stringify(value) : String(value);
 }
 
+// Git for Windows checks files out with CRLF line endings by default.
+function readLines(godotRoot) {
+  return fs.readFileSync(path.join(godotRoot, 'project.godot'), 'utf8').replace(/[\r\n]*$/, '').split(/\r?\n/);
+}
+
 function readProjectSettings(godotRoot) {
   const settings = {};
   let section = '';
-  for (const line of fs.readFileSync(path.join(godotRoot, 'project.godot'), 'utf8').split('\n')) {
+  for (const line of readLines(godotRoot)) {
     const header = /^\[([^\]]+)\]\s*$/.exec(line);
     const entry = /^([^=;#\s][^=]*)=(.*)$/.exec(line);
     if (header) {
@@ -54,10 +59,6 @@ function readProjectSettings(godotRoot) {
     }
   }
   return settings;
-}
-
-function readLines(godotRoot) {
-  return fs.readFileSync(path.join(godotRoot, 'project.godot'), 'utf8').replace(/\n*$/, '').split('\n');
 }
 
 function writeLines(godotRoot, lines) {
