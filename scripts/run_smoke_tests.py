@@ -3,8 +3,7 @@ import argparse
 import os
 from contextlib import nullcontext
 from network_fixture import FIXTURES
-import resource
-import signal
+import shutil
 import subprocess
 import sys
 import threading
@@ -16,6 +15,7 @@ from pathlib import Path
 
 from check_baseline_log import lines_outside_reports, sanitizer_failures, validate_log
 from godot_release import release_editor
+from process_tree import kill_process_tree
 from smoke_manifest import BundleGroup, ManifestError, SmokeManifest, discover_manifests, group_bundles
 
 
@@ -73,7 +73,7 @@ def run_captured(command: list[str], timeout: float, env: dict[str, str] | None 
     try:
         stdout, stderr = process.communicate(timeout=timeout)
     except subprocess.TimeoutExpired as error:
-        os.killpg(process.pid, signal.SIGKILL)
+        kill_process_tree(process)
         error.stdout, error.stderr = process.communicate()
         raise
     return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
@@ -88,12 +88,11 @@ def report_finished(result: SmokeResult) -> None:
         print("\n".join(log.splitlines()[-LOG_TAIL_LINES:]), flush=True)
 
 
-def run_bundle_command(command: list[str], cwd: Path) -> tuple[float, float]:
+# npm is npm.cmd on Windows, which only starts by its full path.
+def run_npm(arguments: list[str], cwd: Path) -> float:
     started = time.monotonic()
-    subprocess.run(command, cwd=cwd, check=True)
-    duration = time.monotonic() - started
-    peak_rss_mib = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024
-    return duration, peak_rss_mib
+    subprocess.run([shutil.which("npm"), *arguments], cwd=cwd, check=True)
+    return time.monotonic() - started
 
 
 def build_bundles(repo_root: Path, groups: list[BundleGroup]) -> None:
@@ -101,17 +100,11 @@ def build_bundles(repo_root: Path, groups: list[BundleGroup]) -> None:
     for group in groups:
         project = repo_root / group.project_dir
         if group.project_dir not in installed:
-            duration, peak_rss_mib = run_bundle_command(["npm", "ci"], project)
+            duration = run_npm(["ci"], project)
             installed.add(group.project_dir)
-            print(
-                f"Installed {group.project_dir.as_posix()} in {duration:.1f}s "
-                f"(peak child RSS so far: {peak_rss_mib:.0f} MiB)"
-            )
-        duration, peak_rss_mib = run_bundle_command(["npm", "run", group.script], project)
-        print(
-            f"Built {group.project_dir.as_posix()}'s {group.script} for {', '.join(group.test_ids)} in {duration:.1f}s "
-            f"(peak child RSS so far: {peak_rss_mib:.0f} MiB)"
-        )
+            print(f"Installed {group.project_dir.as_posix()} in {duration:.1f}s")
+        duration = run_npm(["run", group.script], project)
+        print(f"Built {group.project_dir.as_posix()}'s {group.script} for {', '.join(group.test_ids)} in {duration:.1f}s")
 
 
 def prepare_project_imports(
@@ -157,7 +150,8 @@ def prepare_project_imports(
 
 def godot_command(repo_root: Path, godot_binary: Path, manifest: SmokeManifest) -> list[str]:
     project = str(repo_root / manifest.project_dir)
-    pinning = ["taskset", "-c", manifest.cpus] if manifest.cpus else []
+    # Windows has no taskset, so the test runs on every core there.
+    pinning = ["taskset", "-c", manifest.cpus] if manifest.cpus and os.name != "nt" else []
     if manifest.editor:
         # The project's editor_smoke addon runs the script inside the editor.
         return pinning + [str(godot_binary), "--headless", "--editor", "--path", project, "--", f"--editor-smoke={manifest.scene}"]

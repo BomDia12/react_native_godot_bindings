@@ -41,3 +41,8 @@ jobs:
     name: Android
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/_android-extension.yml
+
+  windows:
+    name: Windows
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/_windows-extension.yml

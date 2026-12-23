@@ -11,3 +11,11 @@ android.debug.arm64 = "bin/libreact_native.android.template_debug.arm64.so"
 android.release.arm64 = "bin/libreact_native.android.template_release.arm64.so"
 android.debug.x86_64 = "bin/libreact_native.android.template_debug.x86_64.so"
 android.release.x86_64 = "bin/libreact_native.android.template_release.x86_64.so"
+windows.editor.x86_64 = "bin/libreact_native.windows.editor.x86_64.dll"
+windows.debug.x86_64 = "bin/libreact_native.windows.template_debug.x86_64.dll"
+windows.release.x86_64 = "bin/libreact_native.windows.template_release.x86_64.dll"
+
+[dependencies]
+
+windows.debug.x86_64 = {"bin/libc++.dll": "", "bin/libunwind.dll": "", "bin/libwinpthread-1.dll": ""}
+windows.release.x86_64 = {"bin/libc++.dll": "", "bin/libunwind.dll": "", "bin/libwinpthread-1.dll": ""}

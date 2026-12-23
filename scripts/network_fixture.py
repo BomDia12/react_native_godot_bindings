@@ -2,17 +2,18 @@
 import json
 import os
 import re
-import selectors
 import shutil
-import signal
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
+
+from process_tree import kill_process_tree
 
 
 class LocalNetworkFixture:
@@ -35,21 +36,16 @@ class LocalNetworkFixture:
                  "--config", str(self.repo_root / self.config), "--repo-root", str(self.repo_root), "--records", str(self.records_path)],
                 stdout=subprocess.PIPE, stderr=self.log,
             )
-            deadline = time.monotonic() + 10
-            record = bytearray()
-            with selectors.DefaultSelector() as selector:
-                selector.register(self.process.stdout, selectors.EVENT_READ)
-                while b"\n" not in record:
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0 or not selector.select(remaining):
-                        raise RuntimeError("network fixture readiness timed out")
-                    chunk = os.read(self.process.stdout.fileno(), 4097 - len(record))
-                    if not chunk:
-                        raise RuntimeError("network fixture exited before readiness; see server.log")
-                    record.extend(chunk)
-                    if len(record) > 4096:
-                        raise RuntimeError("network fixture readiness exceeds bound")
-            readiness = json.loads(record.split(b"\n", 1)[0])
+            # Windows can only wait for a pipe by reading it.
+            lines = []
+            reader = threading.Thread(target=lambda: lines.append(self.process.stdout.readline(4097)), daemon=True)
+            reader.start()
+            reader.join(10)
+            if not lines:
+                raise RuntimeError("network fixture readiness timed out")
+            if not lines[0].endswith(b"\n"):
+                raise RuntimeError("network fixture exited before readiness or its readiness exceeds bound; see server.log")
+            readiness = json.loads(lines[0])
             self.validate_readiness(readiness)
             self.readiness_path.write_text(json.dumps(readiness), encoding="utf-8")
             return self
@@ -153,12 +149,8 @@ class MetroFixture:
 
     def close(self):
         if self.process and self.process.poll() is None:
-            os.killpg(self.process.pid, signal.SIGTERM)
-            try:
-                self.process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                os.killpg(self.process.pid, signal.SIGKILL)
-                self.process.wait(timeout=5)
+            kill_process_tree(self.process)
+            self.process.wait(timeout=10)
         if self.app_copy:
             shutil.rmtree(self.app_copy, ignore_errors=True)
         if self.log:

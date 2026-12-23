@@ -96,10 +96,16 @@ scripts/fetch_godot_release.sh
 node scripts/install_extension.cjs path/to/godot-project
 ```
 
-- `build_extension.sh <editor|template_debug|template_release> [--android-<arm64|x86_64>] [--asan]` writes
-  `extension/bin/libreact_native.<platform>.<target>.<arch>.so` with `JOBS` compiles (8 by
-  default). Android builds need `ANDROID_HOME` and its pinned NDK. Linux builds use link-time optimization; pass `lto=none` to link faster while
-  developing. `--asan` libraries need clang's ASan runtime in `LD_PRELOAD`.
+- `build_extension.sh <editor|template_debug|template_release> [--android-<arm64|x86_64>|--windows] [--asan]`
+  writes `extension/bin/libreact_native.<platform>.<target>.<arch>.<so|dll>` with `JOBS`
+  compiles (8 by default). Android builds need `ANDROID_HOME` and its pinned NDK. Linux builds
+  use link-time optimization; pass `lto=none` to link faster while developing. `--asan`
+  libraries need clang's ASan runtime in `LD_PRELOAD`.
+- `--windows` cross-compiles on Linux with the llvm-mingw toolchain that
+  `fetch_llvm_mingw.sh` downloads. Build Hermes first with
+  `build_hermes.sh windows-x86_64-debugger`, or `windows-x86_64` for `template_release`,
+  after `linux-x86_64-debugger`, whose compilers they use. The build also puts the C++
+  runtime DLLs the library loads into `extension/bin`.
 - `fetch_godot_release.sh` downloads and checks the official editor and templates, and prints
   the editor's path.
 - `install_extension.cjs <project> [--bin <dir>] [--uninstall]` installs the addon into

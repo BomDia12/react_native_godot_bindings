@@ -11,7 +11,8 @@ const {EXTENSION_FILE, PACKAGE_VERSION, installAddons, uninstallAddon} = require
 const REPO_ROOT = path.join(__dirname, '..');
 
 function builtAddon(bin) {
-  const binaries = fs.existsSync(bin) ? fs.readdirSync(bin).filter(file => file.startsWith('libreact_native.')) : [];
+  // Windows libraries load the DLLs beside them; games don't need their import libraries.
+  const binaries = fs.existsSync(bin) ? fs.readdirSync(bin).filter(file => /^libreact_native\.|\.dll$/.test(file) && !file.endsWith('.dll.a')) : [];
   if (binaries.length === 0) {
     throw new Error(`${bin} has no libreact_native binaries. Run scripts/build_extension.sh.`);
   }

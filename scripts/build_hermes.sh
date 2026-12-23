@@ -98,8 +98,29 @@ case "$BASE_VARIANT" in
 			-DIMPORT_HOST_COMPILERS="$HOST_COMPILERS"
 		)
 		;;
+	windows-x86_64-debugger | windows-x86_64)
+		if [[ ! -f "$HOST_COMPILERS" ]]; then
+			echo "Build linux-x86_64-debugger first: Windows imports its host compilers." >&2
+			exit 1
+		fi
+		LLVM_MINGW=$("$SCRIPT_DIR/fetch_llvm_mingw.sh")
+		PLATFORM_ARGS=(
+			-DCMAKE_SYSTEM_NAME=Windows
+			-DCMAKE_SYSTEM_PROCESSOR=AMD64
+			-DCMAKE_C_COMPILER="$LLVM_MINGW/bin/x86_64-w64-mingw32-clang"
+			-DCMAKE_CXX_COMPILER="$LLVM_MINGW/bin/x86_64-w64-mingw32-clang++"
+			-DCMAKE_RC_COMPILER="$LLVM_MINGW/bin/x86_64-w64-mingw32-windres"
+			# What Hermes's build sets, and what the standard headers include, only for MSVC.
+			# MinGW names Windows.h in lowercase.
+			-DCMAKE_CXX_FLAGS="-D_WINDOWS -D_CRT_RAND_S -D_USE_MATH_DEFINES -include exception -include type_traits -I$HERMES_SOURCE_DIR/external/llvh/lib/Support -I$REPO_ROOT/modules/react_native_bindings/react_platform/windows"
+			# Boost's Windows stacks throw, but Hermes compiles without exceptions.
+			-DHERMES_ALLOW_BOOST_CONTEXT=0
+			-DHERMES_UNICODE_LITE=ON
+			-DIMPORT_HOST_COMPILERS="$HOST_COMPILERS"
+		)
+		;;
 	*)
-		echo "Unknown Hermes variant: $VARIANT. Use linux-x86_64, android-arm64 or android-x86_64, each also with -debugger, or linux-x86_64-debugger-asan or -tsan." >&2
+		echo "Unknown Hermes variant: $VARIANT. Use linux-x86_64, windows-x86_64, android-arm64 or android-x86_64, each also with -debugger, or linux-x86_64-debugger-asan or -tsan." >&2
 		exit 1
 		;;
 esac

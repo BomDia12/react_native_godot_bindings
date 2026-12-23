@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds React Native for Godot as a GDExtension into extension/bin/, or extension/bin/asan/ with --asan.
-# Usage: scripts/build_extension.sh <editor|template_debug|template_release> [--android-arm64|--android-x86_64] [--asan] [scons args]
+# Usage: scripts/build_extension.sh <editor|template_debug|template_release> [--android-arm64|--android-x86_64|--windows] [--asan] [scons args]
 # JOBS sets how many compiles run at once (8 by default).
 set -euo pipefail
 
@@ -10,7 +10,7 @@ REPO_ROOT=$(dirname "$SCRIPT_DIR")
 # shellcheck source=../baseline.env
 source "$REPO_ROOT/baseline.env"
 
-TARGET=${1:?Usage: scripts/build_extension.sh <editor|template_debug|template_release> [--android-arm64|--android-x86_64] [--asan] [scons args]}
+TARGET=${1:?Usage: scripts/build_extension.sh <editor|template_debug|template_release> [--android-arm64|--android-x86_64|--windows] [--asan] [scons args]}
 shift
 case "$TARGET" in
 	editor | template_debug | template_release) ;;
@@ -22,24 +22,31 @@ esac
 
 PLATFORM=linux
 ARCH=x86_64
+LIBRARY_SUFFIX=so
 ASAN=false
 SCONS_ARGS=()
 for arg in "$@"; do
 	case "$arg" in
 		--android-arm64 | --android-x86_64) PLATFORM=android ARCH=${arg#--android-} ;;
+		--windows) PLATFORM=windows LIBRARY_SUFFIX=dll ;;
 		--asan) ASAN=true ;;
 		*) SCONS_ARGS+=("$arg") ;;
 	esac
 done
 
 BUILD_ARGS=(target="$TARGET" platform="$PLATFORM" arch="$ARCH")
-# Link-time optimization, as the engine's production builds have.
-if [[ $ASAN == false ]]; then
+# Link-time optimization, as the engine's production builds have. The Windows
+# library isn't tested with it.
+if [[ $ASAN == false && $PLATFORM != windows ]]; then
 	BUILD_ARGS+=(lto=auto)
 fi
 OUTPUT_DIR="$REPO_ROOT/extension/bin"
 if [[ $PLATFORM == android ]]; then
 	BUILD_ARGS+=("ndk_version=$ANDROID_NDK_VERSION")
+fi
+if [[ $PLATFORM == windows ]]; then
+	LLVM_MINGW=$("$SCRIPT_DIR/fetch_llvm_mingw.sh")
+	BUILD_ARGS+=(use_mingw=yes use_llvm=yes "mingw_prefix=$LLVM_MINGW")
 fi
 if [[ $ASAN == true ]]; then
 	if [[ $PLATFORM != linux || $TARGET == template_release ]]; then
@@ -69,9 +76,12 @@ if ! command -v scons >/dev/null; then
 fi
 scons -C "$REPO_ROOT/extension" -j"${JOBS:-8}" "${BUILD_ARGS[@]}" "${SCONS_ARGS[@]}"
 
-OUTPUT="$OUTPUT_DIR/libreact_native.$PLATFORM.$TARGET.$ARCH.so"
+OUTPUT="$OUTPUT_DIR/libreact_native.$PLATFORM.$TARGET.$ARCH.$LIBRARY_SUFFIX"
 if [[ ! -f "$OUTPUT" ]]; then
 	echo "The extension build did not produce $OUTPUT" >&2
 	exit 1
+fi
+if [[ $PLATFORM == windows ]]; then
+	cp "$LLVM_MINGW"/x86_64-w64-mingw32/bin/{libc++,libunwind,libwinpthread-1}.dll "$OUTPUT_DIR"
 fi
 echo "Built $OUTPUT"

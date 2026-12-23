@@ -569,7 +569,8 @@ receives `(request_id, origin, payload)` and answers with `complete_alert(reques
 ## Developer server and debugging
 
 With `dev_server/enabled`, each runtime downloads its bundle from Metro at
-`<host>:<port>/<entry>.bundle`, and falls back to `bundle/path` when Metro can't serve it.
+`<host>:<port>/<entry>.bundle`, and falls back to `bundle/path` when Metro can't serve it
+or doesn't answer within five seconds.
 Games exported with `--export-debug` do the same, and release exports always load the bundle
 file. Start Metro with `run-godot`, the editor panel or `godot-react-native-start`. A phone
 reaches it as [Android](#android) describes.
@@ -721,9 +722,13 @@ Build `editor`, `template_debug` and `template_release`, and the templates again
 architecture games run on Android, with `platform=android arch=arm64 ndk_version=<baseline.env's>`
 and `ANDROID_HOME` set. `ReactNativeLibrary` runs codegen,
 adds the entry points React Native calls, links against `libreact_native` (which holds the
-only godot-cpp) and writes `godot/bin/lib<name>.<platform>.<target>.<arch>.so` with a
+only godot-cpp) and writes `godot/bin/lib<name>.<platform>.<target>.<arch>.<so|dll>` with a
 `<name>.react_native.json` record. `dependencies=["<package>"]` builds against another
 library and loads after it.
+
+Windows libraries build on Linux with the toolchain `scripts/fetch_llvm_mingw.sh` downloads:
+`platform=windows use_mingw=yes use_llvm=yes mingw_prefix=<toolchain>`. Each gets an import
+library, `<library>.dll.a`, that only libraries depending on it need.
 
 - **Engine headers.** Sources keep their engine includes; each maps to godot-cpp headers.
   Scene, server and editor headers named after a class map to that class's header
@@ -804,12 +809,13 @@ python3 scripts/run_android_check.py --by-hand
 | Boost, ICU | 1.83.0 headers, 78.3 |
 | `@react-native-community/slider`, `@react-native-async-storage/async-storage` | 5.2.2, 3.1.1 |
 | Node.js | 22.13.0 or newer |
-| Toolchain | GCC 13 (C++20), Clang 18 for sanitizers, Python 3.12, SCons 4.8.1, CMake 3.28 |
+| Toolchain | GCC 13 (C++20), Clang 18 for sanitizers, llvm-mingw 20261215 for Windows, Python 3.12, SCons 4.8.1, CMake 3.28 |
 
-Only Linux x86_64 is built and tested; the [platform matrix](compatibility/platforms.md)
-tracks the others. Release libraries need glibc 2.28 and GCC 8's `libstdc++`, which RHEL 8,
-Debian 10, Ubuntu 20.04 and newer have. Libraries built with `scripts/build_extension.sh` need
-the build machine's.
+Linux x86_64 is the tested platform. The Windows x86_64 libraries build on Linux and have only
+run under Wine; the [platform matrix](compatibility/platforms.md) tracks each platform. Linux
+release libraries need glibc 2.28 and GCC 8's `libstdc++`, which RHEL 8, Debian 10, Ubuntu
+20.04 and newer have. Libraries built with `scripts/build_extension.sh` need the build
+machine's.
 
 React Native for Godot is MIT licensed ([LICENSE](../LICENSE)).
 [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt) holds the licenses of everything it

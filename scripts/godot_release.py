@@ -10,5 +10,5 @@ def release_editor() -> Path:
     """GODOT_EDITOR, or the official editor scripts/fetch_godot_release.sh downloads."""
     if "GODOT_EDITOR" in os.environ:
         return Path(os.environ["GODOT_EDITOR"]).resolve()
-    fetched = subprocess.run([str(REPO_ROOT / "scripts/fetch_godot_release.sh")], check=True, capture_output=True, text=True)
+    fetched = subprocess.run(["bash", str(REPO_ROOT / "scripts/fetch_godot_release.sh")], check=True, capture_output=True, text=True)
     return Path(fetched.stdout.splitlines()[-1])

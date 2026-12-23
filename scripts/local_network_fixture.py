@@ -4,7 +4,6 @@ import asyncio
 import base64
 import gzip
 import json
-import os
 import signal
 import socket
 import ssl
@@ -39,7 +38,7 @@ async def run(config, repo_root, records):
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for number in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(number, stop.set)
+        signal.signal(number, lambda *_: loop.call_soon_threadsafe(stop.set))
     records_lock = threading.Lock()
     def record(value):
         with records_lock:
@@ -125,7 +124,7 @@ async def run(config, repo_root, records):
         def reset_connection(self):
             self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 1024\r\n\r\npart")
             self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
-            os.close(self.connection.detach())
+            socket.close(self.connection.detach())
             self.close_connection = True
     http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     http.daemon_threads = True

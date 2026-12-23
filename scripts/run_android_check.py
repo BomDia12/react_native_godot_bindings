@@ -157,7 +157,9 @@ def prepare(checks: list[str], editor: str, arch: str, by_hand: bool) -> list[Ex
         for template, allowlist in (("debug", REPO_ROOT / "scripts/consumer_expected_warnings.txt"), ("release", None)):
             exports.append(Export("consumer", "consumer", project, "react_native/dist/index.bundle.js", template, main_loop("ConsumerCheck"), allowlist=allowlist))
     if "libraries" in checks or "phone" in checks:
-        library_check.prepare_project(editor, library_check.Build(), library_check.Build(platform="android", arch=arch))
+        builds = (library_check.Build(), library_check.Build(platform="android", arch=arch))
+        library_check.build_libraries(*builds)
+        library_check.prepare_project(editor, *builds)
         bundled = {"project": library_check.PROJECT, "bundle": "dist/godot.bundle.js", "template": "debug", "libraries": NATIVE_LIBRARIES}
         if "libraries" in checks:
             for smoke in (load_manifest(REPO_ROOT, path) for path in library_check.SMOKES):
