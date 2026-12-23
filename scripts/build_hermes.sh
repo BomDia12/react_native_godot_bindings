@@ -80,14 +80,18 @@ case "$BASE_VARIANT" in
 		build_icu
 		PLATFORM_ARGS=(-DHERMES_USE_STATIC_ICU=ON -DICU_ROOT="$ICU_PREFIX")
 		;;
-	android-arm64)
+	android-arm64-debugger | android-arm64 | android-x86_64-debugger | android-x86_64)
 		if [[ ! -f "$HOST_COMPILERS" ]]; then
 			echo "Build linux-x86_64-debugger first: Android imports its host compilers." >&2
 			exit 1
 		fi
+		ANDROID_ABI=x86_64
+		if [[ $BASE_VARIANT == android-arm64* ]]; then
+			ANDROID_ABI=arm64-v8a
+		fi
 		PLATFORM_ARGS=(
 			-DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/build/cmake/android.toolchain.cmake"
-			-DANDROID_ABI=arm64-v8a
+			-DANDROID_ABI="$ANDROID_ABI"
 			-DANDROID_PLATFORM="android-$ANDROID_PLATFORM_API"
 			-DANDROID_STL=c++_shared
 			-DHERMES_UNICODE_LITE=ON
@@ -95,7 +99,7 @@ case "$BASE_VARIANT" in
 		)
 		;;
 	*)
-		echo "Unknown Hermes variant: $VARIANT. Use linux-x86_64-debugger, linux-x86_64 or android-arm64, or linux-x86_64-debugger-asan or -tsan." >&2
+		echo "Unknown Hermes variant: $VARIANT. Use linux-x86_64, android-arm64 or android-x86_64, each also with -debugger, or linux-x86_64-debugger-asan or -tsan." >&2
 		exit 1
 		;;
 esac
