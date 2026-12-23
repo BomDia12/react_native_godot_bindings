@@ -1,0 +1,4 @@
+# The fixture skews a view, which Godot controls can't do.
+^WARNING: E_UNSUPPORTED_TRANSFORM: React tag \d+ uses skew, which Godot controls do not support; only translation, rotation and scale apply\.$
+# The fixture names a StyleBox by paths that aren't exact or leave the project.
+^ERROR: E_RESOURCE: godotStyleBox on React tag \d+: local resource path(s use forward slashes| must not contain a '\.\.' segment| must use the exact res:// or user:// scheme)$

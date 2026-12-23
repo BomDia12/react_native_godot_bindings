@@ -202,8 +202,9 @@ _APPLE_LINKER = {
 }
 LINKERS = {
     # Upstream feature flags keep std::atomic<std::optional<double>>, whose 16-byte
-    # operations GCC lowers to libatomic calls.
-    "linux": {**_ELF_LINKER, "system_libraries": [":libatomic.a"]},
+    # operations GCC lowers to libatomic calls. glibc before 2.34 keeps its threads and
+    # dlopen in libraries of their own.
+    "linux": {**_ELF_LINKER, "system_libraries": [":libatomic.a", "pthread", "dl"]},
     # Hermes and React Native's asserts log through Android's liblog.
     "android": {**_ELF_LINKER, "system_libraries": ["log"]},
     # Windows binds a library to the module loaded under the name its import library records.

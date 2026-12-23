@@ -69,5 +69,28 @@ func _run() -> void:
 	if is_instance_valid(panel):
 		fail("the previous scene instance was not freed")
 		return
+
+	# The game owns the instance it receives, and can free it.
+	loaded["panel"].free()
+	await js("__godotSetSceneSource('')")
+	await js("__godotSetSceneSource('res://smoke/tests/godot_scene/Panel.tscn')")
+	if not await wait_until(func(): return is_instance_valid(loaded["panel"]), "a scene after the game freed the last one"):
+		return
+	var viewport: SubViewport = sprite.get_parent()
+	if not viewport.own_world_3d or not (viewport.get_parent() as SubViewportContainer).stretch:
+		fail("the Node2D scene shares the game's 3D world or does not stretch to its GodotScene")
+		return
+	sprite.free()
+	await js("__godotSetSceneSource('')")
+	if not await wait_until(func(): return not is_instance_valid(loaded["panel"]), "an empty source to free the scene"):
+		return
+
+	var values: Node = preload("res://smoke/tests/godot_scene/scene_values.gd").new()
+	values.root = root
+	add_child(values)
+	var failure: String = await values.check()
+	if not failure.is_empty():
+		fail(failure)
+		return
 	print("RN_SMOKE_OK: godot-scene")
 	get_tree().quit(0)

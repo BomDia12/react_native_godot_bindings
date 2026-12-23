@@ -55,7 +55,7 @@ function runEditor(editor, args) {
 // developer server and against a fresh bundle file otherwise.
 async function runGodot(project, {packager = true, editor: openEditor = false, godot, godotArgs = []}) {
   ignoreNodeModules(project.jsRoot);
-  const editor = await resolveEditor({godot, project});
+  const editor = await resolveEditor({godot});
   generateContracts(project, editor);
   const usesMetro = packager && project.devServer.enabled;
   let metro = null;
@@ -65,7 +65,7 @@ async function runGodot(project, {packager = true, editor: openEditor = false, g
     await buildProject(project);
   }
   try {
-    if (!fs.existsSync(path.join(project.godotRoot, '.godot'))) {
+    if (!fs.existsSync(path.join(project.godotRoot, '.godot', 'imported'))) {
       importProject(editor, project.godotRoot);
     }
     const args = ['--path', project.godotRoot, ...(openEditor ? ['--editor'] : []), ...(usesMetro ? [] : ['--react-native-no-dev-server']), ...godotArgs];

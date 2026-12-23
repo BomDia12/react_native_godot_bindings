@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 'use strict';
 
-// Adds React Native to a Godot project: the JS project from the template, this
-// package vendored into it, the Project Settings it needs, a first scene, and
-// the editor this package was built for.
+// Adds React Native to a Godot project: the JS project from the template, the
+// Project Settings it needs, a first scene, React Native's addon and the
+// official editor. In a project that has React Native, it installs the addon
+// of the project's version and of the targets it is asked for.
 const fs = require('fs');
 const path = require('path');
-const {spawnSync} = require('child_process');
+const {execSync} = require('child_process');
 const {parseArgs} = require('util');
-const {resolveEditor} = require('./editor.cjs');
-const {addProjectSettings, ignoreNodeModules, readProjectSettings} = require('./project.cjs');
+const {PACKAGE_VERSION, installReleasedAddons} = require('./addon.cjs');
+const {readPlatform, resolveEditor} = require('./editor.cjs');
+const {addProjectSettings, findGodotRoot, ignoreNodeModules, readProjectSettings, resPath} = require('./project.cjs');
 
 const PACKAGE_ROOT = path.join(__dirname, '..');
 const TEMPLATE_ROOT = path.join(__dirname, 'template');
@@ -18,20 +20,6 @@ const RENAMED_TEMPLATE_FILES = {'_package.json': 'package.json', '_gitignore': '
 function packageName(directory) {
   const name = path.basename(directory).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[._-]+/, '');
   return name || 'godot-game';
-}
-
-function run(command, args, options) {
-  const result = spawnSync(command, args, {stdio: 'inherit', ...options});
-  if (result.status !== 0) {
-    throw new Error(`${command} ${args.join(' ')} failed`);
-  }
-  return result;
-}
-
-function packThisPackage(destination) {
-  fs.mkdirSync(destination, {recursive: true});
-  const result = run('npm', ['pack', PACKAGE_ROOT, '--pack-destination', destination, '--json'], {stdio: ['ignore', 'pipe', 'inherit']});
-  return JSON.parse(result.stdout.toString())[0].filename;
 }
 
 function templateFiles() {
@@ -69,22 +57,17 @@ function addMainScene(godotRoot) {
   addProjectSettings(godotRoot, {'application/run/main_scene': 'res://Main.tscn'});
 }
 
-async function main() {
-  const {values: options} = parseArgs({
-    options: {
-      path: {type: 'string', default: '.'},
-      root: {type: 'string', default: 'react_native'},
-      godot: {type: 'string'},
-    },
-  });
-  const godotRoot = path.resolve(options.path);
-  const jsRoot = path.join(godotRoot, options.root);
+function dependsOnReactNative(jsRoot) {
+  const manifest = path.join(jsRoot, 'package.json');
+  return fs.existsSync(manifest) && 'godot-react-native' in (JSON.parse(fs.readFileSync(manifest, 'utf8')).dependencies ?? {});
+}
+
+function createProject(godotRoot, jsRoot, dependency) {
   const projectFile = path.join(godotRoot, 'project.godot');
   if (!fs.existsSync(projectFile)) {
     fs.mkdirSync(godotRoot, {recursive: true});
     fs.writeFileSync(projectFile, `config_version=5\n\n[application]\n\nconfig/name=${JSON.stringify(path.basename(godotRoot))}\n`);
   }
-
   const manifest = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'));
   const root = 'res://' + path.relative(godotRoot, jsRoot).replaceAll(path.sep, '/') + '/';
   writeTemplate(jsRoot, {
@@ -92,11 +75,11 @@ async function main() {
     name: packageName(godotRoot),
     react: manifest.peerDependencies.react,
     reactNative: manifest.peerDependencies['react-native'],
-    reactNativeGodot: 'file:vendor/' + packThisPackage(path.join(jsRoot, 'vendor')),
+    reactNativeGodot: dependency,
     typesReact: manifest.devDependencies['@types/react'],
     typescript: manifest.devDependencies.typescript,
   });
-  run('npm', ['install'], {cwd: jsRoot});
+  execSync('npm install', {cwd: jsRoot, stdio: 'inherit'});
   ignoreNodeModules(jsRoot);
 
   addProjectSettings(godotRoot, {
@@ -106,7 +89,43 @@ async function main() {
     'react_native/dev_server/entry': 'index',
   });
   addMainScene(godotRoot);
+}
 
+function requireSameVersion(jsRoot) {
+  const manifest = path.join(jsRoot, 'node_modules', 'godot-react-native', 'package.json');
+  if (!fs.existsSync(manifest)) {
+    throw new Error(`Run npm install in ${jsRoot} first.`);
+  }
+  const {version} = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  if (version !== PACKAGE_VERSION) {
+    throw new Error(`${jsRoot} uses godot-react-native ${version}, but this is ${PACKAGE_VERSION}. Run npx godot-react-native from ${jsRoot}.`);
+  }
+}
+
+async function main() {
+  const {values: options} = parseArgs({
+    options: {
+      path: {type: 'string'},
+      root: {type: 'string', default: 'react_native'},
+      godot: {type: 'string'},
+      targets: {type: 'string', default: ''},
+      package: {type: 'string'},
+      addon: {type: 'string'},
+    },
+  });
+  const platform = readPlatform();
+  if (platform == null) {
+    throw new Error('This godot-react-native was not packed for a release, so it has no addon to install. Pack it with scripts/package_npm.sh.');
+  }
+  const godotRoot = path.resolve(options.path ?? findGodotRoot('.') ?? '.');
+  const configuredRoot = fs.existsSync(path.join(godotRoot, 'project.godot')) ? readProjectSettings(godotRoot)['react_native/project/root'] : null;
+  const jsRoot = path.resolve(configuredRoot ? resPath(godotRoot, configuredRoot) : path.join(godotRoot, options.root));
+  if (!dependsOnReactNative(jsRoot)) {
+    const localPackage = options.package && 'file:' + path.relative(jsRoot, path.resolve(options.package)).replaceAll(path.sep, '/');
+    createProject(godotRoot, jsRoot, localPackage ?? platform.package ?? PACKAGE_VERSION);
+  }
+  requireSameVersion(jsRoot);
+  await installReleasedAddons(godotRoot, {targets: options.targets.split(',').filter(Boolean), archives: options.addon && path.resolve(options.addon)});
   const editor = await resolveEditor({godot: options.godot});
   console.info(`
 React Native is ready in ${jsRoot}.

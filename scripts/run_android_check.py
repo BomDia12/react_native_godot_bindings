@@ -122,7 +122,7 @@ def prepare_game(editor: str) -> Path:
     run("game-bundle", ["npm", "--prefix", str(sample), "run", "build:godot"], env=os.environ | {"GODOT_EDITOR": editor})
     stage(project)
     shutil.copy2(REPO_ROOT / "scripts/staged_game_check.gd", project)
-    run("game-extension", [sys.executable, str(REPO_ROOT / "scripts/install_extension.py"), str(project), "--bin", str(EXTENSION_BIN)])
+    run("game-extension", ["node", str(REPO_ROOT / "scripts/install_extension.cjs"), str(project)])
     import_project("game-import", editor, project)
     return project
 
@@ -131,7 +131,9 @@ def prepare_consumer(editor: str) -> Path:
     project = WORK / "consumer"
     shutil.rmtree(project, ignore_errors=True)
     project.mkdir()
-    run("consumer-create", [str(REPO_ROOT / "scripts/run_consumer.sh"), "--extension", str(EXTENSION_BIN)], env=os.environ | {"GODOT_EDITOR": editor, "RN_CONSUMER_PROJECT": str(project)})
+    run("consumer-addon", [sys.executable, str(REPO_ROOT / "scripts/package_addon.py")])
+    run("consumer-package", [str(REPO_ROOT / "scripts/package_npm.sh")])
+    run("consumer-create", [str(REPO_ROOT / "scripts/run_consumer.sh")], env=os.environ | {"GODOT_EDITOR": editor, "RN_CONSUMER_PROJECT": str(project)})
     return project
 
 

@@ -50,6 +50,7 @@ func run() -> void:
 		await js("nativeModuleProxy.Clipboard.setString('native clipboard')")
 		check(await js_settled("nativeModuleProxy.Clipboard.getString()") == "native clipboard", "Native clipboard round trip failed")
 		await js("nativeModuleProxy.Clipboard.setString(%s)" % JSON.stringify(previous if previous is String else ""))
+		await check_open_url()
 	var text_id := target("scaled-text").get_instance_id()
 	var editor_id := target("inventory-editor").get_child(0).get_instance_id()
 	panels[0].position += Vector2(20, 10)
@@ -105,3 +106,12 @@ func run() -> void:
 		return
 	TranslationServer.set_locale(original_locale)
 	await check_display_change_reads_once()
+
+# Puts a stand-in for the system's URL opener first in PATH.
+func check_open_url() -> void:
+	var opened := ProjectSettings.globalize_path("user://opened-url")
+	OS.set_environment("OPENED_URL_FILE", opened)
+	OS.set_environment("PATH", ProjectSettings.globalize_path("res://smoke/tests/theme_geometry/bin") + ":" + OS.get_environment("PATH"))
+	check(await js_settled("nativeModuleProxy.LinkingManager.openURL('https://localhost/?item=1')") == true, "Linking did not open a URL")
+	await wait_until(func(): return FileAccess.file_exists(opened) and FileAccess.get_file_as_string(opened) == "https://localhost/?item=1", "the system to receive the URL")
+	DirAccess.remove_absolute(opened)

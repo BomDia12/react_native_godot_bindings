@@ -17,6 +17,8 @@ func validate_smoke():
 		failure = await check_timers()
 	if failure.is_empty():
 		failure = await check_reload()
+	if failure.is_empty():
+		failure = await check_settings()
 	return failure
 
 func check_modules() -> String:
@@ -81,3 +83,26 @@ func check_reload() -> String:
 	var generation := ReactNativeHost.get_generation()
 	await js("nativeModuleProxy.DevSettings.reloadWithReason('smoke')")
 	return await wait_until(func(): return ReactNativeHost.get_generation() != generation and await js("globalThis.__godotReactHost === undefined"), "DevSettings.reloadWithReason to start a new runtime")
+
+# A runtime reads the project settings as it starts, and doesn't start with one out of its range.
+func check_settings() -> String:
+	for rejected in [
+		["react_native/network/http/max_active_requests", 0],
+		["react_native/text/font_scale", 0.0],
+		["react_native/rendering/max_frame_wait", 0.95],
+		["react_native/rendering/max_frame_wait", "0.5"],
+		["react_native/dev_server/port", 0],
+	]:
+		var setting: String = rejected[0]
+		var previous = ProjectSettings.get_setting(setting)
+		ProjectSettings.set_setting(setting, rejected[1])
+		ReactNativeFileSingleton.force_refresh()
+		var failure := await wait_until(func(): return ReactNativeHost.get_last_error().contains(setting.trim_suffix("/port")), "%s = %s to be refused" % [setting, rejected[1]])
+		ProjectSettings.set_setting(setting, previous)
+		if not failure.is_empty():
+			return failure
+		ReactNativeFileSingleton.force_refresh()
+		failure = await wait_until(func(): return await js("typeof nativeModuleProxy") == "object", "a runtime to start once %s is valid again" % setting)
+		if not failure.is_empty():
+			return failure
+	return ""

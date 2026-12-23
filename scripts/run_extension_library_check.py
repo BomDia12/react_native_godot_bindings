@@ -174,7 +174,7 @@ def copy_sample(*builds: Build) -> None:
     with tempfile.TemporaryDirectory() as binaries:
         for binary in (build.react_native_binary(target) for build in builds for target in build.targets):
             (Path(binaries) / binary.name).symlink_to(binary)
-        subprocess.run([sys.executable, str(REPO_ROOT / "scripts/install_extension.py"), str(PROJECT), "--bin", binaries], check=True)
+        subprocess.run(["node", str(REPO_ROOT / "scripts/install_extension.cjs"), str(PROJECT), "--bin", binaries], check=True)
 
 
 def feature_tag(binary: Path) -> str:

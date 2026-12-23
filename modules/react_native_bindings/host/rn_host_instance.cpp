@@ -70,6 +70,7 @@
 #include <react/renderer/components/text/SelectableParagraphComponentDescriptor.h>
 #include <react/renderer/components/text/TextComponentDescriptor.h>
 #include <react/renderer/components/textinput/GodotTextInputComponentDescriptor.h>
+#include <react/renderer/components/view/LayoutConformanceComponentDescriptor.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
 #include <react/renderer/core/LayoutConstraints.h>
 #include <react/runtime/ReactHost.h>
@@ -91,6 +92,7 @@ ComponentRegistryFactory component_registry_factory() {
 		static const auto providers = [] {
 			auto registry = std::make_shared<ComponentDescriptorProviderRegistry>();
 			registry->add(concreteComponentDescriptorProvider<ViewComponentDescriptor>());
+			registry->add(concreteComponentDescriptorProvider<LayoutConformanceComponentDescriptor>());
 			registry->add(concreteComponentDescriptorProvider<ParagraphComponentDescriptor>());
 			registry->add(concreteComponentDescriptorProvider<SelectableParagraphComponentDescriptor>());
 			registry->add(concreteComponentDescriptorProvider<TextComponentDescriptor>());

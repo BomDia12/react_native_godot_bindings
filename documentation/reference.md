@@ -49,11 +49,11 @@ Run from the JavaScript project with `npx react-native <command>`:
 | `build-godot [--entry] [--out] [--dev] [--minify] [--bytecode false] [--segment <entry>]` | Builds the bundle, its segments, source maps and assets |
 | `symbolicate-godot <log> [--dir <build output>]` | Rewrites stack frames in an exported game's log |
 | `autolink-godot [--check] [--godot <editor>]` | Links installed libraries' Godot parts |
-| `build-godot-editor [--source <checkout>]` | Builds an editor with the linked native modules (module build) |
-| `install-godot-templates [--file <tpz>]` | Installs the export templates with the module |
+| `install-godot-templates [--file <tpz>]` | Installs Godot's official export templates, unless they are installed |
 
-The editor is `--godot`, then `GODOT_EDITOR`, then the editor built for the project's native
-modules, then the prebuilt editor downloaded to `~/.cache/godot-react-native/`.
+The editor is `--godot`, then `GODOT_EDITOR`, then the official editor downloaded to
+`~/.cache/godot-react-native/`. The commands refuse an addon whose version differs from the
+npm package's.
 
 ### Project settings
 
@@ -86,12 +86,11 @@ setting that is out of range.
 
 React Native for Godot ships two ways from the same sources:
 
-- **Engine module.** A Godot editor and export templates built with React Native inside.
-  `godot-react-native` downloads them. Native libraries need an editor and templates
-  built with them.
-- **GDExtension.** An addon, `addons/react_native/`, that runs in the official Godot 4.7.2
-  editor and templates (see the [README](../README.md#gdextension-build)). Native libraries
-  ship as prebuilt binaries that the extension loads.
+- **GDExtension.** The addon that `godot-react-native` installs into `addons/react_native/`,
+  which runs in the official Godot 4.7.2 editor and templates. Native libraries ship as
+  prebuilt binaries that the extension loads.
+- **Engine module.** A Godot editor and export templates built from this repository with
+  React Native inside. Native libraries need an editor and templates built with them.
 
 Games behave the same in both, except where the extension API doesn't reach:
 
@@ -606,12 +605,15 @@ least `assetScale`, or the largest. Under Metro they load from Metro. `res://` a
 
 ## Native libraries
 
+Packages written only in JavaScript need no setup, and the
+[package matrix](compatibility/ecosystem.md) lists the tested ones. Packages with Android or iOS
+native code need a Godot implementation, and `autolink-godot` warns about those that have none.
+
 Libraries are npm packages with a Godot part. Link it after installing:
 
 ```sh
 npm install <library>
 npx react-native autolink-godot
-npx react-native build-godot-editor   # module build, libraries with native modules only
 ```
 
 ```text
@@ -683,11 +685,10 @@ env_example.add_source_files(env.modules_sources, "*.cpp")
 
 ### Module builds
 
-Native modules compile into the editor that `build-godot-editor` builds into
-`~/.cache/godot-react-native/editors/`; rerun it whenever native libraries change. Exported
-games need templates built with them too, from a bindings checkout:
+Native modules compile into the editor and templates, which a bindings checkout builds:
 
 ```sh
+RN_AUTOLINKING=<autolinking.json> scripts/build_godot.sh
 RN_AUTOLINKING=<autolinking.json> scripts/build_godot.sh --release template_debug werror=no
 RN_AUTOLINKING=<autolinking.json> scripts/build_godot.sh --release template_release werror=no
 ```
@@ -697,8 +698,8 @@ the preset uses the default templates.
 
 ### GDExtension libraries
 
-A library builds binaries against each React Native for Godot release's SDK
-(`scripts/package_extension_sdk.sh`) with an `SConstruct`:
+A library builds binaries against each React Native for Godot release's SDK, the
+`react_native-sdk-<version>-<target>.zip` that ships beside the addon, with an `SConstruct`:
 
 ```python
 env = SConscript(ARGUMENTS["react_native_sdk"] + "/library.py")
@@ -730,8 +731,8 @@ library and loads after it.
   autolinking refuses others and React Native skips them with an error naming both ids.
   Rebuild libraries for each release.
 
-Changing libraries takes an editor restart. `install_extension.py` replaces
-`react_native.gdextension`, so run `autolink-godot` after it.
+Changing libraries takes an editor restart. Updating the addon keeps the linked libraries, but
+their binaries need a rebuild for the new version, so run `autolink-godot` after it.
 
 ## Android
 
@@ -799,7 +800,9 @@ python3 scripts/run_android_check.py --by-hand
 | Toolchain | GCC 13 (C++20), Clang 18 for sanitizers, Python 3.12, SCons 4.8.1, CMake 3.28 |
 
 Only Linux x86_64 is built and tested; the [platform matrix](compatibility/platforms.md)
-tracks the others. The GDExtension needs the system `libstdc++` of GCC 13 or newer.
+tracks the others. Release libraries need glibc 2.28 and GCC 8's `libstdc++`, which RHEL 8,
+Debian 10, Ubuntu 20.04 and newer have. Libraries built with `scripts/build_extension.sh` need
+the build machine's.
 
 React Native for Godot is MIT licensed ([LICENSE](../LICENSE)).
 [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt) holds the licenses of everything it

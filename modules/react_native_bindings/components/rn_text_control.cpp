@@ -78,6 +78,10 @@ void RNTextControl::_update_accessibility() {
 	ERR_FAIL_COND(!element.is_valid());
 	AccessibilityServer *server = AccessibilityServer::get_singleton();
 	server->update_set_role(element, accessibility_role);
+	// Unlike static text, screen readers read a link only by its name.
+	if (accessibility_role == AccessibilityServerEnums::ROLE_LINK && get_accessibility_name().is_empty()) {
+		server->update_set_name(element, text);
+	}
 	if (!accessibility_role_description.is_empty()) {
 		server->update_set_role_description(element, accessibility_role_description);
 	}

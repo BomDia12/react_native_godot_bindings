@@ -1,0 +1,7 @@
+{
+  "tls": {
+    "certificate": "tests/game-ui/fixtures/tls/ca.pem",
+    "key": "tests/game-ui/fixtures/tls/server-key.pem",
+    "ca": "tests/game-ui/fixtures/tls/ca.pem"
+  }
+}

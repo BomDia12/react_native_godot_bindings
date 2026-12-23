@@ -1,35 +1,26 @@
 #!/usr/bin/env bash
-# Creates a consumer project the way a developer would, from the published
-# godot-react-native package when scripts/package_npm.sh has built it and from
-# the source tree otherwise, then runs it from a bundle file and from Metro.
-# GODOT_EDITOR picks the editor, which defaults to the development editor.
-# RN_CONSUMER_TEMPLATES names a templates .tpz that the project is also
-# exported and run with. With --extension <bin dir>, the project runs on the
-# official editor with React Native's GDExtension and is also exported and run
-# with the official templates that fetch_godot_release.sh downloads.
-# RN_CONSUMER_PROJECT names a directory to only create the project in.
+# Creates a consumer project outside the repository the way a developer would, with npx from
+# the npm package and addon archive that scripts/package_addon.py and scripts/package_npm.sh
+# wrote, then builds it, runs it from a bundle file and from Metro, edits it, and exports it
+# with the official templates that scripts/fetch_godot_release.sh downloads.
+# GODOT_EDITOR picks the editor, which defaults to the official one the CLI downloads.
+# RN_CONSUMER_PROJECT names a directory to only create the project in, for Linux and Android.
+# Usage: scripts/run_consumer.sh [release dir]
 set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$SCRIPT_DIR")
-# shellcheck source=select_godot.sh
-source "$SCRIPT_DIR/select_godot.sh" "$@"
-if [[ -z $EXTENSION_BIN && -n ${GODOT_EDITOR:-} ]]; then
-	GODOT_BINARY=$(realpath "$GODOT_EDITOR")
-fi
-if [[ ! -x "$GODOT_BINARY" ]]; then
-	echo "Build the pinned dev editor or set GODOT_EDITOR before running the consumer check." >&2
+RELEASE_DIR=$(realpath "${1:-$REPO_ROOT/artifacts/release}")
+PACKAGE=$(find "$RELEASE_DIR" -name 'godot-react-native-*.tgz' -print -quit)
+if [[ -z $PACKAGE ]]; then
+	echo "$RELEASE_DIR has no npm package. Run scripts/package_addon.py and scripts/package_npm.sh." >&2
 	exit 1
 fi
-if [[ -n "${RN_CONSUMER_TEMPLATES:-}" ]]; then
-	RN_CONSUMER_TEMPLATES=$(realpath "$RN_CONSUMER_TEMPLATES")
-fi
 LOG_DIR="$REPO_ROOT/artifacts/smoke-logs"
-PUBLISHED_PACKAGE="$REPO_ROOT/artifacts/godot-react-native.tgz"
 PROJECT_DIR=${RN_CONSUMER_PROJECT:-$(mktemp -d)}
+TARGETS=(linux ${RN_CONSUMER_PROJECT:+android})
 PACKAGE_DIR=$(mktemp -d)
 trap 'rm -rf "$PACKAGE_DIR"; [[ -n ${RN_CONSUMER_PROJECT:-} ]] || rm -rf "$PROJECT_DIR"' EXIT
 mkdir -p "$LOG_DIR"
-export GODOT_EDITOR=$GODOT_BINARY
 
 check() {
 	local test_id=$1 allowlist=$2
@@ -51,19 +42,16 @@ check_fallback() {
 	python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-fallback.log" --allowlist "$SCRIPT_DIR/consumer_expected_warnings.txt" --exit-code "$run_exit" --test-id consumer
 }
 
-if [[ -f "$PUBLISHED_PACKAGE" ]]; then
-	tar -xzf "$PUBLISHED_PACKAGE" -C "$PACKAGE_DIR"
-	PACKAGE_ROOT="$PACKAGE_DIR/package"
-else
-	PACKAGE_ROOT="$REPO_ROOT/packages/godot-react-native"
+if ! (cd "$PROJECT_DIR" && npx --yes --package="$PACKAGE" godot-react-native --package "$PACKAGE" --addon "$RELEASE_DIR" --targets "$(IFS=,; echo "${TARGETS[*]}")") > "$LOG_DIR/consumer-init.log" 2>&1; then
+	echo "Creating the project failed; see $LOG_DIR/consumer-init.log." >&2
+	exit 1
 fi
-node "$PACKAGE_ROOT/cli/init.cjs" --path "$PROJECT_DIR" > "$LOG_DIR/consumer-init.log" 2>&1
-if [[ -f "$PUBLISHED_PACKAGE" && ! -f "$PROJECT_DIR/react_native/node_modules/godot-react-native/godot-platform.json" ]]; then
-	echo "The consumer project's godot-react-native has no godot-platform.json." >&2
+GODOT_BINARY=$(sed -n 's/^Godot editor: //p' "$LOG_DIR/consumer-init.log")
+if ! diff <(for target in "${TARGETS[@]}"; do unzip -Z1 "$RELEASE_DIR"/react_native-[0-9]*-"$target".zip; done | sort -u) <(cd "$PROJECT_DIR" && find addons -type f | sort); then
+	echo "The project's addon doesn't hold the files of the release's archives." >&2
 	exit 1
 fi
 cp "$SCRIPT_DIR/consumer_check.gd" "$PROJECT_DIR/"
-install_extension "$PROJECT_DIR"
 # Autolinking copies and enables a script library's addon, whose autoload
 # registers the module that consumer_check.gd calls from JavaScript.
 (cd "$PROJECT_DIR/react_native" && npm install --silent "$REPO_ROOT/samples/libraries/godot-react-native-script-example" && npx react-native autolink-godot) > "$LOG_DIR/consumer-autolink.log" 2>&1
@@ -87,9 +75,10 @@ sed -i '/^\[react_native\]$/a bundle/segments=PackedStringArray("consumer_segmen
 mkdir -p "$PROJECT_DIR/react_native/contracts"
 cp "$SCRIPT_DIR/consumer_contract.tres" "$PROJECT_DIR/react_native/contracts/Scoreboard.tres"
 (cd "$PROJECT_DIR/react_native" && npx react-native build-godot > "$LOG_DIR/consumer-build.log" 2>&1)
-# Contract generation and plugin toggling run the editor, which must quit cleanly.
-if grep -qE "ERROR:|A Thread object is being destroyed" "$LOG_DIR/consumer-autolink.log" "$LOG_DIR/consumer-build.log"; then
-	echo "The editor tooling runs reported errors; see $LOG_DIR/consumer-autolink.log and $LOG_DIR/consumer-build.log." >&2
+(cd "$PROJECT_DIR/react_native" && npx react-native run-godot --editor --no-packager -- --headless --quit) > "$LOG_DIR/consumer-editor.log" 2>&1
+# Contract generation, plugin toggling and importing run the editor, which must quit cleanly.
+if grep -qE "ERROR:|A Thread object is being destroyed" "$LOG_DIR"/consumer-{autolink,build,editor}.log; then
+	echo "The editor runs reported errors; see $LOG_DIR/consumer-autolink.log, consumer-build.log and consumer-editor.log." >&2
 	exit 1
 fi
 if [[ ! -f "$PROJECT_DIR/react_native/components/Scoreboard.tsx" ]]; then
@@ -97,7 +86,6 @@ if [[ ! -f "$PROJECT_DIR/react_native/components/Scoreboard.tsx" ]]; then
 	exit 1
 fi
 (cd "$PROJECT_DIR/react_native" && npx tsc --noEmit)
-"$GODOT_BINARY" --headless --editor --import --path "$PROJECT_DIR" > "$LOG_DIR/consumer-import.log" 2>&1
 if [[ -n ${RN_CONSUMER_PROJECT:-} ]]; then
 	exit 0
 fi
@@ -115,10 +103,8 @@ if grep -q "BUG: File queued for import" "$LOG_DIR/consumer-export.log"; then
 fi
 # A pack holds no native libraries, and the editor looks for the extension's
 # below the directory it runs the pack from.
-if [[ -n $EXTENSION_BIN ]]; then
-	mkdir -p "$PACKAGE_DIR/addons/react_native"
-	cp -r "$PROJECT_DIR/addons/react_native/bin" "$PACKAGE_DIR/addons/react_native/"
-fi
+mkdir -p "$PACKAGE_DIR/addons/react_native"
+cp -r "$PROJECT_DIR/addons/react_native/bin" "$PACKAGE_DIR/addons/react_native/"
 set +e
 (cd "$PACKAGE_DIR" && timeout 300s "$GODOT_BINARY" --headless --audio-driver Dummy --main-pack game.pck --react-native-no-dev-server --script res://consumer_check.gd) > "$LOG_DIR/consumer-export-run.log" 2>&1
 RUN_EXIT=$?
@@ -127,44 +113,40 @@ python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-export-run.
 
 # Export templates ignore --script, so the exported game starts the check as
 # its main loop. Editor runs don't read the .template override.
-if [[ -n "${RN_CONSUMER_TEMPLATES:-}" || -n $EXTENSION_BIN ]]; then
-	export XDG_DATA_HOME="$PACKAGE_DIR/data"
-	if [[ -n $EXTENSION_BIN ]]; then
-		mkdir -p "$XDG_DATA_HOME/godot/export_templates"
-		OFFICIAL_TEMPLATES="$REPO_ROOT/artifacts/godot-release/templates"
-		ln -s "$OFFICIAL_TEMPLATES" "$XDG_DATA_HOME/godot/export_templates/$(cat "$OFFICIAL_TEMPLATES/version.txt")"
-	elif ! (cd "$PROJECT_DIR/react_native" && npx react-native install-godot-templates --file "$RN_CONSUMER_TEMPLATES") > "$LOG_DIR/consumer-templates.log" 2>&1; then
-		echo "Installing the export templates failed; see $LOG_DIR/consumer-templates.log." >&2
+"$SCRIPT_DIR/fetch_godot_release.sh" > /dev/null
+mkdir "$PACKAGE_DIR/templates"
+ln -s "$REPO_ROOT"/artifacts/godot-release/templates/{version.txt,linux_*} "$PACKAGE_DIR/templates/"
+python3 -m zipfile -c "$PACKAGE_DIR/templates.tpz" "$PACKAGE_DIR/templates"
+export XDG_DATA_HOME="$PACKAGE_DIR/data"
+if ! (cd "$PROJECT_DIR/react_native" && npx react-native install-godot-templates --file "$PACKAGE_DIR/templates.tpz") > "$LOG_DIR/consumer-templates.log" 2>&1; then
+	echo "Installing the export templates failed; see $LOG_DIR/consumer-templates.log." >&2
+	exit 1
+fi
+rm "$PACKAGE_DIR/templates.tpz"
+sed -i '/^\[application\]$/a run/main_loop_type.template="ConsumerCheck"' "$PROJECT_DIR/project.godot"
+for template in debug release; do
+	EXPORT_DIR="$PACKAGE_DIR/export-$template"
+	mkdir "$EXPORT_DIR"
+	if ! "$GODOT_BINARY" --headless --path "$PROJECT_DIR" "--export-$template" Linux "$EXPORT_DIR/game.x86_64" > "$LOG_DIR/consumer-export-$template.log" 2>&1; then
+		echo "The $template export failed; see $LOG_DIR/consumer-export-$template.log." >&2
 		exit 1
 	fi
-	sed -i '/^\[application\]$/a run/main_loop_type.template="ConsumerCheck"' "$PROJECT_DIR/project.godot"
-	for template in debug release; do
-		EXPORT_DIR="$PACKAGE_DIR/export-$template"
-		mkdir "$EXPORT_DIR"
-		if ! "$GODOT_BINARY" --headless --path "$PROJECT_DIR" "--export-$template" Linux "$EXPORT_DIR/game.x86_64" > "$LOG_DIR/consumer-export-$template.log" 2>&1; then
-			echo "The $template export failed; see $LOG_DIR/consumer-export-$template.log." >&2
-			exit 1
-		fi
-		EXPECTED_FILES=$'game.pck\ngame.x86_64'
-		if [[ -n $EXTENSION_BIN ]]; then
-			EXPECTED_FILES+=$'\n'"libreact_native.linux.template_$template.x86_64.so"
-		fi
-		if [[ $(ls "$EXPORT_DIR") != "$EXPECTED_FILES" ]]; then
-			echo "The $template export should hold exactly ${EXPECTED_FILES//$'\n'/, }; see $LOG_DIR/consumer-export-$template.log." >&2
-			exit 1
-		fi
-		set +e
-		(cd "$EXPORT_DIR" && timeout 300s ./game.x86_64 --headless --audio-driver Dummy) > "$LOG_DIR/consumer-export-$template-run.log" 2>&1
-		RUN_EXIT=$?
-		set -e
-		# Only debug exports look for Metro, which isn't running.
-		ALLOWLIST=/dev/null
-		if [[ $template == debug ]]; then
-			ALLOWLIST="$SCRIPT_DIR/consumer_expected_warnings.txt"
-		fi
-		python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-export-$template-run.log" --allowlist "$ALLOWLIST" --exit-code "$RUN_EXIT" --test-id consumer
-	done
-fi
+	EXPECTED_FILES=$'game.pck\ngame.x86_64\n'"libreact_native.linux.template_$template.x86_64.so"
+	if [[ $(ls "$EXPORT_DIR") != "$EXPECTED_FILES" ]]; then
+		echo "The $template export should hold exactly ${EXPECTED_FILES//$'\n'/, }; see $LOG_DIR/consumer-export-$template.log." >&2
+		exit 1
+	fi
+	set +e
+	(cd "$EXPORT_DIR" && timeout 300s ./game.x86_64 --headless --audio-driver Dummy) > "$LOG_DIR/consumer-export-$template-run.log" 2>&1
+	RUN_EXIT=$?
+	set -e
+	# Only debug exports look for Metro, which isn't running.
+	ALLOWLIST=/dev/null
+	if [[ $template == debug ]]; then
+		ALLOWLIST="$SCRIPT_DIR/consumer_expected_warnings.txt"
+	fi
+	python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-export-$template-run.log" --allowlist "$ALLOWLIST" --exit-code "$RUN_EXIT" --test-id consumer
+done
 
 # An export whose bundle doesn't build fails.
 echo 'export default (;' >> "$PROJECT_DIR/react_native/index.js"

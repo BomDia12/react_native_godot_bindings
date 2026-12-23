@@ -24,6 +24,7 @@ import './frame_drain.entry';
 import './native_sizing.entry';
 import './glyph_offsets.entry';
 import './phone.entry';
+import './accessibility.entry';
 
 const styles = StyleSheet.create({
   container: {

@@ -1,0 +1,41 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="React Native Conformance"
+config/features=PackedStringArray("4.7")
+
+[display]
+
+window/size/viewport_width=800
+window/size/viewport_height=600
+
+[editor]
+
+import/use_multiple_threads=false
+
+[react_native]
+
+project/root="res://"
+text/font_aliases={
+"FiraCode": "res://fonts/default.tres",
+"Roboto": "res://fonts/default.tres",
+"Rubik": "res://fonts/default.tres",
+"courier": "res://fonts/default.tres",
+"monospace": "res://fonts/default.tres",
+"notoserif": "res://fonts/default.tres",
+"sans-serif": "res://fonts/default.tres",
+"sans-serif-condensed": "res://fonts/default.tres",
+"sans-serif-light": "res://fonts/default.tres",
+"sans-serif-medium": "res://fonts/default.tres",
+"sans-serif-thin": "res://fonts/default.tres",
+"serif": "res://fonts/default.tres"
+}

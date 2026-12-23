@@ -1,0 +1,23 @@
+{
+  "name": "godot-react-native-conformance",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build:godot": "react-native build-godot --entry godot.entry.js --out dist/godot.bundle.js"
+  },
+  "dependencies": {
+    "@react-native/new-app-screen": "0.87.1",
+    "flow-enums-runtime": "0.0.6",
+    "godot-react-native": "file:../../packages/godot-react-native",
+    "invariant": "2.2.4",
+    "nullthrows": "1.1.1",
+    "react": "19.2.3",
+    "react-native": "0.87.1"
+  },
+  "devDependencies": {
+    "@react-native-community/cli": "20.2.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
