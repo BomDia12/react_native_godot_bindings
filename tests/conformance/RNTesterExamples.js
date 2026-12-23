@@ -12,6 +12,7 @@ const runner = (global.__rnTester = {
         .filter(Boolean),
     ),
   title: (key, index) => load(key).examples[index].title,
+  indexOf: (key, title) => load(key).examples.findIndex(example => example.title.trim() === title),
   mounted: null,
   error: null,
   show: () => {},
@@ -52,13 +53,17 @@ export default function RNTesterExamples() {
   const [screen, setScreen] = useState(null);
   runner.show = next => {
     runner.error = null;
+    runner.mounted = null;
     setScreen(next);
   };
   React.useEffect(() => {
     runner.mounted = screen;
   }, [screen]);
+  // Showing the same example again mounts a new one.
+  const mounts = React.useRef(0);
+  React.useMemo(() => mounts.current++, [screen]);
   return screen == null ? null : (
-    <ErrorBoundary key={screen.join()}>
+    <ErrorBoundary key={mounts.current}>
       <Screen screen={screen} />
     </ErrorBoundary>
   );
