@@ -13,7 +13,7 @@ source "$REPO_ROOT/baseline.env"
 
 RELEASE_DIR="$REPO_ROOT/artifacts/godot-release"
 DOWNLOAD_URL="https://github.com/godotengine/godot/releases/download/$GODOT_RELEASE_VERSION-stable"
-if [[ $OSTYPE == msys ]]; then
+if [[ ${OS:-} == Windows_NT ]]; then
 	EDITOR_ARCHIVE="Godot_v$GODOT_RELEASE_VERSION-stable_win64.exe"
 	EDITOR_SHA512=$GODOT_RELEASE_WINDOWS_EDITOR_SHA512
 	# Starts the editor beside it with its output on the console.
@@ -40,7 +40,7 @@ download() {
 extract() {
 	local archive=$1 output=$2
 	shift 2
-	if [[ $OSTYPE == msys ]]; then
+	if [[ ${OS:-} == Windows_NT ]]; then
 		# Git Bash has no unzip, and its own tar can't read zip archives.
 		"$SYSTEMROOT/System32/tar.exe" -xf "$(cygpath -w "$archive")" -C "$(cygpath -w "$output")" "$@"
 	else
@@ -60,7 +60,7 @@ if [[ $(cat "$STAMP" 2>/dev/null) != "$EDITOR_SHA512 $GODOT_RELEASE_TEMPLATES_SH
 	chmod +x "$RELEASE_DIR/$EDITOR_NAME" "${TEMPLATES[@]/#/$RELEASE_DIR/templates/}"
 	echo "$EDITOR_SHA512 $GODOT_RELEASE_TEMPLATES_SHA512" > "$STAMP"
 fi
-if [[ $OSTYPE == msys ]]; then
+if [[ ${OS:-} == Windows_NT ]]; then
 	cygpath -m "$RELEASE_DIR/$EDITOR_NAME"
 	exit
 fi
