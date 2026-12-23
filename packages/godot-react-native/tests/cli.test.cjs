@@ -51,6 +51,15 @@ test('adding settings keeps existing values and other lines', () => {
   assert.equal(readProjectSettings(root)['react_native/dev_server/enabled'], false);
 });
 
+test('project settings are read and added in a project.godot with Windows line endings', () => {
+  const root = godotProject('config_version=5\r\n\r\n[react_native]\r\n\r\nproject/root="res://ui"\r\n');
+  addProjectSettings(root, {'react_native/project/root': 'res://react_native/', 'react_native/dev_server/port': 9000});
+  const project = loadGodotProject(root);
+  assert.equal(project.jsRoot, path.join(root, 'ui'));
+  assert.equal(project.devServer.port, 9000);
+  assert.equal(fs.readFileSync(path.join(root, 'project.godot'), 'utf8'), 'config_version=5\n\n[react_native]\n\nproject/root="res://ui"\ndev_server/port=9000\n');
+});
+
 test('entries resolve with or without their extension', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-entry-'));
   fs.writeFileSync(path.join(root, 'index.tsx'), '');
@@ -696,7 +705,7 @@ test('a release bundle becomes bytecode with a map composed from Metro and herme
   assert.deepEqual(fs.readFileSync(bundle).subarray(0, 8), BYTECODE_MAGIC);
   const log = 'Error: third\n    at third (address at /game/game.bundle.js:1:113)\n    at second (/game/game.bundle.js:1:81)\n    at first (/game/game.bundle.js:1:73)\nnot a frame';
   assert.equal(
-    symbolicateLog(log, path.dirname(bundle)),
+    symbolicateLog(log.replaceAll('\n', '\r\n'), path.dirname(bundle)),
     'Error: third\n    at third (three.js:10:1)\n    at second (three.js:6:1)\n    at first (three.js:2:1)\nnot a frame',
   );
 });
