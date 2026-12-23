@@ -13,6 +13,8 @@ names when there are several:
 --by-hand installs the staged game and the phone scene without their checks and leaves them
 on the device, for documentation/reference.md's list of what to look at.
 
+Games draw with Vulkan on a device and with OpenGL on an emulator, whose Vulkan Godot can't use.
+
 Every APK must hold exactly its native libraries, its bundle and its permissions. --export-only
 <arm64|x86_64> stops there, without a device.
 
@@ -185,10 +187,10 @@ def export_environment(editor: str) -> dict[str, str]:
     return os.environ | signing | {"GODOT_EDITOR": editor, "JAVA_HOME": java_home, "XDG_DATA_HOME": str(home / "data"), "XDG_CONFIG_HOME": str(home / "config")}
 
 
-def build_apk(export: Export, editor: str, arch: str, environment: dict[str, str]) -> Path:
+def build_apk(export: Export, editor: str, arch: str, environment: dict[str, str], renderer: str) -> Path:
     settings = export.project / "project.godot"
     original = settings.read_text(encoding="utf-8")
-    settings.write_text(f"{original}\n{export.settings}\n[rendering]\n\ntextures/vram_compression/import_etc2_astc=true\n", encoding="utf-8")
+    settings.write_text(f"{original}\n{export.settings}\n[rendering]\n\nrenderer/rendering_method.mobile=\"{renderer}\"\ntextures/vram_compression/import_etc2_astc=true\n", encoding="utf-8")
     architectures = "\n".join(f"architectures/{abi}={'true' if abi == ANDROID_ABIS[arch] else 'false'}" for abi in ("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
     permissions = "\n".join(f"permissions/{permission}=true" for permission in export.permissions)
     (export.project / "export_presets.cfg").write_text(PRESET.format(include=export.include, architectures=architectures, package=export.package, permissions=permissions), encoding="utf-8")
@@ -374,12 +376,14 @@ def main() -> int:
     WORK.mkdir(parents=True, exist_ok=True)
     LOGS.mkdir(parents=True, exist_ok=True)
 
+    emulator = not arguments.export_only and "1" in (shell("getprop", "ro.boot.qemu"), shell("getprop", "ro.kernel.qemu"))
+    renderer = "gl_compatibility" if emulator else "mobile"
     editor = str(release_editor())
     exports = prepare(["game", "phone"] if arguments.by_hand else arguments.checks or list(CHECKS), editor, arch, arguments.by_hand)
     environment = export_environment(editor)
     apks = []
     for export in exports:
-        apk = build_apk(export, editor, arch, environment)
+        apk = build_apk(export, editor, arch, environment, renderer)
         check_apk(export, apk, arch)
         apks.append(apk)
         print(f"Exported {apk.relative_to(REPO_ROOT)}", flush=True)
@@ -391,7 +395,6 @@ def main() -> int:
             print(f"Installed {export.name}", flush=True)
         return 0
 
-    emulator = shell("getprop", "ro.boot.qemu") == "1" or shell("getprop", "ro.kernel.qemu") == "1"
     shell("input", "keyevent", "KEYCODE_WAKEUP")
     shell("wm", "dismiss-keyguard")
     for export, apk in zip(exports, apks):
