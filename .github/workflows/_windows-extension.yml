@@ -126,8 +126,13 @@ jobs:
         run: |
           git config --global core.autocrlf false
           git config --global core.symlinks true
+          git config --global core.longpaths true
 
       - uses: actions/checkout@v6
+
+      # The tests bundle RNTester's sources.
+      - name: Fetch React Native's sources
+        run: git submodule update --init --depth 1 modules/react_native_bindings/thirdparty/react-native
 
       - uses: actions/setup-node@v6
         with:
