@@ -6,6 +6,8 @@
 
 #include <vector>
 
+struct RNThemeMetrics;
+
 // A CSS filter chain as shader stages. Consecutive color functions fold into
 // one 4x5 color matrix; blur and drop-shadow stay stages of their own.
 struct RNFilterStage {
@@ -35,7 +37,7 @@ struct RNFilterStage {
 constexpr int RN_MAX_DROP_SHADOWS = 3;
 
 // Drop shadows past RN_MAX_DROP_SHADOWS are left out.
-Vector<RNFilterStage> rn_filter_stages(const std::vector<facebook::react::FilterFunction> &p_filter);
+Vector<RNFilterStage> rn_filter_stages(const std::vector<facebook::react::FilterFunction> &p_filter, const RNThemeMetrics *p_theme);
 // How far filtered pixels reach outside the unfiltered ones.
 real_t rn_filter_extent(const Vector<RNFilterStage> &p_stages);
 bool rn_filter_blurs(const Vector<RNFilterStage> &p_stages);

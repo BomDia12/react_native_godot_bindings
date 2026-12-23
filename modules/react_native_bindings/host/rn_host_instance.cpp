@@ -306,7 +306,8 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	images = RNImageService::for_generation(p_setup.generation);
 	images->set_transport(rn_http_image_transport(http));
 	websockets = std::make_shared<RNWebSocketHub>(blobs, p_setup.settings);
-	shaper = std::make_shared<RNTextShaper>(p_setup.theme);
+	theme = p_setup.theme;
+	shaper = std::make_shared<RNTextShaper>(theme);
 	shaper->set_telemetry(telemetry);
 	scenes = std::make_shared<RNSceneBindings>([queue = main_thread](std::function<void()> p_task) { queue->post(std::move(p_task)); }, p_setup.find_root, p_setup.find_module);
 	host_events = std::make_shared<RNGodotHostEvents>();
@@ -340,7 +341,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	}
 	context->insert(ImageManagerKey, std::shared_ptr<ImageManager>(std::make_shared<RNImageManager>(images, main_thread)));
 	context->insert(RNTextShaper::CONTEXT_KEY, std::shared_ptr<const RNTextShaper>(shaper));
-	context->insert(GodotSwitchComponentDescriptor::THEME_KEY, std::shared_ptr<const RNThemeMetricsStore>(p_setup.theme));
+	context->insert(RNThemeMetricsStore::CONTEXT_KEY, theme);
 	game_services = std::make_shared<RNGameServicesHandle>();
 	context->insert(RICH_TEXT_MEASURER_KEY, std::make_shared<RNRichTextMeasurer>(main_thread, game_services, telemetry));
 
@@ -585,7 +586,7 @@ void RNHostInstance::_on_js_thread_after_segments(std::function<void()> p_task, 
 }
 
 void RNHostInstance::start_surface(ReactNativeRootView *p_root, SurfaceId p_surface) {
-	mounting->register_surface(p_surface, p_root->_attach_surface(p_surface, mounting->get_factories()));
+	mounting->register_surface(p_surface, p_root->_attach_surface(p_surface, mounting->get_factories(), theme->get(p_surface)));
 	LayoutConstraints constraints;
 	LayoutContext context;
 	layout_for(p_root, *application, constraints, context);

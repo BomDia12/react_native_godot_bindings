@@ -250,8 +250,9 @@ void ReactNativeHost::_start_surface(ReactNativeRootView *p_root) {
 // is measured again and views apply it.
 void ReactNativeHost::_publish_theme(ReactNativeRootView *p_root, SurfaceId p_surface) {
 	theme->publish(p_surface, _capture_theme(p_root, ++theme_revision));
-	if (theme->get(p_surface)->revision == theme_revision) {
-		p_root->theme_metrics_changed();
+	const std::shared_ptr<const RNThemeMetrics> metrics = theme->get(p_surface);
+	if (metrics->revision == theme_revision) {
+		p_root->theme_metrics_changed(metrics);
 	}
 }
 

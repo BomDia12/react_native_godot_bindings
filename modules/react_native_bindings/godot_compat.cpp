@@ -359,6 +359,14 @@ bool rn_is_same(const Variant &p_a, const Variant &p_b) {
 	return to_vector<StringName>(p_theme->get_type_variation_list(p_base_type));
 }
 
+::Vector<StringName> rn_theme_color_types(const Ref<Theme> &p_theme) {
+	return to_vector<StringName>(p_theme->get_color_type_list());
+}
+
+::Vector<StringName> rn_theme_color_names(const Ref<Theme> &p_theme, const StringName &p_type) {
+	return to_vector<StringName>(p_theme->get_color_list(p_type));
+}
+
 // The themes FontVariation looks in outside the editor: the project's, then the default.
 Ref<Font> rn_base_font_or_default(const Ref<FontVariation> &p_font) {
 	if (p_font->get_base_font().is_valid()) {
@@ -594,14 +602,30 @@ bool rn_is_same(const Variant &p_a, const Variant &p_b) {
 	return p_a.identity_compare(p_b);
 }
 
-Vector<StringName> rn_type_variation_list(const Ref<Theme> &p_theme, const StringName &p_base_type) {
-	List<StringName> names;
-	p_theme->get_type_variation_list(p_base_type, &names);
+static Vector<StringName> to_vector(const List<StringName> &p_names) {
 	Vector<StringName> result;
-	for (const StringName &name : names) {
+	for (const StringName &name : p_names) {
 		result.push_back(name);
 	}
 	return result;
+}
+
+Vector<StringName> rn_type_variation_list(const Ref<Theme> &p_theme, const StringName &p_base_type) {
+	List<StringName> names;
+	p_theme->get_type_variation_list(p_base_type, &names);
+	return to_vector(names);
+}
+
+Vector<StringName> rn_theme_color_types(const Ref<Theme> &p_theme) {
+	List<StringName> types;
+	p_theme->get_color_type_list(&types);
+	return to_vector(types);
+}
+
+Vector<StringName> rn_theme_color_names(const Ref<Theme> &p_theme, const StringName &p_type) {
+	List<StringName> names;
+	p_theme->get_color_list(p_type, &names);
+	return to_vector(names);
 }
 
 Ref<Font> rn_base_font_or_default(const Ref<FontVariation> &p_font) {

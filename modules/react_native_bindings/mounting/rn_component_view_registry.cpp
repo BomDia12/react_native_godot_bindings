@@ -59,6 +59,7 @@ void RNComponentViewRegistry::create(const ShadowView &p_view) {
 	}
 	std::unique_ptr<RNComponentView> view = (*factory)(p_view);
 	view->set_component_handle(p_view.componentHandle);
+	view->set_theme(theme);
 	// The emitter comes first: props can start work, such as a local image
 	// load, that reports events before the next update.
 	view->update_event_emitter(p_view.eventEmitter);
@@ -193,9 +194,10 @@ void RNComponentViewRegistry::_resolve_focus_references() {
 	}
 }
 
-void RNComponentViewRegistry::theme_changed() {
+void RNComponentViewRegistry::set_theme(std::shared_ptr<const RNThemeMetrics> p_theme) {
+	theme = std::move(p_theme);
 	for (const auto &entry : views) {
-		entry.second->theme_changed();
+		entry.second->set_theme(theme);
 	}
 }
 

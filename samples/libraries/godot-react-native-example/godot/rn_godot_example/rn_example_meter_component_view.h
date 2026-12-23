@@ -8,6 +8,9 @@ class RNExampleMeterComponentView : public RNComponentView {
 	std::function<void(double)> value_changed;
 	void _value_changed(double p_value);
 
+protected:
+	void theme_changed() override;
+
 public:
 	explicit RNExampleMeterComponentView(facebook::react::Tag p_tag);
 	bool has_native_minimum() const override { return true; }

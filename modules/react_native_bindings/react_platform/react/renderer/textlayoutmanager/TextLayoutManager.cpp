@@ -55,7 +55,7 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(const Att
 	}
 	const Size2 shaped = paragraph->get_size().ceil();
 	const Size size = layoutConstraints.clamp({ .width = shaped.x, .height = shaped.y });
-	return std::make_shared<const RNPreparedTextLayout>(RNPreparedTextLayout{ .paragraph = paragraph, .measurement = { .size = size, .attachments = attachments } });
+	return std::make_shared<const RNPreparedTextLayout>(RNPreparedTextLayout{ .paragraph = paragraph, .measurement = { .size = size, .attachments = attachments }, .theme_revision = key.theme_revision });
 }
 
 TextMeasurement TextLayoutManager::measurePreparedLayout(const PreparedTextLayout &layout, const TextLayoutContext &, const LayoutConstraints &) const {

@@ -71,8 +71,12 @@ void RNImageComponentView::update_props(const Props::Shared &p_old, const Props:
 	RNComponentView::update_props(p_old, p_new);
 	const auto &image_props = static_cast<const ImageProps &>(*p_new);
 	image->set_stretch_mode(stretch_mode(image_props.resizeMode));
-	image->set_self_modulate(rn_godot_color(image_props.tintColor, ::Color(1, 1, 1)));
+	theme_changed();
 	_apply_corners();
+}
+
+void RNImageComponentView::theme_changed() {
+	image->set_self_modulate(rn_godot_color(static_cast<const ImageProps &>(*props).tintColor, theme.get(), ::Color(1, 1, 1)));
 }
 
 void RNImageComponentView::update_state(const State::Shared &p_state) {

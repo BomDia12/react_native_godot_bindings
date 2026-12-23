@@ -1,18 +1,8 @@
 'use strict';
 
-const dynamicColor = names => ({$godot: 'DynamicColor', names});
-
-export const PlatformColor = (...names) => dynamicColor(names);
+// Each name is a color of the root's Godot theme, as 'Type/name'. The first the
+// theme has is used, and it follows the theme.
+export const PlatformColor = (...names) => ({theme_colors: names});
 export const normalizeColorObject = color =>
-  color?.$godot === 'DynamicColor' ? color : null;
-export const processColorObject = color => {
-  if (color?.$godot === 'DynamicColor') {
-    const error = new Error(
-      'PlatformColor is pending on the Godot platform.',
-    );
-    error.code = 'E_UNSUPPORTED';
-    error.operation = 'PlatformColor';
-    throw error;
-  }
-  return null;
-};
+  'theme_colors' in color ? color : null;
+export const processColorObject = color => color;

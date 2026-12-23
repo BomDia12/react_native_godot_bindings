@@ -6,6 +6,8 @@ const WAIT_MSEC := 30000
 
 @export var application := ""
 @export var right_to_left := false
+# Replaces the theme once React has mounted the screen.
+@export var next_theme: Theme
 
 var root: ReactNativeRootView
 var output_dir := ""
@@ -47,6 +49,8 @@ func _settle() -> String:
 	var deadline := Time.get_ticks_msec() + WAIT_MSEC
 	while Time.get_ticks_msec() < deadline and not await ReactNativeHost.evaluate("globalThis.__fidelity?.%s === true" % application):
 		await get_tree().process_frame
+	if next_theme != null:
+		theme = next_theme
 	var previous: Image = null
 	while Time.get_ticks_msec() < deadline:
 		await RenderingServer.frame_post_draw

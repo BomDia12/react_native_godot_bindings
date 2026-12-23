@@ -46,6 +46,9 @@ class RNTextureProgressBarComponentView : public RNComponentView {
 
 	void _set_texture(int p_slot, const Ref<Texture2D> &p_texture);
 
+protected:
+	void theme_changed() override;
+
 public:
 	bool has_native_minimum() const override { return true; }
 	RNTextureProgressBarComponentView(facebook::react::Tag p_tag, std::shared_ptr<RNImageService> p_images);

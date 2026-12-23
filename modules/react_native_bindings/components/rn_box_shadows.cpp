@@ -119,7 +119,7 @@ void RNBoxShadows::_update(Layer &r_layer, RID p_parent, bool p_inset, const RNS
 	PackedFloat32Array sigmas;
 	const RNRoundedRect box = p_inset ? p_paint.padding_box() : p_paint.border_box;
 	for (const BoxShadow &shadow : p_paint.shadows) {
-		const ::Color color = rn_godot_color(shadow.color, ::Color(0, 0, 0));
+		const ::Color color = rn_godot_color(shadow.color, p_paint.theme.get(), ::Color(0, 0, 0));
 		if (shadow.inset != p_inset || color.a <= 0 || rects.size() == MAX_SHADOWS) {
 			continue;
 		}

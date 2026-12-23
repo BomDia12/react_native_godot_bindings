@@ -302,9 +302,9 @@ PackedStringArray ReactNativeRootView::RN_OVERRIDE(get_configuration_warnings)()
 	return warnings;
 }
 
-void ReactNativeRootView::theme_metrics_changed() {
+void ReactNativeRootView::theme_metrics_changed(std::shared_ptr<const RNThemeMetrics> p_theme) {
 	if (views) {
-		views->theme_changed();
+		views->set_theme(std::move(p_theme));
 	}
 }
 
@@ -592,7 +592,7 @@ void ReactNativeRootView::reload() {
 	}
 }
 
-RNMountedSurface ReactNativeRootView::_attach_surface(SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories) {
+RNMountedSurface ReactNativeRootView::_attach_surface(SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories, std::shared_ptr<const RNThemeMetrics> p_theme) {
 	_detach_surface();
 	surface_id = p_surface;
 	if (is_inside_tree()) {
@@ -601,6 +601,7 @@ RNMountedSurface ReactNativeRootView::_attach_surface(SurfaceId p_surface, std::
 	root_component = std::make_unique<RNRootComponentView>(p_surface, container);
 	root_component->set_size_listener([this](const Size2 &p_size) { _content_size_changed(p_size); });
 	views = std::make_unique<RNComponentViewRegistry>(std::move(p_factories));
+	views->set_theme(std::move(p_theme));
 	views->register_root(p_surface, root_component.get());
 	views->set_change_listener([this](RNComponentView *p_view) { _connect_input(p_view); });
 	views->set_destroy_listener([this](Tag p_tag) { input_router.view_destroyed(p_tag); });

@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Animated, AppRegistry, Easing, LayoutAnimation, ScrollView, Text, View} from 'react-native';
+import {Animated, AppRegistry, Easing, Image, LayoutAnimation, PlatformColor, ScrollView, Text, View} from 'react-native';
 import GodotProgressBar from 'godot-react-native/GodotProgressBar';
 import GodotRichText from 'godot-react-native/GodotRichText';
 import GodotTextureProgressBar from 'godot-react-native/GodotTextureProgressBar';
@@ -175,7 +175,29 @@ function InlineViewGallery() {
   </Screen>;
 }
 
+// Draws in the scene's second theme, which replaces the first once mounted.
+function ThemeColorGallery() {
+  const main = PlatformColor('Gallery/main');
+  const accent = PlatformColor('Gallery/accent');
+  const box = {...tile, width: 64, height: 64};
+  return <Screen name="ThemeColorGallery">
+    <View style={{...box, backgroundColor: main}} />
+    <View style={{...box, borderWidth: 4, borderColor: main, borderTopColor: accent}} />
+    <View style={{...box, outlineWidth: 3, outlineColor: accent}} />
+    <View style={{...box, boxShadow: [{offsetX: 4, offsetY: 4, blurRadius: 4, color: accent}, {inset: true, offsetX: 4, offsetY: 4, color: main}]}} />
+    <View style={{...box, backgroundImage: [{type: 'linear-gradient', direction: '90deg', colorStops: [{color: main}, {color: accent}]}]}} />
+    <View style={{...box, backgroundColor: main, filter: [{dropShadow: {offsetX: 4, offsetY: 4, color: accent}}]}} />
+    <Image source={require('./assets/item.png')} tintColor={accent} style={{width: 32, height: 32}} />
+    <GodotTextureProgressBar value={0.6} maximumValue={1} step={0.01} fillMode="clockwise" underTexture={{uri: 'res://smoke/visual/assets/ring_bg.png'}} progressTexture={{uri: 'res://smoke/visual/assets/ring.png'}} underTint={main} progressTint={accent} style={{width: 32, height: 32}} />
+    <Text style={{...line, color: main}}>Themed <Text style={{color: accent}}>spans</Text></Text>
+    <Text style={{...line, textDecorationLine: 'underline', textDecorationColor: accent}}>Underline</Text>
+    <Text style={{...line, backgroundColor: accent}}>Highlight</Text>
+    <Text style={{...line, ...shadow, textShadowColor: accent}}>Shadow</Text>
+  </Screen>;
+}
+
 AppRegistry.registerComponent('InlineViewGallery', () => InlineViewGallery);
+AppRegistry.registerComponent('ThemeColorGallery', () => ThemeColorGallery);
 AppRegistry.registerComponent('TextGallery', () => TextGallery);
 // Every animation runs to its end; the golden records where each one stops.
 function AnimationGallery() {
