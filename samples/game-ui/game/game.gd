@@ -38,18 +38,23 @@ func _ready() -> void:
 		panel.application_key = "EnemyStatus"
 		panel.position = Vector2(12 + index * 220, 12)
 		panel.size = Vector2(180, 36)
-		assert(panel.attach_scene_binding(enemy, Bindings.enemy()).is_empty())
+		_attach(panel, enemy, Bindings.enemy())
 		ui.add_child(panel)
 		panels.append(panel)
 		enemy.died.connect(func(): panel.queue_free(), CONNECT_ONE_SHOT)
 	inventory_root = ReactNativeRootView.new()
 	inventory_root.name = "InventoryHUD"
 	inventory_root.application_key = "GameInventory"
-	assert(inventory_root.attach_scene_binding(inventory, Bindings.inventory()).is_empty())
+	_attach(inventory_root, inventory, Bindings.inventory())
 	ui.add_child(inventory_root)
 	_add_game_ui()
 	get_viewport().size_changed.connect(_layout_roots)
 	_layout_roots()
+
+# Release exports strip assert(), so the attach can't happen inside one.
+func _attach(view: ReactNativeRootView, target: Node, binding: RNSceneBinding) -> void:
+	var error := view.attach_scene_binding(target, binding)
+	assert(error.is_empty(), str(error))
 
 # The HUD, the sprite-framed inventory slots and the settings screen, in a column
 # next to the inventory, over a minimap camera on the live world.
