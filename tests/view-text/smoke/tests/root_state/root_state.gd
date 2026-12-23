@@ -50,18 +50,20 @@ func _run() -> void:
 	if not await wait_until(func(): return (await state("pausable")).get("visible") == false, "the hidden state"):
 		return
 	pausable.show()
+	var animated: Control = pausable.get_native_node("animated")
+	if not await wait_until(func(): return animated.get_global_transform().origin.x > 0, "the native animation to start"):
+		return
 
 	await js("__godotStartTimer(%d)" % TIMER_MSEC)
 	get_tree().paused = true
 	if not await wait_until(func(): return (await state("pausable")).get("processing") == false, "the paused state"):
 		return
-	var animated: Control = pausable.get_native_node("animated")
 	var paused_at := animated.get_global_transform().origin.x
 	await wait_msec(TIMER_MSEC * 3)
 	if await fired() != 0:
 		fail("a timer fired while every root was paused")
 		return
-	if animated.get_global_transform().origin.x != paused_at or paused_at == 0:
+	if animated.get_global_transform().origin.x != paused_at:
 		fail("a native animation went from %s to %s while every root was paused" % [paused_at, animated.get_global_transform().origin.x])
 		return
 	get_tree().paused = false
