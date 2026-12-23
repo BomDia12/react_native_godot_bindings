@@ -2,6 +2,7 @@
 
 #include "../godot_compat.h"
 
+#include "core/object/class_db.h"
 #include "scene/gui/check_button.h"
 #include "scene/gui/progress_bar.h"
 #include "scene/gui/rich_text_label.h"
