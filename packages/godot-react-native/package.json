@@ -5,93 +5,96 @@
   "license": "MIT",
   "exports": {
     ".": {
-      "types": "./godot.d.ts"
+      "types": "./lib/godot.d.ts"
     },
     "./metro": "./metro.cjs",
     "./resolver": "./resolver.cjs",
     "./assets": "./assets.cjs",
     "./app-registry": {
-      "types": "./types/app-registry.d.ts",
-      "default": "./src/app-registry.js"
+      "types": "./lib/app-registry.d.ts",
+      "default": "./lib/app-registry.js"
     },
     "./contracts": {
-      "types": "./types/contracts.d.ts",
-      "default": "./src/contracts.js"
+      "types": "./lib/contracts.d.ts",
+      "default": "./lib/contracts.js"
     },
     "./scene": {
-      "types": "./types/scene.d.ts",
-      "default": "./src/scene.js"
+      "types": "./lib/scene.d.ts",
+      "default": "./lib/scene.js"
     },
     "./messages": {
-      "types": "./types/messages.d.ts",
-      "default": "./src/messages.js"
+      "types": "./lib/messages.d.ts",
+      "default": "./lib/messages.js"
     },
     "./modules": {
-      "types": "./types/modules.d.ts",
-      "default": "./src/modules.js"
+      "types": "./lib/modules.d.ts",
+      "default": "./lib/modules.js"
     },
     "./input": {
-      "types": "./types/input.d.ts",
-      "default": "./src/input.js"
+      "types": "./lib/input.d.ts",
+      "default": "./lib/input.js"
     },
     "./audio": {
-      "types": "./types/audio.d.ts",
-      "default": "./src/audio.js"
+      "types": "./lib/audio.d.ts",
+      "default": "./lib/audio.js"
     },
     "./i18n": {
-      "types": "./types/i18n.d.ts",
-      "default": "./src/i18n.js"
+      "types": "./lib/i18n.d.ts",
+      "default": "./lib/i18n.js"
     },
     "./root": {
-      "types": "./types/root.d.ts",
-      "default": "./src/root.js"
+      "types": "./lib/root.d.ts",
+      "default": "./lib/root.js"
     },
     "./GodotWindow": {
-      "types": "./types/GodotWindow.d.ts",
-      "default": "./src/GodotWindow.js"
+      "types": "./lib/GodotWindow.d.ts",
+      "default": "./lib/GodotWindow.js"
     },
     "./GodotScene": {
-      "types": "./types/GodotScene.d.ts",
-      "default": "./src/GodotScene.js"
+      "types": "./lib/GodotScene.d.ts",
+      "default": "./lib/GodotScene.js"
     },
     "./GodotProgressBar": {
-      "types": "./types/GodotProgressBar.d.ts",
-      "default": "./src/GodotProgressBar.js"
+      "types": "./lib/GodotProgressBar.d.ts",
+      "default": "./lib/GodotProgressBar.js"
     },
     "./GodotTextureProgressBar": {
-      "types": "./types/GodotTextureProgressBar.d.ts",
-      "default": "./src/GodotTextureProgressBar.js"
+      "types": "./lib/GodotTextureProgressBar.d.ts",
+      "default": "./lib/GodotTextureProgressBar.js"
     },
     "./GodotRichText": {
-      "types": "./types/GodotRichText.d.ts",
-      "default": "./src/GodotRichText.js"
+      "types": "./lib/GodotRichText.d.ts",
+      "default": "./lib/GodotRichText.js"
     },
     "./GodotViewportView": {
-      "types": "./types/GodotViewportView.d.ts",
-      "default": "./src/GodotViewportView.js"
+      "types": "./lib/GodotViewportView.d.ts",
+      "default": "./lib/GodotViewportView.js"
     },
     "./GodotVideo": {
-      "types": "./types/GodotVideo.d.ts",
-      "default": "./src/GodotVideo.js"
+      "types": "./lib/GodotVideo.d.ts",
+      "default": "./lib/GodotVideo.js"
     },
     "./fonts": {
-      "types": "./types/fonts.d.ts",
-      "default": "./src/fonts.js"
+      "types": "./lib/fonts.d.ts",
+      "default": "./lib/fonts.js"
     },
     "./values": {
-      "types": "./types/values.d.ts",
-      "default": "./src/values.js"
+      "types": "./lib/values.d.ts",
+      "default": "./lib/values.js"
     },
     "./package.json": "./package.json",
     "./setup": {
-      "types": "./types/setup.d.ts",
-      "default": "./src/setup.js"
+      "types": "./lib/setup.d.ts",
+      "default": "./lib/setup.js"
     },
-    "./specs/*": "./specs/*.js",
+    "./specs/*": {
+      "types": "./lib/specs/*.d.ts",
+      "default": "./specs/*.ts"
+    },
     "./babel": "./babel.cjs",
     "./tsconfig.json": "./tsconfig.json"
   },
-  "types": "./godot.d.ts",
+  "types": "./lib/godot.d.ts",
   "bin": {
     "godot-react-native": "./cli/init.cjs",
     "godot-react-native-start": "./scripts/start.cjs"
@@ -99,9 +102,10 @@
   "files": [
     "Libraries",
     "cli",
-    "src",
+    "lib",
+    "!lib/*.tsbuildinfo",
+    "src/private",
     "specs",
-    "types",
     "scripts/start.cjs",
     "scripts/build.cjs",
     "asset-path.cjs",
@@ -109,7 +113,6 @@
     "assets.cjs",
     "babel.cjs",
     "color.cjs",
-    "godot.d.ts",
     "metro.cjs",
     "resolver.cjs",
     "overrides.json",
@@ -119,6 +122,8 @@
     "THIRD_PARTY_NOTICES.txt"
   ],
   "scripts": {
+    "prepare": "tsc -b tsconfig.build.json",
+    "pretest": "npm run prepare",
     "test": "node --test tests/*.test.cjs",
     "check-overrides": "node scripts/check-overrides.cjs",
     "codegen": "node scripts/codegen.cjs"

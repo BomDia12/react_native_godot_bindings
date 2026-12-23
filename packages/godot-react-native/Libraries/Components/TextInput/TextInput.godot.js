@@ -76,7 +76,7 @@ if (Platform.OS === 'android') {
   AndroidTextInputCommands =
     require('react-native/Libraries/Components/TextInput/AndroidTextInputNativeComponent').Commands;
 } else if (Platform.OS === 'godot') {
-  const native = require('../../../src/TextInputHost');
+  const native = require('../../../lib/TextInputHost');
   RCTSinglelineTextInputView = native.default;
   RCTMultilineTextInputView = native.default;
   RCTSinglelineTextInputNativeCommands = native.NativeCommands;

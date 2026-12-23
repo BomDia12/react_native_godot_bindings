@@ -3,7 +3,7 @@
 import RCTDeviceEventEmitter from 'react-native/Libraries/EventEmitter/RCTDeviceEventEmitter';
 import {HardwareBackPressEvent} from 'react-native/Libraries/Utilities/HardwareBackPressEvent';
 import NativeGodotHost from '../../specs/NativeGodotHost';
-import {unsupported} from '../../src/unsupported';
+import {unsupported} from '../../lib/unsupported';
 
 // Godot's ui_cancel action, a gamepad's B button by default, is the back
 // button. Godot can't wait for JavaScript to decide whether a press was

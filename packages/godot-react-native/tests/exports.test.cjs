@@ -72,3 +72,11 @@ test('every react-native export has exactly one matrix row or out-of-scope entry
   }
   assert.deepEqual(problems, []);
 });
+
+test('the release documentation lists every export of the package', () => {
+  const documentation = fs.readFileSync(path.resolve(compatibilityRoot, '../releases.md'), 'utf8');
+  const [, paragraph] = /^Package exports: `godot-react-native`(.*?)\n\n/ms.exec(documentation);
+  const documented = [...paragraph.split('`godot-react-native/`')[1].matchAll(/`([^`]+)`/g)].map(match => './' + match[1]);
+  const {exports} = require('../package.json');
+  assert.deepEqual(['.', ...documented].sort(), Object.keys(exports).sort());
+});

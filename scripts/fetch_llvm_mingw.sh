@@ -28,4 +28,11 @@ if [[ $(cat "$STAMP" 2>/dev/null) != "$LLVM_MINGW_SHA512" ]]; then
 	echo "$LLVM_MINGW_SHA512" > "$STAMP"
 fi
 
+for license in LICENSE.TXT x86_64-w64-mingw32/share/mingw32/COPYING.{winpthreads,MinGW-w64-runtime}.txt; do
+	if ! cmp -s "$TOOLCHAIN_DIR/$license" "$REPO_ROOT/extension/licenses/llvm-mingw/$(basename "$license")"; then
+		echo "llvm-mingw's $(basename "$license") changed: copy it to extension/licenses/llvm-mingw/ and run scripts/third_party_notices.py." >&2
+		exit 1
+	fi
+done
+
 echo "$TOOLCHAIN_DIR"

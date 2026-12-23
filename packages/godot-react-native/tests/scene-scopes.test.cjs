@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 
-const scopesUrl = pathToFileURL(path.resolve(__dirname, '../src/scene-scopes.js')).href;
+const scopesUrl = pathToFileURL(path.resolve(__dirname, '../lib/scene-scopes.js')).href;
 
 function recordingNative() {
   const native = {

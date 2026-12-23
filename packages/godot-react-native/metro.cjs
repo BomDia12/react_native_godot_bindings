@@ -59,7 +59,7 @@ function createGodotMetroConfig(projectRoot) {
       createModuleIdFactory: stableModuleIds(resolvedProjectRoot),
       getModulesRunBeforeMainModule: () => [
         projectRequire.resolve('react-native/Libraries/Core/InitializeCore'),
-        path.join(packageRoot, 'src/setup.js'),
+        path.join(packageRoot, 'lib/setup.js'),
       ],
     },
     transformer: {

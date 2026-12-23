@@ -6,7 +6,7 @@ method and platform:
 - `supported`: works as in React Native.
 - `adapted for Godot`: works with the differences its row describes.
 - `unsupported by design`: won't work, for the reason its row gives.
-- `pending`: doesn't work yet; its row links to an entry of the [unscheduled work](unscheduled.md).
+- `pending`: doesn't work yet; its row links to an entry of the [limitations](../limitations.md).
 
 Every supported or adapted row links to the test or image that proves it, most of them listed under
 [test coverage](test-coverage.md). `scripts/check_matrices.py` checks these rules and the totals:

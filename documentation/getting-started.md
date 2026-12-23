@@ -65,12 +65,10 @@ contract for a key that `register.js` also registers, such as `App`, keeps its c
 
 In a project that has React Native, `npx godot-react-native` run from `react_native/` installs
 what is missing: the host's addon after a clone that left `addons/react_native/` out, or other
-targets. The addon and the npm package must have the same version, and the commands refuse
-a project where they differ. To update, install the package and then its addon:
+targets. [Releases](releases.md#upgrade) describes how to update.
 
 ```sh
 npx godot-react-native --targets android   # add a target
-npm install godot-react-native@<version> && npx godot-react-native   # update every target
 ```
 
 ## Run
@@ -134,12 +132,6 @@ roots talk to GDScript through [interop](reference.md#interop).
 
 ## Libraries
 
-React Native Godot libraries install with npm. Link their Godot side afterwards:
-
-```sh
-npm install <library>
-npx react-native autolink-godot
-```
-
-[Native libraries](reference.md#native-libraries) describes what the command changes and how
-to write a library.
+React Native Godot libraries install with npm. [Native libraries](native-libraries.md) describes
+how to link their Godot side and how to write one. [Limitations](limitations.md) lists what
+doesn't work in Godot.

@@ -1,7 +1,8 @@
 # Reference
 
 What a game developer needs once a project runs. [Getting started](getting-started.md)
-covers creating one.
+covers creating one, [releases](releases.md) the versions that work together, and
+[limitations](limitations.md) what doesn't work in Godot.
 
 - [Project and settings](#project-and-settings)
 - [Module and GDExtension builds](#module-and-gdextension-builds)
@@ -17,7 +18,7 @@ covers creating one.
 - [Bundles, segments and assets](#bundles-segments-and-assets)
 - [Native libraries](#native-libraries)
 - [Android](#android)
-- [Supported versions and licenses](#supported-versions-and-licenses)
+- [Licenses](#licenses)
 
 ## Project and settings
 
@@ -100,7 +101,7 @@ Games behave the same in both, except where the extension API doesn't reach:
 | Exports | the editor adds the bundle and segments | the same, and other `.js`/`.ts` files ship only if the preset's non-resource filter names them |
 | A root script's `_get_configuration_warnings` | joins the root's warnings | replaces them |
 | `set_drag_forwarding()` on a React view's control | runs only where the view has no `godotDragData`/`godotDropTypes`; the drop callable never runs | runs instead of React's handling |
-| Native libraries | compiled into the editor and templates | prebuilt binaries, see [GDExtension libraries](#gdextension-libraries) |
+| Native libraries | compiled into the editor and templates | prebuilt binaries, see [native libraries](native-libraries.md) |
 
 ## Editor
 
@@ -613,83 +614,9 @@ least `assetScale`, or the largest. Under Metro they load from Metro. `res://` a
 
 ## Native libraries
 
-Packages written only in JavaScript need no setup, and the
-[package matrix](compatibility/ecosystem.md) lists the tested ones. Packages with Android or iOS
-native code need a Godot implementation, and `autolink-godot` warns about those that have none.
-
-Libraries are npm packages with a Godot part. Link it after installing:
-
-```sh
-npm install <library>
-npx react-native autolink-godot
-```
-
-```text
-godot-react-native-example/
-  package.json             codegenConfig: {name: "RNGodotExampleSpec", type: "all", jsSrcsDir: "specs"}
-  react-native.config.js   dependency.platforms.godot: {module, binaries, addon}
-  specs/                   codegen specs
-  src/                     JavaScript API
-  godot/rn_godot_example/  Godot module (config.py, SCsub, SConstruct)
-  godot/bin/               prebuilt binaries for the GDExtension
-  godot/addons/<name>/     Godot addon
-```
-
-[`samples/libraries/`](../samples/libraries/) has a native library and a GDScript-only one.
-
-`autolink-godot` runs codegen for native modules and writes
-`node_modules/.cache/godot-react-native/autolinking/autolinking.json`; copies addons to
-`res://addons/` and enables their plugins; and, with the GDExtension, copies the binaries
-into `addons/react_native/bin/`, lists them in `react_native.gdextension` and writes the
-`native_libraries` load order. `godot-autolinking.lock.json` records what it owns; commit it
-with the addons and `project.godot`. `--check` reports anything out of date.
-
-### Writing native code
-
-A native library follows React Native's pattern: a codegen spec plus a C++ component view or
-TurboModule.
-
-- **Component views** derive from `RNComponentView`, own one Control and apply props, state,
-  layout and events on the main thread. Override `get_child_container()`,
-  `handle_command()`, `get_focus_control()`, `owns_activation()` or `has_native_minimum()`
-  as needed, and call `rn_hide_inside_grouped_view(this)` last in the control's accessibility
-  update.
-- **TurboModules** derive from the generated `Native…CxxSpec` and get an
-  `RNHostModuleContext`. Methods run on the JS thread; reach Godot with
-  `main_thread->run_sync` or settle an `RNJSPromise` from the main thread. Never touch nodes
-  from the JS thread.
-- **Registration** happens at `MODULE_INITIALIZATION_LEVEL_SCENE`:
-
-```cpp
-void initialize_rn_godot_example_module(ModuleInitializationLevel p_level) {
-	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
-		return;
-	}
-	ClassDB::register_internal_class<RNExampleMeterControl>();
-	RNExtensionRegistry::add_component(concreteComponentDescriptorProvider<RNExampleMeterComponentDescriptor>(), [](const ShadowView &p_view) {
-		return std::make_unique<RNExampleMeterComponentView>(p_view.tag);
-	});
-	RNExtensionRegistry::add_turbo_module(std::string(RNExampleSceneModule::kModuleName), [](const std::shared_ptr<CallInvoker> &p_invoker, const RNHostModuleContext &p_host) {
-		return std::make_shared<RNExampleSceneModule>(p_invoker, p_host);
-	});
-}
-```
-
-A TurboModule registered under a built-in name replaces it; a name another library already
-registered keeps the first.
-
-The module's `config.py` depends on `react_native_bindings`, and its `SCsub` clones
-`env_react_native`, which carries React Native's include paths and every linked library's
-codegen:
-
-```python
-# SCsub
-Import("env")
-Import("env_react_native")
-
-env_example = env_react_native.Clone()
-env_example.add_source_files(env.modules_sources, "*.cpp")
-```
+Packages written only in JavaScript need no setup. [Native libraries](native-libraries.md)
+describes how to link the ones with a Godot part and how to write one, and
+[limitations](limitations.md#packages-with-native-code) what the rest can't do.
 
 ### Module builds
 
@@ -704,47 +631,18 @@ RN_AUTOLINKING=<autolinking.json> scripts/build_godot.sh --release template_rele
 Set them as the preset's custom templates; an export warns when native modules are linked and
 the preset uses the default templates.
 
-### GDExtension libraries
-
-A library builds binaries against each React Native for Godot release's SDK, the
-`react_native-sdk-<version>-<target>.zip` that ships beside the addon, with an `SConstruct`:
+The module's `config.py` depends on `react_native_bindings`, and its `SCsub` clones
+`env_react_native`, which carries React Native's include paths and every linked library's
+codegen:
 
 ```python
-env = SConscript(ARGUMENTS["react_native_sdk"] + "/library.py")
-env.ReactNativeLibrary("rn_godot_example", Glob("*.cpp"))
+# SCsub
+Import("env")
+Import("env_react_native")
+
+env_example = env_react_native.Clone()
+env_example.add_source_files(env.modules_sources, "*.cpp")
 ```
-
-```sh
-scons react_native_sdk=<sdk> target=template_debug platform=linux arch=x86_64
-```
-
-Build `editor`, `template_debug` and `template_release`, and the templates again for each
-architecture games run on Android, with `platform=android arch=arm64 ndk_version=<baseline.env's>`
-and `ANDROID_HOME` set. `ReactNativeLibrary` runs codegen,
-adds the entry points React Native calls, links against `libreact_native` (which holds the
-only godot-cpp) and writes `godot/bin/lib<name>.<platform>.<target>.<arch>.<so|dll>` with a
-`<name>.react_native.json` record. `dependencies=["<package>"]` builds against another
-library and loads after it.
-
-Windows libraries build on Linux with the toolchain `scripts/fetch_llvm_mingw.sh` downloads:
-`platform=windows use_mingw=yes use_llvm=yes mingw_prefix=<toolchain>`. Each gets an import
-library, `<library>.dll.a`, that only libraries depending on it need.
-
-- **Engine headers.** Sources keep their engine includes; each maps to godot-cpp headers.
-  Scene, server and editor headers named after a class map to that class's header
-  (`scene/3d/camera_3d.h` to `godot_cpp/classes/camera3d.hpp`). Pass others with
-  `engine_headers={"scene/resources/3d/primitive_meshes.h": ["godot_cpp/classes/box_mesh.hpp"]}`.
-- **API.** Library code runs in the official binary, so it uses the API Godot binds. Code
-  that builds both ways uses `react_native_bindings/godot_compat.h`: `RN_OVERRIDE(gui_input)`
-  for virtual overrides, `RN_BASE_HANDLER`/`RN_BASE_RESULT` for base calls, enum members by
-  their extension names (`KEY_ENTER`), and the `SNAME`, `SceneStringName`, `GLOBAL_GET`, `RS`
-  and `TS` macros.
-- **ABI ids.** A binary loads only into the `libreact_native` it was built against;
-  autolinking refuses others and React Native skips them with an error naming both ids.
-  Rebuild libraries for each release.
-
-Changing libraries takes an editor restart. Updating the addon keeps the linked libraries, but
-their binaries need a rebuild for the new version, so run `autolink-godot` after it.
 
 ## Android
 
@@ -795,27 +693,7 @@ python3 scripts/run_android_check.py --by-hand
 | Phone scene | Turn the phone so that its cutout is on each side | The buttons and the field stay clear of the cutout |
 | Staged game | Play it with touches, turn the phone, then lock and unlock it | The HUD follows the screen, and the game resumes where it was |
 
-## Supported versions and licenses
-
-`baseline.env` pins every version:
-
-| Component | Version |
-|---|---|
-| Godot | 4.7.2, commit `ed1daf0bf001b61586d9930840f2f1394092c079`, unmodified |
-| godot-cpp (GDExtension) | 10.0.0-stable, `api_version=4.7` |
-| React Native | 0.87.1, with React 19.2.3, Metro 0.87.2 and Community CLI 20.2.0 |
-| Hermes | `hermes-v250829098.0.17` |
-| folly, glog, fmt, double-conversion, fast_float, nlohmann/json | React Native 0.87.1's pins |
-| Boost, ICU | 1.83.0 headers, 78.3 |
-| `@react-native-community/slider`, `@react-native-async-storage/async-storage` | 5.2.2, 3.1.1 |
-| Node.js | 22.13.0 or newer |
-| Toolchain | GCC 13 (C++20), Clang 18 for sanitizers, llvm-mingw 20261215 for Windows, Python 3.12, SCons 4.8.1, CMake 3.28 |
-
-Linux x86_64 is the tested platform. The Windows x86_64 libraries build on Linux and have only
-run under Wine; the [platform matrix](compatibility/platforms.md) tracks each platform. Linux
-release libraries need glibc 2.28 and GCC 8's `libstdc++`, which RHEL 8, Debian 10, Ubuntu
-20.04 and newer have. Libraries built with `scripts/build_extension.sh` need the build
-machine's.
+## Licenses
 
 React Native for Godot is MIT licensed ([LICENSE](../LICENSE)).
 [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt) holds the licenses of everything it
