@@ -79,7 +79,10 @@ func _run() -> void:
 		fail("a drag source or target has its children hoisted out of it")
 		return
 	var started := []
-	root.godot_drag_started.connect(func(data): started.append(data))
+	var previewed := []
+	root.godot_drag_started.connect(func(data):
+		started.append(data)
+		previewed.append(not host.find_children("*", "TextureRect", true, false).is_empty()))
 	await drag(center("source"), center("target"))
 	if not await wait_until(func(): return await js("__godotDrag.drops.length === 1 && __godotDrag.ends.length === 1"), "the drop and the drag's end"):
 		return
@@ -96,11 +99,16 @@ func _run() -> void:
 	if not await wait_until(func(): return await js("__godotDrag.seen.length > 0 && __godotDrag.seen[0].type === 'item'"), "useGodotDrag to see the drag"):
 		return
 
+	await js("__godotDrag.setPreview(false)")
+	await get_tree().create_timer(0.2).timeout
 	await drag(center("source"), center("refuses"))
 	if not await wait_until(func(): return await js("__godotDrag.ends.length === 2"), "the refused drag's end"):
 		return
 	if (await js("__godotDrag.ends[1].successful")) or (await js("__godotDrag.drops.length")) != 1:
 		fail("a view accepted a drag type it does not list")
+		return
+	if previewed != [true, false]:
+		fail("the drags with and without godotDragPreview showed one: %s" % [previewed])
 		return
 
 	# Into a GDScript control, which reads the same Dictionary.
