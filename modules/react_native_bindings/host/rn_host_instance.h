@@ -95,6 +95,7 @@ private:
 	std::shared_ptr<RNJSThread> js_thread;
 	std::shared_ptr<RNGameServicesHandle> game_services;
 	std::shared_ptr<RNAsyncStorageState> async_storage;
+	std::shared_ptr<const RNThemeMetricsStore> theme;
 	std::shared_ptr<RNTextShaper> shaper;
 	std::shared_ptr<RNDisplayReadings> display_readings;
 	std::shared_ptr<RNGodotApplication> application;

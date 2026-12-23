@@ -83,5 +83,5 @@ export const excluded = {
   RefreshControlExample: 'RefreshControl is not implemented.',
   StatusBarExample: 'StatusBar is not implemented.',
   ShareExample: 'Share is not implemented.',
-  PlatformColorExample: 'PlatformColor is not implemented.',
+  PlatformColorExample: 'It names iOS and Android colors only.',
 };

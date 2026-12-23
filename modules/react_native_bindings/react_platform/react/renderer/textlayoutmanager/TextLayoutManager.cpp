@@ -13,6 +13,10 @@ Size2 available_size(const Size &p_size) {
 	return Size2(p_size.width, p_size.height);
 }
 
+Rect frame_of(const Rect2 &p_rect) {
+	return { .origin = { .x = p_rect.position.x, .y = p_rect.position.y }, .size = { .width = p_rect.size.x, .height = p_rect.size.y } };
+}
+
 } // namespace
 
 TextLayoutManager::TextLayoutManager(const std::shared_ptr<const ContextContainer> &contextContainer) :
@@ -45,12 +49,13 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(const Att
 	TextMeasurement::Attachments attachments;
 	for (const auto &fragment : attributedString.getFragments()) {
 		if (fragment.isAttachment()) {
-			attachments.push_back(TextMeasurement::Attachment{ .frame = {}, .isClipped = true });
+			const std::optional<Rect2> rect = paragraph->get_object_rect(int(attachments.size()));
+			attachments.push_back(TextMeasurement::Attachment{ .frame = rect ? frame_of(*rect) : Rect{}, .isClipped = !rect });
 		}
 	}
 	const Size2 shaped = paragraph->get_size().ceil();
 	const Size size = layoutConstraints.clamp({ .width = shaped.x, .height = shaped.y });
-	return std::make_shared<const RNPreparedTextLayout>(RNPreparedTextLayout{ .paragraph = paragraph, .measurement = { .size = size, .attachments = attachments } });
+	return std::make_shared<const RNPreparedTextLayout>(RNPreparedTextLayout{ .paragraph = paragraph, .measurement = { .size = size, .attachments = attachments }, .theme_revision = key.theme_revision });
 }
 
 TextMeasurement TextLayoutManager::measurePreparedLayout(const PreparedTextLayout &layout, const TextLayoutContext &, const LayoutConstraints &) const {
@@ -77,7 +82,7 @@ LinesMeasurements TextLayoutManager::measureLines(const AttributedStringBox &att
 		const Float cap_height = font.is_valid() ? font->get_char_size('H', font_size).y : 0;
 		lines.emplace_back(
 				text.substr(line.range.x, line.range.y - line.range.x).utf8().get_data(),
-				Rect{ .origin = { .x = bounds.position.x, .y = bounds.position.y }, .size = { .width = bounds.size.x, .height = bounds.size.y } },
+				frame_of(bounds),
 				bounds.size.y - ascender, cap_height, ascender, x_height);
 	}
 	return lines;

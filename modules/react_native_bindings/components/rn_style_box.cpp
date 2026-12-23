@@ -138,7 +138,7 @@ struct GradientMapping {
 	Transform2D tile_to_uv;
 };
 
-GradientMapping linear_gradient(const LinearGradient &p_gradient, const Size2 &p_tile) {
+GradientMapping linear_gradient(const LinearGradient &p_gradient, const Size2 &p_tile, const RNThemeMetrics *p_theme) {
 	real_t angle = 180;
 	if (const Float *degrees = std::get_if<Float>(&p_gradient.direction)) {
 		angle = *degrees;
@@ -164,7 +164,7 @@ GradientMapping linear_gradient(const LinearGradient &p_gradient, const Size2 &p
 	const real_t length = Math::abs(p_tile.x * direction.x) + Math::abs(p_tile.y * direction.y);
 	PackedFloat32Array offsets;
 	PackedColorArray colors;
-	rn_resolve_color_stops(p_gradient.colorStops, length, offsets, colors);
+	rn_resolve_color_stops(p_gradient.colorStops, length, p_theme, offsets, colors);
 	Ref<GradientTexture1D> texture;
 	texture.instantiate();
 	texture->set_width(GRADIENT_RESOLUTION);
@@ -176,7 +176,7 @@ GradientMapping linear_gradient(const LinearGradient &p_gradient, const Size2 &p
 	return { texture, tile_to_uv };
 }
 
-GradientMapping radial_gradient(const RadialGradient &p_gradient, const Size2 &p_tile) {
+GradientMapping radial_gradient(const RadialGradient &p_gradient, const Size2 &p_tile, const RNThemeMetrics *p_theme) {
 	const RadialGradientPosition &position = p_gradient.position;
 	Point2 center = p_tile / 2;
 	if (position.left) {
@@ -214,7 +214,7 @@ GradientMapping radial_gradient(const RadialGradient &p_gradient, const Size2 &p
 	radius = radius.maxf(0.001f);
 	PackedFloat32Array offsets;
 	PackedColorArray colors;
-	rn_resolve_color_stops(p_gradient.colorStops, radius.x, offsets, colors);
+	rn_resolve_color_stops(p_gradient.colorStops, radius.x, p_theme, offsets, colors);
 	Ref<GradientTexture2D> texture;
 	texture.instantiate();
 	texture->set_width(GRADIENT_RESOLUTION);
@@ -305,7 +305,7 @@ void background_image(RNStyleBox::Batch &r_batch, const RNStyleBox::Paint &p_pai
 	tile = Size2(x_axis.size, y_axis.size);
 
 	const BackgroundImage &image = p_paint.images[p_index];
-	const GradientMapping mapping = std::holds_alternative<LinearGradient>(image) ? linear_gradient(std::get<LinearGradient>(image), tile) : radial_gradient(std::get<RadialGradient>(image), tile);
+	const GradientMapping mapping = std::holds_alternative<LinearGradient>(image) ? linear_gradient(std::get<LinearGradient>(image), tile, p_paint.theme.get()) : radial_gradient(std::get<RadialGradient>(image), tile, p_paint.theme.get());
 	r_batch.texture = mapping.texture;
 
 	const Rect2 clip_bounds = p_paint.border_box.rect;
@@ -331,7 +331,7 @@ void background_image(RNStyleBox::Batch &r_batch, const RNStyleBox::Paint &p_pai
 
 } // namespace
 
-void rn_resolve_color_stops(const std::vector<ColorStop> &p_stops, real_t p_length, PackedFloat32Array &r_offsets, PackedColorArray &r_colors) {
+void rn_resolve_color_stops(const std::vector<ColorStop> &p_stops, real_t p_length, const RNThemeMetrics *p_theme, PackedFloat32Array &r_offsets, PackedColorArray &r_colors) {
 	std::vector<std::pair<::Color, std::optional<real_t>>> stops;
 	for (const ColorStop &stop : p_stops) {
 		if (!stop.color) {
@@ -341,7 +341,7 @@ void rn_resolve_color_stops(const std::vector<ColorStop> &p_stops, real_t p_leng
 		if (stop.position.unit != UnitType::Undefined) {
 			position = p_length > 0 ? resolve(stop.position, p_length) / p_length : 0;
 		}
-		stops.push_back({ rn_godot_color(stop.color), position });
+		stops.push_back({ rn_godot_color(stop.color, p_theme), position });
 	}
 	if (stops.empty()) {
 		return;
@@ -449,6 +449,7 @@ bool RNStyleBox::Paint::reaches_outside_padding_box() const {
 
 void RNStyleBox::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_bg_color"), &RNStyleBox::get_bg_color);
+	ClassDB::bind_method(D_METHOD("get_border_color", "side"), &RNStyleBox::get_border_color);
 	ClassDB::bind_method(D_METHOD("get_border_width", "side"), &RNStyleBox::get_border_width);
 }
 

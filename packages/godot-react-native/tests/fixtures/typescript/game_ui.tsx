@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {useRef} from 'react';
-import {Text, View} from 'react-native';
+import {PlatformColor, Text, View} from 'react-native';
 import GodotProgressBar from 'godot-react-native/GodotProgressBar';
 import GodotRichText, {GodotRichTextCommands} from 'godot-react-native/GodotRichText';
 import GodotTextureProgressBar from 'godot-react-native/GodotTextureProgressBar';
@@ -30,6 +30,7 @@ export function GameUI() {
   GodotVideoCommands.seek(video.current, 1);
   return (
     <View
+      style={{backgroundColor: PlatformColor('Panel/frame', 'Button/font_color')}}
       godotThemeType="Panel"
       godotStyleBox="res://frame.tres"
       godotMaterial="res://fx.tres"

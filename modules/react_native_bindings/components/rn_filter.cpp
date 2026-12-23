@@ -108,7 +108,7 @@ void RNFilterStage::then(const float p_next[4][5]) {
 	memcpy(matrix, result, sizeof(matrix));
 }
 
-::Vector<RNFilterStage> rn_filter_stages(const std::vector<FilterFunction> &p_filter) {
+::Vector<RNFilterStage> rn_filter_stages(const std::vector<FilterFunction> &p_filter, const RNThemeMetrics *p_theme) {
 	::Vector<RNFilterStage> stages;
 	int drop_shadows = 0;
 	for (const FilterFunction &function : p_filter) {
@@ -126,7 +126,7 @@ void RNFilterStage::then(const float p_next[4][5]) {
 			stage.kind = RNFilterStage::DROP_SHADOW;
 			stage.radius = MAX(0.0f, shadow.standardDeviation);
 			stage.offset = Vector2(shadow.offsetX, shadow.offsetY);
-			stage.color = rn_godot_color(shadow.color, ::Color(0, 0, 0));
+			stage.color = rn_godot_color(shadow.color, p_theme, ::Color(0, 0, 0));
 			stages.push_back(stage);
 		} else {
 			float matrix[4][5];

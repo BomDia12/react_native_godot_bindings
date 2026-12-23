@@ -10,6 +10,15 @@
 #include "servers/display/accessibility_server.h"
 #include "servers/display/display_server.h"
 
+namespace {
+
+// The object replacement characters stand for views in the text.
+String without_views(const String &p_text) {
+	return p_text.replace(String::chr(0xFFFC), String());
+}
+
+} // namespace
+
 void RNTextControl::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_text"), &RNTextControl::get_text);
 	ClassDB::bind_method(D_METHOD("get_font_size"), &RNTextControl::get_font_size);
@@ -17,7 +26,7 @@ void RNTextControl::_bind_methods() {
 }
 
 String RNTextControl::get_text() const {
-	return text;
+	return without_views(text);
 }
 
 int RNTextControl::get_font_size() const {
@@ -85,7 +94,7 @@ void RNTextControl::_update_accessibility() {
 	if (!accessibility_role_description.is_empty()) {
 		server->update_set_role_description(element, accessibility_role_description);
 	}
-	server->update_set_value(element, text);
+	server->update_set_value(element, get_text());
 	server->update_set_text_align(element, accessibility_alignment);
 	const Vector<RNParagraphLayout::Line> &lines = layout->get_lines();
 	if (accessibility_runs.is_empty()) {
@@ -161,7 +170,7 @@ void RNTextControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 		return;
 	}
 	if (p_event->is_action_pressed(SNAME("ui_copy"), false, true) && selection_to > selection_from) {
-		DisplayServer::get_singleton()->clipboard_set(text.substr(selection_from, selection_to - selection_from));
+		DisplayServer::get_singleton()->clipboard_set(without_views(text.substr(selection_from, selection_to - selection_from)));
 		accept_event();
 	}
 }

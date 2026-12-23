@@ -33,6 +33,59 @@ func check_display_change_reads_once() -> void:
 	if Time.get_ticks_usec() - read_usec < 900000:
 		check(display_reads() == after, "Frames without a window change read the display again")
 
+func hud_theme(background: Color, accent: Color) -> Theme:
+	var theme := Theme.new()
+	theme.set_color("background", "Hud", background)
+	theme.set_color("accent", "Hud", accent)
+	theme.set_color("hud_frame", "Control", accent)
+	return theme
+
+# A view that paints nothing has no style box of its own.
+func background(control: Control) -> Color:
+	var style := control.get_theme_stylebox("panel") as RNStyleBox
+	return Color.TRANSPARENT if style == null else style.get_bg_color()
+
+func check_theme_colors(backdrop: Color, accent: Color, label: String) -> void:
+	var editor: LineEdit = target("theme-input").get_child(0)
+	# React mounts the View around it as the sibling before it, unless the View
+	# was flattened away for painting nothing.
+	var first: Control = target("theme-inside").get_parent().get_child(0)
+	var drawn := {
+		"background": [background(first), backdrop],
+		"border": [target("theme-border").get_theme_stylebox("panel").get_border_color(SIDE_LEFT), accent],
+		"inherited background": [background(target("theme-inherited")), accent],
+		"unknown background": [background(target("theme-unknown")), Color(0, 0, 0, 0)],
+		"text": [target("theme-text").get_text_color(), accent],
+		"input text": [editor.get_theme_color("font_color"), accent],
+		"input placeholder": [editor.get_theme_color("font_placeholder_color"), accent],
+		"input cursor": [editor.get_theme_color("caret_color"), accent],
+		"input selection": [editor.get_theme_color("selection_color"), accent],
+		"switch": [target("theme-switch").self_modulate, accent],
+		"indicator": [target("theme-indicator").modulate, accent],
+		"image": [target("theme-image").self_modulate, accent],
+	}
+	for part in drawn:
+		check(drawn[part][0].is_equal_approx(drawn[part][1]), "%s: the %s is %s, not %s" % [label, part, drawn[part][0], drawn[part][1]])
+
+func check_platform_colors() -> void:
+	var root := ReactNativeRootView.new()
+	root.application_key = "ThemeColors"
+	root.theme = hud_theme(Color.TRANSPARENT, Color.RED)
+	root.size = Vector2(300, 300)
+	add_child(root)
+	if not await wait_until(func(): return target("theme-image") != null, "the theme colors to mount"):
+		return
+	check_theme_colors(Color.TRANSPARENT, Color.RED, "First theme")
+	var renders: int = (await fixture()).themeColorRenders
+	root.theme = hud_theme(Color.BLUE, Color.GREEN)
+	await frames(2)
+	check_theme_colors(Color.BLUE, Color.GREEN, "New theme")
+	root.theme.set_color("background", "Hud", Color.WHITE)
+	await frames(2)
+	check_theme_colors(Color.WHITE, Color.GREEN, "Changed theme")
+	check((await fixture()).themeColorRenders == renders, "A theme change rendered the component again")
+	root.queue_free()
+
 func run() -> void:
 	var original_locale := TranslationServer.get_locale()
 	var original_scheme := await color_scheme()
@@ -106,6 +159,7 @@ func run() -> void:
 		return
 	TranslationServer.set_locale(original_locale)
 	await check_display_change_reads_once()
+	await check_platform_colors()
 
 # Puts a stand-in for the system's URL opener first in PATH.
 func check_open_url() -> void:

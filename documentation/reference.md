@@ -162,6 +162,10 @@ again. Text and images rasterize at the viewport's pixels per unit.
 
 Each root draws text, TextInput and Switch with the theme it inherits: the `RichTextLabel`
 font and color, and the `LineEdit`, `TextEdit`, `CheckButton` and `ProgressBar` metrics.
+`PlatformColor('Button/font_color', 'Label/font_color')` is the first of these `Type/name`
+colors that the root's theme has, looked up through the type's Godot ancestors as
+`get_theme_color()` does. It works wherever a color does and follows theme changes without a
+render. A color the theme doesn't have draws transparent and warns once.
 
 A **hard reload** replaces the runtime and restarts every root. It comes from
 `ReactNativeHost.reload()`, a bundle change, `DevSettings.reload()` or Metro. Only the
@@ -487,6 +491,9 @@ JS thread measured, with per-span colors, decorations, shadows, line heights, el
 and `adjustsFontSizeToFit`. Selectable `Text` mounts as `SelectableParagraph`. Fonts come from
 `text/font_aliases` or `fontFamily(require('./font.woff2'))` from `godot-react-native/fonts`
 (TTF, OTF, WOFF, WOFF2). Font sizes and spacing round to integers.
+
+A View inside `Text` sits on the baseline like a word: it wraps, aligns and orders with the
+text, and is hidden when an ellipsis or `numberOfLines` removes it. Copied text leaves it out.
 
 ### Native components
 

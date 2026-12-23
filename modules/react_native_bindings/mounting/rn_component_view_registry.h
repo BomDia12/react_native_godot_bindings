@@ -31,6 +31,7 @@ class RNComponentViewRegistry {
 	std::shared_ptr<const RNComponentViewFactories> factories;
 	std::unordered_map<facebook::react::Tag, std::unique_ptr<RNComponentView>> views;
 	std::unordered_map<facebook::react::Tag, RNComponentView *> roots;
+	std::shared_ptr<const RNThemeMetrics> theme;
 	std::unordered_set<std::string> reported_unknown;
 	std::vector<std::pair<facebook::react::Tag, facebook::react::Tag>> removed;
 	// Removed views the transaction doesn't delete, which it may insert again.
@@ -64,7 +65,7 @@ public:
 	void update(const facebook::react::ShadowView &p_old, const facebook::react::ShadowView &p_new);
 	void apply(const facebook::react::ShadowViewMutationList &p_mutations);
 	void clear();
-	void theme_changed();
+	void set_theme(std::shared_ptr<const RNThemeMetrics> p_theme);
 	// Pending removals that deletions examined, for complexity tests.
 	uint64_t get_removal_checks() const { return removal_checks; }
 };

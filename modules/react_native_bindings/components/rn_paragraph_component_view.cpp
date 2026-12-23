@@ -19,7 +19,7 @@ RNParagraphComponentView::RNParagraphComponentView(Tag p_tag, std::shared_ptr<co
 
 void RNParagraphComponentView::_apply_box() {
 	if (props) {
-		box->set_paint(rn_view_paint(*props, layout_metrics));
+		box->set_paint(rn_view_paint(*props, layout_metrics, theme));
 		text->queue_redraw();
 	}
 }
@@ -97,7 +97,16 @@ void RNParagraphComponentView::update_state(const State::Shared &p_state) {
 	drawn_base = attributed.getBaseTextAttributes();
 	paragraph_attributes = data.paragraphAttributes;
 	const TextLayoutManager::PreparedTextLayout &prepared = data.measuredLayout.preparedTextLayout;
-	_set_content(prepared ? prepared->paragraph : nullptr);
+	// Text laid out just before a theme change has the previous theme's colors.
+	const bool current = prepared && (!theme || prepared->theme_revision == theme->revision);
+	_set_content(current ? prepared->paragraph : nullptr);
+}
+
+void RNParagraphComponentView::theme_changed() {
+	_apply_box();
+	if (!attributed.isEmpty()) {
+		_set_content();
+	}
 }
 
 RNTouchTarget RNParagraphComponentView::touch_target_at(const Point2 &p_local) const {
@@ -107,9 +116,6 @@ RNTouchTarget RNParagraphComponentView::touch_target_at(const Point2 &p_local) c
 	}
 	int offset = 0;
 	for (const AttributedString::Fragment &fragment : attributed.getFragments()) {
-		if (fragment.isAttachment()) {
-			continue;
-		}
 		offset += String::utf8(fragment.string.c_str()).length();
 		if (character < offset) {
 			auto emitter = std::dynamic_pointer_cast<const TouchEventEmitter>(fragment.parentShadowView.eventEmitter);

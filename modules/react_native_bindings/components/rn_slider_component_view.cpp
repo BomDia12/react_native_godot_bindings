@@ -24,7 +24,7 @@ enum SliderTexture {
 	TEXTURE_COUNT,
 };
 
-Ref<StyleBox> track_style(const Ref<Texture2D> &p_texture, const SharedColor &p_tint) {
+Ref<StyleBox> track_style(const Ref<Texture2D> &p_texture, const SharedColor &p_tint, const RNThemeMetrics *p_theme) {
 	if (p_texture.is_valid()) {
 		Ref<StyleBoxTexture> style;
 		style.instantiate();
@@ -34,7 +34,7 @@ Ref<StyleBox> track_style(const Ref<Texture2D> &p_texture, const SharedColor &p_
 	if (p_tint) {
 		Ref<StyleBoxFlat> style;
 		style.instantiate();
-		style->set_bg_color(rn_godot_color(p_tint));
+		style->set_bg_color(rn_godot_color(p_tint, p_theme));
 		style->set_content_margin_all(2);
 		return style;
 	}
@@ -151,9 +151,9 @@ void RNSliderComponentView::_apply_appearance() {
 	const auto &next = static_cast<const RNCSliderProps &>(*props);
 	Slider *slider = host->get_slider();
 	_apply_thumb(slider, next);
-	const Ref<StyleBox> minimum_track = track_style(minimum_track_texture, next.minimumTrackTintColor);
+	const Ref<StyleBox> minimum_track = track_style(minimum_track_texture, next.minimumTrackTintColor, theme.get());
 	const Ref<Texture2D> background = maximum_track_texture.is_valid() ? maximum_track_texture : track_texture;
-	override_style(slider, SNAME("slider"), track_style(background, next.maximumTrackTintColor));
+	override_style(slider, SNAME("slider"), track_style(background, next.maximumTrackTintColor, theme.get()));
 	override_style(slider, SNAME("grabber_area"), minimum_track);
 	override_style(slider, SNAME("grabber_area_highlight"), minimum_track);
 }
@@ -162,7 +162,7 @@ void RNSliderComponentView::_apply_appearance() {
 // slider, which gets new props on every tick, only does it when an input changed.
 void RNSliderComponentView::_apply_thumb(Slider *p_slider, const RNCSliderProps &p_props) {
 	const ::Color no_tint(1, 1, 1);
-	const ::Color tint = rn_godot_color(p_props.thumbTintColor, no_tint);
+	const ::Color tint = rn_godot_color(p_props.thumbTintColor, theme.get(), no_tint);
 	if (ObjectID(p_slider->get_instance_id()) == thumb_slider && thumb_texture == thumb_source && p_props.thumbSize == thumb_built_size && tint == thumb_built_tint) {
 		return;
 	}

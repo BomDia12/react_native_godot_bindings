@@ -150,7 +150,7 @@ public:
 	// A contract component starts with its contract values as props.
 	Dictionary get_surface_properties() const { return contract ? contract_values : initial_properties; }
 	void post_message(const String &p_name, const Variant &p_payload);
-	void theme_metrics_changed();
+	void theme_metrics_changed(std::shared_ptr<const RNThemeMetrics> p_theme);
 	int get_root_tag() const { return surface_id; }
 	void flush_pending_updates();
 	void reload();
@@ -161,7 +161,7 @@ public:
 	void detach_scene_binding();
 	std::shared_ptr<const RNSceneAttachment> get_scene_attachment() const { return scene_target_available ? scene_attachment : nullptr; }
 
-	RNMountedSurface _attach_surface(facebook::react::SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories);
+	RNMountedSurface _attach_surface(facebook::react::SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories, std::shared_ptr<const RNThemeMetrics> p_theme);
 	void _detach_surface();
 	void _begin_input(const Ref<InputEvent> &p_event, uint64_t p_viewport_id);
 	void _on_host_gui_input(const Ref<InputEvent> &p_event, uint64_t p_control_id);

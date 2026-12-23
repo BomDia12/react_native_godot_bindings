@@ -27,8 +27,13 @@ void RNExampleMeterComponentView::update_props(const Props::Shared &p_old, const
 	if (!previous || previous->value != next.value) {
 		meter->set_value_no_signal(next.value);
 	}
-	::Color tint = rn_godot_color(next.tint, ::Color(1, 1, 1));
-	tint.a *= next.opacity;
+	theme_changed();
+}
+
+void RNExampleMeterComponentView::theme_changed() {
+	const auto &current = static_cast<const RNExampleMeterProps &>(*props);
+	::Color tint = rn_godot_color(current.tint, theme.get(), ::Color(1, 1, 1));
+	tint.a *= current.opacity;
 	meter->set_modulate(tint);
 }
 

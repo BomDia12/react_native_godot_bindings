@@ -42,6 +42,7 @@ protected:
 	Control *get_child_container() override;
 	// _apply_style clips, as its paint decides how.
 	void apply_overflow(bool) override {}
+	void theme_changed() override;
 
 public:
 	explicit RNViewComponentView(facebook::react::Tag p_tag);
@@ -57,4 +58,4 @@ public:
 };
 
 RNAccessibility rn_view_accessibility(const facebook::react::ViewProps &p_props);
-RNStyleBox::Paint rn_view_paint(const facebook::react::ViewProps &p_props, const facebook::react::LayoutMetrics &p_layout);
+RNStyleBox::Paint rn_view_paint(const facebook::react::ViewProps &p_props, const facebook::react::LayoutMetrics &p_layout, std::shared_ptr<const RNThemeMetrics> p_theme);

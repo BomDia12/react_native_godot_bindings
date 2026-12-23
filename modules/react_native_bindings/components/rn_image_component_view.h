@@ -22,6 +22,9 @@ class RNImageComponentView : public RNComponentView {
 	void _loaded(const std::shared_ptr<const RNImageResource> &p_resource, const String &p_error);
 	float _asset_scale() const;
 
+protected:
+	void theme_changed() override;
+
 public:
 	bool has_native_minimum() const override { return true; }
 	RNImageComponentView(facebook::react::Tag p_tag, std::shared_ptr<RNMainThreadQueue> p_main_thread);

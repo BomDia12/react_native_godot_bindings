@@ -68,7 +68,7 @@ TEST_CASE("[ReactNativeBindings][Style] color stops fill positions as CSS does")
 	const SharedColor blue = colorFromComponents({ .red = 0, .green = 0, .blue = 1, .alpha = 1 });
 	Vector<float> offsets;
 	Vector<::Color> colors;
-	rn_resolve_color_stops({ stop(red), stop(green), stop(blue, 80.0f), stop(red, 40.0f) }, 100, offsets, colors);
+	rn_resolve_color_stops({ stop(red), stop(green), stop(blue, 80.0f), stop(red, 40.0f) }, 100, nullptr, offsets, colors);
 	REQUIRE(offsets.size() == 4);
 	CHECK(offsets[0] == doctest::Approx(0));
 	CHECK(offsets[1] == doctest::Approx(0.4));
@@ -83,7 +83,7 @@ TEST_CASE("[ReactNativeBindings][Style] a transparent stop fades its neighbors w
 	const SharedColor transparent(1);
 	Vector<float> offsets;
 	Vector<::Color> colors;
-	rn_resolve_color_stops({ stop(red), stop(transparent), stop(blue) }, 100, offsets, colors);
+	rn_resolve_color_stops({ stop(red), stop(transparent), stop(blue) }, 100, nullptr, offsets, colors);
 	REQUIRE(offsets.size() == 4);
 	CHECK(offsets[1] == doctest::Approx(0.5));
 	CHECK(offsets[2] == doctest::Approx(0.5));
@@ -145,7 +145,7 @@ TEST_CASE("[ReactNativeBindings][Style] filter color functions fold into one mat
 	FilterFunction grayscale{ .type = FilterType::Grayscale, .parameters = Float(1) };
 	FilterFunction invert{ .type = FilterType::Invert, .parameters = Float(1) };
 	FilterFunction blur{ .type = FilterType::Blur, .parameters = Float(4) };
-	const Vector<RNFilterStage> stages = rn_filter_stages({ grayscale, invert, blur, invert });
+	const Vector<RNFilterStage> stages = rn_filter_stages({ grayscale, invert, blur, invert }, nullptr);
 	REQUIRE(stages.size() == 3);
 	CHECK(stages[0].kind == RNFilterStage::COLOR_MATRIX);
 	CHECK(stages[1].kind == RNFilterStage::BLUR);
@@ -154,21 +154,21 @@ TEST_CASE("[ReactNativeBindings][Style] filter color functions fold into one mat
 	CHECK(stages[0].matrix[0][4] == doctest::Approx(1));
 	CHECK(rn_filter_blurs(stages));
 	CHECK(rn_filter_extent(stages) == 12);
-	CHECK(rn_filter_shader(stages) == rn_filter_shader(rn_filter_stages({ invert, blur, grayscale })));
-	CHECK(rn_filter_shader(stages) != rn_filter_shader(rn_filter_stages({ blur })));
+	CHECK(rn_filter_shader(stages) == rn_filter_shader(rn_filter_stages({ invert, blur, grayscale }, nullptr)));
+	CHECK(rn_filter_shader(stages) != rn_filter_shader(rn_filter_stages({ blur }, nullptr)));
 }
 
 TEST_CASE("[ReactNativeBindings][Style] stages after a drop shadow filter the shadow too") {
 	FilterFunction shadow{ .type = FilterType::DropShadow, .parameters = DropShadowParams{ .offsetX = 2, .offsetY = 2, .standardDeviation = 1, .color = colorFromComponents({ .red = 0, .green = 0, .blue = 0, .alpha = 1 }) } };
 	FilterFunction blur{ .type = FilterType::Blur, .parameters = Float(3) };
-	const String twice = rn_filter_shader(rn_filter_stages({ shadow, blur }));
+	const String twice = rn_filter_shader(rn_filter_stages({ shadow, blur }, nullptr));
 	// The shadow is a second layer, and the later blur widens both layers.
 	CHECK(twice.contains("vec4 layer_1 = blurred(SCREEN_UV - (vec2(0.0) + stage_shift_0) * SCREEN_PIXEL_SIZE, sqrt(0.0 + stage_radius_0 * stage_radius_0 + stage_radius_1 * stage_radius_1)"));
 	CHECK(twice.contains("vec4 layer_0 = blurred(SCREEN_UV - (vec2(0.0)) * SCREEN_PIXEL_SIZE, sqrt(0.0 + stage_radius_1 * stage_radius_1)"));
 	// A second drop shadow also shadows the first one.
-	CHECK(rn_filter_shader(rn_filter_stages({ shadow, shadow })).contains("layer_3"));
+	CHECK(rn_filter_shader(rn_filter_stages({ shadow, shadow }, nullptr)).contains("layer_3"));
 	// Each drop shadow doubles the layers, so only the first few are kept.
-	CHECK(rn_filter_stages({ shadow, shadow, shadow, shadow, blur }).size() == RN_MAX_DROP_SHADOWS + 1);
+	CHECK(rn_filter_stages({ shadow, shadow, shadow, shadow, blur }, nullptr).size() == RN_MAX_DROP_SHADOWS + 1);
 }
 
 TEST_CASE("[ReactNativeBindings][Style][SceneTree] rounded clip hosts stack and square ones clip by rectangle") {
