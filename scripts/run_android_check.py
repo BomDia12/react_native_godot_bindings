@@ -14,11 +14,13 @@ names when there are several:
 on the device, for documentation/reference.md's list of what to look at.
 
 Every APK must hold exactly its native libraries, its bundle and its permissions. --export-only
-<arm64|x86_64> stops there, without a device.
+<arm64|x86_64> stops there, without a device. --release <directory> only checks the consumer
+project, from the files that scripts/package_addon.py and scripts/package_npm.sh wrote there.
 
 Needs ANDROID_HOME with platform-tools, build-tools and, for libraries and phone, the NDK
 baseline.env pins, and a JDK with keytool. Build the extension's editor first, and its
-template_debug and template_release for the device, with scripts/build_extension.sh.
+template_debug and template_release for the device, with scripts/build_extension.sh, unless
+--release names libraries.
 """
 import argparse
 import json
@@ -127,13 +129,15 @@ def prepare_game(editor: str) -> Path:
     return project
 
 
-def prepare_consumer(editor: str) -> Path:
+def prepare_consumer(editor: str, release: Path | None) -> Path:
     project = WORK / "consumer"
     shutil.rmtree(project, ignore_errors=True)
     project.mkdir()
-    run("consumer-addon", [sys.executable, str(REPO_ROOT / "scripts/package_addon.py")])
-    run("consumer-package", [str(REPO_ROOT / "scripts/package_npm.sh")])
-    run("consumer-create", [str(REPO_ROOT / "scripts/run_consumer.sh")], env=os.environ | {"GODOT_EDITOR": editor, "RN_CONSUMER_PROJECT": str(project)})
+    if release is None:
+        release = REPO_ROOT / "artifacts/release"
+        run("consumer-addon", [sys.executable, str(REPO_ROOT / "scripts/package_addon.py")])
+        run("consumer-package", [str(REPO_ROOT / "scripts/package_npm.sh")])
+    run("consumer-create", [str(REPO_ROOT / "scripts/run_consumer.sh"), str(release)], env=os.environ | {"GODOT_EDITOR": editor, "RN_CONSUMER_PROJECT": str(project)})
     return project
 
 
@@ -145,13 +149,13 @@ def main_scene(scene: str) -> str:
     return f'[application]\n\nrun/main_scene="{scene}"\n'
 
 
-def prepare(checks: list[str], editor: str, arch: str, by_hand: bool) -> list[Export]:
+def prepare(checks: list[str], editor: str, arch: str, by_hand: bool, release: Path | None) -> list[Export]:
     exports = []
     if "game" in checks:
         # The game names its bundle in a script, where the export doesn't see it.
         exports.append(Export("game", "game-staged", prepare_game(editor), "dist/game.bundle.js", "release", "" if by_hand else main_loop("StagedGameCheck"), include="dist/game.bundle.js"))
     if "consumer" in checks:
-        project = prepare_consumer(editor)
+        project = prepare_consumer(editor, release)
         for template, allowlist in (("debug", REPO_ROOT / "scripts/consumer_expected_warnings.txt"), ("release", None)):
             exports.append(Export("consumer", "consumer", project, "react_native/dist/index.bundle.js", template, main_loop("ConsumerCheck"), allowlist=allowlist))
     if "libraries" in checks or "phone" in checks:
@@ -358,9 +362,12 @@ def main() -> int:
     parser.add_argument("checks", nargs="*", metavar="check", help=f"any of {', '.join(CHECKS)}; all of them by default")
     parser.add_argument("--by-hand", action="store_true", help="install the games to try by hand instead of checking them")
     parser.add_argument("--export-only", metavar="ARCH", choices=ANDROID_ABIS, help="export and check the APKs for arm64 or x86_64, without a device")
+    parser.add_argument("--release", metavar="DIRECTORY", type=Path, help="check the consumer project with the packaged release in the directory")
     arguments = parser.parse_args()
-    if arguments.by_hand and (arguments.checks or arguments.export_only):
+    if arguments.by_hand and (arguments.checks or arguments.export_only or arguments.release):
         parser.error("--by-hand takes no other argument")
+    if arguments.release and arguments.checks:
+        parser.error("--release only checks the consumer project")
     unknown = [check for check in arguments.checks if check not in CHECKS]
     if unknown:
         parser.error(f"unknown check: {', '.join(unknown)}")
@@ -369,13 +376,14 @@ def main() -> int:
     arch = arguments.export_only or device_arch()
     binaries = ["linux.editor.x86_64", f"android.template_debug.{arch}", f"android.template_release.{arch}"]
     missing = [binary for binary in binaries if not (EXTENSION_BIN / f"libreact_native.{binary}.so").is_file()]
-    if missing:
+    if missing and not arguments.release:
         sys.exit(f"{EXTENSION_BIN} has no libreact_native binary for {', '.join(missing)}. Build it with scripts/build_extension.sh.")
     WORK.mkdir(parents=True, exist_ok=True)
     LOGS.mkdir(parents=True, exist_ok=True)
 
     editor = str(release_editor())
-    exports = prepare(["game", "phone"] if arguments.by_hand else arguments.checks or list(CHECKS), editor, arch, arguments.by_hand)
+    checks = ["game", "phone"] if arguments.by_hand else ["consumer"] if arguments.release else arguments.checks or list(CHECKS)
+    exports = prepare(checks, editor, arch, arguments.by_hand, arguments.release)
     environment = export_environment(editor)
     apks = []
     for export in exports:
