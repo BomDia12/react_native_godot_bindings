@@ -75,7 +75,7 @@ env_upstream.disable_warnings()
 react_native_sources.configure_upstream_environment(env_upstream, env.debug_features, autolinked_codegen)
 
 upstream_objects = []
-env_upstream.add_source_files(upstream_objects, relative_sources(react_native_sources.upstream_sources()))
+env_upstream.add_source_files(upstream_objects, relative_sources(react_native_sources.upstream_sources(hermes_platform)))
 # Their own headers come through -isystem too, so they need the same hash.
 env_autolinked_codegen = env_upstream.Clone()
 env_autolinked_codegen.Append(CPPDEFINES=[("RN_PLATFORM_HEADERS_HASH", platform_headers_hash)])
@@ -83,7 +83,7 @@ for path in autolinked_codegen:
 	env_autolinked_codegen.add_source_files(upstream_objects, relative_sources(react_native_sources.cpp_sources(path)))
 
 env_glog = react_native_sources.glog_environment(env_upstream)
-env_glog.add_source_files(upstream_objects, relative_sources(react_native_sources.third_party_sources()["glog"]))
+env_glog.add_source_files(upstream_objects, relative_sources(react_native_sources.third_party_sources(hermes_platform)["glog"]))
 
 env_upstream.Depends(upstream_objects, hermes_archives)
 env.modules_sources.extend(upstream_objects)

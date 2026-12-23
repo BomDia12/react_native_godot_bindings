@@ -13,7 +13,7 @@ namespace {
 
 String type_name(RNValueType p_type) {
 	switch (p_type) {
-		case RNValueType::VOID:
+		case RNValueType::NO_VALUE:
 			return "void";
 		case RNValueType::DYNAMIC:
 			return "dynamic";
@@ -196,13 +196,13 @@ struct ValueConverter {
 		}
 		r_value = p_value;
 		if (p_value.get_type() == Variant::NIL) {
-			return p_schema.nullable || p_schema.type == RNValueType::NULL_VALUE || p_schema.type == RNValueType::DYNAMIC || p_schema.type == RNValueType::VOID || fail("value is null", p_path);
+			return p_schema.nullable || p_schema.type == RNValueType::NULL_VALUE || p_schema.type == RNValueType::DYNAMIC || p_schema.type == RNValueType::NO_VALUE || fail("value is null", p_path);
 		}
 		if (!finite_components(p_value)) {
 			return fail("numbers must be finite", p_path);
 		}
 		switch (p_schema.type) {
-			case RNValueType::VOID:
+			case RNValueType::NO_VALUE:
 				return fail("void schema cannot carry a value", p_path);
 			case RNValueType::NULL_VALUE:
 				return fail("expected null", p_path);
@@ -487,7 +487,7 @@ bool parse_schema(const Dictionary &p_definition, RNValueSchema &r_schema, RNErr
 	}
 	const String name = p_definition["type"];
 	bool found = false;
-	for (int type = int(RNValueType::VOID); type <= int(RNValueType::OBJECT); ++type) {
+	for (int type = int(RNValueType::NO_VALUE); type <= int(RNValueType::OBJECT); ++type) {
 		if (type_name(RNValueType(type)) == name) {
 			r_schema = RNValueSchema::value(RNValueType(type));
 			found = true;

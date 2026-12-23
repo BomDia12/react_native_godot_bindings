@@ -21,6 +21,7 @@ HEADER_DIRS = [
     THIRD_PARTY_DIR + "/react-native/packages/react-native/ReactCxxPlatform",
     THIRD_PARTY_DIR + "/folly",
     THIRD_PARTY_DIR + "/configured",
+    THIRD_PARTY_DIR + "/glog/src/windows",
     THIRD_PARTY_DIR + "/fmt/include",
     THIRD_PARTY_DIR + "/fast_float/include",
     THIRD_PARTY_DIR + "/boost",
@@ -89,6 +90,26 @@ def abi_header(abi_id):
     ) % (abi_id, ABI_TAG_PREFIX)
 
 
+# Windows has no global symbol scope, so a library calls React Native's copy of the function
+# through which memnew tells Wrapped's constructor its class. The forced include keeps that
+# call from being inlined, where the linker couldn't redirect it.
+CONSTRUCT_INFO_FLAG = "-Wl,--wrap=_ZN5godot7Wrapped19_get_construct_infoEv"
+CONSTRUCT_INFO_SOURCE = """extern "C" void *rn_construct_info();
+extern "C" void *__wrap__ZN5godot7Wrapped19_get_construct_infoEv() { return rn_construct_info(); }
+"""
+CONSTRUCT_INFO_HEADER = """#pragma once
+
+#include <godot_cpp/core/memory.hpp>
+#include <godot_cpp/core/property_info.hpp>
+#include <godot_cpp/godot.hpp>
+#include <godot_cpp/templates/list.hpp>
+#include <godot_cpp/templates/vector.hpp>
+
+#pragma clang attribute push(__attribute__((noinline)), apply_to = function(is_member))
+#include <godot_cpp/classes/wrapped.hpp>
+#pragma clang attribute pop
+"""
+
 CLASS_FLAG = re.compile(r"^(?:__imp_)?(_ZZ\w+16initialize_classEvE11initialized) ", re.MULTILINE)
 
 
@@ -144,6 +165,8 @@ def stale_binaries(root, binaries):
     current = shipped_files_digest(root)
     problems = []
     for binary in binaries:
+        if binary.endswith(".dll.a"):  # A DLL's import library, which holds no ABI id.
+            continue
         record_path = binary_record(root, binary)
         if not os.path.isfile(record_path):
             problems.append("%s has no %s, so rebuild it with scripts/build_extension.sh." % (binary, record_path))
