@@ -33,7 +33,7 @@ IMPORT_ATTEMPTS = 3
 
 
 def attempt(name: str, command: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    result = subprocess.run(command, cwd=PROJECT, env=env, capture_output=True, text=True, timeout=600)
+    result = subprocess.run(command, cwd=PROJECT, env=env, capture_output=True, encoding="utf-8", errors="replace", timeout=600)
     (LOGS / f"{name}.log").write_text(result.stdout + result.stderr, encoding="utf-8")
     return result
 
@@ -91,7 +91,7 @@ def main() -> int:
     LOGS.mkdir(parents=True, exist_ok=True)
     copy_sample()
     import_project(editor)
-    run("bundle", ["npm", "run", "build:gallery"], env=os.environ | {"GODOT_EDITOR": editor})
+    run("bundle", [shutil.which("npm"), "run", "build:gallery"], env=os.environ | {"GODOT_EDITOR": editor})
 
     output = run("editor-check", [editor, "--headless", "--editor", "--path", ".", "--", "--editor-smoke=res://extension_editor_check.gd"])
     if "RN_SMOKE_OK: extension-editor" not in output:
