@@ -18,6 +18,46 @@ export async function runHTTPChecks(base, https) {
   const failureStatus = await fetch(base + '/status/404');
   check(failureStatus.status === 404 && !failureStatus.ok, 'HTTP status remains a response');
   check(await fetchText('/compressed') === 'compressed\0payload', 'engine gzip decompression');
+  check(await fetchText('/compressed/trailing') === 'compressed\0payload', 'bytes after a gzip stream are ignored');
+  const limit = 8 * 1024 * 1024;
+  check((await fetchText('/compressed/large?bytes=' + limit)).length === limit, 'gzip body of the largest size');
+  check((await fetchText('/compressed/deflate?bytes=300000')).length === 300000, 'deflate decompression');
+  const failure = path => new Promise(resolve => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', base + path);
+    xhr.onload = () => resolve('none');
+    xhr.onerror = () => resolve(xhr._response);
+    xhr.send();
+  });
+  for (const [path, expected] of [
+    ['/compressed/large?bytes=' + (limit + 1), 'HTTP body exceeds configured limit'],
+    ['/large?bytes=' + (limit + 1), 'HTTP body exceeds configured limit'],
+    ['/compressed/corrupt', 'The HTTP body could not be decompressed'],
+    ['/chunked?truncated', 'The HTTP connection closed before the response ended'],
+    ['/redirect-loop', 'HTTP redirect limit exceeded'],
+  ]) {
+    const message = await failure(path);
+    check(message === expected, `${path} fails: ${message}`);
+  }
+  check(await fetchText('/chunked') === 'first ' + 'x'.repeat(200000) + ' last', 'chunked body with a trailer');
+  check((await fetchText('/until-close')).length === 200000, 'body that ends with its connection');
+  check((await (await fetch(https + '/until-close')).text()).length === 200000, 'TLS body that ends with its connection');
+  for (const [path, method, expected] of [['/binary', 'HEAD', 200], ['/chunked', 'HEAD', 200], ['/status/204', 'GET', 204], ['/status/304', 'GET', 304], ['/status/302', 'GET', 302]]) {
+    const response = await fetch(base + path, {method});
+    check(response.status === expected && await response.text() === (expected === 302 ? 'status' : ''), `${method} ${path} body`);
+  }
+  check((await fetch(base + '/binary', {method: 'HEAD'})).headers.get('content-length') === '4', 'HEAD keeps the headers');
+  const sent = async headers => JSON.parse(await fetchText('/headers', {headers})).map(([name, value]) => [name.toLowerCase(), value]);
+  const values = (headers, name) => headers.filter(header => header[0] === name).map(header => header[1]).join('|');
+  const plain = await sent({});
+  check(values(plain, 'accept-encoding') === 'gzip, deflate' && values(plain, 'user-agent').startsWith('GodotEngine/'), 'default request headers');
+  const custom = await sent({'accept-encoding': 'identity', 'User-Agent': 'fixture'});
+  check(values(custom, 'accept-encoding') === 'identity' && values(custom, 'user-agent') === 'fixture', 'custom request headers replace the defaults');
+  const cookies = (await fetch(base + '/set-cookies')).headers.get('set-cookie');
+  check(cookies === 'a=one; Path=/, b=two; Path=/; Max-Age=60', 'repeated response headers keep their order');
+  check(await fetchText('/redirect-echo?status=307', {method: 'POST', body: 'kept'}) === 'kept', '307 repeats the request body');
+  check(await fetchText('/redirect-echo?status=302', {method: 'POST', body: 'dropped'}) === '', '302 turns POST into GET');
+  check(await fetchText('?x=1') === 'fixture', 'query without a path');
   const view = new Uint8Array([9, 65, 0, 66, 9]);
   const echoed = await fetchText('/echo', {method: 'POST', body: view.subarray(1, 4)});
   check(echoed === 'A\0B', 'ArrayBufferView byte offsets');
@@ -90,7 +130,7 @@ export async function runHTTPChecks(base, https) {
   };
   check(await rejects(base + '/foo?redirect-to=mailto:other.test'), 'a redirect away from HTTP rejects fetch');
   for (let i = 0; i < 20; i++) {
-    check(await rejects('http://localhost?unused:invalid'), 'a request that cannot start rejects fetch');
+    check(await rejects('http://localhost:invalid'), 'a request that cannot start rejects fetch');
   }
   await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();

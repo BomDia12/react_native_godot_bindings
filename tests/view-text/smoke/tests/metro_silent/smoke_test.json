@@ -1,0 +1,5 @@
+{
+  "id": "metro-silent",
+  "scene": "res://smoke/tests/metro_silent/MetroSilent.tscn",
+  "timeout_seconds": 60
+}

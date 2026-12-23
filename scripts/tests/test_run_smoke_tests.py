@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from run_smoke_tests import godot_command, prepare_project_imports, run_captured
+from run_smoke_tests import godot_command, prepare_project_imports, quit_failures, run_captured
 
 
 class RunSmokeTestsTests(unittest.TestCase):
@@ -63,6 +63,13 @@ class RunSmokeTestsTests(unittest.TestCase):
             run_captured([sys.executable, "-c", script], 0.5)
         self.assertLess(time.monotonic() - started, 30)
         self.assertEqual(raised.exception.stdout, "")
+
+    @mock.patch.dict("os.environ", {"RN_SMOKE_TIMEOUT_SCALE": "2"})
+    def test_quitting_has_a_scaled_time_limit(self) -> None:
+        log = "RN_SMOKE_OK: one\nRN_SMOKE_QUIT: 100.5\n"
+        self.assertEqual(quit_failures(log, 110), [])
+        self.assertEqual(quit_failures(log, 111.5), ["quitting took 11.0s, more than 10s"])
+        self.assertEqual(quit_failures("RN_SMOKE_OK: one\n", 111.5), [])
 
 
 if __name__ == "__main__":
