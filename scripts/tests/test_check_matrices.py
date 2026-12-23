@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from check_matrices import INDEX, TEST_IDS, UNSCHEDULED, check
+from check_matrices import INDEX, LIMITATIONS, TEST_IDS, check
 
 HEADER = "| ID | Surface | Status | Behavior / limitations | Implementation evidence | Test evidence |\n|---|---|---|---|---|---|\n"
 PLATFORM_HEADER = "| ID | Surface | Status | GDExtension | Behavior / limitations | Implementation evidence | Test evidence |\n|---|---|---|---|---|---|---|\n"
@@ -16,11 +16,12 @@ class CheckMatricesTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        self.directory = Path(temporary.name)
+        self.directory = Path(temporary.name) / "compatibility"
+        self.directory.mkdir()
         for name in ("styles.md", "platforms.md"):
             self.write(name, HEADER)
         self.write(TEST_IDS, HEADER + "| LAYOUT | `Layout` | supported | Checks. | none | none |\n")
-        self.write(UNSCHEDULED, "# Unscheduled work\n\n## `RefreshControl` and pulling\n")
+        self.write(LIMITATIONS, "# Limitations\n\n## `RefreshControl` and pulling\n")
         self.write(INDEX, "")
 
     def write(self, name, text):
@@ -33,7 +34,7 @@ class CheckMatricesTests(unittest.TestCase):
         return check(self.directory)[0]
 
     def test_accepts_supported_rows_and_linked_pending_rows(self):
-        pending = "| STYLE-PULL | `pull` | pending | See [pulling](unscheduled.md#refreshcontrol-and-pulling). | none | none |\n"
+        pending = "| STYLE-PULL | `pull` | pending | See [pulling](../limitations.md#refreshcontrol-and-pulling). | none | none |\n"
         self.assertEqual(self.problems(SUPPORTED + pending), [])
 
     def test_accepts_a_design_decision_without_a_test(self):
@@ -43,7 +44,7 @@ class CheckMatricesTests(unittest.TestCase):
         self.assertIn("'partially supported' is not one of", self.problems(SUPPORTED.replace("supported", "partially supported"))[0])
 
     def test_rejects_a_pending_row_without_an_entry(self):
-        for behavior in ("Missing.", "See [this](unscheduled.md#share).", "See [this](test-coverage.md)."):
+        for behavior in ("Missing.", "See [this](../limitations.md#share).", "See [this](test-coverage.md)."):
             with self.subTest(behavior):
                 self.assertIn("pending without a link", self.problems(f"| STYLE-X | `x` | pending | {behavior} | none | none |\n")[0])
 

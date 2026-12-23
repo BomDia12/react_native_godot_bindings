@@ -1,6 +1,17 @@
-# Unscheduled work
+# Limitations
 
-What React Native has and Godot doesn't yet. Every `pending` row of the matrices links to its entry here.
+What doesn't work in Godot. Every `pending` row of the [compatibility matrices](compatibility/README.md)
+links to its entry here.
+
+## Packages with native code
+
+Packages written only in JavaScript run unmodified, and the [package matrix](compatibility/ecosystem.md)
+lists the tested ones. The native components and modules of packages with Android or iOS native
+code don't exist in Godot. Such a package works when its authors ship a Godot implementation,
+which `autolink-godot` [links](native-libraries.md); it warns about every direct dependency that
+has native code and none. `@react-native-async-storage/async-storage` and
+`@react-native-community/slider` are the exceptions: their native side is part of React Native for
+Godot.
 
 ## 3D transforms and rendering
 

@@ -10,4 +10,4 @@
 | PLATFORM-MACOS | `macOS` | pending | not built | Not built or tested. | none | none |
 | PLATFORM-IOS | `iOS` | pending | not built | Not built or tested. | none | none |
 | PLATFORM-ANDROID | `Android` | partially supported | built and exported: on every merge to `main`, the arm64 and x86_64 `template_debug` and `template_release` libraries are kept as a workflow artifact, not attached to the release, and games export with the official templates for both | API 24 or newer. The workflow runs the staged game, a consumer project, native library plugins and a scene for touch, the virtual keyboard, back, safe area, rotation, suspension and vibration on an x86_64 emulator; no arm64 device has run them yet. Debug exports use Metro when it is reachable, and release exports never look for it. | [workflow](../../.github/workflows/_android-extension.yml), [setup](../reference.md#android) | [ANDROID-CHECK](test-coverage.md) |
-| PLATFORM-WEB | `Web` | pending | not built | Requires a separate platform strategy. | none | none |
+| PLATFORM-WEB | `Web` | pending | not built | Not built, see [web](../limitations.md#web). | none | none |

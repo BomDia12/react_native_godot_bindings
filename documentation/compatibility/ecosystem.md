@@ -3,12 +3,7 @@
 Packages written only in JavaScript run unmodified. `tests/ecosystem` installs the versions
 below and drives the behavior each package exists for.
 
-Packages with Android or iOS native code are out of scope, because their native components and
-modules don't exist in Godot. They work when their authors ship a Godot implementation, which
-`autolink-godot` [links](../reference.md#native-libraries); it warns about every direct
-dependency that has native code and none. `@react-native-async-storage/async-storage` and
-`@react-native-community/slider` are the exceptions: their native side is part of React Native
-for Godot.
+Packages with Android or iOS native code are [out of scope](../limitations.md#packages-with-native-code).
 
 | ID | Surface | Status | Behavior / limitations | Implementation evidence | Test evidence |
 |---|---|---|---|---|---|
