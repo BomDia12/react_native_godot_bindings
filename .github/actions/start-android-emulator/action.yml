@@ -9,7 +9,8 @@ runs:
       env:
         EMULATOR_IMAGE: system-images;android-30;default;x86_64
       run: |
-        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install platform-tools emulator "$EMULATOR_IMAGE" > /dev/null
+        # A pipe from yes would fail the step, since yes ends with a broken pipe.
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install platform-tools emulator "$EMULATOR_IMAGE" < <(yes) > /dev/null
         echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
         echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name check --package "$EMULATOR_IMAGE" --device pixel_4
 
