@@ -51,6 +51,12 @@ jsi::Object state_to_js(jsi::Runtime &p_runtime, const RNRootState &p_state) {
 	state.setProperty(p_runtime, "visible", p_state.visible);
 	state.setProperty(p_runtime, "processing", p_state.processing);
 	state.setProperty(p_runtime, "focused", p_state.focused);
+	jsi::Object insets(p_runtime);
+	insets.setProperty(p_runtime, "top", p_state.safe_area_insets.top);
+	insets.setProperty(p_runtime, "left", p_state.safe_area_insets.left);
+	insets.setProperty(p_runtime, "bottom", p_state.safe_area_insets.bottom);
+	insets.setProperty(p_runtime, "right", p_state.safe_area_insets.right);
+	state.setProperty(p_runtime, "safeAreaInsets", insets);
 	return state;
 }
 

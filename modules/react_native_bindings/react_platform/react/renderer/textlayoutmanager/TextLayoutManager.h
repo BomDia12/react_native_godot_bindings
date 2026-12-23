@@ -39,6 +39,7 @@ namespace facebook::react {
 struct RNPreparedTextLayout {
 	std::shared_ptr<const RNParagraphLayout> paragraph;
 	TextMeasurement measurement;
+	uint64_t theme_revision = 0;
 };
 
 class TextLayoutManager {

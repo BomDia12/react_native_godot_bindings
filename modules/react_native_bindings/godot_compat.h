@@ -132,6 +132,8 @@ int rn_method_argument_count(const Object *p_object, const StringName &p_method,
 TypedArray<InputEvent> rn_action_events(const StringName &p_action);
 bool rn_is_same(const Variant &p_a, const Variant &p_b);
 ::Vector<StringName> rn_type_variation_list(const Ref<Theme> &p_theme, const StringName &p_base_type);
+::Vector<StringName> rn_theme_color_types(const Ref<Theme> &p_theme);
+::Vector<StringName> rn_theme_color_names(const Ref<Theme> &p_theme, const StringName &p_type);
 Ref<Font> rn_base_font_or_default(const Ref<FontVariation> &p_font);
 void rn_add_stylebox_override(Control *p_control, const StringName &p_name, const Ref<StyleBox> &p_style);
 void rn_remove_stylebox_override(Control *p_control, const StringName &p_name);

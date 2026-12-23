@@ -35,6 +35,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -66,7 +67,7 @@ CONSUMER_LINES = [
     "rn_consumer read the default size 7 from rn_provider's spec",
     "rn_consumer made a Timer through rn_provider",
 ]
-SUFFIXES = {"linux": ".so", "windows": ".dll"}
+SUFFIXES = {"linux": ".so", "android": ".so", "windows": ".dll"}
 EXPORT_PRESETS = {"linux": "Linux", "windows": "Windows Desktop"}
 EXPORT_TEMPLATES = {"linux": "linux_debug.x86_64", "windows": "windows_debug_x86_64.exe"}
 EXPORTED_GAMES = {"linux": "game.x86_64", "windows": "game.exe"}
@@ -76,16 +77,26 @@ ENTRY = "godot.entry"
 IMPORT_ATTEMPTS = 3
 
 
+def baseline_pin(name: str) -> str:
+    return re.search(rf"^{name}=(\S+)$", (REPO_ROOT / "baseline.env").read_text(encoding="utf-8"), re.MULTILINE).group(1)
+
+
 @dataclass(frozen=True)
 class Build:
-    asan: bool
-    platform: str
+    asan: bool = False
+    platform: str = "linux"
+    arch: str = "x86_64"
 
     @property
     def extension_bin(self) -> Path:
         return REPO_ROOT / "extension/bin" / ("asan" if self.asan else "")
 
-    # Autolinking needs a library binary for each libreact_native binary the project holds.
+    def react_native_binary(self, target: str) -> Path:
+        return self.extension_bin / self.binary_name("react_native", target)
+
+    def binary_name(self, library: str, target: str) -> str:
+        return f"lib{library}.{self.platform}.{target}.{self.arch}{SUFFIXES[self.platform]}"
+
     @property
     def targets(self) -> tuple[str, ...]:
         return tuple(target for target in TARGETS if self.react_native_binary(target).is_file())
@@ -94,16 +105,18 @@ class Build:
     def required_targets(self) -> tuple[str, ...]:
         return ("editor",) if self.asan else ("editor", "template_debug")
 
-    def file_name(self, name: str, target: str) -> str:
-        return f"lib{name}.{self.platform}.{target}.x86_64{SUFFIXES[self.platform]}"
-
-    def react_native_binary(self, target: str) -> Path:
-        return self.extension_bin / self.file_name("react_native", target)
+    # The Windows binaries load the DLLs of MinGW's C++ runtime.
+    @property
+    def extension_files(self) -> list[Path]:
+        runtime = [file for file in self.extension_bin.glob("*.dll") if not file.name.startswith("libreact_native.")] if self.platform == "windows" else []
+        return [self.react_native_binary(target) for target in self.targets] + runtime
 
     def scons(self, target: str, *arguments: str) -> list[str]:
-        command = ["scons", f"-j{os.environ.get('JOBS', '8')}", f"react_native_sdk={SDK}", f"target={target}", f"platform={self.platform}", "arch=x86_64"]
+        command = ["scons", f"-j{os.environ.get('JOBS', '8')}", f"react_native_sdk={SDK}", f"target={target}", f"platform={self.platform}", f"arch={self.arch}"]
         if self.asan:
             command.append("asan=yes")
+        if self.platform == "android":
+            command.append("ndk_version=" + baseline_pin("ANDROID_NDK_VERSION"))
         if self.platform == "windows":
             command += ["use_mingw=yes", "use_llvm=yes", f"mingw_prefix={REPO_ROOT / 'artifacts/llvm-mingw'}"]
         return command + list(arguments)
@@ -112,7 +125,7 @@ class Build:
     def environment(self) -> dict[str, str]:
         if not self.asan:
             return {}
-        version = re.search(r"^CLANG_VERSION=(\S+)$", (REPO_ROOT / "baseline.env").read_text(encoding="utf-8"), re.MULTILINE).group(1)
+        version = baseline_pin("CLANG_VERSION")
         suffix = f"-{version}" if shutil.which(f"clang-{version}") else ""
         return {"CC": f"clang{suffix}", "CXX": f"clang++{suffix}"}
 
@@ -123,10 +136,11 @@ class Build:
     def library_binary(self, name: str, target: str) -> Path:
         directory = NATIVE / name / "godot/bin"
         candidates = [directory / "asan", directory] if self.asan else [directory]
-        return next(path for path in (candidate / self.file_name(name, target) for candidate in candidates) if path.is_file())
+        return next(path for path in (candidate / self.binary_name(name, target) for candidate in candidates) if path.is_file())
 
 
 def attempt(name: str, command: list[str], cwd: Path = PROJECT, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    LOGS.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(command, cwd=cwd, env=env, capture_output=True, encoding="utf-8", errors="replace", timeout=900)
     (LOGS / f"{name}.log").write_text(result.stdout + result.stderr, encoding="utf-8")
     return result
@@ -145,20 +159,22 @@ def check_refusal(name: str, command: list[str], cwd: Path, environment: dict[st
         sys.exit(f"{name} wasn't refused with {message!r}; see {LOGS / name}.log")
 
 
-def build_libraries(build: Build) -> None:
+def build_libraries(*builds: Build) -> None:
     run("sdk", [str(REPO_ROOT / "scripts/package_extension_sdk.sh")], cwd=REPO_ROOT)
     # These libraries don't install godot-react-native, which runs their codegen, or the
     # libraries they depend on.
+    build = builds[0]
     environment = os.environ | build.environment() | {"NODE_PATH": os.pathsep.join([str(REPO_ROOT / "packages"), str(NATIVE)])}
     check_refusal("refuse-option", build.scons("editor", "use_hot_reload=yes"), EXAMPLE, environment, "React Native's ABI id covers these godot-cpp options")
     codegen = ["node", str(SDK / "library_codegen.cjs"), str(EXAMPLE.parents[1]), str(LOGS / "refused-codegen"), "0.0.0-other"]
     check_refusal("refuse-codegen", codegen, REPO_ROOT, environment, "but the SDK is 0.0.0-other")
     for name, directory in LIBRARIES.items():
-        for target in build.targets:
-            run(f"build-{name}-{target}", build.scons(target), cwd=directory, env=environment)
+        for build in builds:
+            for target in build.targets:
+                run(f"build-{name}-{build.platform}-{target}", build.scons(target), cwd=directory, env=environment)
 
 
-def copy_sample(build: Build) -> None:
+def copy_sample(*builds: Build) -> None:
     shutil.rmtree(PROJECT, ignore_errors=True)
     shutil.copytree(SAMPLE, PROJECT, symlinks=True, ignore=lambda directory, names: [name for name in names if directory == str(SAMPLE) and name in {".godot", "dist"}])
     for link in (PROJECT / "node_modules").iterdir():
@@ -175,11 +191,11 @@ def copy_sample(build: Build) -> None:
     shutil.copy2(REPO_ROOT / "scripts/consumer_export_presets.cfg", PROJECT / "export_presets.cfg")
     settings = PROJECT / "project.godot"
     settings.write_text(settings.read_text(encoding="utf-8").replace("[react_native]\n", f'[react_native]\n\ndev_server/entry="{ENTRY}"\n'), encoding="utf-8")
-    subprocess.run([sys.executable, str(REPO_ROOT / "scripts/install_extension.py"), str(PROJECT), "--bin", str(build.extension_bin)], check=True)
-    # Autolinking needs the native libraries for every platform whose React Native the project holds.
-    for binary in (PROJECT / "addons/react_native/bin").glob("libreact_native.*"):
-        if f".{build.platform}." not in binary.name:
-            binary.unlink()
+    # Autolinking needs a library binary for each libreact_native binary the project holds.
+    with tempfile.TemporaryDirectory() as binaries:
+        for binary in (file for build in builds for file in build.extension_files):
+            (Path(binaries) / binary.name).symlink_to(binary)
+        subprocess.run(["node", str(REPO_ROOT / "scripts/install_extension.cjs"), str(PROJECT), "--bin", binaries], check=True)
 
 
 def feature_tag(binary: Path) -> str:
@@ -188,11 +204,11 @@ def feature_tag(binary: Path) -> str:
 
 
 # Autolinking refuses these libraries, which React Native must also skip as it loads them.
-def copy_unlinked_libraries(build: Build) -> None:
+def copy_unlinked_libraries(*builds: Build) -> None:
     extension = PROJECT / "addons/react_native/react_native.gdextension"
     text = extension.read_text(encoding="utf-8")
     for name in UNLINKED_LIBRARIES:
-        for binary in (build.library_binary(name, target) for target in build.targets):
+        for binary in (build.library_binary(name, target) for build in builds for target in build.targets):
             shutil.copy2(binary, PROJECT / "addons/react_native/bin" / binary.name)
             text = re.sub(rf"^({re.escape(feature_tag(binary))} = \{{.*)\}}$", rf'\1, "bin/{binary.name}": ""}}', text, flags=re.MULTILINE)
     extension.write_text(text, encoding="utf-8")
@@ -209,6 +225,15 @@ def import_project(editor: str) -> None:
     sys.exit(f"Importing the project failed {IMPORT_ATTEMPTS} times; see {LOGS}/import.log")
 
 
+def prepare_project(editor: str, *builds: Build) -> None:
+    copy_sample(*builds)
+    environment = os.environ | {"GODOT_EDITOR": editor}
+    run("autolink", [shutil.which("npx"), "react-native", "autolink-godot"], env=environment)
+    copy_unlinked_libraries(*builds)
+    import_project(editor)
+    run("bundle", [shutil.which("npm"), "run", "build:godot"], env=environment)
+
+
 def wrong_abi_error(build: Build, target: str) -> str:
     return (
         "ERROR: React Native skipped the native library rn_wrong_abi: it was built for React Native ABI 0, "
@@ -217,6 +242,10 @@ def wrong_abi_error(build: Build, target: str) -> str:
 
 
 MISSING_ENTRY_ERROR = "ERROR: React Native skipped the native library rn_missing_entry: it has no React Native library entry points. Build it with ReactNativeLibrary."
+
+
+def skipped_library_errors(build: Build, target: str) -> list[str]:
+    return [wrong_abi_error(build, target), MISSING_ENTRY_ERROR]
 
 
 def level_failures(lines: list[str]) -> list[str]:
@@ -247,13 +276,16 @@ def check_editor(build: Build, editor: str) -> None:
 
 def check_smoke(build: Build, name: str, command: list[str], smoke: SmokeManifest, target: str, cwd: Path = PROJECT) -> None:
     result = attempt(name, command, cwd)
-    output = result.stdout + result.stderr
+    check_smoke_output(build, name, result.stdout + result.stderr, result.returncode, smoke, target)
+
+
+def check_smoke_output(build: Build, name: str, output: str, exit_code: int, smoke: SmokeManifest, target: str) -> None:
     lines = output.splitlines()
-    errors = [wrong_abi_error(build, target), MISSING_ENTRY_ERROR]
+    errors = skipped_library_errors(build, target)
     allowlist = LOGS / f"{name}.allowlist"
     expected = (REPO_ROOT / smoke.allowlist).read_text(encoding="utf-8") if smoke.allowlist else ""
     allowlist.write_text(expected + "\n" + "".join(re.escape(error) + "\n" for error in errors), encoding="utf-8")
-    failures = validate_log(output, allowlist, result.returncode, smoke.id)
+    failures = validate_log(output, allowlist, exit_code, smoke.id)
     failures += [f"missing: {line}" for line in errors + CONSUMER_LINES if line not in lines]
     failures += level_failures(lines)
     if failures:
@@ -282,7 +314,7 @@ def check_export(build: Build, editor: str, smoke: SmokeManifest, environment: d
     if "RN_AUTOLINKING" in output:
         sys.exit(f"The export warned about custom templates; see {LOGS}/export-{smoke.id}-build.log")
     for name in ("react_native", "rn_godot_example", "rn_provider", "rn_consumer", "rn_wrong_abi", "rn_missing_entry"):
-        library = build.file_name(name, "template_debug")
+        library = build.binary_name(name, "template_debug")
         if not (game.parent / library).is_file():
             sys.exit(f"The export doesn't hold {library}")
     check_smoke(build, f"export-{smoke.id}", [str(game), "--headless"], smoke, "template_debug", game.parent)
@@ -291,7 +323,7 @@ def check_export(build: Build, editor: str, smoke: SmokeManifest, environment: d
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--asan", action="store_true", help="check libraries built against the AddressSanitizer editor library, in the editor only")
-    parser.add_argument("--platform", choices=SUFFIXES, default="linux", help="the platform whose binaries to check")
+    parser.add_argument("--platform", choices=EXPORT_PRESETS, default="linux", help="the platform whose binaries to check")
     stage = parser.add_mutually_exclusive_group()
     stage.add_argument("--build-only", action="store_true", help="only build the libraries")
     stage.add_argument("--prebuilt", action="store_true", help="check libraries that --build-only built")
@@ -300,18 +332,12 @@ def main() -> int:
     missing = [target for target in build.required_targets if target not in build.targets]
     if missing:
         sys.exit(f"{build.extension_bin} has no libreact_native binary for {', '.join(missing)}. Build it with scripts/build_extension.sh.")
-    LOGS.mkdir(parents=True, exist_ok=True)
     if not arguments.prebuilt:
         build_libraries(build)
     if arguments.build_only:
         return 0
     editor = str(release_editor())
-    copy_sample(build)
-    environment = os.environ | {"GODOT_EDITOR": editor}
-    run("autolink", [shutil.which("npx"), "react-native", "autolink-godot"], env=environment)
-    copy_unlinked_libraries(build)
-    import_project(editor)
-    run("bundle", [shutil.which("npm"), "run", "build:godot"], env=environment)
+    prepare_project(editor, build)
     check_editor(build, editor)
     smokes = [load_manifest(REPO_ROOT, path) for path in SMOKES]
 

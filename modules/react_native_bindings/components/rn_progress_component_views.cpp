@@ -69,10 +69,7 @@ void RNTextureProgressBarComponentView::update_props(const Props::Shared &p_old,
 	sources.set_source(TEXTURE_UNDER, next.underTexture);
 	sources.set_source(TEXTURE_PROGRESS, next.progressTexture);
 	sources.set_source(TEXTURE_OVER, next.overTexture);
-	const ::Color opaque(1, 1, 1);
-	bar->set_tint_under(rn_godot_color(next.underTint, opaque));
-	bar->set_tint_progress(rn_godot_color(next.progressTint, opaque));
-	bar->set_tint_over(rn_godot_color(next.overTint, opaque));
+	theme_changed();
 	bar->set_radial_initial_angle(next.radialInitialAngle);
 	bar->set_fill_degrees(next.radialFillDegrees);
 	bar->set_radial_center_offset(Point2(next.radialCenterOffsetX, next.radialCenterOffsetY));
@@ -81,4 +78,12 @@ void RNTextureProgressBarComponentView::update_props(const Props::Shared &p_old,
 	bar->set_stretch_margin(SIDE_TOP, next.stretchMarginTop);
 	bar->set_stretch_margin(SIDE_RIGHT, next.stretchMarginRight);
 	bar->set_stretch_margin(SIDE_BOTTOM, next.stretchMarginBottom);
+}
+
+void RNTextureProgressBarComponentView::theme_changed() {
+	const auto &current = static_cast<const GodotTextureProgressBarProps &>(*props);
+	const ::Color opaque(1, 1, 1);
+	bar->set_tint_under(rn_godot_color(current.underTint, theme.get(), opaque));
+	bar->set_tint_progress(rn_godot_color(current.progressTint, theme.get(), opaque));
+	bar->set_tint_over(rn_godot_color(current.overTint, theme.get(), opaque));
 }

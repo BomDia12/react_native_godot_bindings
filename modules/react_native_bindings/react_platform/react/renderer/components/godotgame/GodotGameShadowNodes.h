@@ -15,7 +15,6 @@
 
 namespace facebook::react {
 
-constexpr const char *GODOT_THEME_METRICS_KEY = "GodotThemeMetrics";
 constexpr const char *RICH_TEXT_MEASURER_KEY = "GodotRichTextMeasurer";
 
 // A leaf that takes its size from Godot's theme, as its mounted control would.
@@ -67,7 +66,7 @@ class GodotThemeSizedComponentDescriptor final : public ConcreteComponentDescrip
 public:
 	explicit GodotThemeSizedComponentDescriptor(const ComponentDescriptorParameters &parameters) :
 			Base(parameters),
-			theme_(this->contextContainer_->template at<std::shared_ptr<const RNThemeMetricsStore>>(GODOT_THEME_METRICS_KEY)) {}
+			theme_(this->contextContainer_->template at<std::shared_ptr<const RNThemeMetricsStore>>(RNThemeMetricsStore::CONTEXT_KEY)) {}
 
 protected:
 	void adopt(ShadowNode &shadowNode) const override {
@@ -127,7 +126,7 @@ class GodotRichTextComponentDescriptor final : public ConcreteComponentDescripto
 public:
 	explicit GodotRichTextComponentDescriptor(const ComponentDescriptorParameters &parameters) :
 			ConcreteComponentDescriptor<GodotRichTextShadowNode>(parameters),
-			theme_(contextContainer_->at<std::shared_ptr<const RNThemeMetricsStore>>(GODOT_THEME_METRICS_KEY)),
+			theme_(contextContainer_->at<std::shared_ptr<const RNThemeMetricsStore>>(RNThemeMetricsStore::CONTEXT_KEY)),
 			measurer_(contextContainer_->at<std::shared_ptr<RNRichTextMeasurer>>(RICH_TEXT_MEASURER_KEY)) {}
 
 protected:

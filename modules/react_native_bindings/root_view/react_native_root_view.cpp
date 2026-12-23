@@ -15,6 +15,7 @@
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/object/script_language.h"
+#include "scene/gui/subviewport_container.h"
 #include "scene/main/viewport.h"
 #include "scene/main/window.h"
 #include "scene/resources/font.h"
@@ -153,7 +154,7 @@ void ReactNativeRootView::_connect_window(bool p_connect) {
 	const std::pair<Object *, std::pair<const char *, Callable>> signals[] = {
 		{ own_window, { "focus_entered", state_changed } },
 		{ own_window, { "focus_exited", state_changed } },
-		{ get_viewport(), { "size_changed", callable_mp(this, &ReactNativeRootView::_surface_changed) } },
+		{ get_viewport(), { "size_changed", callable_mp(this, &ReactNativeRootView::_viewport_resized) } },
 	};
 	for (const auto &[object, connection] : signals) {
 		if (p_connect) {
@@ -193,7 +194,26 @@ void ReactNativeRootView::_state_changed() {
 
 RNRootState ReactNativeRootView::get_state() const {
 	const Window *own_window = is_inside_tree() ? get_window() : nullptr;
-	return { .visible = is_visible_in_tree(), .processing = is_inside_tree() && can_process(), .focused = own_window && own_window->has_focus() };
+	return { .visible = is_visible_in_tree(), .processing = is_inside_tree() && can_process(), .focused = own_window && own_window->has_focus(), .safe_area_insets = _safe_area_insets() };
+}
+
+RNSafeAreaInsets ReactNativeRootView::_safe_area_insets() const {
+	const Rect2 safe_area = ReactNativeHost::get_singleton() ? ReactNativeHost::get_singleton()->get_safe_area() : Rect2();
+	if (!safe_area.has_area() || !is_inside_tree()) {
+		return {};
+	}
+	const Viewport *viewport = get_viewport();
+	// A viewport that a 3D scene draws has no place on the screen.
+	if (Object::cast_to<SubViewport>(viewport) && !Object::cast_to<SubViewportContainer>(viewport->get_parent())) {
+		return {};
+	}
+	const Transform2D to_screen = viewport->get_screen_transform() * get_global_transform_with_canvas();
+	if (to_screen.determinant() == 0) {
+		return {};
+	}
+	const Rect2 safe = to_screen.affine_inverse().xform(safe_area);
+	const Point2 end = get_size() - safe.get_end();
+	return { std::max<double>(safe.position.y, 0), std::max<double>(safe.position.x, 0), std::max<double>(end.y, 0), std::max<double>(end.x, 0) };
 }
 
 // Notifications arrive while Godot propagates them through the tree, where
@@ -202,6 +222,13 @@ RNRootState ReactNativeRootView::get_state() const {
 void ReactNativeRootView::_surface_changed() {
 	theme_pending = true;
 	_queue_layout();
+}
+
+void ReactNativeRootView::_viewport_resized() {
+	if (ReactNativeHost::get_singleton()) {
+		ReactNativeHost::get_singleton()->display_changed();
+	}
+	_surface_changed();
 }
 
 // A root that only moved keeps its theme, so a root that follows something on
@@ -238,6 +265,10 @@ void ReactNativeRootView::_update_layout() {
 void ReactNativeRootView::flush_pending_updates() {
 	_surface_moved();
 	_update_layout();
+	// Turning a phone upside down moves the safe area without a notification.
+	if (ReactNativeHost::get_singleton()->get_safe_area().has_area()) {
+		_state_changed();
+	}
 	_flush_contract();
 }
 
@@ -302,9 +333,9 @@ PackedStringArray ReactNativeRootView::RN_OVERRIDE(get_configuration_warnings)()
 	return warnings;
 }
 
-void ReactNativeRootView::theme_metrics_changed() {
+void ReactNativeRootView::theme_metrics_changed(std::shared_ptr<const RNThemeMetrics> p_theme) {
 	if (views) {
-		views->theme_changed();
+		views->set_theme(std::move(p_theme));
 	}
 }
 
@@ -592,7 +623,7 @@ void ReactNativeRootView::reload() {
 	}
 }
 
-RNMountedSurface ReactNativeRootView::_attach_surface(SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories) {
+RNMountedSurface ReactNativeRootView::_attach_surface(SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories, std::shared_ptr<const RNThemeMetrics> p_theme) {
 	_detach_surface();
 	surface_id = p_surface;
 	if (is_inside_tree()) {
@@ -601,6 +632,7 @@ RNMountedSurface ReactNativeRootView::_attach_surface(SurfaceId p_surface, std::
 	root_component = std::make_unique<RNRootComponentView>(p_surface, container);
 	root_component->set_size_listener([this](const Size2 &p_size) { _content_size_changed(p_size); });
 	views = std::make_unique<RNComponentViewRegistry>(std::move(p_factories));
+	views->set_theme(std::move(p_theme));
 	views->register_root(p_surface, root_component.get());
 	views->set_change_listener([this](RNComponentView *p_view) { _connect_input(p_view); });
 	views->set_destroy_listener([this](Tag p_tag) { input_router.view_destroyed(p_tag); });

@@ -1,5 +1,6 @@
 #include "rn_display_readings.h"
 
+#include "core/os/os.h"
 #include "scene/main/node.h"
 #include "servers/display/display_server.h"
 
@@ -16,6 +17,9 @@ RNDisplayReadings::Values RNDisplayReadings::read_display_server() {
 	}
 	if (display->is_dark_mode_supported()) {
 		values.dark_mode = display->is_dark_mode();
+	}
+	if (OS::get_singleton()->has_feature("mobile")) {
+		values.safe_area = display->get_display_safe_area();
 	}
 	return values;
 }

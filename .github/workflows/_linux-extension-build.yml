@@ -27,7 +27,7 @@ jobs:
       - uses: ./.github/actions/prepare-linux-build
         with:
           hermes-variant: linux-x86_64-debugger
-          extra-packages: xvfb xauth libgl1-mesa-dri
+          extra-packages: xvfb xauth libgl1-mesa-dri at-spi2-core dbus gir1.2-atspi-2.0 python3-gi
 
       # template_release links the Hermes variant without the debugger, which
       # the release build's template_release job caches under the same key.
@@ -63,6 +63,8 @@ jobs:
           npm --prefix packages/godot-react-native ci
           npm --prefix tests/view-text ci
           npm --prefix tests/game-ui ci
+          npm --prefix tests/conformance ci
+          npm --prefix tests/ecosystem ci
           (cd tests/view-text && npx react-native autolink-godot)
           (cd tests/game-ui && npx react-native autolink-godot --check)
 
@@ -128,6 +130,9 @@ jobs:
       - name: Run native component display checks
         run: scripts/run_component_display.sh --extension extension/bin
 
+      - name: Check what screen readers read
+        run: /usr/bin/python3 -u scripts/run_accessibility_check.py
+
       - name: Run visual regression checks
         run: scripts/run_visual_regression.sh --extension extension/bin
 
@@ -135,7 +140,10 @@ jobs:
         run: scripts/run_staged_game.sh --extension extension/bin
 
       - name: Run a consumer project
-        run: scripts/run_consumer.sh --extension extension/bin
+        run: |
+          scripts/package_addon.py
+          scripts/package_npm.sh
+          scripts/run_consumer.sh
 
       - name: Check the editor library
         run: python3 -u scripts/run_extension_editor_check.py

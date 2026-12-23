@@ -1,3 +1,4 @@
+class_name StagedGameCheck
 extends SceneTree
 
 const TEST_ID := "game-staged"
@@ -5,8 +6,9 @@ const ROOT_COUNT := 5
 const WAIT_MSEC := 30000
 
 func _initialize() -> void:
-	var main_scene: PackedScene = load(ProjectSettings.get_setting("application/run/main_scene"))
-	root.add_child(main_scene.instantiate())
+	if current_scene == null:
+		var main_scene: PackedScene = load(ProjectSettings.get_setting("application/run/main_scene"))
+		root.add_child(main_scene.instantiate())
 	_check.call_deferred()
 
 func _check() -> void:

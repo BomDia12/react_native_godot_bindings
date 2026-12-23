@@ -413,7 +413,7 @@ struct ValueConverter {
 		if (!expect(p_value, Variant::OBJECT, "expected Object", p_path)) {
 			return false;
 		}
-		const Object *object = p_value;
+		const Object *object = p_value.get_validated_object();
 		if (!object) {
 			const ObjectID id = p_value;
 			if (id.is_valid()) {

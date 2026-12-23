@@ -19,7 +19,7 @@ func run() -> void:
 	if state.has("networkError"):
 		check(false, state.networkError)
 		return
-	check(state.socketEvidence.size() == 9, "Native WebSocket evidence is incomplete: %s" % [state.socketEvidence])
+	check(state.socketEvidence.size() == 13, "Native WebSocket evidence is incomplete: %s" % [state.socketEvidence])
 	check(inventory.items[0].quantity == 7 and state.inventory.items[0].quantity == 7, "Socket update bypassed Godot authority")
 	var records := FileAccess.get_file_as_string(network.records)
 	check(records.contains('"websocket": "received"') and records.contains('"binary": true'), "Server did not observe binary frames")

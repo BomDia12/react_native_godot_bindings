@@ -13,7 +13,10 @@
 #include <react/renderer/graphics/BackgroundSize.h>
 #include <react/renderer/graphics/BoxShadow.h>
 
+#include <memory>
 #include <vector>
+
+struct RNThemeMetrics;
 
 // Paints a React Native view box in CSS order: background color, background
 // images, borders and outline. Box shadows extend past the box and are drawn
@@ -34,6 +37,8 @@ public:
 		std::vector<facebook::react::BackgroundPosition> positions;
 		std::vector<facebook::react::BackgroundRepeat> repeats;
 		std::vector<facebook::react::BoxShadow> shadows;
+		// Resolves the colors of the images and shadows.
+		std::shared_ptr<const RNThemeMetrics> theme;
 		Color outline_color = Color(0, 0, 0, 0);
 		real_t outline_width = 0;
 		real_t outline_offset = 0;
@@ -72,6 +77,7 @@ public:
 	void set_paint(const Paint &p_paint);
 	// Read by scripts, with StyleBoxFlat's names.
 	::Color get_bg_color() const { return paint.background; }
+	::Color get_border_color(Side p_side) const { return paint.colors[p_side]; }
 	real_t get_border_width(Side p_side) const { return paint.widths[p_side]; }
 	const Paint &get_paint() const { return paint; }
 	const Vector<Batch> &get_batches() const { return batches; }
@@ -86,5 +92,5 @@ public:
 };
 
 // Resolves CSS color stops along a gradient line p_length long into offsets
-// between 0 and 1. Transition hints are ignored.
-void rn_resolve_color_stops(const std::vector<facebook::react::ColorStop> &p_stops, real_t p_length, PackedFloat32Array &r_offsets, PackedColorArray &r_colors);
+// between 0 and 1, and their colors against p_theme. Transition hints are ignored.
+void rn_resolve_color_stops(const std::vector<facebook::react::ColorStop> &p_stops, real_t p_length, const RNThemeMetrics *p_theme, PackedFloat32Array &r_offsets, PackedColorArray &r_colors);

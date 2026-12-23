@@ -22,20 +22,31 @@ func layout_step(step: String) -> bool:
 	await js("__animation.layoutStep('%s')" % step)
 	return true
 
-func run() -> void:
-	if not await mount_probe():
-		return
+func update_animates() -> bool:
 	var first := target("layout-first", probe)
 	if not await layout_step("update"):
-		return
+		return false
 	var widths: Array[float] = []
 	while not (await steps()).has("update") and widths.size() < 600:
 		widths.append(first.size.x)
 		await get_tree().process_frame
 	check(widths.any(func(width): return width > 41 and width < 119), "LayoutAnimation did not interpolate the width: %s" % [widths])
-	if not await wait_until(func(): return first.size.x == 120, "the update to reach its final width"):
+	return await wait_until(func(): return first.size.x == 120, "the update to reach its final width")
+
+func run() -> void:
+	if not await mount_probe():
+		return
+	if not await update_animates():
+		return
+	# Every runtime animates layout with its own driver.
+	var generation := ReactNativeHost.get_generation()
+	ReactNativeFileSingleton.force_refresh()
+	if not await wait_until(func(): return ReactNativeHost.get_generation() > generation and await probe_mounted(), "the reloaded probe to mount"):
+		return
+	if not await update_animates():
 		return
 
+	var first := target("layout-first", probe)
 	if not await layout_step("create"):
 		return
 	if not await wait_until(func(): return target("layout-third", probe) != null, "the created view to mount"):

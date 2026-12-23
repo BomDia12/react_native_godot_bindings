@@ -16,7 +16,12 @@ void RNSwitchComponentView::update_props(const Props::Shared &p_old, const Props
 	toggle->set_disabled(next.disabled);
 	const bool targetable = next.pointerEvents != PointerEventsMode::None && next.pointerEvents != PointerEventsMode::BoxNone;
 	toggle->set_mouse_filter(targetable ? Control::MOUSE_FILTER_STOP : Control::MOUSE_FILTER_IGNORE);
-	toggle->set_self_modulate(rn_godot_color(next.thumbTintColor ? next.thumbTintColor : next.thumbColor, ::Color(1, 1, 1)));
+	theme_changed();
+}
+
+void RNSwitchComponentView::theme_changed() {
+	const auto &current = static_cast<const SwitchProps &>(*props);
+	toggle->set_self_modulate(rn_godot_color(current.thumbTintColor ? current.thumbTintColor : current.thumbColor, theme.get(), ::Color(1, 1, 1)));
 }
 
 void RNSwitchComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter) {
@@ -40,11 +45,16 @@ void RNActivityIndicatorComponentView::update_props(const Props::Shared &p_old, 
 	RNComponentView::update_props(p_old, p_new);
 	const auto &next = static_cast<const ActivityIndicatorViewProps &>(*p_new);
 	indicator->set_indeterminate(next.animating);
-	::Color tint = rn_godot_color(next.color, ::Color(1, 1, 1));
-	tint.a *= next.opacity;
-	indicator->set_modulate(tint);
+	theme_changed();
 	indicator->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
 	_update_visibility();
+}
+
+void RNActivityIndicatorComponentView::theme_changed() {
+	const auto &current = static_cast<const ActivityIndicatorViewProps &>(*props);
+	::Color tint = rn_godot_color(current.color, theme.get(), ::Color(1, 1, 1));
+	tint.a *= current.opacity;
+	indicator->set_modulate(tint);
 }
 
 void RNActivityIndicatorComponentView::update_layout(const LayoutMetrics &p_metrics) {

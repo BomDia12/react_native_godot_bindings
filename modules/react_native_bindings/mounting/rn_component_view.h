@@ -49,6 +49,8 @@ protected:
 	facebook::react::State::Shared state;
 	facebook::react::EventEmitter::Shared event_emitter;
 	facebook::react::LayoutMetrics layout_metrics;
+	// The surface's theme, which rn_godot_color() resolves PlatformColor from.
+	std::shared_ptr<const RNThemeMetrics> theme;
 
 	// Godot still reports focus, size and visibility changes while the control
 	// leaves the tree, which this destructor does after a subclass is gone. A
@@ -61,6 +63,9 @@ protected:
 	virtual Control *get_child_container() { return get_control(); }
 	// overflow: hidden as rectangle clipping of the control.
 	virtual void apply_overflow(bool p_clips) { control->set_clip_contents(p_clips); }
+	// The surface's theme metrics changed. Views that resolve fonts or colors
+	// from them outside of layout apply them again.
+	virtual void theme_changed() {}
 
 public:
 	static constexpr const char *TAG_META = "_react_native_tag";
@@ -87,9 +92,7 @@ public:
 	virtual void remove_child(RNComponentView *p_child);
 	void finish_removal();
 	virtual void handle_command(const std::string &p_name, const folly::dynamic &p_args) {}
-	// The surface's theme metrics changed. Views that resolve fonts or colors
-	// from them outside of layout apply them again.
-	virtual void theme_changed() {}
+	void set_theme(std::shared_ptr<const RNThemeMetrics> p_theme);
 	virtual void synchronously_update_props(const facebook::react::ComponentDescriptor &p_descriptor, const facebook::react::PropsParserContext &p_context, const folly::dynamic &p_props);
 
 	// Controls besides get_control() whose gui_input belongs to this view.
@@ -108,6 +111,10 @@ public:
 	// mount transaction has placed every control.
 	virtual bool has_focus_references() const { return false; }
 	virtual void resolve_focus_references(const std::function<Control *(facebook::react::Tag p_tag)> &p_find_focus_control) {}
+	// Views that compare their children before and after a mount transaction.
+	virtual bool observes_mounting() const { return false; }
+	virtual void mounting_will_start() {}
+	virtual void mounting_did_finish() {}
 	virtual RNTouchTarget touch_target_at(const Point2 &p_local) const;
 };
 

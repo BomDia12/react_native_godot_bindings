@@ -204,6 +204,13 @@ void RNComponentView::apply_transform() {
 	}
 }
 
+void RNComponentView::set_theme(std::shared_ptr<const RNThemeMetrics> p_theme) {
+	theme = std::move(p_theme);
+	if (props) {
+		theme_changed();
+	}
+}
+
 void RNComponentView::update_state(const State::Shared &p_state) {
 	state = p_state;
 }

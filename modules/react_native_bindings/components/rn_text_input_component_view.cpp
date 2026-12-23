@@ -9,8 +9,8 @@ using namespace facebook::react;
 
 namespace {
 
-std::optional<::Color> optional_color(const SharedColor &p_color) {
-	return p_color ? std::optional<::Color>(rn_godot_color(p_color)) : std::nullopt;
+std::optional<::Color> optional_color(const SharedColor &p_color, const RNThemeMetrics *p_theme) {
+	return p_color ? std::optional<::Color>(rn_godot_color(p_color, p_theme)) : std::nullopt;
 }
 
 String submit_behavior(SubmitBehavior p_behavior) {
@@ -47,18 +47,16 @@ void RNTextInputComponentView::update_props(const Props::Shared &p_old, const Pr
 
 // Fonts and colors that props leave out come from the surface's theme.
 void RNTextInputComponentView::theme_changed() {
-	if (props) {
-		_configure();
-	}
+	_configure();
 }
 
 void RNTextInputComponentView::_configure() {
 	const auto &next = static_cast<const GodotTextInputProps &>(*props);
 	RNTextInputConfig config;
 	config.font = shaper->resolve_font(next.textAttributes, surface, config.font_size, config.font_color);
-	config.selection_color = optional_color(next.selectionColor);
-	config.cursor_color = optional_color(next.cursorColor);
-	config.placeholder_color = optional_color(next.placeholderTextColor);
+	config.selection_color = optional_color(next.selectionColor, theme.get());
+	config.cursor_color = optional_color(next.cursorColor, theme.get());
+	config.placeholder_color = optional_color(next.placeholderTextColor, theme.get());
 	config.editable = next.editable && !next.readOnly;
 	config.placeholder = String::utf8(next.placeholder.c_str());
 	config.secure = next.secureTextEntry;

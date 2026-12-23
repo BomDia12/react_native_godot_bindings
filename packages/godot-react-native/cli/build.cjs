@@ -136,7 +136,8 @@ async function buildBundle({projectRoot, entry, out, dev = false, minify = false
     });
     const map = JSON.parse(fs.readFileSync(sourceMap, 'utf8'));
     const dependencies = [...new Set(collectSources(map).map(source => path.resolve(projectRoot, source)))].sort();
-    const foreign = dependencies.filter(isForeignPlatformModule);
+    const reactNativeRoot = path.dirname(require.resolve('react-native/package.json', {paths: [projectRoot]}));
+    const foreign = dependencies.filter(file => isForeignPlatformModule(file, reactNativeRoot));
     if (foreign.length > 0) {
       throw new Error('Godot bundle selected foreign platform modules:\n' + foreign.join('\n'));
     }

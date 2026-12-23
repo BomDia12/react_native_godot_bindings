@@ -178,14 +178,21 @@ function settingValue(names) {
   return names.length === 0 ? null : `PackedStringArray(${names.map(name => JSON.stringify(name)).join(', ')})`;
 }
 
-function splitExtension(text) {
-  const start = text.search(/^\[dependencies\]$/m);
+function splitSection(text, name) {
+  const start = text.search(new RegExp(`^\\[${name}\\]$`, 'm'));
   if (start === -1) {
-    return {rest: text, dependencies: ''};
+    return {rest: text, section: ''};
   }
   const next = text.slice(start + 1).search(/^\[/m);
   const end = next === -1 ? text.length : start + 1 + next;
-  return {rest: text.slice(0, start) + text.slice(end), dependencies: text.slice(start, end)};
+  return {rest: text.slice(0, start) + text.slice(end), section: text.slice(start, end)};
+}
+
+function joinSections(...sections) {
+  return sections
+    .map(section => section.trim())
+    .filter(section => section !== '')
+    .join('\n\n') + '\n';
 }
 
 // The files listed for each feature tag, as [path, destination] pairs, and the lines that
@@ -216,6 +223,10 @@ function dependenciesSection(existing, binaries, owned) {
   for (const binary of binaries) {
     (tags[binary.tag] ??= []).push([`bin/${binary.file}`, '']);
   }
+  return formatDependencies({tags, others});
+}
+
+function formatDependencies({tags, others}) {
   const lines = Object.keys(tags)
     .sort()
     .filter(tag => tags[tag].length > 0)
@@ -223,8 +234,37 @@ function dependenciesSection(existing, binaries, owned) {
   return lines.length + others.length === 0 ? '' : '[dependencies]\n\n' + [...others, ...lines].join('\n') + '\n';
 }
 
+// The libraries of a react_native.gdextension, as [feature tag, line] pairs.
+function libraryLines(text) {
+  return [...splitSection(text, 'libraries').section.matchAll(/^([\w.]+)\s*=.*$/gm)].map(([line, tag]) => [tag, line]);
+}
+
+// Merges the react_native.gdextension files of one React Native version: the libraries and
+// dependencies of them all, with the last one's configuration.
+function mergeExtensions(texts) {
+  const libraries = Object.fromEntries(texts.flatMap(libraryLines));
+  const merged = {tags: {}, others: []};
+  for (const {tags, others} of texts.map(text => parseDependencies(splitSection(text, 'dependencies').section))) {
+    merged.others.push(...others);
+    for (const [tag, files] of Object.entries(tags)) {
+      merged.tags[tag] = Object.entries({...Object.fromEntries(merged.tags[tag] ?? []), ...Object.fromEntries(files)});
+    }
+  }
+  const configuration = splitSection(splitSection(texts.at(-1), 'dependencies').rest, 'libraries').rest;
+  return joinSections(configuration, ['[libraries]', '', ...Object.values(libraries)].join('\n'), formatDependencies(merged));
+}
+
 function sameFile(a, b) {
   return fs.existsSync(b) && fs.readFileSync(a).equals(fs.readFileSync(b));
+}
+
+// A running editor maps the old binary, which a rename leaves intact.
+function replaceFile(source, destination) {
+  if (!sameFile(source, destination)) {
+    fs.mkdirSync(path.dirname(destination), {recursive: true});
+    fs.copyFileSync(source, destination + '.tmp');
+    fs.renameSync(destination + '.tmp', destination);
+  }
 }
 
 function binaryOwners(binaries) {
@@ -251,7 +291,7 @@ function staleNativeLibraries(godotRoot, libraries, locked, lockFile) {
       .filter(file => !(file in current) && fs.existsSync(path.join(bin, file)))
       .map(file => `res://addons/react_native/bin/${file} belongs to a library that is no longer installed`),
   );
-  const {dependencies} = splitExtension(fs.readFileSync(path.join(godotRoot, EXTENSION), 'utf8'));
+  const {section: dependencies} = splitSection(fs.readFileSync(path.join(godotRoot, EXTENSION), 'utf8'), 'dependencies');
   if (dependencies.trim() !== dependenciesSection(dependencies, binaries, ownedFiles(binaries, locked)).trim()) {
     problems.push("react_native.gdextension doesn't list the native libraries' binaries");
   }
@@ -276,19 +316,13 @@ function linkNativeLibraries(godotRoot, libraries, locked) {
     fs.rmSync(path.join(bin, file), {force: true});
   }
   for (const binary of binaries) {
-    const destination = path.join(bin, binary.file);
-    // A running editor maps the old binary, which a rename leaves intact.
-    if (!sameFile(binary.source, destination)) {
-      fs.copyFileSync(binary.source, destination + '.tmp');
-      fs.renameSync(destination + '.tmp', destination);
-    }
+    replaceFile(binary.source, path.join(bin, binary.file));
   }
   const extension = path.join(godotRoot, EXTENSION);
-  const {rest, dependencies} = splitExtension(fs.readFileSync(extension, 'utf8'));
-  const section = dependenciesSection(dependencies, binaries, ownedFiles(binaries, locked));
-  fs.writeFileSync(extension, rest.replace(/\n*$/, '\n') + (section ? '\n' + section : ''));
+  const {rest, section} = splitSection(fs.readFileSync(extension, 'utf8'), 'dependencies');
+  fs.writeFileSync(extension, joinSections(rest, dependenciesSection(section, binaries, ownedFiles(binaries, locked))));
   setProjectSetting(godotRoot, SETTING, settingValue(libraryNames(binaries)));
   return current;
 }
 
-module.exports = {linkNativeLibraries, staleNativeLibraries, usesExtension};
+module.exports = {ADDON, EXTENSION, libraryLines, linkNativeLibraries, mergeExtensions, replaceFile, staleNativeLibraries, usesExtension};

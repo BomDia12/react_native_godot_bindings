@@ -96,9 +96,11 @@ def abi_header(abi_id):
     ) % (abi_id, ABI_TAG_PREFIX)
 
 
-# Windows has no global symbol scope, so a library calls React Native's copy of the function
-# through which memnew tells Wrapped's constructor its class. The forced include keeps that
-# call from being inlined, where the linker couldn't redirect it.
+# Windows has no global symbol scope, and Android's loader ignores RTLD_GLOBAL for a library
+# that is already open. So there, a library calls React Native's copy of the function through
+# which memnew tells Wrapped's constructor its class. The forced include keeps that call from
+# being inlined, where the linker couldn't redirect it.
+CONSTRUCT_INFO_PLATFORMS = ("windows", "android")
 CONSTRUCT_INFO_FLAG = "-Wl,--wrap=_ZN5godot7Wrapped19_get_construct_infoEv"
 CONSTRUCT_INFO_SOURCE = """extern "C" void *rn_construct_info();
 extern "C" void *__wrap__ZN5godot7Wrapped19_get_construct_infoEv() { return rn_construct_info(); }
@@ -143,9 +145,11 @@ def configure_asan(env):
     # one, which also holds UndefinedBehaviorSanitizer's, and Godot runs with it preloaded.
     env.Append(
         CPPDEFINES=["ASAN_ENABLED", "UBSAN_ENABLED"],
-        CCFLAGS=["-fsanitize=address,undefined"],
+        # Line tables name the source files in reports, which tell the module's leaks from others.
+        CCFLAGS=["-fsanitize=address,undefined", "-gline-tables-only"],
         LINKFLAGS=["-fsanitize=address,undefined", "-shared-libasan"],
     )
+    env.Replace(LINKFLAGS=[flag for flag in env["LINKFLAGS"] if flag != "-s"])
 
 
 def library_record(dependencies, engine_headers, dependency_records):

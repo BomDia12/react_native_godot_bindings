@@ -56,6 +56,15 @@ void slice(const Vector<RNParagraphLayout::Fragment> &p_fragments, int p_from, i
 	}
 }
 
+bool has_objects(const Vector<RNParagraphLayout::Fragment> &p_fragments) {
+	for (const RNParagraphLayout::Fragment &fragment : p_fragments) {
+		if (fragment.object >= 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
 const RNParagraphLayout::Fragment &fragment_containing(const Vector<RNParagraphLayout::Fragment> &p_fragments, int p_character) {
 	int offset = 0;
 	for (const RNParagraphLayout::Fragment &fragment : p_fragments) {
@@ -101,21 +110,34 @@ int RNParagraphLayout::fragment_at(int p_character) const {
 }
 
 void RNParagraphLayout::shape(const Vector<Fragment> &p_fragments, const Attributes &p_attributes) {
-	if (p_attributes.max_lines == 1 && p_attributes.ellipsis != ELLIPSIS_TAIL && p_attributes.width > 0 && _elide(p_fragments, p_attributes)) {
-		return;
+	Attributes attributes = p_attributes;
+	bool elides = p_attributes.max_lines == 1 && p_attributes.ellipsis != ELLIPSIS_TAIL && p_attributes.width > 0;
+	// TextServer takes the ellipsis's size from the line's last glyph, and a
+	// view's glyph has none.
+	if (has_objects(p_fragments)) {
+		attributes.overrun = TextServer::OVERRUN_NO_TRIMMING;
+		if (!elides && p_attributes.max_lines > 0 && p_attributes.overrun == TextServer::OVERRUN_TRIM_ELLIPSIS) {
+			attributes.ellipsis = ELLIPSIS_TAIL;
+			elides = true;
+		}
 	}
-	_shape(p_fragments, p_attributes);
+	if (elides) {
+		_elide(p_fragments, attributes);
+	} else {
+		_shape(p_fragments, attributes);
+	}
 }
 
-// Head and middle ellipses keep the longest suffix, or prefix and suffix, that
-// fits on one line with the ellipsis, cut at grapheme boundaries.
-bool RNParagraphLayout::_elide(const Vector<Fragment> &p_fragments, const Attributes &p_attributes) {
-	Attributes single = p_attributes;
-	single.ellipsis = ELLIPSIS_TAIL;
-	single.overrun = TextServer::OVERRUN_NO_TRIMMING;
-	_shape(p_fragments, single);
+// Keeps the longest prefix, suffix, or both that fits with the ellipsis, cut
+// at grapheme boundaries. Head and middle ellipses apply to one line.
+void RNParagraphLayout::_elide(const Vector<Fragment> &p_fragments, const Attributes &p_attributes) {
+	const bool tail = p_attributes.ellipsis == ELLIPSIS_TAIL;
+	Attributes untrimmed = p_attributes;
+	untrimmed.ellipsis = ELLIPSIS_TAIL;
+	untrimmed.overrun = TextServer::OVERRUN_NO_TRIMMING;
+	_shape(p_fragments, untrimmed);
 	if (!truncated || fragments.is_empty()) {
-		return true;
+		return;
 	}
 	String text;
 	for (const Fragment &fragment : p_fragments) {
@@ -144,6 +166,9 @@ bool RNParagraphLayout::_elide(const Vector<Fragment> &p_fragments, const Attrib
 		return length;
 	};
 	auto cut = [&](int p_kept) {
+		if (tail) {
+			return Vector2i(boundary_at_or_below(p_kept), length);
+		}
 		const int prefix = p_attributes.ellipsis == ELLIPSIS_HEAD ? 0 : boundary_at_or_below((p_kept + 1) / 2);
 		const int suffix = boundary_at_or_above(length - (p_kept - prefix));
 		return Vector2i(prefix, MAX(prefix, suffix));
@@ -153,12 +178,17 @@ bool RNParagraphLayout::_elide(const Vector<Fragment> &p_fragments, const Attrib
 		slice(p_fragments, 0, p_cut.x, result);
 		Fragment ellipsis = fragment_containing(p_fragments, MIN(p_cut.x, length - 1));
 		ellipsis.text = String::chr(ELLIPSIS);
+		ellipsis.object = -1;
 		result.push_back(ellipsis);
 		slice(p_fragments, p_cut.y, length, result);
 		return result;
 	};
 	auto fits = [&](const Vector2i &p_cut) {
-		Attributes unbounded = single;
+		if (tail) {
+			_shape(candidate(p_cut), untrimmed);
+			return !truncated;
+		}
+		Attributes unbounded = untrimmed;
 		unbounded.width = -1;
 		_shape(candidate(p_cut), unbounded);
 		return lines.size() == 1 && size.x <= p_attributes.width;
@@ -174,10 +204,9 @@ bool RNParagraphLayout::_elide(const Vector<Fragment> &p_fragments, const Attrib
 		}
 	}
 	const Vector2i kept = cut(low);
-	_shape(candidate(kept), single);
+	_shape(candidate(kept), untrimmed);
 	truncated = true;
 	elided = kept;
-	return true;
 }
 
 int RNParagraphLayout::_to_layout(int p_index) const {
@@ -218,7 +247,9 @@ void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attrib
 	paragraph = TS->create_shaped_text(p_attributes.direction);
 	int offset = 0;
 	for (const Fragment &fragment : fragments) {
-		const bool shaped = fragment.font.is_valid() && !fragment.text.is_empty() && TS->shaped_text_add_string(paragraph, fragment.text, fragment.font->get_rids(), fragment.font_size, fragment.font->get_opentype_features());
+		const bool shaped = fragment.object >= 0
+				? TS->shaped_text_add_object(paragraph, fragment.object, fragment.object_size, InlineAlignment(INLINE_ALIGNMENT_BOTTOM_TO | INLINE_ALIGNMENT_TO_BASELINE))
+				: fragment.font.is_valid() && !fragment.text.is_empty() && TS->shaped_text_add_string(paragraph, fragment.text, fragment.font->get_rids(), fragment.font_size, fragment.font->get_opentype_features());
 		const int length = shaped ? fragment.text.length() : 0;
 		fragment_ranges.push_back(Vector2i(offset, offset + length));
 		offset += length;
@@ -325,6 +356,34 @@ Vector<Rect2> RNParagraphLayout::get_range_rects(int p_from, int p_to) const {
 		}
 	}
 	return result;
+}
+
+// TextServer's own object rectangles don't move with justification, and its
+// selection ranges skip objects.
+std::optional<Rect2> RNParagraphLayout::get_object_rect(int p_object) const {
+	for (int i = 0; i < fragments.size(); ++i) {
+		if (fragments[i].object != p_object) {
+			continue;
+		}
+		const int character = fragment_ranges[i].x;
+		for (int j = 0; j < lines.size(); ++j) {
+			if (character < lines[j].range.x || character >= lines[j].range.y) {
+				continue;
+			}
+			LocalVector<Glyph> glyphs;
+			LocalVector<Glyph> ellipsis;
+			rn_copy_glyphs(line_rids[j], glyphs, ellipsis);
+			real_t x = lines[j].bounds.position.x;
+			for (const Glyph &glyph : glyphs) {
+				if (glyph.start == character) {
+					const Size2 object_size = fragments[i].object_size;
+					return Rect2(Point2(x, lines[j].baseline - object_size.y), object_size);
+				}
+				x += glyph.advance * glyph.repeat;
+			}
+		}
+	}
+	return std::nullopt;
 }
 
 const RNParagraphLayout::LineGlyphs &RNParagraphLayout::_copied_glyphs(int p_line) const {

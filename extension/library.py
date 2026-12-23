@@ -180,7 +180,7 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     entry = os.path.join(build_dir, "rn_library_entry.cpp")
     abi_tag = 'RN_ABI_TAG_PREFIX "%s"' % abi_id if abi_id is not None else "RN_ABI_TAG"
     entry_points = ENTRY_POINTS.format(name=name, abi_tag=abi_tag)
-    if platform == "windows":
+    if platform in react_native_sdk.CONSTRUCT_INFO_PLATFORMS:
         entry_points += react_native_sdk.CONSTRUCT_INFO_SOURCE
     godot_shims.write_if_changed(entry, entry_points)
     codegen_dir = os.path.join(build_dir, "codegen")
@@ -222,7 +222,7 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     env_library = env.Clone()
     env_library.Prepend(CPPPATH=[library_shim_dir])
     env_library.Append(CPPPATH=include_dirs, CXXFLAGS=codegen_flags)
-    if platform == "windows":
+    if platform in react_native_sdk.CONSTRUCT_INFO_PLATFORMS:
         construct_info = os.path.join(build_dir, "rn_construct_info.h")
         godot_shims.write_if_changed(construct_info, react_native_sdk.CONSTRUCT_INFO_HEADER)
         env_library.Append(CXXFLAGS=["-include", construct_info], LINKFLAGS=[react_native_sdk.CONSTRUCT_INFO_FLAG])

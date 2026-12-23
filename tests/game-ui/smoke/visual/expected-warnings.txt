@@ -2,3 +2,4 @@
 ^WARNING: Failed to create wd\.xic as the input method or its xim server may not have started yet\.$
 # Xvfb software GL lacks the native GLX swap-interval extension.
 ^WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver\.$
+^WARNING: E_UNKNOWN_THEME_COLOR: The theme has none of PlatformColor\('Hud/unknown'\).*

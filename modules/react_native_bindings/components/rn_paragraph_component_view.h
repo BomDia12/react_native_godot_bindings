@@ -22,6 +22,9 @@ class RNParagraphComponentView : public RNComponentView {
 	void _set_content(std::shared_ptr<const RNParagraphLayout> p_prepared = nullptr);
 	void _follow_text_colors();
 
+protected:
+	void theme_changed() override;
+
 public:
 	RNParagraphComponentView(facebook::react::Tag p_tag, std::shared_ptr<const RNTextShaper> p_shaper);
 	void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) override;

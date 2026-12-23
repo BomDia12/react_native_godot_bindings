@@ -6,6 +6,9 @@
 class RNSwitchComponentView : public RNComponentView {
 	RNSwitchControl *toggle;
 
+protected:
+	void theme_changed() override;
+
 public:
 	bool has_native_minimum() const override { return true; }
 	explicit RNSwitchComponentView(facebook::react::Tag p_tag);
@@ -19,6 +22,9 @@ class RNActivityIndicatorComponentView : public RNComponentView {
 	RNActivityIndicatorControl *indicator;
 
 	void _update_visibility();
+
+protected:
+	void theme_changed() override;
 
 public:
 	bool has_native_minimum() const override { return true; }

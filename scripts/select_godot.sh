@@ -19,12 +19,12 @@ fi
 
 install_extension() {
 	if [[ -n $EXTENSION_BIN ]]; then
-		python3 "$SCRIPT_DIR/install_extension.py" "$1" --bin "$EXTENSION_BIN" > /dev/null
+		node "$SCRIPT_DIR/install_extension.cjs" "$1" --bin "$EXTENSION_BIN"
 	fi
 }
 
 uninstall_extension() {
 	if [[ -n $EXTENSION_BIN ]]; then
-		python3 "$SCRIPT_DIR/install_extension.py" "$1" --uninstall > /dev/null
+		node "$SCRIPT_DIR/install_extension.cjs" "$1" --uninstall
 	fi
 }

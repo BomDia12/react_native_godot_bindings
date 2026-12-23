@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds React Native for Godot as a GDExtension into extension/bin/, or extension/bin/asan/ with --asan.
-# Usage: scripts/build_extension.sh <editor|template_debug|template_release> [--android|--windows] [--asan] [scons args]
+# Usage: scripts/build_extension.sh <editor|template_debug|template_release> [--android-arm64|--android-x86_64|--windows] [--asan] [scons args]
 # JOBS sets how many compiles run at once (8 by default).
 set -euo pipefail
 
@@ -10,7 +10,7 @@ REPO_ROOT=$(dirname "$SCRIPT_DIR")
 # shellcheck source=../baseline.env
 source "$REPO_ROOT/baseline.env"
 
-TARGET=${1:?Usage: scripts/build_extension.sh <editor|template_debug|template_release> [--android|--windows] [--asan] [scons args]}
+TARGET=${1:?Usage: scripts/build_extension.sh <editor|template_debug|template_release> [--android-arm64|--android-x86_64|--windows] [--asan] [scons args]}
 shift
 case "$TARGET" in
 	editor | template_debug | template_release) ;;
@@ -27,7 +27,7 @@ ASAN=false
 SCONS_ARGS=()
 for arg in "$@"; do
 	case "$arg" in
-		--android) PLATFORM=android ARCH=arm64 ;;
+		--android-arm64 | --android-x86_64) PLATFORM=android ARCH=${arg#--android-} ;;
 		--windows) PLATFORM=windows LIBRARY_SUFFIX=dll ;;
 		--asan) ASAN=true ;;
 		*) SCONS_ARGS+=("$arg") ;;

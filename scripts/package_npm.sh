@@ -1,61 +1,75 @@
 #!/usr/bin/env bash
-# Packs godot-react-native for the rolling prerelease, recording the editor
-# archive and export templates built from the same commit so the CLI can
-# download them. Their per-commit names stay on the release after later
-# prereleases replace the rest.
+# Packs godot-react-native into artifacts/release/, beside the addon archives that
+# scripts/package_addon.py wrote for the same version. Its godot-platform.json names the
+# official Godot release, pinned in baseline.env, and the addon archives, which the CLI
+# downloads from the release URL.
+# Usage: scripts/package_npm.sh [version] [release url]
 set -euo pipefail
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$SCRIPT_DIR")
-ARTIFACT_DIR="$REPO_ROOT/artifacts"
-ARCHIVE_NAME=godot-react-native-linux-x86_64.zip
-TEMPLATES_NAME=godot-react-native-templates.tpz
-REPOSITORY_URL=${REPOSITORY_URL:-https://github.com/BomDia12/react_native_godot_bindings.git}
-RELEASE_URL=${RELEASE_URL:-https://github.com/BomDia12/react_native_godot_bindings/releases/download/baseline-linux-latest}
-source "$REPO_ROOT/baseline.env"
+RELEASE_DIR="$REPO_ROOT/artifacts/release"
+PACKAGE="$REPO_ROOT/packages/godot-react-native"
+VERSION=${1:-$(node -p "require('$PACKAGE/package.json').version")}
+RELEASE_URL=${2:-https://github.com/BomDia12/react_native_godot_bindings/releases/download/v$VERSION}
 
-if [[ ! -f "$ARTIFACT_DIR/$ARCHIVE_NAME.sha256" ]]; then
-	echo "Run scripts/package_linux_baseline.sh first." >&2
-	exit 1
-fi
-if [[ ! -f "$ARTIFACT_DIR/$TEMPLATES_NAME.sha256" ]]; then
-	echo "Run scripts/package_linux_templates.sh first." >&2
-	exit 1
-fi
-COMMIT=$(git -C "$REPO_ROOT" rev-parse HEAD)
 STAGING=$(mktemp -d)
 trap 'rm -rf -- "$STAGING"' EXIT
-
-npm pack "$REPO_ROOT/packages/godot-react-native" --pack-destination "$STAGING" --silent > /dev/null
-tar -xzf "$STAGING"/godot-react-native-*.tgz -C "$STAGING"
+tar -xzf "$(npm pack "$PACKAGE" --pack-destination "$STAGING" --silent | sed "s|^|$STAGING/|")" -C "$STAGING"
 cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/THIRD_PARTY_NOTICES.txt" "$STAGING/package/"
-COMMIT="$COMMIT" REPOSITORY_URL="$REPOSITORY_URL" SHA256=$(cut -d' ' -f1 "$ARTIFACT_DIR/$ARCHIVE_NAME.sha256") URL="$RELEASE_URL/godot-react-native-linux-x86_64-${COMMIT::12}.zip" \
-TEMPLATES_SHA256=$(cut -d' ' -f1 "$ARTIFACT_DIR/$TEMPLATES_NAME.sha256") TEMPLATES_URL="$RELEASE_URL/godot-react-native-templates-${COMMIT::12}.tpz" \
-GODOT_COMMIT="$GODOT_COMMIT" REACT_NATIVE_VERSION="$REACT_NATIVE_VERSION" PACKAGE_DIR="$STAGING/package" node <<'NODE'
+set -a
+# shellcheck source=../baseline.env
+source "$REPO_ROOT/baseline.env"
+set +a
+node - "$STAGING/package" "$RELEASE_DIR" "$VERSION" "$RELEASE_URL" <<'NODE'
 const fs = require('fs');
 const path = require('path');
+const [packageDir, releaseDir, version, releaseUrl] = process.argv.slice(2);
 const env = process.env;
-const manifestPath = path.join(env.PACKAGE_DIR, 'package.json');
+
+const addon = {};
+for (const line of fs.readFileSync(path.join(releaseDir, 'SHA512-SUMS.txt'), 'utf8').trim().split('\n')) {
+  const [sha512, name] = line.split('  ');
+  const prefix = `react_native-${version}-`;
+  if (name.startsWith(prefix)) {
+    addon[name.slice(prefix.length, -'.zip'.length)] = {url: `${releaseUrl}/${name}`, sha512};
+  }
+}
+if (Object.keys(addon).length === 0) {
+  throw new Error(`${releaseDir} has no addon archives of version ${version}. Run scripts/package_addon.py --version ${version} first.`);
+}
+
+const manifestPath = path.join(packageDir, 'package.json');
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-manifest.version = `${manifest.version}-preview.g${env.COMMIT.slice(0, 12)}`;
-fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+// npm serves the version package.json names. Other versions are previews, which only the release URL serves.
+const preview = version !== manifest.version;
+fs.writeFileSync(manifestPath, JSON.stringify({...manifest, version}, null, 2) + '\n');
+
+const godot = (file, sha512) => ({url: `https://github.com/godotengine/godot/releases/download/${env.GODOT_RELEASE_VERSION}-stable/Godot_v${env.GODOT_RELEASE_VERSION}-stable_${file}`, sha512});
+const macos = godot('macos.universal.zip', env.GODOT_RELEASE_MACOS_EDITOR_SHA512);
 const platform = {
-  repository: env.REPOSITORY_URL,
-  bindingsCommit: env.COMMIT,
-  godotCommit: env.GODOT_COMMIT,
-  reactNative: env.REACT_NATIVE_VERSION,
-  editors: {'linux-x86_64': {url: env.URL, sha256: env.SHA256}},
-  templates: {url: env.TEMPLATES_URL, sha256: env.TEMPLATES_SHA256},
+  version,
+  ...(preview ? {package: `${releaseUrl}/godot-react-native-${version}.tgz`} : {}),
+  godot: env.GODOT_RELEASE_VERSION,
+  editors: {
+    'linux-x86_64': godot('linux.x86_64.zip', env.GODOT_RELEASE_EDITOR_SHA512),
+    'win32-x86_64': godot('win64.exe.zip', env.GODOT_RELEASE_WINDOWS_EDITOR_SHA512),
+    'darwin-x86_64': macos,
+    'darwin-arm64': macos,
+  },
+  templates: godot('export_templates.tpz', env.GODOT_RELEASE_TEMPLATES_SHA512),
+  addon,
 };
-fs.writeFileSync(path.join(env.PACKAGE_DIR, 'godot-platform.json'), JSON.stringify(platform, null, 2) + '\n');
+fs.writeFileSync(path.join(packageDir, 'godot-platform.json'), JSON.stringify(platform, null, 2) + '\n');
 NODE
-mkdir "$STAGING/out"
-npm pack "$STAGING/package" --pack-destination "$STAGING/out" --silent > /dev/null
-mv "$STAGING"/out/godot-react-native-*.tgz "$ARTIFACT_DIR/godot-react-native.tgz"
+npm pack "$STAGING/package" --pack-destination "$RELEASE_DIR" --silent > /dev/null
+TARBALL="$RELEASE_DIR/godot-react-native-$VERSION.tgz"
+FILES=$(tar -tzf "$TARBALL")
 for notice in LICENSE THIRD_PARTY_NOTICES.txt; do
-	if ! tar -tzf "$ARTIFACT_DIR/godot-react-native.tgz" | grep -qx "package/$notice"; then
-		echo "godot-react-native.tgz is missing $notice." >&2
+	if ! grep -qx "package/$notice" <<< "$FILES"; then
+		echo "$(basename "$TARBALL") is missing $notice." >&2
 		exit 1
 	fi
 done
-echo "Created $ARTIFACT_DIR/godot-react-native.tgz"
+(cd "$RELEASE_DIR" && sha512sum -- *.zip *.tgz > SHA512-SUMS.txt)
+echo "Created $TARBALL"

@@ -13,9 +13,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
-from check_baseline_log import validate_log
+from check_baseline_log import lines_outside_reports, sanitizer_failures, validate_log
 from godot_release import release_editor
-from install_extension import install, uninstall
 from process_tree import kill_process_tree
 from smoke_manifest import BundleGroup, ManifestError, SmokeManifest, discover_manifests, group_bundles
 
@@ -36,6 +35,10 @@ class SmokeResult:
     exit_code: int
     log_path: Path
     failures: tuple[str, ...]
+
+
+def install_extension(project: Path, *arguments: str) -> None:
+    subprocess.run(["node", str(REPO_ROOT / "scripts/install_extension.cjs"), str(project), *arguments], check=True)
 
 
 def find_godot_binary(godot_source_dir: Path) -> Path:
@@ -132,11 +135,13 @@ def prepare_project_imports(
             log_path.write_text(log, encoding="utf-8")
             if IMPORT_QUIT_RACE not in log:
                 break
+        lines = log.splitlines()
         import_errors = [
             line
-            for line in log.splitlines()
+            for _, line in lines_outside_reports(lines)
             if "SCRIPT ERROR:" in line or "ERROR:" in line or "Import failed" in line
         ]
+        import_errors += [f"line {line_number}: {finding}" for line_number, finding in sanitizer_failures(lines)]
         if completed.returncode != 0 or import_errors:
             detail = import_errors[0] if import_errors else f"exit status {completed.returncode}"
             raise RuntimeError(f"Godot import failed for {project_dir.as_posix()}: {detail}; see {log_path}")
@@ -299,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
         if arguments.extension:
             for project_dir in sorted({manifest.project_dir for manifest in manifests}):
                 projects.append(REPO_ROOT / project_dir)
-                install(REPO_ROOT / project_dir, arguments.extension.resolve())
+                install_extension(REPO_ROOT / project_dir, "--bin", str(arguments.extension.resolve()))
         build_bundles(REPO_ROOT, groups)
         prepare_project_imports(REPO_ROOT, godot_binary, manifests, log_dir)
         return 0 if summarize(run_all(manifests, godot_binary, log_dir, jobs, arguments.repeat)) else 1
@@ -308,7 +313,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     finally:
         for project in projects:
-            uninstall(project)
+            install_extension(project, "--uninstall")
 
 
 def run_all(manifests: list[SmokeManifest], godot_binary: Path, log_dir: Path, jobs: int, repeat: int) -> list[SmokeResult]:

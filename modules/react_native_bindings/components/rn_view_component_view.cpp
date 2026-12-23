@@ -153,7 +153,7 @@ RNAccessibility rn_view_accessibility(const facebook::react::ViewProps &p_props)
 	return result;
 }
 
-RNStyleBox::Paint rn_view_paint(const facebook::react::ViewProps &p_props, const facebook::react::LayoutMetrics &p_layout) {
+RNStyleBox::Paint rn_view_paint(const facebook::react::ViewProps &p_props, const facebook::react::LayoutMetrics &p_layout, std::shared_ptr<const RNThemeMetrics> p_theme) {
 	using namespace facebook::react;
 	const BorderMetrics border = p_props.resolveBorderMetrics(p_layout);
 	RNStyleBox::Paint paint;
@@ -162,24 +162,25 @@ RNStyleBox::Paint rn_view_paint(const facebook::react::ViewProps &p_props, const
 	paint.widths[SIDE_TOP] = border.borderWidths.top;
 	paint.widths[SIDE_RIGHT] = border.borderWidths.right;
 	paint.widths[SIDE_BOTTOM] = border.borderWidths.bottom;
-	paint.colors[SIDE_LEFT] = rn_godot_color(border.borderColors.left, ::Color(0, 0, 0));
-	paint.colors[SIDE_TOP] = rn_godot_color(border.borderColors.top, ::Color(0, 0, 0));
-	paint.colors[SIDE_RIGHT] = rn_godot_color(border.borderColors.right, ::Color(0, 0, 0));
-	paint.colors[SIDE_BOTTOM] = rn_godot_color(border.borderColors.bottom, ::Color(0, 0, 0));
+	paint.colors[SIDE_LEFT] = rn_godot_color(border.borderColors.left, p_theme.get(), ::Color(0, 0, 0));
+	paint.colors[SIDE_TOP] = rn_godot_color(border.borderColors.top, p_theme.get(), ::Color(0, 0, 0));
+	paint.colors[SIDE_RIGHT] = rn_godot_color(border.borderColors.right, p_theme.get(), ::Color(0, 0, 0));
+	paint.colors[SIDE_BOTTOM] = rn_godot_color(border.borderColors.bottom, p_theme.get(), ::Color(0, 0, 0));
 	paint.styles[SIDE_LEFT] = border.borderStyles.left;
 	paint.styles[SIDE_TOP] = border.borderStyles.top;
 	paint.styles[SIDE_RIGHT] = border.borderStyles.right;
 	paint.styles[SIDE_BOTTOM] = border.borderStyles.bottom;
-	paint.background = rn_godot_color(p_props.backgroundColor);
+	paint.background = rn_godot_color(p_props.backgroundColor, p_theme.get());
 	paint.images = p_props.backgroundImage;
 	paint.sizes = p_props.backgroundSize;
 	paint.positions = p_props.backgroundPosition;
 	paint.repeats = p_props.backgroundRepeat;
 	paint.shadows = p_props.boxShadow;
-	paint.outline_color = rn_godot_color(p_props.outlineColor, ::Color(0, 0, 0));
+	paint.outline_color = rn_godot_color(p_props.outlineColor, p_theme.get(), ::Color(0, 0, 0));
 	paint.outline_width = p_props.outlineWidth;
 	paint.outline_offset = p_props.outlineOffset;
 	paint.outline_style = p_props.outlineStyle;
+	paint.theme = std::move(p_theme);
 	return paint;
 }
 
@@ -250,8 +251,8 @@ static facebook::react::LayoutMetrics unplaced(facebook::react::LayoutMetrics p_
 void RNViewComponentView::_apply_style() {
 	using namespace facebook::react;
 	painted_layout = unplaced(layout_metrics);
-	const RNStyleBox::Paint paint = rn_view_paint(*props, layout_metrics);
-	const ::Vector<RNFilterStage> stages = rn_filter_stages(props->filter);
+	const RNStyleBox::Paint paint = rn_view_paint(*props, layout_metrics, theme);
+	const ::Vector<RNFilterStage> stages = rn_filter_stages(props->filter, theme.get());
 	const bool needs_effect = !stages.is_empty() || props->mixBlendMode != BlendMode::Normal || props->isolation == Isolation::Isolate || material.is_valid();
 	const StringName theme_type = String::utf8(props->godotThemeType.c_str());
 	const bool skinned = skin.resource.is_valid() || theme_type != StringName();
@@ -276,6 +277,12 @@ void RNViewComponentView::_apply_style() {
 	if (clip) {
 		clip->set_size(size);
 		clip->set_shape(paint.padding_box());
+	}
+}
+
+void RNViewComponentView::theme_changed() {
+	if (painted_layout) {
+		_apply_style();
 	}
 }
 

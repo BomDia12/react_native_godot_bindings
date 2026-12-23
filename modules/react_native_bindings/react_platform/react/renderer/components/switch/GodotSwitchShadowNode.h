@@ -41,11 +41,9 @@ private:
 
 class GodotSwitchComponentDescriptor final : public ConcreteComponentDescriptor<GodotSwitchShadowNode> {
 public:
-	static constexpr const char *THEME_KEY = "GodotThemeMetrics";
-
 	explicit GodotSwitchComponentDescriptor(const ComponentDescriptorParameters &parameters) :
 			ConcreteComponentDescriptor<GodotSwitchShadowNode>(parameters),
-			theme_(contextContainer_->at<std::shared_ptr<const RNThemeMetricsStore>>(THEME_KEY)) {}
+			theme_(contextContainer_->at<std::shared_ptr<const RNThemeMetricsStore>>(RNThemeMetricsStore::CONTEXT_KEY)) {}
 
 protected:
 	void adopt(ShadowNode &shadowNode) const override {

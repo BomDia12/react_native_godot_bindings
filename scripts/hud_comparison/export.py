@@ -13,7 +13,6 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import godot_release  # noqa: E402
-import install_extension  # noqa: E402
 
 SAMPLE = REPO_ROOT / "samples/hud-comparison"
 GAME = REPO_ROOT / "samples/game-ui/game"
@@ -224,10 +223,7 @@ def main(argv: list[str]) -> int:
         staged = OUTPUT / "stage" / name
         stage(arm, staged)
         if name == "C-extension":
-            try:
-                install_extension.install(staged, arguments.extension)
-            except ValueError as error:
-                raise SystemExit(str(error)) from error
+            subprocess.run(["node", str(REPO_ROOT / "scripts/install_extension.cjs"), str(staged), "--bin", str(arguments.extension)], check=True)
         binary = OUTPUT / "exports" / name / "game.x86_64"
         if binary.parent.exists():
             shutil.rmtree(binary.parent)

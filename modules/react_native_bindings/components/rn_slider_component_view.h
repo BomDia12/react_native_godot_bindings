@@ -56,6 +56,9 @@ class RNSliderComponentView : public RNComponentView {
 	double _slider_value(double p_react_value) const;
 	double _clamped(double p_react_value) const;
 
+protected:
+	void theme_changed() override { _apply_appearance(); }
+
 public:
 	RNSliderComponentView(facebook::react::Tag p_tag, std::shared_ptr<RNImageService> p_images);
 	~RNSliderComponentView() override;

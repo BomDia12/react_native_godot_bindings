@@ -8,9 +8,11 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 struct RNThemeTypeMetrics {
 	Ref<Font> font;
@@ -53,6 +55,15 @@ struct RNThemedFontFamily {
 	static RNThemedFontFamily parse(const std::string &p_font_family);
 };
 
+// Numbers a PlatformColor's names, each "Type/name", so that a parsed color can
+// carry them.
+uint32_t rn_theme_color_item(const std::vector<std::string> &p_names);
+// Warns once per item that the theme has none of its names.
+void rn_report_missing_theme_color(uint32_t p_item);
+
+// A Theme's colors by "Type/name".
+using RNThemeColors = std::unordered_map<std::string, Color>;
+
 struct RNThemeMetrics {
 	Ref<Font> text_font;
 	int text_font_size = 16;
@@ -66,9 +77,14 @@ struct RNThemeMetrics {
 	uint64_t revision = 0;
 	// Keyed by Godot class and theme type variation; "" is the class itself.
 	std::map<std::pair<std::string, std::string>, RNThemeTypeMetrics> types;
+	// One table per theme that has colors, in the order Godot looks in them.
+	std::vector<std::shared_ptr<const RNThemeColors>> colors;
 
 	// A variation the theme doesn't declare falls back to the class, as in Godot.
 	const RNThemeTypeMetrics &get_type(const char *p_class, const std::string &p_variation = "") const;
+
+	// The first of an item's names that the theme has.
+	std::optional<Color> find_color(uint32_t p_item) const;
 
 	static RNThemeMetrics capture(Control *p_theme_owner, uint64_t p_revision);
 	bool same_theme_as(const RNThemeMetrics &p_other) const;
@@ -85,6 +101,8 @@ class RNThemeMetricsStore {
 	std::unordered_map<int, std::shared_ptr<const RNThemeMetrics>> surfaces;
 
 public:
+	static constexpr const char *CONTEXT_KEY = "GodotThemeMetrics";
+
 	void publish(RNThemeMetrics p_metrics);
 	void publish(int p_surface, RNThemeMetrics p_metrics);
 	void forget(int p_surface);

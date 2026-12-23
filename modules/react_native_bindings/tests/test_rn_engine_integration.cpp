@@ -98,7 +98,7 @@ TEST_CASE("[ReactNativeBindings][EngineIntegration][SceneTree] preferred focus w
 
 TEST_CASE("[ReactNativeBindings][EngineIntegration] a root sized to its content reports React's size as its minimum") {
 	ReactNativeRootView *root = memnew(ReactNativeRootView);
-	const RNMountedSurface surface = root->_attach_surface(1, std::make_shared<RNComponentViewFactories>());
+	const RNMountedSurface surface = root->_attach_surface(1, std::make_shared<RNComponentViewFactories>(), nullptr);
 	ShadowView before;
 	before.tag = 1;
 	ShadowView after = before;

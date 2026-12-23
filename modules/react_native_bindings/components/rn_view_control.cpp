@@ -108,8 +108,8 @@ void RNViewControl::set_accessibility(const RNAccessibility &p_accessibility) {
 	accessibility = p_accessibility;
 	queue_accessibility_update();
 	if (regrouped) {
-		for (int i = 0; i < get_child_count(); ++i) {
-			get_child(i)->queue_accessibility_update();
+		for (int i = 0; i < get_child_count(true); ++i) {
+			get_child(i, true)->queue_accessibility_update();
 		}
 	}
 }

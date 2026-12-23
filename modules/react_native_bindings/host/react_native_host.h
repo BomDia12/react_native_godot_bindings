@@ -153,6 +153,7 @@ public:
 	Signal stop_js_profiler(const String &p_path);
 	void notify_memory_pressure();
 	void display_changed();
+	Rect2 get_safe_area() const;
 	void locale_changed();
 
 	void register_root(ReactNativeRootView *p_root);
