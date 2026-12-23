@@ -1,0 +1,33 @@
+{
+  "name": "godot-react-native-ecosystem",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build:godot": "react-native build-godot --entry godot.entry.js --out dist/godot.bundle.js"
+  },
+  "dependencies": {
+    "@legendapp/list": "3.10.0",
+    "@react-navigation/native": "7.5.5",
+    "@shopify/flash-list": "2.3.3",
+    "@tanstack/react-query": "5.108.9",
+    "godot-react-native": "file:../../packages/godot-react-native",
+    "i18next": "27.2.16",
+    "intl-pluralrules": "1.3.1",
+    "react": "19.2.3",
+    "react-hook-form": "7.94.0",
+    "react-i18next": "18.0.4",
+    "react-native": "0.87.1",
+    "react-native-animatable": "1.4.0",
+    "react-native-calendars": "1.1314.0",
+    "react-native-toast-message": "2.5.2",
+    "react-router-native": "6.30.6",
+    "styled-components": "6.7.0",
+    "zustand": "5.1.1"
+  },
+  "devDependencies": {
+    "@react-native-community/cli": "20.2.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

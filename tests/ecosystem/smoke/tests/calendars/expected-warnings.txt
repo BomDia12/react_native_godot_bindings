@@ -1,0 +1,2 @@
+# Godot's headless texture storage isn't thread-safe, and the two arrow images can load at once.
+^ERROR: Parameter "t" is null\.$

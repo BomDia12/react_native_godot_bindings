@@ -1,0 +1,5 @@
+{
+  "id": "ecosystem-query",
+  "scene": "res://smoke/tests/query/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

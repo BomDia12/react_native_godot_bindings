@@ -1,0 +1,5 @@
+{
+  "id": "ecosystem-navigation",
+  "scene": "res://smoke/tests/navigation/SmokeMain.tscn",
+  "timeout_seconds": 90
+}
