@@ -27,13 +27,16 @@ UNDEFINED_BEHAVIOR = re.compile(r"\S+:\d+:\d+: runtime error:")
 UNDEFINED_BEHAVIOR_END = "SUMMARY: UndefinedBehaviorSanitizer:"
 THREAD_REPORT_START = "WARNING: ThreadSanitizer:"
 THREAD_REPORT_END = "SUMMARY: ThreadSanitizer:"
+LEAK_REPORT_START = "ERROR: LeakSanitizer: detected memory leaks"
+LEAK = re.compile(r"(Direct|Indirect) leak of \d+ byte\(s\) in \d+ object\(s\) allocated from:")
 
 
 def sanitizer_reports(lines: list[str]) -> list[tuple[int, int, str | None]]:
-    """The first and last line numbers of each UndefinedBehaviorSanitizer and
-    ThreadSanitizer report, with what it found in module code, if anything. An
-    undefined behavior report is the module's when it happened there; a data
-    race is when any of its stacks passes through module code."""
+    """The first and last line numbers of each UndefinedBehaviorSanitizer,
+    ThreadSanitizer and LeakSanitizer report, with what it found in module code,
+    if anything. An undefined behavior report is the module's when it happened
+    there; a data race or a leak is when any of its stacks passes through module
+    code."""
     reports = []
     index = 0
     while index < len(lines):
@@ -49,6 +52,15 @@ def sanitizer_reports(lines: list[str]) -> list[tuple[int, int, str | None]]:
                 end += 1
             module = any(MODULE_CODE.search(report_line) for report_line in lines[index : end + 1])
             reports.append((index + 1, end + 1, "data race involving module code" if module else None))
+        elif LEAK_REPORT_START in line:
+            end = index
+            reports.append((index + 1, index + 1, None))
+        elif LEAK.search(line):
+            end = index
+            while end + 1 < len(lines) and lines[end].strip():
+                end += 1
+            module = any(MODULE_CODE.search(report_line) for report_line in lines[index : end + 1])
+            reports.append((index + 1, end + 1, "memory allocated by module code leaked" if module else None))
         else:
             end = index
         index = end + 1
@@ -57,6 +69,11 @@ def sanitizer_reports(lines: list[str]) -> list[tuple[int, int, str | None]]:
 
 def sanitizer_failures(lines: list[str]) -> list[tuple[int, str]]:
     return [(first, finding) for first, _, finding in sanitizer_reports(lines) if finding]
+
+
+def lines_outside_reports(lines: list[str]) -> list[tuple[int, str]]:
+    report_lines = {line_number for first, last, _ in sanitizer_reports(lines) for line_number in range(first, last + 1)}
+    return [(line_number, line) for line_number, line in enumerate(lines, 1) if line_number not in report_lines]
 
 
 def load_patterns(path: Path) -> list[re.Pattern[str]]:
@@ -119,11 +136,9 @@ def validate_log(log: str, allowlist_path: Path | None, exit_code: int, test_id:
         details = marker.removeprefix("RN_SMOKE_FAILED:").strip() or "missing failure details"
         failures.append(f"runtime failure: {details}")
 
-    reports = sanitizer_reports(lines)
-    report_lines = {line_number for first, last, _ in reports for line_number in range(first, last + 1)}
     rejected_lines = []
-    for line_number, line in enumerate(lines, 1):
-        if line_number in report_lines or not any(token in line for token in DIAGNOSTIC_TOKENS):
+    for line_number, line in lines_outside_reports(lines):
+        if not any(token in line for token in DIAGNOSTIC_TOKENS):
             continue
         if any(pattern.fullmatch(line) for pattern in patterns):
             continue

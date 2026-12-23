@@ -1,0 +1,5 @@
+{
+  "id": "fabric-host-methods",
+  "scene": "res://smoke/tests/fabric_host_methods/FabricHostMethods.tscn",
+  "timeout_seconds": 60
+}

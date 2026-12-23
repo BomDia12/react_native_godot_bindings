@@ -12,7 +12,7 @@
 constexpr int RN_MAX_VALUE_DEPTH = 100;
 
 enum class RNValueType {
-	VOID,
+	NO_VALUE,
 	DYNAMIC,
 	NULL_VALUE,
 	BOOL,
@@ -72,7 +72,7 @@ enum class RNCallMode {
 struct RNMethodSchema {
 	StringName name;
 	Vector<RNArgumentSchema> arguments;
-	RNValueSchema result = RNValueSchema::value(RNValueType::VOID);
+	RNValueSchema result = RNValueSchema::value(RNValueType::NO_VALUE);
 	RNCallMode mode = RNCallMode::SYNC;
 };
 

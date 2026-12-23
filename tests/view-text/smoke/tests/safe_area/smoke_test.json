@@ -1,0 +1,5 @@
+{
+  "id": "safe-area",
+  "scene": "res://smoke/tests/safe_area/SafeArea.tscn",
+  "timeout_seconds": 60
+}

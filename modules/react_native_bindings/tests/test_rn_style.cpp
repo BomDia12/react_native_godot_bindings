@@ -77,6 +77,20 @@ TEST_CASE("[ReactNativeBindings][Style] color stops fill positions as CSS does")
 	CHECK(colors[1].is_equal_approx(::Color(0, 1, 0)));
 }
 
+TEST_CASE("[ReactNativeBindings][Style] a transparent stop fades its neighbors without darkening them") {
+	const SharedColor red = colorFromComponents({ .red = 1, .green = 0, .blue = 0, .alpha = 1 });
+	const SharedColor blue = colorFromComponents({ .red = 0, .green = 0, .blue = 1, .alpha = 1 });
+	const SharedColor transparent(1);
+	Vector<float> offsets;
+	Vector<::Color> colors;
+	rn_resolve_color_stops({ stop(red), stop(transparent), stop(blue) }, 100, offsets, colors);
+	REQUIRE(offsets.size() == 4);
+	CHECK(offsets[1] == doctest::Approx(0.5));
+	CHECK(offsets[2] == doctest::Approx(0.5));
+	CHECK(colors[1].is_equal_approx(::Color(1, 0, 0, 0)));
+	CHECK(colors[2].is_equal_approx(::Color(0, 0, 1, 0)));
+}
+
 TEST_CASE("[ReactNativeBindings][Style] borders paint each edge in its own color and split dashes") {
 	RNStyleBox::Paint paint;
 	paint.border_box = rounded(Rect2(0, 0, 60, 30), 0);

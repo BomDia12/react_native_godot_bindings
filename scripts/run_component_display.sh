@@ -44,3 +44,5 @@ run_display view-text res://smoke/tests/native_sizing/NativeSizing.tscn native-s
 run_display view-text res://smoke/tests/glyph_offsets/GlyphOffsets.tscn glyph-offsets
 # Copied text leaves out the views inside it, which needs a clipboard.
 run_display view-text res://smoke/tests/text_layout/TextLayout.tscn text-layout
+# Only a display has a safe area.
+run_display view-text res://smoke/tests/safe_area/SafeArea.tscn safe-area

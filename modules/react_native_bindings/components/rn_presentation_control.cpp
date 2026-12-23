@@ -58,9 +58,9 @@ void focusable_controls(Node *p_node, Vector<Control *> &r_controls) {
 			r_controls.push_back(control);
 		}
 	}
-	for (int i = 0; i < p_node->get_child_count(); ++i) {
-		if (!Object::cast_to<Window>(p_node->get_child(i))) {
-			focusable_controls(p_node->get_child(i), r_controls);
+	for (int i = 0; i < p_node->get_child_count(true); ++i) {
+		if (!Object::cast_to<Window>(p_node->get_child(i, true))) {
+			focusable_controls(p_node->get_child(i, true), r_controls);
 		}
 	}
 }

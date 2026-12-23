@@ -1,0 +1,6 @@
+{
+  "id": "rntester-examples",
+  "scene": "res://smoke/tests/rntester_examples/RNTesterExamples.tscn",
+  "timeout_seconds": 120,
+  "fixture": {"kind": "local_network", "config": "smoke/tests/rntester_examples/network.json"}
+}

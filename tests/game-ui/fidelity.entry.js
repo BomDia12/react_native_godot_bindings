@@ -97,6 +97,13 @@ function EffectsGallery() {
       <View style={{margin: 8, width: 40, height: 40, backgroundColor: '#edae49', mixBlendMode: 'difference'}} />
     </View>
     <View style={{width: 40, height: 40, backgroundColor: '#00798c', filter: [{dropShadow: '4px 4px 0px #d1495b'}, {blur: 2}]}} />
+    <View style={{width: 80, height: 40, backgroundImage: 'linear-gradient(90deg, #d1495b, #00798c, #30638e 50%, #edae49 10%)'}} />
+    <View style={{...swatch, borderRadius: 20, borderWidth: 4, borderColor: 'rgba(0, 61, 91, 0.5)', backgroundImage: 'linear-gradient(90deg, #d1495b, #edae49)', experimental_backgroundSize: '12px 12px'}} />
+    <View style={{width: 72, height: 40, borderRadius: 20, overflow: 'hidden', backgroundColor: '#ffffff'}}>
+      <View style={{marginLeft: 36, width: 36, height: 20, overflow: 'hidden'}}>
+        <View style={{width: 72, height: 40, backgroundColor: '#d1495b'}} />
+      </View>
+    </View>
   </Screen>;
 }
 
@@ -146,6 +153,7 @@ function TextGallery() {
       <Text style={{...line, textAlign: 'right'}}>Right</Text>
       <Text style={{...line, textAlign: 'justify'}}>Justified text spreads its words over the whole width of the line.</Text>
       <Text style={{...line, fontFamily: arabic, writingDirection: 'rtl'}}>{greeting}</Text>
+      <Text style={{...line, fontSize: 24, fontFamily: 'res://smoke/visual/assets/fallback_font.tres'}}>שלום <Text style={{fontWeight: 'bold', fontStyle: 'italic'}}>مرحبا بالعالم</Text></Text>
     </View>
   </Screen>;
 }

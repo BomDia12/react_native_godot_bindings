@@ -1,5 +1,7 @@
 #pragma once
 
+#include "react_native_abi.h"
+
 #include "modules/register_module_types.h"
 
 #include <vector>
@@ -9,13 +11,17 @@
 // React Native, so their classes can derive from React Native's.
 class RNNativeLibraries {
 	struct Library {
+		void *handle;
+		const RNClassFlag *class_flags;
 		void (*initialize)(ModuleInitializationLevel p_level);
 		void (*uninitialize)(ModuleInitializationLevel p_level);
 	};
 
+	static void *own_library;
 	static std::vector<Library> libraries;
 
 	static void open();
+	static void share_class_flags(size_t p_library);
 
 public:
 	static void initialize(ModuleInitializationLevel p_level);

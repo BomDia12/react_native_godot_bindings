@@ -105,6 +105,11 @@ class ReactNativeSdkTests(unittest.TestCase):
         binary = self.root / "extension/bin/libreact_native.linux.editor.x86_64.so"
         self.assertRegex(react_native_sdk.stale_binaries(str(self.root), [str(binary)])[0], "other headers or build files")
 
+    def test_class_flags_come_from_objects_and_import_libraries(self):
+        flag = "_ZZN14RNProviderNode16initialize_classEvE11initialized"
+        for symbols in (f"{flag} V 0 1\n", f"rn.dll[a.o]:\n__imp_{flag} D 0 0\n"):
+            self.assertEqual(react_native_sdk.class_flags(f"_ZN14RNProviderNode16initialize_classEv W 0 40\n{symbols}"), {flag})
+
 
 if __name__ == "__main__":
     unittest.main()

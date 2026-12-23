@@ -76,7 +76,9 @@ void RNImageComponentView::update_props(const Props::Shared &p_old, const Props:
 }
 
 void RNImageComponentView::theme_changed() {
-	image->set_self_modulate(rn_godot_color(static_cast<const ImageProps &>(*props).tintColor, theme.get(), ::Color(1, 1, 1)));
+	const auto &current = static_cast<const ImageProps &>(*props);
+	image->set_self_modulate(rn_godot_color(current.tintColor, theme.get(), ::Color(1, 1, 1)));
+	image->set_overlay_color(rn_godot_color(current.overlayColor, theme.get()));
 }
 
 void RNImageComponentView::update_state(const State::Shared &p_state) {

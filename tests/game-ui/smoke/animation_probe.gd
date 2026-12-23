@@ -14,4 +14,7 @@ func mount_probe() -> bool:
 	probe.position = Vector2(400, 300)
 	probe.size = Vector2(600, 400)
 	ui.add_child(probe)
-	return await wait_until(func(): return target("layout-first", probe) != null and await js("typeof __animation?.layoutStep") == "function", "the animation probe to mount")
+	return await wait_until(probe_mounted, "the animation probe to mount")
+
+func probe_mounted() -> bool:
+	return target("layout-first", probe) != null and await js("typeof globalThis.__animation?.layoutStep") == "function"

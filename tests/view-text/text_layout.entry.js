@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {AppRegistry, Pressable, StyleSheet, Text, View} from 'react-native';
 
 global.__godotTextLayout = {};
+global.__godotTextPresses = [];
 
 const LONG = 'a sentence that is far too long for its box';
 
@@ -25,8 +26,8 @@ function InlineViews() {
           link <Chip id="nested" />
         </Text>
       </Text>
-      <Text style={styles.narrow} onTextLayout={record('wrapped')}>
-        seven words before it <Chip id="wrapped" width={110} />
+      <Text style={styles.narrow} onTextLayout={record('wrappedView')}>
+        seven words before it <Chip id="wrappedView" width={110} />
       </Text>
       <Text style={styles.right}>
         <Chip id="aligned" />
@@ -70,6 +71,8 @@ function TextLayoutApp() {
 }
 
 function AlignedText() {
+  const [lead, setLead] = useState('first ');
+  global.__godotSetTextLead = setLead;
   return (
     <View style={styles.column}>
       <Text onTextLayout={record('natural')}>aligned</Text>
@@ -121,6 +124,23 @@ function AlignedText() {
         onTextLayout={record('floored')}>
         {LONG}
       </Text>
+      <Text style={styles.narrow} onTextLayout={record('wrapped')}>
+        {LONG}
+      </Text>
+      <Text nativeID="padded" style={styles.padded} onTextLayout={record('padded')}>
+        {LONG}
+      </Text>
+      <Text onTextLayout={record('broken')}>{'one\ntwo\n'}</Text>
+      <Text style={styles.centered} onTextLayout={record('centered')}>
+        aligned
+      </Text>
+      <Text style={styles.short} onTextLayout={record('mixedHeights')}>
+        short <Text style={styles.tall}>tall</Text>
+      </Text>
+      <Text nativeID="spans" style={styles.spans} onPress={() => global.__godotTextPresses.push('outer')} onTextLayout={record('spans')}>
+        {lead}
+        <Text onPress={() => global.__godotTextPresses.push('inner')}>second</Text>
+      </Text>
     </View>
   );
 }
@@ -141,6 +161,11 @@ const styles = StyleSheet.create({
   uppercase: {textTransform: 'uppercase'},
   narrow: {width: 120},
   fitted: {width: 120, fontSize: 16},
+  padded: {width: 120, padding: 20},
+  centered: {alignSelf: 'flex-start', minWidth: 200, textAlign: 'center'},
+  short: {lineHeight: 30},
+  tall: {lineHeight: 44},
+  spans: {alignSelf: 'flex-start'},
 });
 
 AppRegistry.registerComponent('GodotTextLayoutApp', () => TextLayoutApp);

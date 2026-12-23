@@ -1,0 +1,2 @@
+# The fixture requests an address Godot can't parse.
+^ERROR: Error parsing URL: 'http://localhost\?unused:invalid'\.$

@@ -13,6 +13,7 @@ AddressSanitizer build of libreact_native, into godot/bin/asan/.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -42,6 +43,7 @@ options.Update(env)
 godot_cpp.generate(env)
 env.Append(CPPPATH=[os.path.join(GODOT_CPP_DIR, "include"), os.path.join(GODOT_CPP_DIR, "gen", "include")])
 
+platform = env["platform"]
 variant = env["suffix"] + (".asan" if env["asan"] else "")
 react_native_binary = os.path.join(EXTENSION_DIR, "bin", "asan" if env["asan"] else "", "libreact_native%s%s" % (env["suffix"], env["SHLIBSUFFIX"]))
 if not os.path.isfile(react_native_binary):
@@ -129,6 +131,27 @@ def dependency_metadata(package, library, binary):
         return json.load(metadata)
 
 
+def nm(*arguments):
+    compiler = env.subst("$CXX")
+    # clang's link-time optimization writes bitcode, which only its own nm reads.
+    own = subprocess.run([compiler, "-print-prog-name=llvm-nm"], capture_output=True, text=True, check=True).stdout.strip() if "clang" in compiler else ""
+    command = [shutil.which(own) or "nm", "-P", "--defined-only", *arguments]
+    return subprocess.run(command, capture_output=True, text=True, check=True).stdout
+
+
+def write_class_flags(target, source, env):
+    objects = [str(file) for file in source if str(file).endswith(env["SHOBJSUFFIX"])]
+    binaries = [str(file) for file in source if str(file) not in objects]
+    if platform in ("macos", "ios"):
+        # Their loader merges a library's copies with the ones already loaded.
+        inherited = set()
+    else:
+        # Windows links import libraries, which have no dynamic symbol table.
+        exports = nm(*binaries) if platform == "windows" else nm("-D", *binaries)
+        inherited = react_native_sdk.class_flags(nm(*objects)) & react_native_sdk.class_flags(exports)
+    godot_shims.write_if_changed(str(target[0]), react_native_sdk.class_flags_source(sorted(inherited)))
+
+
 def object_path(object_dir, source, source_dir):
     return os.path.join(object_dir, os.path.splitext(os.path.relpath(source, source_dir))[0] + env["SHOBJSUFFIX"])
 
@@ -156,14 +179,17 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     dependencies = dependencies or []
     entry = os.path.join(build_dir, "rn_library_entry.cpp")
     abi_tag = 'RN_ABI_TAG_PREFIX "%s"' % abi_id if abi_id is not None else "RN_ABI_TAG"
-    godot_shims.write_if_changed(entry, ENTRY_POINTS.format(name=name, abi_tag=abi_tag))
+    entry_points = ENTRY_POINTS.format(name=name, abi_tag=abi_tag)
+    if platform in react_native_sdk.CONSTRUCT_INFO_PLATFORMS:
+        entry_points += react_native_sdk.CONSTRUCT_INFO_SOURCE
+    godot_shims.write_if_changed(entry, entry_points)
     codegen_dir = os.path.join(build_dir, "codegen")
     codegen_sources = generate_codegen(root, codegen_dir)
 
     # An engine build puts each module's directory, and the one holding it, on the include path.
     include_dirs = [source_dir, os.path.dirname(source_dir)]
     codegen_dirs = [codegen_dir]
-    linked = [env.File(react_native_binary)]
+    linked = [env.File(react_native_sources.link_target(platform, react_native_binary))]
     dependency_records = []
     for package in dependencies:
         library = dependency_library(root, package)
@@ -175,7 +201,7 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
         if os.path.isdir(dependency_codegen_dir):
             codegen_dirs.append(dependency_codegen_dir)
         for binary in dependency_binaries(package, library):
-            linked.append(env.File(binary))
+            linked.append(env.File(react_native_sources.link_target(platform, binary)))
             dependency_records.append(dependency_metadata(package, library, binary))
     record = react_native_sdk.library_record(dependencies, engine_headers or {}, dependency_records)
 
@@ -196,6 +222,10 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     env_library = env.Clone()
     env_library.Prepend(CPPPATH=[library_shim_dir])
     env_library.Append(CPPPATH=include_dirs, CXXFLAGS=codegen_flags)
+    if platform in react_native_sdk.CONSTRUCT_INFO_PLATFORMS:
+        construct_info = os.path.join(build_dir, "rn_construct_info.h")
+        godot_shims.write_if_changed(construct_info, react_native_sdk.CONSTRUCT_INFO_HEADER)
+        env_library.Append(CXXFLAGS=["-include", construct_info], LINKFLAGS=[react_native_sdk.CONSTRUCT_INFO_FLAG])
     env_codegen = env_upstream.Clone()
     env_codegen.Append(CXXFLAGS=codegen_flags)
 
@@ -203,11 +233,15 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     objects = [env_library.SharedObject(object_path(object_dir, source, source_dir), source) for source in sources]
     objects += env_library.SharedObject(object_path(object_dir, entry, build_dir), entry)
     objects += [env_codegen.SharedObject(object_path(os.path.join(object_dir, "codegen"), source, codegen_dir), source) for source in codegen_sources]
+    class_flags = env_library.Command(os.path.join(build_dir, "rn_class_flags.cpp"), objects + linked, Action(write_class_flags, "Listing the inherited classes of %s" % name))
+    objects += env_library.SharedObject(object_path(object_dir, str(class_flags[0]), build_dir), class_flags)
 
     output = os.path.join(root, "godot", "bin", "asan" if env["asan"] else "", "lib%s%s%s" % (name, env["suffix"], env["SHLIBSUFFIX"]))
     # libreact_native holds the only copy of godot-cpp, which libraries reach through it.
     env_library.Replace(LIBS=linked)
-    env_library.Append(LINKFLAGS=["-Wl,-soname," + os.path.basename(output), "-Wl,--no-undefined", "-Wl,-rpath,\\$$ORIGIN"])
+    env_library.Append(
+        LINKFLAGS=react_native_sources.linker_flags(platform, "own_name", output) + react_native_sources.linker_flags(platform, "find_beside_itself")
+    )
     library = env_library.SharedLibrary(output, objects)
     metadata = metadata_path(os.path.join(root, "godot", "bin"), name)
     godot_shims.write_if_changed(metadata, json.dumps(record, indent=2, sort_keys=True) + "\n")

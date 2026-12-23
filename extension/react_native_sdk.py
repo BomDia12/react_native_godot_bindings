@@ -21,6 +21,7 @@ HEADER_DIRS = [
     THIRD_PARTY_DIR + "/react-native/packages/react-native/ReactCxxPlatform",
     THIRD_PARTY_DIR + "/folly",
     THIRD_PARTY_DIR + "/configured",
+    THIRD_PARTY_DIR + "/glog/src/windows",
     THIRD_PARTY_DIR + "/fmt/include",
     THIRD_PARTY_DIR + "/fast_float/include",
     THIRD_PARTY_DIR + "/boost",
@@ -83,8 +84,51 @@ def abi_header(abi_id):
         '#define RN_ABI_TAG_PREFIX "%s"\n'
         "// Autolinking reads a binary's ABI id from this string.\n"
         "#define RN_ABI_TAG RN_ABI_TAG_PREFIX RN_ABI_ID\n"
-        '#define RN_LIBRARY_EXPORT __attribute__((visibility("default")))\n'
+        '#define RN_LIBRARY_EXPORT __attribute__((visibility("default")))\n\n'
+        "// Whether a class is bound, which GDCLASS keeps in each library that derives from it.\n"
+        "struct RNClassFlag {\n\tconst char *name;\n\tbool *value;\n};\n"
     ) % (abi_id, ABI_TAG_PREFIX)
+
+
+# Windows has no global symbol scope, and Android's loader ignores RTLD_GLOBAL for a library
+# that is already open. So there, a library calls React Native's copy of the function through
+# which memnew tells Wrapped's constructor its class. The forced include keeps that call from
+# being inlined, where the linker couldn't redirect it.
+CONSTRUCT_INFO_PLATFORMS = ("windows", "android")
+CONSTRUCT_INFO_FLAG = "-Wl,--wrap=_ZN5godot7Wrapped19_get_construct_infoEv"
+CONSTRUCT_INFO_SOURCE = """extern "C" void *rn_construct_info();
+extern "C" void *__wrap__ZN5godot7Wrapped19_get_construct_infoEv() { return rn_construct_info(); }
+"""
+CONSTRUCT_INFO_HEADER = """#pragma once
+
+#include <godot_cpp/core/memory.hpp>
+#include <godot_cpp/core/property_info.hpp>
+#include <godot_cpp/godot.hpp>
+#include <godot_cpp/templates/list.hpp>
+#include <godot_cpp/templates/vector.hpp>
+
+#pragma clang attribute push(__attribute__((noinline)), apply_to = function(is_member))
+#include <godot_cpp/classes/wrapped.hpp>
+#pragma clang attribute pop
+"""
+
+CLASS_FLAG = re.compile(r"^(?:__imp_)?(_ZZ\w+16initialize_classEvE11initialized) ", re.MULTILINE)
+
+
+def class_flags(symbols):
+    """The GDCLASS flags in what nm -P prints, which an import library's symbols prefix with __imp_."""
+    return set(CLASS_FLAG.findall(symbols))
+
+
+def class_flags_source(names):
+    """Lets React Native set a library's copies of the flags of the classes it derives from."""
+    return (
+        '#include "react_native_abi.h"\n\n'
+        + "".join('extern bool flag_%d __asm__("%s");\n' % (index, name) for index, name in enumerate(names))
+        + '\nextern "C" RN_LIBRARY_EXPORT const RNClassFlag *rn_library_class_flags() {\n\tstatic const RNClassFlag flags[] = {\n'
+        + "".join('\t\t{ "%s", &flag_%d },\n' % (name, index) for index, name in enumerate(names))
+        + "\t\t{},\n\t};\n\treturn flags;\n}\n"
+    )
 
 
 def configure_asan(env):
@@ -95,9 +139,11 @@ def configure_asan(env):
     # one, which also holds UndefinedBehaviorSanitizer's, and Godot runs with it preloaded.
     env.Append(
         CPPDEFINES=["ASAN_ENABLED", "UBSAN_ENABLED"],
-        CCFLAGS=["-fsanitize=address,undefined"],
+        # Line tables name the source files in reports, which tell the module's leaks from others.
+        CCFLAGS=["-fsanitize=address,undefined", "-gline-tables-only"],
         LINKFLAGS=["-fsanitize=address,undefined", "-shared-libasan"],
     )
+    env.Replace(LINKFLAGS=[flag for flag in env["LINKFLAGS"] if flag != "-s"])
 
 
 def library_record(dependencies, engine_headers, dependency_records):
@@ -123,6 +169,8 @@ def stale_binaries(root, binaries):
     current = shipped_files_digest(root)
     problems = []
     for binary in binaries:
+        if binary.endswith(".dll.a"):  # A DLL's import library, which holds no ABI id.
+            continue
         record_path = binary_record(root, binary)
         if not os.path.isfile(record_path):
             problems.append("%s has no %s, so rebuild it with scripts/build_extension.sh." % (binary, record_path))

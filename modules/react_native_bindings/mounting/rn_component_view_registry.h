@@ -39,10 +39,11 @@ class RNComponentViewRegistry {
 	std::unordered_set<facebook::react::Tag> deleting;
 	uint64_t removal_checks = 0;
 	std::unordered_set<facebook::react::Tag> focus_references;
+	std::unordered_set<facebook::react::Tag> mounting_observers;
 	std::function<void(RNComponentView *)> change_listener;
 	std::function<void(facebook::react::Tag)> destroy_listener;
 
-	void _track_focus_references(RNComponentView *p_view);
+	void _track(RNComponentView *p_view);
 	void _resolve_focus_references();
 
 public:

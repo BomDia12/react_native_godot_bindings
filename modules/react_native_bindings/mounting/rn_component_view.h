@@ -111,6 +111,10 @@ public:
 	// mount transaction has placed every control.
 	virtual bool has_focus_references() const { return false; }
 	virtual void resolve_focus_references(const std::function<Control *(facebook::react::Tag p_tag)> &p_find_focus_control) {}
+	// Views that compare their children before and after a mount transaction.
+	virtual bool observes_mounting() const { return false; }
+	virtual void mounting_will_start() {}
+	virtual void mounting_did_finish() {}
 	virtual RNTouchTarget touch_target_at(const Point2 &p_local) const;
 };
 

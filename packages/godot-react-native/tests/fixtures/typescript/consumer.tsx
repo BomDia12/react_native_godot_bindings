@@ -19,7 +19,8 @@ function Probe({rootTag}: {rootTag: number}) {
   const alert = useGodotAlert();
   const health: number | undefined = scene?.value.health;
   const os: string = Platform.OS;
-  const paused: boolean = !useGodotRootState().processing;
+  const {processing, safeAreaInsets} = useGodotRootState();
+  const paused: boolean = !processing;
   onChanged(rootTag, change => change.sequence).remove();
   return (
     <View onRightClick={event => event.nativeEvent.pageX} godotContextMenu={[{id: 'heal', label: 'Heal'}]}>
@@ -28,6 +29,7 @@ function Probe({rootTag}: {rootTag: number}) {
       </GodotWindow>
       <View onTouchEnd={() => alert('Title')} />
       <GodotScene source="res://minimap.tscn" nativeID="minimap" onError={event => event.nativeEvent.message} />
+      <View style={{paddingTop: safeAreaInsets.top}} />
       {paused ? <View nextFocusDown={1} hasTVPreferredFocus /> : null}
     </View>
   );

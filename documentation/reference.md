@@ -16,6 +16,7 @@ covers creating one.
 - [Developer server and debugging](#developer-server-and-debugging)
 - [Bundles, segments and assets](#bundles-segments-and-assets)
 - [Native libraries](#native-libraries)
+- [Android](#android)
 - [Supported versions and licenses](#supported-versions-and-licenses)
 
 ## Project and settings
@@ -48,11 +49,11 @@ Run from the JavaScript project with `npx react-native <command>`:
 | `build-godot [--entry] [--out] [--dev] [--minify] [--bytecode false] [--segment <entry>]` | Builds the bundle, its segments, source maps and assets |
 | `symbolicate-godot <log> [--dir <build output>]` | Rewrites stack frames in an exported game's log |
 | `autolink-godot [--check] [--godot <editor>]` | Links installed libraries' Godot parts |
-| `build-godot-editor [--source <checkout>]` | Builds an editor with the linked native modules (module build) |
-| `install-godot-templates [--file <tpz>]` | Installs the export templates with the module |
+| `install-godot-templates [--file <tpz>]` | Installs Godot's official export templates, unless they are installed |
 
-The editor is `--godot`, then `GODOT_EDITOR`, then the editor built for the project's native
-modules, then the prebuilt editor downloaded to `~/.cache/godot-react-native/`.
+The editor is `--godot`, then `GODOT_EDITOR`, then the official editor downloaded to
+`~/.cache/godot-react-native/`. The commands refuse an addon whose version differs from the
+npm package's.
 
 ### Project settings
 
@@ -85,12 +86,11 @@ setting that is out of range.
 
 React Native for Godot ships two ways from the same sources:
 
-- **Engine module.** A Godot editor and export templates built with React Native inside.
-  `godot-react-native` downloads them. Native libraries need an editor and templates
-  built with them.
-- **GDExtension.** An addon, `addons/react_native/`, that runs in the official Godot 4.7.2
-  editor and templates (see the [README](../README.md#gdextension-build)). Native libraries
-  ship as prebuilt binaries that the extension loads.
+- **GDExtension.** The addon that `godot-react-native` installs into `addons/react_native/`,
+  which runs in the official Godot 4.7.2 editor and templates. Native libraries ship as
+  prebuilt binaries that the extension loads.
+- **Engine module.** A Godot editor and export templates built from this repository with
+  React Native inside. Native libraries need an editor and templates built with them.
 
 Games behave the same in both, except where the extension API doesn't reach:
 
@@ -174,9 +174,19 @@ appears.
 
 ### State and pausing
 
-`useGodotRootState()` from `godot-react-native/root` returns `{visible, processing,
-focused}` for the calling root; `getRootState(rootTag)` and `onRootStateChanged(rootTag,
-callback)` read it outside components.
+`useGodotRootState()` from `godot-react-native/root` returns `{visible, processing, focused,
+safeAreaInsets}` for the calling root; `getRootState(rootTag)` and
+`onRootStateChanged(rootTag, callback)` read it outside components.
+
+`safeAreaInsets` is how far a phone's cutouts and rounded corners reach into the root, as
+`{top, left, bottom, right}` in the root's own units. It follows rotation and the root's size,
+and is zero on desktop, for a root clear of the display's edges, and in a `SubViewport` that
+no container shows:
+
+```js
+const {safeAreaInsets} = useGodotRootState();
+return <View style={{flex: 1, paddingTop: safeAreaInsets.top}}>…</View>;
+```
 
 While no root can process, the runtime is suspended: timers keep their remaining delay,
 `requestAnimationFrame` and native-driver animations wait, and JS-driven animations end at
@@ -560,8 +570,9 @@ receives `(request_id, origin, payload)` and answers with `complete_alert(reques
 
 With `dev_server/enabled`, each runtime downloads its bundle from Metro at
 `<host>:<port>/<entry>.bundle`, and falls back to `bundle/path` when Metro can't serve it.
-Exported games always load the bundle file. Start Metro with `run-godot`, the editor panel
-or `godot-react-native-start`.
+Games exported with `--export-debug` do the same, and release exports always load the bundle
+file. Start Metro with `run-godot`, the editor panel or `godot-react-native-start`. A phone
+reaches it as [Android](#android) describes.
 
 - **Fast Refresh** applies saved edits unless `dev_server/fast_refresh` is off.
 - **Reload**: **r** in Metro, DevTools, `DevSettings.reload()` or `ReactNativeHost.reload()`.
@@ -601,12 +612,15 @@ least `assetScale`, or the largest. Under Metro they load from Metro. `res://` a
 
 ## Native libraries
 
+Packages written only in JavaScript need no setup, and the
+[package matrix](compatibility/ecosystem.md) lists the tested ones. Packages with Android or iOS
+native code need a Godot implementation, and `autolink-godot` warns about those that have none.
+
 Libraries are npm packages with a Godot part. Link it after installing:
 
 ```sh
 npm install <library>
 npx react-native autolink-godot
-npx react-native build-godot-editor   # module build, libraries with native modules only
 ```
 
 ```text
@@ -678,11 +692,10 @@ env_example.add_source_files(env.modules_sources, "*.cpp")
 
 ### Module builds
 
-Native modules compile into the editor that `build-godot-editor` builds into
-`~/.cache/godot-react-native/editors/`; rerun it whenever native libraries change. Exported
-games need templates built with them too, from a bindings checkout:
+Native modules compile into the editor and templates, which a bindings checkout builds:
 
 ```sh
+RN_AUTOLINKING=<autolinking.json> scripts/build_godot.sh
 RN_AUTOLINKING=<autolinking.json> scripts/build_godot.sh --release template_debug werror=no
 RN_AUTOLINKING=<autolinking.json> scripts/build_godot.sh --release template_release werror=no
 ```
@@ -692,8 +705,8 @@ the preset uses the default templates.
 
 ### GDExtension libraries
 
-A library builds binaries against each React Native for Godot release's SDK
-(`scripts/package_extension_sdk.sh`) with an `SConstruct`:
+A library builds binaries against each React Native for Godot release's SDK, the
+`react_native-sdk-<version>-<target>.zip` that ships beside the addon, with an `SConstruct`:
 
 ```python
 env = SConscript(ARGUMENTS["react_native_sdk"] + "/library.py")
@@ -704,7 +717,9 @@ env.ReactNativeLibrary("rn_godot_example", Glob("*.cpp"))
 scons react_native_sdk=<sdk> target=template_debug platform=linux arch=x86_64
 ```
 
-Build `editor`, `template_debug` and `template_release`. `ReactNativeLibrary` runs codegen,
+Build `editor`, `template_debug` and `template_release`, and the templates again for each
+architecture games run on Android, with `platform=android arch=arm64 ndk_version=<baseline.env's>`
+and `ANDROID_HOME` set. `ReactNativeLibrary` runs codegen,
 adds the entry points React Native calls, links against `libreact_native` (which holds the
 only godot-cpp) and writes `godot/bin/lib<name>.<platform>.<target>.<arch>.so` with a
 `<name>.react_native.json` record. `dependencies=["<package>"]` builds against another
@@ -723,8 +738,57 @@ library and loads after it.
   autolinking refuses others and React Native skips them with an error naming both ids.
   Rebuild libraries for each release.
 
-Changing libraries takes an editor restart. `install_extension.py` replaces
-`react_native.gdextension`, so run `autolink-godot` after it.
+Changing libraries takes an editor restart. Updating the addon keeps the linked libraries, but
+their binaries need a rebuild for the new version, so run `autolink-godot` after it.
+
+## Android
+
+Games run on Android 7.0 (API 24) or newer, on `arm64-v8a` and `x86_64`, from the GDExtension and the
+official Godot templates. Set up [Godot's Android export](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html),
+then in the project and its preset:
+
+- turn on `rendering/textures/vram_compression/import_etc2_astc`, which Godot's Android exports
+  need;
+- enable only the `arm64-v8a` and `x86_64` architectures, since the addon has no library for the
+  32-bit ones;
+- grant `INTERNET` for `fetch`, WebSockets, remote images and Metro, and `VIBRATE` for
+  `Vibration`.
+
+A debug export loads its bundle from Metro over USB, with Fast Refresh and DevTools, when the
+developer server is on and the phone forwards the port to the computer:
+
+```sh
+adb reverse tcp:8081 tcp:8081
+```
+
+Without it, or over Wi-Fi, set `dev_server/host` to the computer's address. A debug export that
+can't reach Metro warns and loads its own bundle.
+
+### Checking a phone
+
+Turn on USB debugging, connect the phone, unlock it and run, with `ANDROID_HOME` set:
+
+```sh
+python3 scripts/run_android_check.py
+```
+
+It exports and runs the staged game, a consumer project, the native libraries and a scene that
+checks a touch, the virtual keyboard, back, the safe area, rotation, suspension and vibration
+calls. It sends its own touches and keys, so leave the phone alone meanwhile. For what it can't
+check, install the staged game and the phone scene, and try them:
+
+```sh
+python3 scripts/run_android_check.py --by-hand
+```
+
+| In | Do | Expect |
+|---|---|---|
+| Phone scene | Hold **Pressed** with one finger and tap **Vibrate** with another | Both turn yellow while touched, and **Pressed** stays yellow until its own finger lifts |
+| Phone scene | Tap **Vibrate** | The phone vibrates for half a second |
+| Phone scene | Type a sentence in the field with suggestions, an accent and an emoji | Each edit shows once, and the field stays above the keyboard |
+| Phone scene | Close the keyboard with the back gesture | The field returns to the bottom, and the scene stays open |
+| Phone scene | Turn the phone so that its cutout is on each side | The buttons and the field stay clear of the cutout |
+| Staged game | Play it with touches, turn the phone, then lock and unlock it | The HUD follows the screen, and the game resumes where it was |
 
 ## Supported versions and licenses
 
@@ -743,7 +807,9 @@ Changing libraries takes an editor restart. `install_extension.py` replaces
 | Toolchain | GCC 13 (C++20), Clang 18 for sanitizers, Python 3.12, SCons 4.8.1, CMake 3.28 |
 
 Only Linux x86_64 is built and tested; the [platform matrix](compatibility/platforms.md)
-tracks the others. The GDExtension needs the system `libstdc++` of GCC 13 or newer.
+tracks the others. Release libraries need glibc 2.28 and GCC 8's `libstdc++`, which RHEL 8,
+Debian 10, Ubuntu 20.04 and newer have. Libraries built with `scripts/build_extension.sh` need
+the build machine's.
 
 React Native for Godot is MIT licensed ([LICENSE](../LICENSE)).
 [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt) holds the licenses of everything it

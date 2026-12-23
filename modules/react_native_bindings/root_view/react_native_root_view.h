@@ -10,11 +10,22 @@
 
 #include <memory>
 
+// How far inside each edge of a root, in points, the display's safe area starts.
+struct RNSafeAreaInsets {
+	double top = 0;
+	double left = 0;
+	double bottom = 0;
+	double right = 0;
+
+	bool operator==(const RNSafeAreaInsets &) const = default;
+};
+
 // What JavaScript sees of a root through useGodotRootState().
 struct RNRootState {
 	bool visible = false;
 	bool processing = false;
 	bool focused = false;
+	RNSafeAreaInsets safe_area_insets;
 
 	bool operator==(const RNRootState &) const = default;
 };
@@ -96,6 +107,8 @@ private:
 	void _update_layout();
 	void _content_size_changed(const Size2 &p_size);
 	void _state_changed();
+	RNSafeAreaInsets _safe_area_insets() const;
+	void _viewport_resized();
 	void _connect_window(bool p_connect);
 	bool _is_running() const;
 	void _draw_placeholder();

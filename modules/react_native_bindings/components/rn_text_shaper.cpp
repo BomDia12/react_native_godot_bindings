@@ -187,7 +187,10 @@ Ref<Font> RNTextShaper::_font(const TextAttributes &p_attributes, const RNThemeM
 		base = rn_load_font_family(String::utf8(themed.family.c_str()), variation);
 	}
 	if (base.is_null()) {
-		ERR_PRINT(vformat("fontFamily '%s' did not resolve to a registered alias or a res:// Godot Font.", String::utf8(themed.family.c_str())));
+		// "System" is React Native's name for the platform's own font.
+		if (themed.family != "System") {
+			ERR_PRINT(vformat("fontFamily '%s' did not resolve to a registered alias or a res:// Godot Font.", String::utf8(themed.family.c_str())));
+		}
 		base = theme_font;
 	}
 	const String variation_weight = variation.get("weight", "normal");

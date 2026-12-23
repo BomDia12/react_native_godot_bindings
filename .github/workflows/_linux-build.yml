@@ -57,6 +57,8 @@ jobs:
           npm --prefix packages/godot-react-native test
           npm --prefix tests/view-text ci
           npm --prefix tests/game-ui ci
+          npm --prefix tests/conformance ci
+          npm --prefix tests/ecosystem ci
           (cd tests/view-text && npx react-native autolink-godot)
           (cd tests/game-ui && npx react-native autolink-godot --check)
 
@@ -125,9 +127,6 @@ jobs:
 
       - name: Run the staged game demo
         run: scripts/run_staged_game.sh
-
-      - name: Run a consumer project
-        run: scripts/run_consumer.sh
 
       - name: Upload failure diagnostics
         if: failure()

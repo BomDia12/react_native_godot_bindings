@@ -57,9 +57,9 @@ function createGodotResolver({projectRoot, reactNativeRoot}) {
   };
 }
 
-function isForeignPlatformModule(filePath) {
-  const normalized = filePath.replaceAll(path.sep, '/');
-  return /\.(android|ios)\.(js|jsx|ts|tsx)$/.test(normalized);
+// Applications and other packages may import another platform's file by its full name.
+function isForeignPlatformModule(filePath, reactNativeRoot) {
+  return !path.relative(reactNativeRoot, filePath).startsWith('..') && /\.(android|ios)\.(js|jsx|ts|tsx)$/.test(filePath);
 }
 
 module.exports = {canonicalRNPath, createGodotResolver, godotOverrideFor, isForeignPlatformModule};

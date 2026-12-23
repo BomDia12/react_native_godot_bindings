@@ -4,14 +4,20 @@ import {
   DeviceEventEmitter,
   ImageBackground,
   KeyboardAvoidingView,
+  Modal,
+  ScrollView,
   StyleSheet,
+  Switch,
   Text,
+  TextInput,
   TouchableHighlight,
   TouchableOpacity,
   TouchableWithoutFeedback,
+  UIManager,
   View,
   VirtualizedList,
   VirtualizedSectionList,
+  findNodeHandle,
 } from 'react-native';
 
 const fixture = (global.__godotUpstream = {
@@ -20,6 +26,7 @@ const fixture = (global.__godotUpstream = {
   maxMounted: 0,
   showCase: () => {},
   scrollSections: () => {},
+  update: () => {},
   showKeyboard: screenY =>
     DeviceEventEmitter.emit('keyboardDidShow', {
       startCoordinates: {screenX: 0, screenY: 600, width: 800, height: 0},
@@ -172,7 +179,81 @@ function Keyboard() {
   );
 }
 
-const cases = {touchables: Touchables, lists: Lists, background: Background, keyboard: Keyboard};
+// Lets the smoke change what a case renders through fixture.update.
+function useCaseState(initial) {
+  const [state, setState] = useState(initial);
+  fixture.update = change => setState(current => ({...current, ...change}));
+  return state;
+}
+
+function Inputs() {
+  const input = useRef(null);
+  const {inputProps, switchValue} = useCaseState({inputProps: {}, switchValue: false});
+  fixture.selectInput = (start, end) => input.current.setSelection(start, end);
+  fixture.replaceInput = (eventCount, text, start, end) =>
+    UIManager.dispatchViewManagerCommand(findNodeHandle(input.current), 'setTextAndSelection', [eventCount, text, start, end]);
+  return (
+    <View style={styles.column}>
+      <TextInput
+        ref={input}
+        nativeID="input"
+        defaultValue="A😀z"
+        style={styles.input}
+        onChange={event => {
+          fixture.eventCount = event.nativeEvent.eventCount;
+          fixture.events.push(event.nativeEvent.text);
+        }}
+        onSelectionChange={event => {
+          fixture.selection = event.nativeEvent.selection;
+        }}
+        {...inputProps}
+      />
+      <TextInput nativeID="other_input" style={styles.input} />
+      <Switch nativeID="switch" value={switchValue} onValueChange={value => fixture.events.push(`switch:${value}`)} />
+    </View>
+  );
+}
+
+const rows = Array.from({length: 10}, (_, index) => 'row_' + index);
+
+function Scrolling() {
+  const {order} = useCaseState({order: rows});
+  return (
+    <ScrollView nativeID="scroll" style={styles.scroll} maintainVisibleContentPosition={{minIndexForVisible: 0}}>
+      {order.map(row => (
+        <View key={row} nativeID={row} style={styles.scrollRow} />
+      ))}
+    </ScrollView>
+  );
+}
+
+function Modals() {
+  const {lower, upper} = useCaseState({lower: false, upper: false});
+  return (
+    <View style={styles.column}>
+      <TextInput nativeID="background_input" style={styles.input} />
+      <Modal visible={lower} transparent>
+        <TextInput nativeID="lower_input" style={styles.input} />
+      </Modal>
+      <Modal visible={upper} transparent>
+        <TextInput nativeID="upper_input" style={styles.input} />
+        <View style={styles.clipping}>
+          <View nativeID="upper_clipped" focusable style={styles.input} />
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const cases = {
+  touchables: Touchables,
+  lists: Lists,
+  background: Background,
+  keyboard: Keyboard,
+  inputs: Inputs,
+  scrolling: Scrolling,
+  modals: Modals,
+};
 
 function UpstreamComponentsApp() {
   const [name, setName] = useState('touchables');
@@ -188,6 +269,7 @@ function UpstreamComponentsApp() {
 AppRegistry.registerComponent('GodotUpstreamComponentsApp', () => UpstreamComponentsApp);
 
 const styles = StyleSheet.create({
+  clipping: {overflow: 'hidden', borderRadius: 10, padding: 5},
   fill: {flex: 1},
   column: {padding: 20, gap: 20},
   row: {flexDirection: 'row'},
@@ -205,4 +287,7 @@ const styles = StyleSheet.create({
   backgroundChild: {width: 50, height: 50, backgroundColor: '#00ff00'},
   avoiding: {width: 200, height: 400},
   avoidingContent: {height: 400},
+  input: {width: 200, height: 60},
+  scroll: {width: 200, height: 100, flexGrow: 0},
+  scrollRow: {height: 100},
 });

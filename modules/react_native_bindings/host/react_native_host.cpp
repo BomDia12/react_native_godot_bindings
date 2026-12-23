@@ -801,6 +801,10 @@ void ReactNativeHost::display_changed() {
 	}
 }
 
+Rect2 ReactNativeHost::get_safe_area() const {
+	return instance ? instance->get_safe_area() : Rect2();
+}
+
 void ReactNativeHost::locale_changed() {
 	if (instance) {
 		instance->locale_changed();

@@ -29,7 +29,7 @@ bool compatible(const PropertyInfo &p_info, const RNValueSchema &p_schema) {
 		return true;
 	}
 	switch (p_schema.type) {
-		case RNValueType::VOID:
+		case RNValueType::NO_VALUE:
 		case RNValueType::NULL_VALUE:
 			return p_info.type == Variant::NIL;
 		case RNValueType::DYNAMIC:

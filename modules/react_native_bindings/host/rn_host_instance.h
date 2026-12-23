@@ -203,6 +203,7 @@ public:
 	void stop_js_profiler(const String &p_path, std::function<void(const String &p_error)> p_done);
 	void notify_memory_pressure();
 	void display_changed() { display_readings->invalidate(); }
+	Rect2 get_safe_area() const;
 	void settings_changed();
 	void locale_changed();
 	void open_debugger();
