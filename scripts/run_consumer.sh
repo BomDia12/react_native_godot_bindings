@@ -7,6 +7,7 @@
 # exported and run with. With --extension <bin dir>, the project runs on the
 # official editor with React Native's GDExtension and is also exported and run
 # with the official templates that fetch_godot_release.sh downloads.
+# RN_CONSUMER_PROJECT names a directory to only create the project in.
 set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$SCRIPT_DIR")
@@ -24,9 +25,9 @@ if [[ -n "${RN_CONSUMER_TEMPLATES:-}" ]]; then
 fi
 LOG_DIR="$REPO_ROOT/artifacts/smoke-logs"
 PUBLISHED_PACKAGE="$REPO_ROOT/artifacts/godot-react-native.tgz"
-PROJECT_DIR=$(mktemp -d)
+PROJECT_DIR=${RN_CONSUMER_PROJECT:-$(mktemp -d)}
 PACKAGE_DIR=$(mktemp -d)
-trap 'rm -rf "$PROJECT_DIR" "$PACKAGE_DIR"' EXIT
+trap 'rm -rf "$PACKAGE_DIR"; [[ -n ${RN_CONSUMER_PROJECT:-} ]] || rm -rf "$PROJECT_DIR"' EXIT
 mkdir -p "$LOG_DIR"
 export GODOT_EDITOR=$GODOT_BINARY
 
@@ -97,6 +98,9 @@ if [[ ! -f "$PROJECT_DIR/react_native/components/Scoreboard.tsx" ]]; then
 fi
 (cd "$PROJECT_DIR/react_native" && npx tsc --noEmit)
 "$GODOT_BINARY" --headless --editor --import --path "$PROJECT_DIR" > "$LOG_DIR/consumer-import.log" 2>&1
+if [[ -n ${RN_CONSUMER_PROJECT:-} ]]; then
+	exit 0
+fi
 check consumer-file /dev/null --no-packager
 check_fallback
 RN_CONSUMER_EXPECT_METRO=1 check consumer-metro "$REPO_ROOT/tests/view-text/smoke/tests/dev_server/expected-warnings.txt"
@@ -128,7 +132,7 @@ if [[ -n "${RN_CONSUMER_TEMPLATES:-}" || -n $EXTENSION_BIN ]]; then
 	if [[ -n $EXTENSION_BIN ]]; then
 		mkdir -p "$XDG_DATA_HOME/godot/export_templates"
 		OFFICIAL_TEMPLATES="$REPO_ROOT/artifacts/godot-release/templates"
-		cp -r "$OFFICIAL_TEMPLATES" "$XDG_DATA_HOME/godot/export_templates/$(cat "$OFFICIAL_TEMPLATES/version.txt")"
+		ln -s "$OFFICIAL_TEMPLATES" "$XDG_DATA_HOME/godot/export_templates/$(cat "$OFFICIAL_TEMPLATES/version.txt")"
 	elif ! (cd "$PROJECT_DIR/react_native" && npx react-native install-godot-templates --file "$RN_CONSUMER_TEMPLATES") > "$LOG_DIR/consumer-templates.log" 2>&1; then
 		echo "Installing the export templates failed; see $LOG_DIR/consumer-templates.log." >&2
 		exit 1
@@ -153,7 +157,12 @@ if [[ -n "${RN_CONSUMER_TEMPLATES:-}" || -n $EXTENSION_BIN ]]; then
 		(cd "$EXPORT_DIR" && timeout 300s ./game.x86_64 --headless --audio-driver Dummy) > "$LOG_DIR/consumer-export-$template-run.log" 2>&1
 		RUN_EXIT=$?
 		set -e
-		python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-export-$template-run.log" --exit-code "$RUN_EXIT" --test-id consumer
+		# Only debug exports look for Metro, which isn't running.
+		ALLOWLIST=/dev/null
+		if [[ $template == debug ]]; then
+			ALLOWLIST="$SCRIPT_DIR/consumer_expected_warnings.txt"
+		fi
+		python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-export-$template-run.log" --allowlist "$ALLOWLIST" --exit-code "$RUN_EXIT" --test-id consumer
 	done
 fi
 

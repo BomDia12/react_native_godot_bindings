@@ -72,7 +72,9 @@ DevTools. Press **r** in Metro to reload and **j** to open DevTools. `run-godot 
 builds the bundle file and runs the game from it instead. Arguments after `--` go to Godot,
 for example `npx react-native run-godot -- --headless`.
 
-Exported games always load `react_native/bundle/path`; the editor builds it when it exports.
+Exported games load `react_native/bundle/path`, which the editor builds when it exports; one
+exported with `--export-debug` tries Metro first while `dev_server/enabled` is on. For Android,
+see the [reference](reference.md#android).
 Install the Linux export templates that include this module once per machine, then export as
 usual from **Project > Export** or with `--export-debug` and `--export-release`:
 
