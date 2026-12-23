@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Downloads the official Godot release's x86_64 editor for the host, Linux or Windows (Git
+# Downloads the official Godot release's editor for the host, Linux, macOS or Windows (Git
 # Bash), and its export templates for the host and Android into artifacts/godot-release/, checks
 # them against the SHA-512 sums the release publishes and pinned in baseline.env, copies the
 # Linux release template to where the HUD comparison exports with it, and prints the editor's path.
@@ -19,6 +19,11 @@ if [[ ${OS:-} == Windows_NT ]]; then
 	# Starts the editor beside it with its output on the console.
 	EDITOR_NAME="Godot_v$GODOT_RELEASE_VERSION-stable_win64_console.exe"
 	TEMPLATES=(windows_debug_x86_64.exe windows_release_x86_64.exe)
+elif [[ $OSTYPE == darwin* ]]; then
+	EDITOR_ARCHIVE="Godot_v$GODOT_RELEASE_VERSION-stable_macos.universal"
+	EDITOR_SHA512=$GODOT_RELEASE_MACOS_EDITOR_SHA512
+	EDITOR_NAME=Godot.app/Contents/MacOS/Godot
+	TEMPLATES=(macos.zip ios.zip)
 else
 	EDITOR_ARCHIVE="Godot_v$GODOT_RELEASE_VERSION-stable_linux.x86_64"
 	EDITOR_SHA512=$GODOT_RELEASE_EDITOR_SHA512
@@ -64,6 +69,8 @@ if [[ ${OS:-} == Windows_NT ]]; then
 	cygpath -m "$RELEASE_DIR/$EDITOR_NAME"
 	exit
 fi
-install -C -D "$RELEASE_DIR/templates/linux_release.x86_64" "$REPO_ROOT/artifacts/hud-comparison/templates/official_template_release.x86_64"
+if [[ $OSTYPE == linux* ]]; then
+	install -C -D "$RELEASE_DIR/templates/linux_release.x86_64" "$REPO_ROOT/artifacts/hud-comparison/templates/official_template_release.x86_64"
+fi
 
 echo "$RELEASE_DIR/$EDITOR_NAME"

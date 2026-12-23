@@ -167,7 +167,7 @@ def _isystem(paths):
 
 
 def hermes_variant(platform, arch, debugger, sanitizer=""):
-    """Names the Hermes build that scripts/build_hermes.sh writes for a platform ("linux", "android" or "windows")."""
+    """Names the Hermes build that scripts/build_hermes.sh writes for a platform ("linux", "macos", "ios", "android" or "windows")."""
     return "%s-%s%s%s" % (platform, arch, "-debugger" if debugger else "", "-" + sanitizer if sanitizer else "")
 
 
@@ -201,6 +201,7 @@ _ELF_LINKER = {
     "own_name": ["-Wl,-soname,{file}", "-Wl,--no-undefined"],
     "find_beside_itself": ["-Wl,-rpath,\\$$ORIGIN"],
 }
+APPLE_PLATFORMS = ("macos", "ios")
 _APPLE_LINKER = {
     "whole_archive": ["-Wl,-force_load,{archive}"],
     # Apple's linker searches the archives until nothing is undefined, and refuses undefined symbols.

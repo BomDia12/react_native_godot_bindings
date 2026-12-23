@@ -29,6 +29,7 @@ sys.path[:0] = [EXTENSION_DIR, MODULE_DIR, GODOT_CPP_DIR]
 import godot_shims
 import react_native_sdk
 import react_native_sources
+import xcframework
 from engine_headers import ENGINE_HEADERS
 
 env = Environment(tools=["default"], PLATFORM="")
@@ -45,7 +46,7 @@ env.Append(CPPPATH=[os.path.join(GODOT_CPP_DIR, "include"), os.path.join(GODOT_C
 
 platform = env["platform"]
 variant = env["suffix"] + (".asan" if env["asan"] else "")
-react_native_binary = os.path.join(EXTENSION_DIR, "bin", "asan" if env["asan"] else "", "libreact_native%s%s" % (env["suffix"], env["SHLIBSUFFIX"]))
+react_native_binary = xcframework.library_path(env, os.path.join(EXTENSION_DIR, "bin", "asan" if env["asan"] else ""), "react_native")
 if not os.path.isfile(react_native_binary):
     raise UserError("This SDK has no %s to build against." % os.path.relpath(react_native_binary, EXTENSION_DIR))
 
@@ -111,19 +112,17 @@ def dependency_library(root, package):
 
 def dependency_binaries(package, library):
     directory = os.path.join(library["binaries"], "asan" if env["asan"] else "")
-    suffix = env["suffix"] + env["SHLIBSUFFIX"]
-    binaries = sorted(file for file in os.listdir(directory) if file.startswith("lib") and file.endswith(suffix)) if os.path.isdir(directory) else []
-    if not binaries:
-        raise UserError("%s has no lib*%s in %s to link against. Build it first." % (package, suffix, directory))
-    return [os.path.join(directory, file) for file in binaries]
+    names = xcframework.library_names(env, directory)
+    if not names:
+        raise UserError("%s has no %s to link against. Build it first." % (package, xcframework.library_path(env, directory, "*")))
+    return {name: xcframework.library_path(env, directory, name) for name in names}
 
 
 def metadata_path(binaries_dir, name):
     return os.path.join(binaries_dir, name + ".react_native.json")
 
 
-def dependency_metadata(package, library, binary):
-    name = os.path.basename(binary)[len("lib") : -len(env["suffix"] + env["SHLIBSUFFIX"])]
+def dependency_metadata(package, library, name):
     path = metadata_path(library["binaries"], name)
     if not os.path.isfile(path):
         raise UserError("%s has no %s beside lib%s. Rebuild it with ReactNativeLibrary." % (package, os.path.basename(path), name))
@@ -142,7 +141,7 @@ def nm(*arguments):
 def write_class_flags(target, source, env):
     objects = [str(file) for file in source if str(file).endswith(env["SHOBJSUFFIX"])]
     binaries = [str(file) for file in source if str(file) not in objects]
-    if platform in ("macos", "ios"):
+    if platform in react_native_sources.APPLE_PLATFORMS:
         # Their loader merges a library's copies with the ones already loaded.
         inherited = set()
     else:
@@ -157,7 +156,8 @@ def object_path(object_dir, source, source_dir):
 
 
 def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=None, abi_id=None):
-    """Builds godot/bin/lib<name>.<platform>.<target>.<arch>.<ext> in the library's package.
+    """Builds godot/bin/lib<name>.<platform>.<target>.<arch>.<ext> in the library's package, or on
+    iOS the device or simulator slice of godot/bin/lib<name>.ios.<target>.xcframework.
 
     It compiles the sources and the package's codegen output, links against libreact_native,
     and adds the entry points through which React Native calls initialize_<name>_module() and
@@ -199,9 +199,9 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
         generate_codegen(library["root"], dependency_codegen_dir)
         if os.path.isdir(dependency_codegen_dir):
             codegen_dirs.append(dependency_codegen_dir)
-        for binary in dependency_binaries(package, library):
+        for binary_name, binary in dependency_binaries(package, library).items():
             linked.append(env.File(react_native_sources.link_target(platform, binary)))
-            dependency_records.append(dependency_metadata(package, library, binary))
+            dependency_records.append(dependency_metadata(package, library, binary_name))
     record = react_native_sdk.library_record(dependencies, engine_headers or {}, dependency_records)
 
     sources = [env.File(source).srcnode().abspath for source in Flatten(sources)]
@@ -235,13 +235,13 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     class_flags = env_library.Command(os.path.join(build_dir, "rn_class_flags.cpp"), objects + linked, Action(write_class_flags, "Listing the inherited classes of %s" % name))
     objects += env_library.SharedObject(object_path(object_dir, str(class_flags[0]), build_dir), class_flags)
 
-    output = os.path.join(root, "godot", "bin", "asan" if env["asan"] else "", "lib%s%s%s" % (name, env["suffix"], env["SHLIBSUFFIX"]))
+    output = xcframework.library_path(env, os.path.join(root, "godot", "bin", "asan" if env["asan"] else ""), name)
     # libreact_native holds the only copy of godot-cpp, which libraries reach through it.
     env_library.Replace(LIBS=linked)
     env_library.Append(
         LINKFLAGS=react_native_sources.linker_flags(platform, "own_name", output) + react_native_sources.linker_flags(platform, "find_beside_itself")
     )
-    library = env_library.SharedLibrary(output, objects)
+    library = xcframework.add_info(env_library, env_library.SharedLibrary(output, objects))
     metadata = metadata_path(os.path.join(root, "godot", "bin"), name)
     godot_shims.write_if_changed(metadata, json.dumps(record, indent=2, sort_keys=True) + "\n")
     Clean(library, metadata)

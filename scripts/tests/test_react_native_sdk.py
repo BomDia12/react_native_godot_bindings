@@ -103,6 +103,18 @@ class ReactNativeSdkTests(unittest.TestCase):
         binary = self.root / "extension/bin/libreact_native.linux.editor.x86_64.so"
         self.assertRegex(react_native_sdk.stale_binaries(str(self.root), [str(binary)])[0], "other headers or build files")
 
+    def test_packaging_checks_each_slice_of_an_xcframework(self):
+        self.packaging_problems("e1", "e1")
+        path = self.root / "extension/bin/libreact_native.ios.template_debug.xcframework"
+        framework = "libreact_native.ios.template_debug.framework/libreact_native.ios.template_debug"
+        record = json.loads((self.root / "extension/build/abi.linux.editor.x86_64/react_native_abi.json").read_text(encoding="utf-8"))
+        for slice_name, suffix, abi_id in (("ios-arm64", "arm64", "d1"), ("ios-x86_64-simulator", "x86_64.simulator", "s1")):
+            self.write(str((path / slice_name / framework).relative_to(self.root)), "\0RN_ABI_ID=%s\0" % abi_id)
+            self.write(f"extension/build/abi.ios.template_debug.{suffix}/react_native_abi.json", json.dumps(record | {"id": "d1"}))
+        problems = react_native_sdk.stale_binaries(str(self.root), [str(path)])
+        self.assertEqual(len(problems), 1)
+        self.assertRegex(problems[0], "simulator.* isn't the build .* records")
+
     def test_class_flags_come_from_objects_and_import_libraries(self):
         flag = "_ZZN14RNProviderNode16initialize_classEvE11initialized"
         for symbols in (f"{flag} V 0 1\n", f"rn.dll[a.o]:\n__imp_{flag} D 0 0\n"):
