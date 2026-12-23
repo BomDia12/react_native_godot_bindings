@@ -31,6 +31,11 @@ import/use_multiple_threads=false
 
 enabled=PackedStringArray("res://addons/editor_smoke/plugin.cfg", "res://addons/godot_script_example/plugin.cfg")
 
+[network]
+
+; Godot on Windows reports a refused connection only when this runs out.
+limits/tcp/connect_timeout_seconds.windows=2
+
 [react_native]
 
 network/tls/trusted_certificates="res://fixtures/tls/ca.pem"

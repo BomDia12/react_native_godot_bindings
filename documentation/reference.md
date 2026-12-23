@@ -564,7 +564,8 @@ receives `(request_id, origin, payload)` and answers with `complete_alert(reques
 ## Developer server and debugging
 
 With `dev_server/enabled`, each runtime downloads its bundle from Metro at
-`<host>:<port>/<entry>.bundle`, and falls back to `bundle/path` when Metro can't serve it.
+`<host>:<port>/<entry>.bundle`, and falls back to `bundle/path` when Metro can't serve it
+or doesn't answer within five seconds.
 Games exported with `--export-debug` do the same, and release exports always load the bundle
 file. Start Metro with `run-godot`, the editor panel or `godot-react-native-start`. A phone
 reaches it as [Android](#android) describes.
