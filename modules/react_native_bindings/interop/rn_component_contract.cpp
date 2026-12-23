@@ -45,7 +45,7 @@ bool is_member_name(const String &p_name) {
 // those. Field names convert between snake_case and camelCase by the schema,
 // which dynamic values don't have.
 bool carries_plain_values(const RNValueSchema &p_schema) {
-	if (p_schema.type == RNValueType::INT64 || p_schema.type == RNValueType::BYTES || p_schema.type == RNValueType::OBJECT || p_schema.type == RNValueType::DYNAMIC || p_schema.type == RNValueType::VOID) {
+	if (p_schema.type == RNValueType::INT64 || p_schema.type == RNValueType::BYTES || p_schema.type == RNValueType::OBJECT || p_schema.type == RNValueType::DYNAMIC || p_schema.type == RNValueType::NO_VALUE) {
 		return false;
 	}
 	if (p_schema.element && !carries_plain_values(*p_schema.element)) {
