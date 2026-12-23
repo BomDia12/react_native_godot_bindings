@@ -68,7 +68,6 @@ func run_steps() -> void:
 	await wait_until(func(): return node("unmounted") == null, "the removed view to unmount")
 	await step("measure")
 	await step("find")
-	await step("priorities")
 	await step("ignored")
 	await get_tree().process_frame
 	check(node("mounted") == mounted and mounted.modulate.a == 1.0 and node("unmounted") == null, "a call without an effect changed a view")
@@ -77,6 +76,8 @@ func run_steps() -> void:
 	await wait_until(func(): return not (await event_priorities("topTouchEnd")).is_empty(), "the touch to end")
 	check(await event_priorities("topTouchEnd") == [DISCRETE_PRIORITY], "the end of a touch did not run at discrete priority")
 
+	# React Native leaves the current priority unset until the first event ends.
+	await step("priorities")
 	await step("command")
 	await wait_until(func(): return (node("scroll") as ScrollContainer).scroll_vertical == 50, "scrollTo to scroll")
 	await step("nativeProps")
