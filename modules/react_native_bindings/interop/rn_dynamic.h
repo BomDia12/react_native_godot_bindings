@@ -6,7 +6,7 @@
 
 Variant rn_variant_from_dynamic(const folly::dynamic &p_value);
 // As rn_variant_from_dynamic, but the Color and Vector wrappers of
-// react-native-godot/values become their Godot types.
+// godot-react-native/values become their Godot types.
 Variant rn_typed_variant_from_dynamic(const folly::dynamic &p_value);
 folly::dynamic rn_dynamic_from_variant(const Variant &p_value);
 // The path of the first value in p_value that rn_dynamic_from_variant can't carry

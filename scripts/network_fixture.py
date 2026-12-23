@@ -91,7 +91,7 @@ class LocalNetworkFixture:
 
 
 class MetroFixture:
-    """Serves a copy of a Metro app through the react-native-godot start script,
+    """Serves a copy of a Metro app through the godot-react-native start script,
     so a smoke test can edit the copy while Metro serves it."""
 
     STARTUP_SECONDS = 60
@@ -117,7 +117,7 @@ class MetroFixture:
             shutil.copytree(self.repo_root / settings["app"], self.app_copy, dirs_exist_ok=True)
             port = self.free_port()
             self.process = subprocess.Popen(
-                ["node", str(self.repo_root / "packages/react-native-godot/scripts/start.cjs"), "--port", str(port), "--host", "127.0.0.1"],
+                ["node", str(self.repo_root / "packages/godot-react-native/scripts/start.cjs"), "--port", str(port), "--host", "127.0.0.1"],
                 cwd=project, stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT, start_new_session=True,
             )
             url = f"http://127.0.0.1:{port}"

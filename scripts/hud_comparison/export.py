@@ -155,10 +155,10 @@ def stage(arm: str, destination: Path) -> None:
     )
     if arm == "C":
         # The sample links the package by a path relative to the sample.
-        package = os.path.relpath(REPO_ROOT / "packages/react-native-godot", destination)
+        package = os.path.relpath(REPO_ROOT / "packages/godot-react-native", destination)
         for name in ("package.json", "package-lock.json"):
             manifest = destination / name
-            manifest.write_text(manifest.read_text(encoding="utf-8").replace("../../packages/react-native-godot", package), encoding="utf-8")
+            manifest.write_text(manifest.read_text(encoding="utf-8").replace("../../packages/godot-react-native", package), encoding="utf-8")
         subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=destination, check=True, stdout=subprocess.DEVNULL)
     if arm == "D":
         stage_react_ui(destination / "react_ui")

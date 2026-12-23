@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {AppRegistry, StyleSheet, Text, View} from 'react-native';
 import * as NativeComponentRegistry from 'react-native/Libraries/NativeComponent/NativeComponentRegistry';
-import {RNExampleMeter, RNExampleMeterCommands as Commands} from 'react-native-godot-example';
+import {RNExampleMeter, RNExampleMeterCommands as Commands} from 'godot-react-native-example';
 
 const MissingFixture = NativeComponentRegistry.get('RNMissingFixture', () => ({
   uiViewClassName: 'RNMissingFixture',

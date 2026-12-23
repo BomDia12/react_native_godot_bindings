@@ -29,7 +29,7 @@ jobs:
         id: sources
         run: |
           git ls-files -s baseline.env requirements-ci.txt scripts/build_godot.sh .github/workflows/_linux-build.yml \
-            modules/react_native_bindings samples/libraries/react-native-godot-example/godot samples/libraries/react-native-godot-example/specs \
+            modules/react_native_bindings samples/libraries/godot-react-native-example/godot samples/libraries/godot-react-native-example/specs \
             ':!modules/react_native_bindings/engines' ':!modules/react_native_bindings/thirdparty' \
             | sha256sum | cut -d' ' -f1 | sed 's/^/hash=/' >> "$GITHUB_OUTPUT"
 
@@ -50,11 +50,11 @@ jobs:
 
       - name: Test Godot JavaScript platform
         run: |
-          npm --prefix packages/react-native-godot ci
-          node packages/react-native-godot/scripts/codegen.cjs
+          npm --prefix packages/godot-react-native ci
+          node packages/godot-react-native/scripts/codegen.cjs
           git diff --exit-code modules/react_native_bindings/generated
-          node packages/react-native-godot/scripts/check-overrides.cjs
-          npm --prefix packages/react-native-godot test
+          node packages/godot-react-native/scripts/check-overrides.cjs
+          npm --prefix packages/godot-react-native test
           npm --prefix tests/view-text ci
           npm --prefix tests/game-ui ci
           (cd tests/view-text && npx react-native autolink-godot)
@@ -63,7 +63,7 @@ jobs:
       - name: Build Godot and module
         id: build
         env:
-          RN_AUTOLINKING: tests/view-text/node_modules/.cache/react-native-godot/autolinking/autolinking.json
+          RN_AUTOLINKING: tests/view-text/node_modules/.cache/godot-react-native/autolinking/autolinking.json
         run: |
           set -o pipefail
           scripts/build_godot.sh -j"$(nproc)" \

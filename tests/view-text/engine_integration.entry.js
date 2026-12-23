@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {AppRegistry, BackHandler, findNodeHandle, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
-import GodotScene from 'react-native-godot/GodotScene';
-import {useGodotRootState} from 'react-native-godot/root';
+import GodotScene from 'godot-react-native/GodotScene';
+import {useGodotRootState} from 'godot-react-native/root';
 
 global.__godotEmbedding = {};
 global.__godotRootStates = {};

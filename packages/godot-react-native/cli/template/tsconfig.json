@@ -1,0 +1,5 @@
+{
+  "extends": "godot-react-native/tsconfig.json",
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules", "dist"]
+}

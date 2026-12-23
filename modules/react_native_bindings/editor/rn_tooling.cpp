@@ -18,7 +18,7 @@ String rn_project_root_path() {
 }
 
 String rn_package_path(const String &p_relative) {
-	return rn_project_root_path().path_join("node_modules/react-native-godot").path_join(p_relative);
+	return rn_project_root_path().path_join("node_modules/godot-react-native").path_join(p_relative);
 }
 
 bool rn_has_react_project() {

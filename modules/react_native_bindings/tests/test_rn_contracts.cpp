@@ -158,7 +158,7 @@ TEST_CASE("[ReactNativeBindings][Contracts] TypeScript mirrors contracts in Reac
 	RNContractSources sources;
 	RNError error;
 	REQUIRE(rn_contract_sources({ roster_contract() }, sources, error));
-	CHECK(sources.contracts.contains("import type {GodotColor} from 'react-native-godot';"));
+	CHECK(sources.contracts.contains("import type {GodotColor} from 'godot-react-native';"));
 	CHECK(sources.contracts.contains("export type RosterEnemy = { id: string; maxHealth: number; };"));
 	CHECK(sources.contracts.contains("  enemies: readonly RosterEnemy[];\n  marked: string | null;\n  tint: GodotColor;\n  onMark: (enemyId: string) => void;\n"));
 	CHECK(sources.contracts.contains("export type GodotContracts = {\n  EnemyRoster: EnemyRosterProps;\n};\n"));

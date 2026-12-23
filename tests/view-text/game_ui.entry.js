@@ -2,16 +2,16 @@ import AsyncStorage, {createAsyncStorage} from '@react-native-async-storage/asyn
 import Slider from '@react-native-community/slider';
 import React, {useRef, useState} from 'react';
 import {AppRegistry, PanResponder, Pressable, StyleSheet, Text, TextInput, TurboModuleRegistry, View} from 'react-native';
-import GodotProgressBar from 'react-native-godot/GodotProgressBar';
-import GodotRichText, {GodotRichTextCommands} from 'react-native-godot/GodotRichText';
-import GodotTextureProgressBar from 'react-native-godot/GodotTextureProgressBar';
-import GodotVideo from 'react-native-godot/GodotVideo';
-import GodotViewportView from 'react-native-godot/GodotViewportView';
-import {GodotAudio, useAudioBus} from 'react-native-godot/audio';
-import {getLoadedLocales, setLocale, tr, useTranslation} from 'react-native-godot/i18n';
-import {GodotInput, useInputAction, useLastInputDevice} from 'react-native-godot/input';
-import {useGodotDrag} from 'react-native-godot/root';
-import {color} from 'react-native-godot/values';
+import GodotProgressBar from 'godot-react-native/GodotProgressBar';
+import GodotRichText, {GodotRichTextCommands} from 'godot-react-native/GodotRichText';
+import GodotTextureProgressBar from 'godot-react-native/GodotTextureProgressBar';
+import GodotVideo from 'godot-react-native/GodotVideo';
+import GodotViewportView from 'godot-react-native/GodotViewportView';
+import {GodotAudio, useAudioBus} from 'godot-react-native/audio';
+import {getLoadedLocales, setLocale, tr, useTranslation} from 'godot-react-native/i18n';
+import {GodotInput, useInputAction, useLastInputDevice} from 'godot-react-native/input';
+import {useGodotDrag} from 'godot-react-native/root';
+import {color} from 'godot-react-native/values';
 
 global.__godotStyling = {layouts: {}};
 

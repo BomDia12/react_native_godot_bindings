@@ -68,7 +68,7 @@ public:
 			names.push_back(name);
 		}
 		names.sort();
-		return names.is_empty() ? String() : vformat("import type {%s} from 'react-native-godot';\n", String(", ").join(names));
+		return names.is_empty() ? String() : vformat("import type {%s} from 'godot-react-native';\n", String(", ").join(names));
 	}
 };
 
@@ -136,7 +136,7 @@ bool rn_contract_sources(const Vector<Ref<RNComponentContract>> &p_contracts, RN
 	}
 	const String header = vformat(HEADER, rn_contracts_directory());
 	r_sources.contracts = header + writer.imports() + (writer.imports().is_empty() ? "" : "\n") + types + props + "export type GodotContracts = {\n" + map + "};\n";
-	r_sources.registry = p_contracts.is_empty() ? header + "export {};\n" : header + "import {GodotAppRegistry} from 'react-native-godot/app-registry';\nimport {withGodotContract} from 'react-native-godot/contracts';\n" + imports + "\n" + registrations;
+	r_sources.registry = p_contracts.is_empty() ? header + "export {};\n" : header + "import {GodotAppRegistry} from 'godot-react-native/app-registry';\nimport {withGodotContract} from 'godot-react-native/contracts';\n" + imports + "\n" + registrations;
 	return true;
 }
 

@@ -5,8 +5,8 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$SCRIPT_DIR")
 GODOT_SOURCE_DIR=${GODOT_SOURCE_DIR:-"$REPO_ROOT/godot"}
 ARTIFACT_DIR="$REPO_ROOT/artifacts"
-ARCHIVE_NAME=react-native-godot-linux-x86_64.zip
-PACKAGE_NAME=react-native-godot-linux-x86_64
+ARCHIVE_NAME=godot-react-native-linux-x86_64.zip
+PACKAGE_NAME=godot-react-native-linux-x86_64
 
 GODOT_BINARY="$GODOT_SOURCE_DIR/bin/godot.linuxbsd.editor.x86_64.react_native"
 if [[ ! -x "$GODOT_BINARY" ]]; then

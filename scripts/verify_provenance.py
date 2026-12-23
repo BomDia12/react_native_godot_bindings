@@ -125,11 +125,11 @@ def main() -> int:
         "@react-native/metro-config": baseline["REACT_NATIVE_VERSION"],
         "@react-native/babel-preset": baseline["REACT_NATIVE_VERSION"],
     }
-    platform_path = REPO_ROOT / "packages/react-native-godot/package.json"
+    platform_path = REPO_ROOT / "packages/godot-react-native/package.json"
     platform = json.loads(platform_path.read_text(encoding="utf-8"))
     for name, expected in tooling_packages.items():
         if platform.get("dependencies", {}).get(name) != expected:
-            failures.append(f"react-native-godot {name}: expected {expected}, got {platform.get('dependencies', {}).get(name)}")
+            failures.append(f"godot-react-native {name}: expected {expected}, got {platform.get('dependencies', {}).get(name)}")
     check_lock(platform_path.with_name("package-lock.json"), "metro", baseline["METRO_VERSION"])
     # Release bundles compile with react-native's hermes-compiler, whose bytecode
     # the linked Hermes runs only when they are the same release.

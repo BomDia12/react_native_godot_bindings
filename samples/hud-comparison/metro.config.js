@@ -1,1 +1,1 @@
-module.exports = require('react-native-godot/metro').createGodotMetroConfig(__dirname);
+module.exports = require('godot-react-native/metro').createGodotMetroConfig(__dirname);

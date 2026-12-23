@@ -1,8 +1,8 @@
 import React, {memo, useCallback} from 'react';
 import {AppRegistry, Image, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
-import GodotRichText from 'react-native-godot/GodotRichText';
-import GodotViewportView from 'react-native-godot/GodotViewportView';
-import {call, useGodotScene} from 'react-native-godot/scene';
+import GodotRichText from 'godot-react-native/GodotRichText';
+import GodotViewportView from 'godot-react-native/GodotViewportView';
+import {call, useGodotScene} from 'godot-react-native/scene';
 
 const ROW_HEIGHT = 32;
 const SLOT_SIZE = 88;

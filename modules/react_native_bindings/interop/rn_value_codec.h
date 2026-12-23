@@ -21,7 +21,7 @@ enum class RNObjectWrappers {
 };
 
 // Converts a value completely or reports where it failed. The typed wrappers of
-// react-native-godot/values carry int64 and the math types.
+// godot-react-native/values carry int64 and the math types.
 class RNValueCodec {
 public:
 	static RNDecodedValue from_js(facebook::jsi::Runtime &p_runtime, const facebook::jsi::Value &p_value, const String &p_operation, const String &p_path = "value", RNObjectWrappers p_objects = RNObjectWrappers::REJECTED);

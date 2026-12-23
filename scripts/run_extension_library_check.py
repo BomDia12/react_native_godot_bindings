@@ -4,7 +4,7 @@
 Packages the SDK and builds the example library and the libraries in
 tests/native-libraries/ against it for each target extension/bin holds, after checking
 that the build refuses godot-cpp options the ABI id covers and codegen from another
-react-native-godot. It links the example library, rn-provider and rn-consumer, which derives
+godot-react-native. It links the example library, rn-provider and rn-consumer, which derives
 from rn-provider's class, reads its codegen spec and includes a header of rn-provider's that
 includes an engine header rn-provider's build maps to godot-cpp by its name, into a copy of tests/view-text in
 artifacts/extension-libraries/ that has the extension installed, and copies in rn_wrong_abi,
@@ -45,10 +45,10 @@ LOGS = REPO_ROOT / "artifacts/extension-libraries-logs"
 SDK = REPO_ROOT / "extension/sdk"
 TEMPLATE = REPO_ROOT / "artifacts/godot-release/templates/linux_debug.x86_64"
 NATIVE = REPO_ROOT / "tests/native-libraries"
-EXAMPLE = REPO_ROOT / "samples/libraries/react-native-godot-example/godot/rn_godot_example"
+EXAMPLE = REPO_ROOT / "samples/libraries/godot-react-native-example/godot/rn_godot_example"
 # Built in this order, as rn-consumer links against rn-provider.
 LIBRARIES = {
-    "react-native-godot-example": EXAMPLE,
+    "godot-react-native-example": EXAMPLE,
     "rn-provider": NATIVE / "rn-provider/godot/rn_provider",
     "rn-consumer": NATIVE / "rn-consumer/godot/rn_consumer",
     "rn_wrong_abi": NATIVE / "rn_wrong_abi",
@@ -128,7 +128,7 @@ def check_refusal(name: str, command: list[str], cwd: Path, environment: dict[st
 
 def build_libraries(build: Build) -> None:
     run("sdk", [str(REPO_ROOT / "scripts/package_extension_sdk.sh")], cwd=REPO_ROOT)
-    # These libraries don't install react-native-godot, which runs their codegen, or the
+    # These libraries don't install godot-react-native, which runs their codegen, or the
     # libraries they depend on.
     environment = os.environ | build.environment() | {"NODE_PATH": os.pathsep.join([str(REPO_ROOT / "packages"), str(NATIVE)])}
     check_refusal("refuse-option", build.scons("editor", "use_hot_reload=yes"), EXAMPLE, environment, "React Native's ABI id covers these godot-cpp options")

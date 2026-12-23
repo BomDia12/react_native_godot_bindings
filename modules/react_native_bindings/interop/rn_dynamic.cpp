@@ -107,7 +107,7 @@ folly::dynamic rn_dynamic_from_variant(const Variant &p_value) {
 			}
 			return object;
 		}
-		// The same wrappers that react-native-godot/values builds and the value codec reads.
+		// The same wrappers that godot-react-native/values builds and the value codec reads.
 		case Variant::COLOR: {
 			const Color color = p_value;
 			return folly::dynamic::object("$godot", "Color")("r", color.r)("g", color.g)("b", color.b)("a", color.a);

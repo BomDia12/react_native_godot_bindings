@@ -1,11 +1,11 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Animated, AppRegistry, Easing, LayoutAnimation, ScrollView, Text, View} from 'react-native';
-import GodotProgressBar from 'react-native-godot/GodotProgressBar';
-import GodotRichText from 'react-native-godot/GodotRichText';
-import GodotTextureProgressBar from 'react-native-godot/GodotTextureProgressBar';
-import GodotViewportView from 'react-native-godot/GodotViewportView';
-import {fontFamily} from 'react-native-godot/fonts';
-import {color} from 'react-native-godot/values';
+import GodotProgressBar from 'godot-react-native/GodotProgressBar';
+import GodotRichText from 'godot-react-native/GodotRichText';
+import GodotTextureProgressBar from 'godot-react-native/GodotTextureProgressBar';
+import GodotViewportView from 'godot-react-native/GodotViewportView';
+import {fontFamily} from 'godot-react-native/fonts';
+import {color} from 'godot-react-native/values';
 
 const rendered = global.__fidelity = {};
 const arabic = fontFamily(require('./assets/NotoSansArabic.ttf'));

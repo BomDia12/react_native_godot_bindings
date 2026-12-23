@@ -1,7 +1,7 @@
 # Getting started
 
 React Native for Godot runs on a Godot editor built with React Native inside. The rolling
-Linux prerelease ships that editor and the `react-native-godot` package, so a project needs no
+Linux prerelease ships that editor and the `godot-react-native` package, so a project needs no
 compiler. Linux x86_64 and Node.js 22.13.0 or newer are required. To use the official Godot
 editor instead, build the [GDExtension](../README.md#gdextension-build) and install it into
 the project; the [reference](reference.md#module-and-gdextension-builds) lists the
@@ -12,10 +12,10 @@ differences.
 From a Godot project directory, or an empty directory for a new project:
 
 ```sh
-npx --yes --package=https://github.com/BomDia12/react_native_godot_bindings/releases/download/baseline-linux-latest/react-native-godot.tgz react-native-godot-init
+npx --yes --package=https://github.com/BomDia12/react_native_godot_bindings/releases/download/baseline-linux-latest/godot-react-native.tgz godot-react-native
 ```
 
-`react-native-godot-init` accepts `--path <godot project>`, `--root <folder>` for the
+`godot-react-native` accepts `--path <godot project>`, `--root <folder>` for the
 JavaScript project (default `react_native`) and `--godot <editor>`. It:
 
 1. creates `project.godot` when the directory has none;
@@ -26,7 +26,7 @@ JavaScript project (default `react_native`) and `--godot <editor>`. It:
 5. adds the `[react_native]` settings that the project doesn't set yet;
 6. adds `Main.tscn`, a full-window `ReactNativeRootView` showing the `App` component, when
    the project has no main scene;
-7. downloads the matching editor once to `~/.cache/react-native-godot/`.
+7. downloads the matching editor once to `~/.cache/godot-react-native/`.
 
 ```text
 res://
@@ -35,7 +35,7 @@ res://
   react_native/
     package.json  index.js  register.js  App.tsx  tsconfig.json  metro.config.js  babel.config.js
     godot/           TypeScript generated from component contracts
-    vendor/react-native-godot-<version>.tgz
+    vendor/godot-react-native-<version>.tgz
     dist/            bundle, source map and assets, after a build
     node_modules/
 ```
@@ -50,7 +50,7 @@ dev_server/entry="index"
 
 `register.js` registers components with `GodotAppRegistry.registerComponent`, and
 `index.js` imports it. Neither needs a setup import: the package's Metro configuration runs
-`react-native-godot/setup` first. `index.js` then imports `godot/registry`, which registers
+`godot-react-native/setup` first. `index.js` then imports `godot/registry`, which registers
 the components that have [component contracts](reference.md#component-contracts): typed
 properties and events that Godot sets and receives on the root. It registers last, so a
 contract for a key that `register.js` also registers, such as `App`, keeps its contract.
@@ -90,7 +90,7 @@ Hermes bytecode with the `hermes-compiler` that `react-native` installs, as upst
 builds do. The bundle keeps its path. `build-godot --bytecode false` keeps JavaScript, and
 development bundles always stay JavaScript for Metro and Fast Refresh. A build whose
 JavaScript didn't change reuses the bytecode it compiled before, from
-`node_modules/.cache/react-native-godot/hermes`. `HERMESC` points the build at another
+`node_modules/.cache/godot-react-native/hermes`. `HERMESC` points the build at another
 `hermesc`, which must emit the bytecode version of the Hermes the templates link.
 
 ### Symbolicating errors from exported games

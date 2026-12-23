@@ -103,7 +103,7 @@ void RNExportPlugin::_export_begin(const RNExportFeatures &p_features, bool p_de
 // module reaches exported games only through templates built with it. The
 // extension's libraries are plugins that ship beside the official templates.
 void RNExportPlugin::_check_native_templates(bool p_debug) {
-	const String manifest = project_root.path_join("node_modules/.cache/react-native-godot/autolinking/autolinking.json");
+	const String manifest = project_root.path_join("node_modules/.cache/godot-react-native/autolinking/autolinking.json");
 	const Dictionary linked = rn_file_exists(manifest) ? Dictionary(JSON::parse_string(FileAccess::get_file_as_string(manifest))) : Dictionary();
 	const bool native = !Array(linked.get("modules", Array())).is_empty();
 	const Ref<EditorExportPreset> preset = get_export_preset();

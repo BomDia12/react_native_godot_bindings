@@ -1,9 +1,9 @@
 import React, {useContext, useEffect, useState} from 'react';
 import {AppRegistry, Text, View} from 'react-native';
 import {RootTagContext} from 'react-native/Libraries/ReactNative/RootTag';
-import {NativeExampleScene} from 'react-native-godot-example';
-import {call, getBinding} from 'react-native-godot/scene';
-import {color, int64, vector2} from 'react-native-godot/values';
+import {NativeExampleScene} from 'godot-react-native-example';
+import {call, getBinding} from 'godot-react-native/scene';
+import {color, int64, vector2} from 'godot-react-native/values';
 
 function NativeModuleApp() {
   const rootTag = useContext(RootTagContext);

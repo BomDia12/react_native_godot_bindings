@@ -1,5 +1,5 @@
 // Generated from the Godot component contracts in res://contracts. Do not edit.
-import type {GodotColor} from 'react-native-godot';
+import type {GodotColor} from 'godot-react-native';
 
 export type RosterEnemy = { health: number; id: string; maxHealth: number; name: string; };
 

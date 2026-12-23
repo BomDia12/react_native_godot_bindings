@@ -147,9 +147,9 @@ jobs:
 
       - name: Export and run a consumer project with the packaged editor and templates
         run: |
-          unzip -q artifacts/react-native-godot-linux-x86_64.zip -d "$RUNNER_TEMP/editor"
+          unzip -q artifacts/godot-react-native-linux-x86_64.zip -d "$RUNNER_TEMP/editor"
           GODOT_EDITOR=$(find "$RUNNER_TEMP/editor" -type f -name 'godot.linuxbsd.editor.*' -print -quit) \
-          RN_CONSUMER_TEMPLATES="$PWD/artifacts/react-native-godot-templates.tpz" \
+          RN_CONSUMER_TEMPLATES="$PWD/artifacts/godot-react-native-templates.tpz" \
             scripts/run_consumer.sh
 
       # Hosted runners have no GPU, so the campaign runs on the reference machine.
@@ -160,7 +160,7 @@ jobs:
         run: |
           mkdir -p artifacts/hud-comparison/templates
           cp godot/bin/godot.linuxbsd.template_release.x86_64.react_native artifacts/hud-comparison/templates/module_template_release.x86_64
-          npm --prefix packages/react-native-godot ci
+          npm --prefix packages/godot-react-native ci
           python3 scripts/hud_comparison/export.py --editor "$(find "$RUNNER_TEMP/editor" -type f -name 'godot.linuxbsd.editor.*' -print -quit)" --only A B C
           python3 scripts/hud_comparison/run.py --output xvfb parity
           python3 scripts/hud_comparison/run.py --output xvfb campaign rehearsal --lane unlimited --slots 1 --no-control
@@ -172,11 +172,11 @@ jobs:
           retention-days: 1
           if-no-files-found: error
           path: |
-            artifacts/react-native-godot-linux-x86_64.zip
-            artifacts/react-native-godot-linux-x86_64.zip.sha256
-            artifacts/react-native-godot-templates.tpz
-            artifacts/react-native-godot-templates.tpz.sha256
-            artifacts/react-native-godot.tgz
+            artifacts/godot-react-native-linux-x86_64.zip
+            artifacts/godot-react-native-linux-x86_64.zip.sha256
+            artifacts/godot-react-native-templates.tpz
+            artifacts/godot-react-native-templates.tpz.sha256
+            artifacts/godot-react-native.tgz
 
       - name: Upload failure diagnostics
         if: failure()

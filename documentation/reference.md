@@ -24,15 +24,15 @@ The JavaScript project lives in `react_native/project/root` (default `res://reac
 the folder that holds its `package.json`. The editor writes `node_modules/.gdignore` there,
 so Godot neither imports nor exports installed packages.
 
-It uses the `react-native-godot` package's Metro config, Babel preset
-(`react-native-godot/babel`) and TypeScript base (`react-native-godot/tsconfig.json`):
+It uses the `godot-react-native` package's Metro config, Babel preset
+(`godot-react-native/babel`) and TypeScript base (`godot-react-native/tsconfig.json`):
 
 ```js
 // metro.config.js
-module.exports = require('react-native-godot/metro').createGodotMetroConfig(__dirname);
+module.exports = require('godot-react-native/metro').createGodotMetroConfig(__dirname);
 ```
 
-Bundles run React Native's `InitializeCore` and then `react-native-godot/setup` before the
+Bundles run React Native's `InitializeCore` and then `godot-react-native/setup` before the
 entry, so entries need no setup import. `Platform.OS` is `godot`; `Platform.select()` checks
 `godot`, then `native`, then `default`, and files resolve `.godot.*`, then `.native.*`, then
 the generic file. `Platform.constants` holds `reactNativeVersion`, `godotVersion`, `hostOS`,
@@ -52,7 +52,7 @@ Run from the JavaScript project with `npx react-native <command>`:
 | `install-godot-templates [--file <tpz>]` | Installs the export templates with the module |
 
 The editor is `--godot`, then `GODOT_EDITOR`, then the editor built for the project's native
-modules, then the prebuilt editor downloaded to `~/.cache/react-native-godot/`.
+modules, then the prebuilt editor downloaded to `~/.cache/godot-react-native/`.
 
 ### Project settings
 
@@ -86,7 +86,7 @@ setting that is out of range.
 React Native for Godot ships two ways from the same sources:
 
 - **Engine module.** A Godot editor and export templates built with React Native inside.
-  `react-native-godot-init` downloads them. Native libraries need an editor and templates
+  `godot-react-native` downloads them. Native libraries need an editor and templates
   built with them.
 - **GDExtension.** An addon, `addons/react_native/`, that runs in the official Godot 4.7.2
   editor and templates (see the [README](../README.md#gdextension-build)). Native libraries
@@ -170,7 +170,7 @@ appears.
 
 ### State and pausing
 
-`useGodotRootState()` from `react-native-godot/root` returns `{visible, processing,
+`useGodotRootState()` from `godot-react-native/root` returns `{visible, processing,
 focused}` for the calling root; `getRootState(rootTag)` and `onRootStateChanged(rootTag,
 callback)` read it outside components.
 
@@ -229,7 +229,7 @@ handles a press, `ui_cancel` reaches the game and a back request quits if
 
 ### Input services
 
-`react-native-godot/input`: `useInputAction(name, handler)` (presses from
+`godot-react-native/input`: `useInputAction(name, handler)` (presses from
 `_unhandled_input`), `useLastInputDevice()` (`keyboard`, `mouse`, `joypad`, `touch`),
 `GodotInput.captureNextEvent({devices})` for rebinding, `getActionEvents`/`setActionEvents`/
 `resetAction` (JSON-compatible events), and `getJoypads`, `onJoypadsChanged`,
@@ -298,7 +298,7 @@ logs print as Godot errors, or with `--verbose` for info and warnings.
 
 Values crossing between JavaScript and Godot are null, booleans, finite numbers, strings
 without an embedded NUL, arrays, plain records, `Uint8Array` (copied into a
-`PackedByteArray`) and wrappers that `react-native-godot/values` builds:
+`PackedByteArray`) and wrappers that `godot-react-native/values` builds:
 
 ```js
 {$godot: 'int64', value: '9223372036854775807'}
@@ -357,7 +357,7 @@ var error := root.attach_scene_binding(sensor, binding)  # {} on success
   target is in the tree; leaving it or rebinding makes old handles stale. A root with a
   contract can't take a binding.
 
-`react-native-godot/scene` exports `getBinding(rootTag)`, `read`, `call`, `callAsync`,
+`godot-react-native/scene` exports `getBinding(rootTag)`, `read`, `call`, `callAsync`,
 `onChanged` and `useGodotScene(rootTag)`. Responses carry `ready`, `binding`, `sequence`,
 `event` and `payload`.
 
@@ -374,13 +374,13 @@ func _ready() -> void:
 ```
 
 A module uses the binding grammar, serves every root and survives hard reloads.
-`unregister_module(name)` removes it. `react-native-godot/modules` exports
+`unregister_module(name)` removes it. `godot-react-native/modules` exports
 `getGodotModule(name)` (`{ready, read(), call(), callAsync(), onChanged()}`),
 `onModuleChanged(name, callback)` and `useGodotModule(name)`.
 
 ### Messages
 
-| Direction | Godot | JavaScript (`react-native-godot/messages`) |
+| Direction | Godot | JavaScript (`godot-react-native/messages`) |
 |---|---|---|
 | Godot to one root | `root.post_message(name, payload)` | `useGodotMessage(name, handler)` |
 | Godot to the application | `ReactNativeHost.post_message(name, payload)` | `onGodotMessage(name, handler)` |
@@ -475,7 +475,7 @@ Resources load on a loader thread and accept `res://` and `user://`. A failed lo
 Text inherits the root's `RichTextLabel` theme font, size and color, and draws the layout the
 JS thread measured, with per-span colors, decorations, shadows, line heights, ellipsis modes
 and `adjustsFontSizeToFit`. Selectable `Text` mounts as `SelectableParagraph`. Fonts come from
-`text/font_aliases` or `fontFamily(require('./font.woff2'))` from `react-native-godot/fonts`
+`text/font_aliases` or `fontFamily(require('./font.woff2'))` from `godot-react-native/fonts`
 (TTF, OTF, WOFF, WOFF2). Font sizes and spacing round to integers.
 
 ### Native components
@@ -483,7 +483,7 @@ and `adjustsFontSizeToFit`. Selectable `Text` mounts as `SelectableParagraph`. F
 - **TextInput** uses Godot's `LineEdit`/`TextEdit`, which own editing, IME, undo and the
   clipboard. Prefer uncontrolled `defaultValue`; controlled `value` with `onChangeText` works.
 - **ScrollView** is a `ScrollContainer`, with Tween-animated scrolling, snapping and paging.
-- **Modal** is an overlay in its window; `react-native-godot/GodotWindow` opens a real Godot
+- **Modal** is an overlay in its window; `godot-react-native/GodotWindow` opens a real Godot
   `Window`.
 - **ActivityIndicator** is an indeterminate `ProgressBar`; **Switch** is a `CheckButton`.
 - **Image** loads PNG, JPEG, static WebP, base64, `res://`, `user://` and HTTP sources,
@@ -494,7 +494,7 @@ and `adjustsFontSizeToFit`. Selectable `Text` mounts as `SelectableParagraph`. F
 
 ### Godot components
 
-| Import from `react-native-godot/` | Wraps |
+| Import from `godot-react-native/` | Wraps |
 |---|---|
 | `GodotScene` | A `PackedScene` (`source`), loaded on a thread. Non-Control scenes render in a `SubViewport` |
 | `GodotProgressBar`, `GodotTextureProgressBar` | `ProgressBar`, `TextureProgressBar` |
@@ -509,7 +509,7 @@ Drag and drop is Godot's own. `godotDragData` is what a drag carries (a record w
 `type`), `godotDropTypes` the types a view accepts and `godotDragPreview` an image.
 `onGodotDrop` fires at the target and `onGodotDragEnd` at the source. GDScript controls see
 the same Dictionaries in `_can_drop_data`/`_drop_data`. `useGodotDrag()` from
-`react-native-godot/root` returns the current drag.
+`godot-react-native/root` returns the current drag.
 
 ### Accessibility
 
@@ -526,8 +526,8 @@ map to Godot's. An `accessible` View is one element. `AccessibilityInfo` announc
 | Cookies | None automatically, as in Godot: requests send only the `Cookie` headers JavaScript sets, and `clearCookies` reports `false` |
 | WebSocket | `WebSocketPeer`, text and binary, subprotocols, graceful close; no reconnect |
 | Blob, FileReader | Native Blob storage released when the last wrapper closes |
-| Audio | `react-native-godot/audio`: `GodotAudio.play(source, {bus, volumeDb, pitchScale})`, bus volume and mute |
-| Translations | `react-native-godot/i18n`: `tr`, `trN`, `useTranslation()` over Godot's catalogs |
+| Audio | `godot-react-native/audio`: `GodotAudio.play(source, {bus, volumeDb, pitchScale})`, bus volume and mute |
+| Translations | `godot-react-native/i18n`: `tr`, `trN`, `useTranslation()` over Godot's catalogs |
 | AsyncStorage | `@react-native-async-storage/async-storage`, stored in `user://react_native/async_storage/` |
 | Alerts | `Alert.alert` and per-root presenters, see [alerts](#alerts) |
 | AppState, Appearance, Dimensions, PixelRatio | The application window and screen; Appearance follows `appearance/*` |
@@ -542,7 +542,7 @@ Pending: `BackHandler.exitApp`, RefreshControl, and the Android-only components.
 ### Alerts
 
 `GodotAppRegistry.registerComponent(key, component, {alerts})` from
-`react-native-godot/app-registry` chooses how `useGodotAlert()` presents: `true` shows a
+`godot-react-native/app-registry` chooses how `useGodotAlert()` presents: `true` shows a
 Godot `AcceptDialog` in the root, a function presents it in JavaScript, and `false` (the
 default) bubbles to the root's handler, then the application's. Set them with
 `root.set_alert_handler(callable)` and `GodotAlerts.set_alert_handler(callable)`; the Callable
@@ -554,7 +554,7 @@ receives `(request_id, origin, payload)` and answers with `complete_alert(reques
 With `dev_server/enabled`, each runtime downloads its bundle from Metro at
 `<host>:<port>/<entry>.bundle`, and falls back to `bundle/path` when Metro can't serve it.
 Exported games always load the bundle file. Start Metro with `run-godot`, the editor panel
-or `react-native-godot-start`.
+or `godot-react-native-start`.
 
 - **Fast Refresh** applies saved edits unless `dev_server/fast_refresh` is off.
 - **Reload**: **r** in Metro, DevTools, `DevSettings.reload()` or `ReactNativeHost.reload()`.
@@ -603,7 +603,7 @@ npx react-native build-godot-editor   # module build, libraries with native modu
 ```
 
 ```text
-react-native-godot-example/
+godot-react-native-example/
   package.json             codegenConfig: {name: "RNGodotExampleSpec", type: "all", jsSrcsDir: "specs"}
   react-native.config.js   dependency.platforms.godot: {module, binaries, addon}
   specs/                   codegen specs
@@ -616,7 +616,7 @@ react-native-godot-example/
 [`samples/libraries/`](../samples/libraries/) has a native library and a GDScript-only one.
 
 `autolink-godot` runs codegen for native modules and writes
-`node_modules/.cache/react-native-godot/autolinking/autolinking.json`; copies addons to
+`node_modules/.cache/godot-react-native/autolinking/autolinking.json`; copies addons to
 `res://addons/` and enables their plugins; and, with the GDExtension, copies the binaries
 into `addons/react_native/bin/`, lists them in `react_native.gdextension` and writes the
 `native_libraries` load order. `godot-autolinking.lock.json` records what it owns; commit it
@@ -672,7 +672,7 @@ env_example.add_source_files(env.modules_sources, "*.cpp")
 ### Module builds
 
 Native modules compile into the editor that `build-godot-editor` builds into
-`~/.cache/react-native-godot/editors/`; rerun it whenever native libraries change. Exported
+`~/.cache/godot-react-native/editors/`; rerun it whenever native libraries change. Exported
 games need templates built with them too, from a bindings checkout:
 
 ```sh

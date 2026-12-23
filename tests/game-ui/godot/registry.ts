@@ -1,6 +1,6 @@
 // Generated from the Godot component contracts in res://contracts. Do not edit.
-import {GodotAppRegistry} from 'react-native-godot/app-registry';
-import {withGodotContract} from 'react-native-godot/contracts';
+import {GodotAppRegistry} from 'godot-react-native/app-registry';
+import {withGodotContract} from 'godot-react-native/contracts';
 import EnemyHealthBar from '../components/EnemyHealthBar';
 import EnemyRoster from '../components/EnemyRoster';
 

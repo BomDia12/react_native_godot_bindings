@@ -1,9 +1,9 @@
 import React, {useState, useRef, useEffect} from 'react';
 import {AccessibilityInfo, Alert, Animated, AppRegistry, Easing, LayoutAnimation, I18nManager, findNodeHandle, View, Text, Image, FlatList, SectionList, ScrollView, TextInput, Button, Pressable, Switch, ActivityIndicator, Modal, Appearance, useWindowDimensions} from 'react-native';
-import {GodotAppRegistry, useGodotAlert} from 'react-native-godot/app-registry';
-import {useGodotScene, call, callAsync} from 'react-native-godot/scene';
-import GodotWindow from 'react-native-godot/GodotWindow';
-import {fontFamily} from 'react-native-godot/fonts';
+import {GodotAppRegistry, useGodotAlert} from 'godot-react-native/app-registry';
+import {useGodotScene, call, callAsync} from 'godot-react-native/scene';
+import GodotWindow from 'godot-react-native/GodotWindow';
+import {fontFamily} from 'godot-react-native/fonts';
 import './communication.entry';
 import '../../samples/game-ui/hud.entry';
 import './godot/registry';

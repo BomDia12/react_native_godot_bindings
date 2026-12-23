@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Creates a consumer project the way a developer would, from the published
-# react-native-godot package when scripts/package_npm.sh has built it and from
+# godot-react-native package when scripts/package_npm.sh has built it and from
 # the source tree otherwise, then runs it from a bundle file and from Metro.
 # GODOT_EDITOR picks the editor, which defaults to the development editor.
 # RN_CONSUMER_TEMPLATES names a templates .tpz that the project is also
@@ -23,7 +23,7 @@ if [[ -n "${RN_CONSUMER_TEMPLATES:-}" ]]; then
 	RN_CONSUMER_TEMPLATES=$(realpath "$RN_CONSUMER_TEMPLATES")
 fi
 LOG_DIR="$REPO_ROOT/artifacts/smoke-logs"
-PUBLISHED_PACKAGE="$REPO_ROOT/artifacts/react-native-godot.tgz"
+PUBLISHED_PACKAGE="$REPO_ROOT/artifacts/godot-react-native.tgz"
 PROJECT_DIR=$(mktemp -d)
 PACKAGE_DIR=$(mktemp -d)
 trap 'rm -rf "$PROJECT_DIR" "$PACKAGE_DIR"' EXIT
@@ -54,21 +54,21 @@ if [[ -f "$PUBLISHED_PACKAGE" ]]; then
 	tar -xzf "$PUBLISHED_PACKAGE" -C "$PACKAGE_DIR"
 	PACKAGE_ROOT="$PACKAGE_DIR/package"
 else
-	PACKAGE_ROOT="$REPO_ROOT/packages/react-native-godot"
+	PACKAGE_ROOT="$REPO_ROOT/packages/godot-react-native"
 fi
 node "$PACKAGE_ROOT/cli/init.cjs" --path "$PROJECT_DIR" > "$LOG_DIR/consumer-init.log" 2>&1
-if [[ -f "$PUBLISHED_PACKAGE" && ! -f "$PROJECT_DIR/react_native/node_modules/react-native-godot/godot-platform.json" ]]; then
-	echo "The consumer project's react-native-godot has no godot-platform.json." >&2
+if [[ -f "$PUBLISHED_PACKAGE" && ! -f "$PROJECT_DIR/react_native/node_modules/godot-react-native/godot-platform.json" ]]; then
+	echo "The consumer project's godot-react-native has no godot-platform.json." >&2
 	exit 1
 fi
 cp "$SCRIPT_DIR/consumer_check.gd" "$PROJECT_DIR/"
 install_extension "$PROJECT_DIR"
 # Autolinking copies and enables a script library's addon, whose autoload
 # registers the module that consumer_check.gd calls from JavaScript.
-(cd "$PROJECT_DIR/react_native" && npm install --silent "$REPO_ROOT/samples/libraries/react-native-godot-script-example" && npx react-native autolink-godot) > "$LOG_DIR/consumer-autolink.log" 2>&1
+(cd "$PROJECT_DIR/react_native" && npm install --silent "$REPO_ROOT/samples/libraries/godot-react-native-script-example" && npx react-native autolink-godot) > "$LOG_DIR/consumer-autolink.log" 2>&1
 cat >> "$PROJECT_DIR/react_native/index.js" <<'JS'
-import {getGodotModule} from 'react-native-godot/modules';
-import 'react-native-godot-script-example';
+import {getGodotModule} from 'godot-react-native/modules';
+import 'godot-react-native-script-example';
 
 global.__consumerScore = () => getGodotModule('Scoreboard').call('add', 1);
 JS

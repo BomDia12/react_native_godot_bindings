@@ -11,8 +11,8 @@ import {
   View,
   VirtualizedList,
 } from 'react-native';
-import GodotWindow from 'react-native-godot/GodotWindow';
-import {onChanged, useGodotScene} from 'react-native-godot/scene';
+import GodotWindow from 'godot-react-native/GodotWindow';
+import {onChanged, useGodotScene} from 'godot-react-native/scene';
 
 const ROWS = Array.from({length: 5000}, (_, index) => ({id: `row-${index}`, title: `Row ${index}`}));
 const ROW_HEIGHT = 20;

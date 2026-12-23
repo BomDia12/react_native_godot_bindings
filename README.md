@@ -2,7 +2,7 @@
 
 React Native 0.87.1 inside Godot. Upstream React Native's C++ core (Fabric, TurboModules and
 `ReactHost`) and Hermes build from pinned submodules, and a Godot platform adds component
-views over Godot controls, TurboModules over Godot services and the `react-native-godot`
+views over Godot controls, TurboModules over Godot services and the `godot-react-native`
 JavaScript package. It builds as a Godot engine module and as a GDExtension for the official
 Godot binaries. React Native for Godot is [MIT licensed](LICENSE); the software it ships is
 listed in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
@@ -14,7 +14,7 @@ rolling Linux prerelease. Node.js 22.13.0 or newer is required:
 
 ```sh
 cd my-godot-game
-npx --yes --package=https://github.com/BomDia12/react_native_godot_bindings/releases/download/baseline-linux-latest/react-native-godot.tgz react-native-godot-init
+npx --yes --package=https://github.com/BomDia12/react_native_godot_bindings/releases/download/baseline-linux-latest/godot-react-native.tgz godot-react-native
 cd react_native
 npx react-native run-godot --editor
 ```
@@ -53,10 +53,10 @@ git clone --recurse-submodules https://github.com/BomDia12/react_native_godot_bi
 cd react_native_godot_bindings
 scripts/bootstrap.sh
 scripts/build_hermes.sh
-npm --prefix packages/react-native-godot ci
+npm --prefix packages/godot-react-native ci
 npm --prefix tests/view-text ci
 (cd tests/view-text && npx react-native autolink-godot)
-RN_AUTOLINKING=tests/view-text/node_modules/.cache/react-native-godot/autolinking/autolinking.json scripts/build_godot.sh
+RN_AUTOLINKING=tests/view-text/node_modules/.cache/godot-react-native/autolinking/autolinking.json scripts/build_godot.sh
 ```
 
 | Script | Does |
@@ -70,20 +70,20 @@ RN_AUTOLINKING=tests/view-text/node_modules/.cache/react-native-godot/autolinkin
 | `run_smoke_tests.py [ids…] [--repeat n]` | Headless smoke tests from `tests/*/smoke/tests/*/smoke_test.json` |
 | `run_baseline.sh` | Every smoke test, with fresh bundles |
 | `run_component_display.sh`, `run_visual_regression.sh` | Display tests and golden images under Xvfb; `RN_VISUAL_UPDATE=1` rewrites goldens |
-| `run_staged_game.sh`, `run_consumer.sh` | The staged demo, and a project made by `react-native-godot-init`, exported and run |
+| `run_staged_game.sh`, `run_consumer.sh` | The staged demo, and a project made by `godot-react-native`, exported and run |
 | `check_format.sh` | clang-format for the C++ sources |
 | `verify_provenance.py` | Pins, unmodified sources and an up-to-date `THIRD_PARTY_NOTICES.txt` |
 
-`node packages/react-native-godot/scripts/codegen.cjs` regenerates the committed codegen
+`node packages/godot-react-native/scripts/codegen.cjs` regenerates the committed codegen
 output in `modules/react_native_bindings/generated/`, and `npm --prefix
-packages/react-native-godot test` runs the package's tests. `SMOKE_JOBS` sets smoke
+packages/godot-react-native test` runs the package's tests. `SMOKE_JOBS` sets smoke
 concurrency and `RN_SMOKE_TIMEOUT_SCALE` scales timeouts. Extra `build_godot.sh` arguments go
 to SCons, such as `-j8 cpp_compiler_launcher=ccache`.
 
 To update a pinned dependency, change its submodule or archive pin together with
 `baseline.env`, rebuild Hermes from an empty `modules/react_native_bindings/engines/build/`,
 and rerun `scripts/third_party_notices.py`. A React Native update also needs the derived
-overrides re-derived when `node packages/react-native-godot/scripts/check-overrides.cjs`
+overrides re-derived when `node packages/godot-react-native/scripts/check-overrides.cjs`
 fails.
 
 ### GDExtension build
@@ -116,8 +116,8 @@ header to the godot-cpp headers that replace it, and `godot_compat.h` and
 ## Releases and CI
 
 Pull requests build and test Linux. Each merge to `main` replaces the `baseline-linux-latest`
-prerelease: the Linux editor, the export templates (`react-native-godot-templates.tpz`) and
-`react-native-godot.tgz`, with checksums. Each commit's editor and templates also stay as
-`react-native-godot-linux-x86_64-<commit>.zip` and `react-native-godot-templates-<commit>.tpz`,
+prerelease: the Linux editor, the export templates (`godot-react-native-templates.tpz`) and
+`godot-react-native.tgz`, with checksums. Each commit's editor and templates also stay as
+`godot-react-native-linux-x86_64-<commit>.zip` and `godot-react-native-templates-<commit>.tpz`,
 so every package version can still download its own. Sanitizer runs happen on `main`, on the
 scheduled run and on manual runs.

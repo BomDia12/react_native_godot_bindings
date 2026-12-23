@@ -89,8 +89,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: baseline-linux-latest
-      ARCHIVE_NAME: react-native-godot-linux-x86_64.zip
-      TEMPLATES_NAME: react-native-godot-templates.tpz
+      ARCHIVE_NAME: godot-react-native-linux-x86_64.zip
+      TEMPLATES_NAME: godot-react-native-templates.tpz
     steps:
       - uses: actions/checkout@v6
         with:
@@ -105,8 +105,8 @@ jobs:
       # so they stay on the release after later prereleases replace the rest.
       - name: Name the commit's editor archive and templates
         run: |
-          COMMIT_ARCHIVE_NAME="react-native-godot-linux-x86_64-${GITHUB_SHA::12}.zip"
-          COMMIT_TEMPLATES_NAME="react-native-godot-templates-${GITHUB_SHA::12}.tpz"
+          COMMIT_ARCHIVE_NAME="godot-react-native-linux-x86_64-${GITHUB_SHA::12}.zip"
+          COMMIT_TEMPLATES_NAME="godot-react-native-templates-${GITHUB_SHA::12}.tpz"
           ln "artifacts/${ARCHIVE_NAME}" "artifacts/${COMMIT_ARCHIVE_NAME}"
           ln "artifacts/${TEMPLATES_NAME}" "artifacts/${COMMIT_TEMPLATES_NAME}"
           echo "COMMIT_ARCHIVE_NAME=${COMMIT_ARCHIVE_NAME}" >> "$GITHUB_ENV"
@@ -156,7 +156,7 @@ jobs:
               "artifacts/${TEMPLATES_NAME}" \
               "artifacts/${TEMPLATES_NAME}.sha256" \
               "artifacts/${COMMIT_TEMPLATES_NAME}" \
-              artifacts/react-native-godot.tgz \
+              artifacts/godot-react-native.tgz \
               --clobber
           else
             gh release create "$RELEASE_TAG" \
@@ -166,7 +166,7 @@ jobs:
               "artifacts/${TEMPLATES_NAME}" \
               "artifacts/${TEMPLATES_NAME}.sha256" \
               "artifacts/${COMMIT_TEMPLATES_NAME}" \
-              artifacts/react-native-godot.tgz \
+              artifacts/godot-react-native.tgz \
               --target "$GITHUB_SHA" \
               --title "Linux baseline ${GITHUB_SHA::12}" \
               --notes-file artifacts/release-notes.md \
@@ -185,13 +185,13 @@ jobs:
           ASSETS=$(gh api "$RELEASE_API" --jq '.assets[].name')
           grep -Fx "$ARCHIVE_NAME" <<<"$ASSETS"
           grep -Fx "${ARCHIVE_NAME}.sha256" <<<"$ASSETS"
-          grep -Fx react-native-godot.tgz <<<"$ASSETS"
+          grep -Fx godot-react-native.tgz <<<"$ASSETS"
           grep -Fx "$COMMIT_ARCHIVE_NAME" <<<"$ASSETS"
           grep -Fx "$TEMPLATES_NAME" <<<"$ASSETS"
           grep -Fx "${TEMPLATES_NAME}.sha256" <<<"$ASSETS"
           grep -Fx "$COMMIT_TEMPLATES_NAME" <<<"$ASSETS"
           DOWNLOAD_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}"
-          PLATFORM=$(tar -xzOf artifacts/react-native-godot.tgz package/godot-platform.json)
+          PLATFORM=$(tar -xzOf artifacts/godot-react-native.tgz package/godot-platform.json)
           [[ $(jq -r '.editors["linux-x86_64"].url' <<<"$PLATFORM") == "${DOWNLOAD_URL}/${COMMIT_ARCHIVE_NAME}" ]]
           [[ $(jq -r '.templates.url' <<<"$PLATFORM") == "${DOWNLOAD_URL}/${COMMIT_TEMPLATES_NAME}" ]]
           mkdir -p artifacts/published

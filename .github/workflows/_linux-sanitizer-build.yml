@@ -59,7 +59,7 @@ jobs:
 
       - name: Install JavaScript packages
         run: |
-          npm --prefix packages/react-native-godot ci
+          npm --prefix packages/godot-react-native ci
           npm --prefix tests/view-text ci
           npm --prefix tests/game-ui ci
           (cd tests/view-text && npx react-native autolink-godot)
@@ -69,7 +69,7 @@ jobs:
         id: build
         if: matrix.sanitizer != 'extension-asan'
         env:
-          RN_AUTOLINKING: tests/view-text/node_modules/.cache/react-native-godot/autolinking/autolinking.json
+          RN_AUTOLINKING: tests/view-text/node_modules/.cache/godot-react-native/autolinking/autolinking.json
         run: |
           set -o pipefail
           scripts/build_godot.sh --sanitizer ${{ matrix.sanitizer }} -j"$(nproc)" \
