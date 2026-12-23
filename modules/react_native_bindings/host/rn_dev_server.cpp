@@ -46,6 +46,15 @@ std::string metro_url(const RNDevServerSettings &p_settings, const String &p_ent
 	return url.utf8().get_data();
 }
 
+// How long upstream's Android status check waits. Without a limit, an unreachable server
+// takes Godot's whole TCP connect timeout, 30 seconds by default, and on Windows so does a
+// port that nothing listens on.
+constexpr int STATUS_TIMEOUT_MSEC = 5000;
+
+void warn_unavailable(const std::string &p_url, const String &p_reason) {
+	WARN_PRINT(vformat("The Metro bundle at %s could not be downloaded (%s); loading the prebuilt bundle.", String::utf8(p_url.c_str()), p_reason));
+}
+
 } // namespace
 
 std::string RNDevServer::bundle_url() const {
@@ -68,6 +77,26 @@ void RNDevServer::configure(ReactInstanceConfig &r_config) const {
 	r_config.enableInspector = true;
 }
 
+void RNDevServer::download_bundle(RNHTTPService &p_http, std::function<void(bool)> p_done) const {
+	RNHTTPRequest status;
+	status.url = vformat("http://%s:%d/status", settings.host, settings.port);
+	status.timeout_ms = STATUS_TIMEOUT_MSEC;
+	status.tooling = true;
+	RNError error;
+	auto answered = [this, &p_http, p_done](const RNHTTPResponse &p_response) {
+		if (p_response.error.is_set()) {
+			warn_unavailable(bundle_url(), p_response.error.describe());
+			p_done(false);
+			return;
+		}
+		download(p_http, bundle_url(), p_done);
+	};
+	if (p_http.submit(status, answered, error) == 0) {
+		warn_unavailable(bundle_url(), error.describe());
+		p_done(false);
+	}
+}
+
 void RNDevServer::download(RNHTTPService &p_http, const std::string &p_url, std::function<void(bool)> p_done) const {
 	RNHTTPRequest request;
 	request.url = String::utf8(p_url.c_str());
@@ -75,7 +104,7 @@ void RNDevServer::download(RNHTTPService &p_http, const std::string &p_url, std:
 	RNError error;
 	auto completed = [url = p_url, p_done](RNHTTPResponse p_response) {
 		if (p_response.error.is_set() || p_response.status != 200) {
-			WARN_PRINT(vformat("The Metro bundle at %s could not be downloaded (%s); loading the prebuilt bundle.", String::utf8(url.c_str()), p_response.error.is_set() ? p_response.error.describe() : vformat("HTTP %d", p_response.status)));
+			warn_unavailable(url, p_response.error.is_set() ? p_response.error.describe() : vformat("HTTP %d", p_response.status));
 			p_done(false);
 			return;
 		}
