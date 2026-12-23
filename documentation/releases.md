@@ -1,8 +1,12 @@
 # Releases
 
-No version has been released yet. Each merge to `main` replaces the `baseline-linux-latest`
-prerelease, which [getting started](getting-started.md#create-a-project) installs from, and the npm
-package isn't on npm.
+No version has been released yet, and the npm package isn't on npm. Each merge to `main` that
+passes its tests publishes a preview to the
+[`baseline-linux-latest`](https://github.com/BomDia12/react_native_godot_bindings/releases/tag/baseline-linux-latest)
+prerelease, whose `godot-react-native.tgz` [getting started](getting-started.md#create-a-project)
+installs. The prerelease keeps the last five builds, with the commit in each file name. A project
+depends on the build it was created with, so once that build expires, a clone needs a
+[newer one](#upgrade).
 
 ## Versions that work together
 
@@ -65,7 +69,8 @@ Package exports: `godot-react-native`, which only has types, and, under `godot-r
    npm install godot-react-native@<version> && npx godot-react-native
    ```
 
-   Until versions are on npm, install the package from its URL instead.
+   Until versions are on npm, install a preview's package from its URL on the prerelease instead,
+   such as `godot-react-native-<version>-preview.g<commit>.tgz`.
 2. When the release names other versions of React Native or React, install those in
    `package.json` and follow React Native's own upgrade notes.
 3. When it names another Godot, open the project with that editor. `run-godot --editor` downloads it,
@@ -89,3 +94,55 @@ Earlier prereleases ran in a Godot editor with React Native built in, from a pac
 5. Install library versions that ship binaries, and run `npx react-native autolink-godot`.
 6. If the game reads its own `.js` or `.ts` files, name them in the presets' non-resource
    filter, since the official editor exports only the bundle and its segments.
+
+## Release a version
+
+For maintainers. A release publishes the files that `main` already built and tested, without
+building them again.
+
+Once, before the first release:
+
+- Create the npm package, since npm only trusts a workflow to publish a package that exists:
+  publish a placeholder such as `0.0.0` by hand with `npm publish --access public`.
+- In the repository's settings, create the `npm` environment, limit it to `v*` tags and require a
+  review.
+- In the npm package's settings, add a trusted publisher for GitHub Actions: this repository,
+  the workflow `release-tag.yml`, the environment `npm`, and `npm publish` as an allowed action. npm
+  drops one that publishes nothing within two days, so add it when the release is ready.
+
+For each version:
+
+1. Merge the version to `main`: `version` in `packages/godot-react-native/package.json` and its
+   lock file, and the tables above. Until its tag exists, `main` packages this version instead of a
+   preview.
+2. Wait for the commit's `Release` run to pass. A run that waits for another is skipped when a later
+   merge arrives, so don't merge until it has started. Then download what it packaged, which GitHub
+   keeps for 90 days:
+
+   ```sh
+   gh run download <run id> --name release-files --dir artifacts/release
+   python3 scripts/release_files.py check artifacts/release
+   ```
+
+3. Check those files by hand, and note the results with the devices' and systems' versions:
+   - create a project on a Windows PC and on Linux, in an empty directory, with
+     `npx --package=<release>/godot-react-native-<version>.tgz godot-react-native --package <release>/godot-react-native-<version>.tgz --addon <release> --targets android`,
+     then run it, reload it from Metro and export it;
+   - run its Android export on an arm64 phone, with the [phone checks](reference.md#checking-a-phone);
+   - on the reference machine, run `check-budgets` of the [HUD benchmark](performance/README.md)
+     with both protocols.
+4. Tag the commit that was checked:
+
+   ```sh
+   git tag v<version> <commit> && git push origin v<version>
+   ```
+
+   `release-tag.yml` creates the GitHub release from the run's files, creates a project from it, and
+   publishes the package to npm once you approve the `npm` environment. It fails before it publishes
+   anything when the tag, `package.json` and the files name different versions, or the files have
+   expired. Then run all jobs of the commit's `Release` run again, repeat the checks by hand, and run
+   the tag's workflow again.
+5. Upload `react_native-<version>.zip` from the GitHub release to the Godot Asset Store, whose form
+   also asks whether AI was used.
+6. Replace the preview's URL in `README.md` and [getting started](getting-started.md#create-a-project)
+   with the npm package when this is the first release.
