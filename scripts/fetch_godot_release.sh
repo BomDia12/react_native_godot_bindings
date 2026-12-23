@@ -37,6 +37,17 @@ download() {
 	}
 }
 
+extract() {
+	local archive=$1 output=$2
+	shift 2
+	if [[ $OSTYPE == msys ]]; then
+		# Git Bash has no unzip, and its own tar can't read zip archives.
+		"$SYSTEMROOT/System32/tar.exe" -xf "$(cygpath -w "$archive")" -C "$(cygpath -w "$output")" "$@"
+	else
+		unzip -q "$archive" "$@" -d "$output"
+	fi
+}
+
 if [[ $(cat "$STAMP" 2>/dev/null) != "$EDITOR_SHA512 $GODOT_RELEASE_TEMPLATES_SHA512" || ! -f "$RELEASE_DIR/templates/android_release.apk" ]]; then
 	DOWNLOAD_DIR=$(mktemp -d)
 	trap 'rm -rf "$DOWNLOAD_DIR"' EXIT
@@ -44,8 +55,8 @@ if [[ $(cat "$STAMP" 2>/dev/null) != "$EDITOR_SHA512 $GODOT_RELEASE_TEMPLATES_SH
 	download "$TEMPLATES_NAME" "$GODOT_RELEASE_TEMPLATES_SHA512" "$DOWNLOAD_DIR/templates.tpz"
 	rm -rf "$RELEASE_DIR"
 	mkdir -p "$RELEASE_DIR"
-	unzip -q "$DOWNLOAD_DIR/editor.zip" -d "$RELEASE_DIR"
-	unzip -q "$DOWNLOAD_DIR/templates.tpz" templates/version.txt templates/android_debug.apk templates/android_release.apk "${TEMPLATES[@]/#/templates/}" -d "$RELEASE_DIR"
+	extract "$DOWNLOAD_DIR/editor.zip" "$RELEASE_DIR"
+	extract "$DOWNLOAD_DIR/templates.tpz" "$RELEASE_DIR" templates/version.txt templates/android_{debug,release}.apk "${TEMPLATES[@]/#/templates/}"
 	chmod +x "$RELEASE_DIR/$EDITOR_NAME" "${TEMPLATES[@]/#/$RELEASE_DIR/templates/}"
 	echo "$EDITOR_SHA512 $GODOT_RELEASE_TEMPLATES_SHA512" > "$STAMP"
 fi
