@@ -83,7 +83,7 @@ TEST_CASE("[ReactNativeBindings][Style] a transparent stop fades its neighbors w
 	const SharedColor transparent(1);
 	Vector<float> offsets;
 	Vector<::Color> colors;
-	rn_resolve_color_stops({ stop(red), stop(transparent), stop(blue) }, 100, offsets, colors);
+	rn_resolve_color_stops({ stop(red), stop(transparent), stop(blue) }, 100, nullptr, offsets, colors);
 	REQUIRE(offsets.size() == 4);
 	CHECK(offsets[1] == doctest::Approx(0.5));
 	CHECK(offsets[2] == doctest::Approx(0.5));
