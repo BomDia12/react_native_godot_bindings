@@ -153,7 +153,9 @@ jobs:
           name: windows-native-libraries
 
       - name: Fetch the official Godot release
-        run: echo "GODOT_EDITOR=$(scripts/fetch_godot_release.sh | tail -n 1)" >> "$GITHUB_ENV"
+        run: |
+          editor=$(scripts/fetch_godot_release.sh)
+          echo "GODOT_EDITOR=$editor" >> "$GITHUB_ENV"
 
       - name: Install JavaScript packages
         run: |

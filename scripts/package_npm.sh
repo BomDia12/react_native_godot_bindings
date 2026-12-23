@@ -62,7 +62,7 @@ const platform = {
 };
 fs.writeFileSync(path.join(packageDir, 'godot-platform.json'), JSON.stringify(platform, null, 2) + '\n');
 NODE
-npm pack "$STAGING/package" --pack-destination "$RELEASE_DIR" --silent > /dev/null
+npm pack "$STAGING/package" --ignore-scripts --pack-destination "$RELEASE_DIR" --silent > /dev/null
 TARBALL="$RELEASE_DIR/godot-react-native-$VERSION.tgz"
 FILES=$(tar -tzf "$TARBALL")
 for notice in LICENSE THIRD_PARTY_NOTICES.txt; do

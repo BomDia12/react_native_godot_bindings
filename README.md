@@ -23,6 +23,9 @@ npx react-native run-godot --editor
   run, export and debug.
 - [Reference](documentation/reference.md): roots, input, frames, interop, contracts,
   components, services, native libraries and settings.
+- [Native libraries](documentation/native-libraries.md): linking one, and building it for each target.
+- [Releases](documentation/releases.md): versions that work together, release policy and upgrading.
+- [Limitations](documentation/limitations.md): what doesn't work in Godot.
 - [Compatibility matrices](documentation/compatibility/): what React Native supports here,
   with test evidence.
 - [Performance](documentation/performance/README.md): the HUD benchmark against GDScript.
@@ -91,7 +94,9 @@ The test scripts run the official editor, or the one `GODOT_EDITOR` names, with 
 
 `node packages/godot-react-native/scripts/codegen.cjs` regenerates the committed codegen
 output in `modules/react_native_bindings/generated/`, and `npm --prefix
-packages/godot-react-native test` runs the package's tests. `SMOKE_JOBS` sets smoke
+packages/godot-react-native test` runs the package's tests. The package's TypeScript in `src/` compiles
+to `lib/`, which Metro reads and npm publishes, whenever npm installs the package or a project
+that links it. After an edit, run `npm --prefix packages/godot-react-native run prepare`. `SMOKE_JOBS` sets smoke
 concurrency and `RN_SMOKE_TIMEOUT_SCALE` scales timeouts.
 
 To update a pinned dependency, change its submodule or archive pin together with

@@ -30,6 +30,7 @@ __pycache__/
 !/tests/game-ui/addons/**/*.uid
 
 /packages/godot-react-native/node_modules/
+/packages/godot-react-native/lib/
 /modules/react_native_bindings/thirdparty/boost/
 /modules/react_native_bindings/thirdparty/icu/
 /modules/react_native_bindings/thirdparty/configured/

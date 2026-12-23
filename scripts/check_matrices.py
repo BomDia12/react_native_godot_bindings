@@ -8,7 +8,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TEST_IDS = "test-coverage.md"
-UNSCHEDULED = "unscheduled.md"
+LIMITATIONS = "../limitations.md"
 INDEX = "README.md"
 TESTED = ("supported", "adapted for Godot")
 STATUSES = (*TESTED, "unsupported by design", "pending")
@@ -49,13 +49,13 @@ def anchors(page: Path) -> set[str]:
     return {anchor(line.lstrip("#")) for line in page.read_text(encoding="utf-8").splitlines() if re.match(r"#{2,} ", line)}
 
 
-def check_row(directory: Path, row: Row, test_ids: set[str], unscheduled: set[str]) -> list[str]:
+def check_row(directory: Path, row: Row, test_ids: set[str], limitations: set[str]) -> list[str]:
     status = row.cells["Status"]
     if status not in STATUSES:
         return [f"{row}: the status {status!r} is not one of {', '.join(STATUSES)}"]
     problems = []
-    if status == "pending" and not any(target in unscheduled for _, target in LINK.findall(row.cells["Behavior / limitations"])):
-        problems.append(f"{row}: pending without a link to an entry of {UNSCHEDULED}")
+    if status == "pending" and not any(target in limitations for _, target in LINK.findall(row.cells["Behavior / limitations"])):
+        problems.append(f"{row}: pending without a link to an entry of {LIMITATIONS}")
     evidence = LINK.findall(row.cells["Test evidence"])
     if status in TESTED and not evidence:
         problems.append(f"{row}: {status} without a link to its test evidence")
@@ -70,7 +70,7 @@ def check_row(directory: Path, row: Row, test_ids: set[str], unscheduled: set[st
 
 
 def matrices(directory: Path) -> list[str]:
-    return sorted(page.name for page in directory.glob("*.md") if page.name not in (TEST_IDS, UNSCHEDULED, INDEX))
+    return sorted(page.name for page in directory.glob("*.md") if page.name not in (TEST_IDS, INDEX))
 
 
 def totals_table(rows: list[Row]) -> str:
@@ -84,8 +84,8 @@ def totals_table(rows: list[Row]) -> str:
 def check(directory: Path) -> tuple[list[str], str]:
     rows = [row for name in matrices(directory) for row in read_rows(directory, name)]
     test_ids = {row.cells["ID"] for row in read_rows(directory, TEST_IDS)}
-    unscheduled = {f"{UNSCHEDULED}#{entry}" for entry in anchors(directory / UNSCHEDULED)}
-    problems = [problem for row in rows for problem in check_row(directory, row, test_ids, unscheduled)]
+    limitations = {f"{LIMITATIONS}#{entry}" for entry in anchors(directory / LIMITATIONS)}
+    problems = [problem for row in rows for problem in check_row(directory, row, test_ids, limitations)]
     ids = Counter(row.cells["ID"] for row in rows)
     problems += [f"{row}: the ID is used more than once" for row in rows if ids[row.cells["ID"]] > 1]
     totals = totals_table(rows)
