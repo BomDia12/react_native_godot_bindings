@@ -12,9 +12,23 @@
 # Usage: scripts/run_consumer.sh [--published] [release dir]
 set -euo pipefail
 
+PYTHON=python3
+case "$OSTYPE" in
+	msys | cygwin)
+		PYTHON=python
+		HOST=windows PRESET="Windows Desktop" GAME=game.exe TEMPLATES='windows_*'
+		;;
+	darwin*) HOST=macos PRESET=macOS GAME=game.app TEMPLATES=macos.zip ;;
+	linux*) HOST=linux PRESET=Linux GAME=game.x86_64 TEMPLATES='linux_*' ;;
+	*)
+		echo "Godot has no editor for this system: $OSTYPE." >&2
+		exit 1
+		;;
+esac
+
 # Windows programs take C:/ paths, and Metro needs them without shortened names.
 native_path() {
-	if [[ $OSTYPE == msys ]]; then cygpath -m -l "$1"; else echo "$1"; fi
+	if [[ $HOST == windows ]]; then cygpath -m -l "$1"; else echo "$1"; fi
 }
 
 PUBLISHED=false
@@ -30,16 +44,6 @@ if [[ -z $PACKAGE ]]; then
 	echo "$RELEASE_DIR has no npm package. Run scripts/package_addon.py and scripts/package_npm.sh." >&2
 	exit 1
 fi
-
-PYTHON=python3
-case "$OSTYPE" in
-	msys)
-		PYTHON=python
-		HOST=windows PRESET="Windows Desktop" GAME=game.exe TEMPLATES='windows_*'
-		;;
-	darwin*) HOST=macos PRESET=macOS GAME=game.app TEMPLATES=macos.zip ;;
-	*) HOST=linux PRESET=Linux GAME=game.x86_64 TEMPLATES='linux_*' ;;
-esac
 
 # The files of an export, by their path in its directory.
 expected_export() {
