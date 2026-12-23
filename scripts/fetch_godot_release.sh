@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Downloads the official Godot release's Linux x86_64 editor and export templates into
-# artifacts/godot-release/, checks them against the SHA-512 sums the release publishes and
-# pinned in baseline.env, copies the release template to where the HUD comparison exports with
-# it, and prints the editor's path.
+# Downloads the official Godot release's Linux x86_64 editor and its Linux and Android
+# export templates into artifacts/godot-release/, checks them against the SHA-512 sums the
+# release publishes and pinned in baseline.env, copies the Linux release template to where the
+# HUD comparison exports with it, and prints the editor's path.
 set -euo pipefail
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -26,7 +26,7 @@ download() {
 	}
 }
 
-if [[ $(cat "$STAMP" 2>/dev/null) != "$GODOT_RELEASE_EDITOR_SHA512 $GODOT_RELEASE_TEMPLATES_SHA512" ]]; then
+if [[ $(cat "$STAMP" 2>/dev/null) != "$GODOT_RELEASE_EDITOR_SHA512 $GODOT_RELEASE_TEMPLATES_SHA512" || ! -f "$RELEASE_DIR/templates/android_release.apk" ]]; then
 	DOWNLOAD_DIR=$(mktemp -d)
 	trap 'rm -rf "$DOWNLOAD_DIR"' EXIT
 	download "$EDITOR_NAME.zip" "$GODOT_RELEASE_EDITOR_SHA512" "$DOWNLOAD_DIR/editor.zip"
@@ -34,7 +34,7 @@ if [[ $(cat "$STAMP" 2>/dev/null) != "$GODOT_RELEASE_EDITOR_SHA512 $GODOT_RELEAS
 	rm -rf "$RELEASE_DIR"
 	mkdir -p "$RELEASE_DIR"
 	unzip -q "$DOWNLOAD_DIR/editor.zip" "$EDITOR_NAME" -d "$RELEASE_DIR"
-	unzip -q "$DOWNLOAD_DIR/templates.tpz" templates/version.txt templates/linux_debug.x86_64 templates/linux_release.x86_64 -d "$RELEASE_DIR"
+	unzip -q "$DOWNLOAD_DIR/templates.tpz" templates/version.txt templates/linux_debug.x86_64 templates/linux_release.x86_64 templates/android_debug.apk templates/android_release.apk -d "$RELEASE_DIR"
 	chmod +x "$RELEASE_DIR/$EDITOR_NAME" "$RELEASE_DIR"/templates/linux_*.x86_64
 	echo "$GODOT_RELEASE_EDITOR_SHA512 $GODOT_RELEASE_TEMPLATES_SHA512" > "$STAMP"
 fi
