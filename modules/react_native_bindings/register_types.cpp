@@ -67,7 +67,6 @@ void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) 
 		ClassDB::register_class<GodotAlerts>();
 		godot_alerts = memnew(GodotAlerts);
 		rn_register_singleton("GodotAlerts", godot_alerts);
-		ClassDB::register_abstract_class<RNHTTPService>();
 		ClassDB::register_internal_class<RNHostLifecycle>();
 		ClassDB::register_internal_class<RNGameServices>();
 		ClassDB::register_abstract_class<RNEvaluation>();

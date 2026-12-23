@@ -26,6 +26,9 @@ IMPORT_TIMEOUT_SECONDS = 300
 IMPORT_QUIT_RACE = 'Parameter "singleton" is null.\n   at: is_cmdline_mode'
 IMPORT_ATTEMPTS = 3
 LOG_TAIL_LINES = 30
+# Tests print this with the Unix time at which they ask Godot to quit.
+QUIT_MARKER = "RN_SMOKE_QUIT: "
+QUIT_SECONDS = 5
 
 
 @dataclass(frozen=True)
@@ -149,6 +152,12 @@ def timeout_scale() -> float:
     return scale
 
 
+def quit_failures(log: str, exited: float) -> list[str]:
+    limit = QUIT_SECONDS * timeout_scale()
+    times = [float(line.removeprefix(QUIT_MARKER)) for line in log.splitlines() if line.startswith(QUIT_MARKER)]
+    return [f"quitting took {exited - asked:.1f}s, more than {limit:g}s" for asked in times if exited - asked > limit]
+
+
 def run_test(
     repo_root: Path,
     godot_binary: Path,
@@ -171,6 +180,7 @@ def run_test(
                 if server:
                     environment["GODOT_SMOKE_NETWORK_FIXTURE"] = str(server.readiness_path)
                 completed = run_captured(command, manifest.timeout_seconds * timeout_scale(), environment)
+                exited = time.time()
             exit_code = completed.returncode
             log = completed.stdout + completed.stderr
         except subprocess.TimeoutExpired as error:
@@ -188,6 +198,8 @@ def run_test(
     )
     if timed_out:
         failures.insert(0, f"runtime exceeded {manifest.timeout_seconds * timeout_scale():g}s timeout")
+    else:
+        failures += quit_failures(log, exited)
     return SmokeResult(
         test_id=manifest.id,
         duration=duration,

@@ -5,19 +5,25 @@
 #include "rn_blob_service.h"
 #include "rn_parsed_url.h"
 
-#include "core/crypto/crypto.h"
 #include "core/io/file_access.h"
-#include "core/object/callable_mp.h"
-#include "core/os/os.h"
+#include "core/io/http_client.h"
+#include "core/io/stream_peer_gzip.h"
 #include "core/os/time.h"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 
 namespace {
 // HTTPRequest's default.
 constexpr int MAX_REDIRECTS = 8;
+// How long the worker sleeps when no connection has anything to read or send. The sleep doubles
+// until something arrives, so a fast server isn't kept waiting and a slow one costs little.
+constexpr std::chrono::microseconds SHORTEST_SLEEP(50);
+constexpr std::chrono::microseconds LONGEST_SLEEP(1000);
+constexpr int DECOMPRESSION_BYTES = 64 * 1024;
 
 RNError http_error(const String &p_message, const String &p_code = RNErrorCode::NATIVE) {
 	return RNError::make(p_code, p_message, "HTTP");
@@ -30,6 +36,14 @@ String header_value(const PackedStringArray &p_headers, const String &p_name) {
 		}
 	}
 	return String();
+}
+bool has_header(const PackedStringArray &p_headers, const String &p_name) {
+	for (const auto &header : p_headers) {
+		if (header.get_slice(":", 0).to_lower() == p_name) {
+			return true;
+		}
+	}
+	return false;
 }
 HTTPClient::Method method_of(const String &p_name) {
 	for (int method = 0; method < HTTPClient::METHOD_MAX; ++method) {
@@ -53,13 +67,231 @@ bool header_valid(const String &p_header) {
 	}
 	return true;
 }
+bool is_redirect(const RNHTTPResponse &p_response) {
+	const int status = p_response.status;
+	return (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) && !header_value(p_response.headers, "location").is_empty();
+}
+PackedStringArray without_headers(const PackedStringArray &p_headers, const PackedStringArray &p_names) {
+	PackedStringArray retained;
+	for (const auto &header : p_headers) {
+		if (!p_names.has(header.get_slice(":", 0).to_lower())) {
+			retained.push_back(header);
+		}
+	}
+	return retained;
+}
 } //namespace
+
+// One request on the wire. It belongs to the worker until that hands it back finished; the main
+// thread only cancels it.
+struct RNHTTPService::Transfer {
+	uint64_t request = 0;
+	RNHTTPRequest spec;
+	Ref<TLSOptions> tls_options;
+	RNHTTPResponse response;
+	// Its share of the buffer budget apart from the request body.
+	uint64_t reserved = 0;
+	std::atomic<bool> cancelled = false;
+
+	// Takes the next step without waiting for the server. Returns whether the transfer has finished.
+	bool step(bool &r_progressed);
+	void disconnect();
+
+private:
+	Ref<HTTPClient> client;
+	Ref<StreamPeerGZIP> decompressor;
+	bool requested = false;
+	bool answered = false;
+	bool ends_with_connection = false;
+
+	bool fail(const String &p_message, const String &p_code = RNErrorCode::NATIVE);
+	bool connect();
+	bool send();
+	bool receive_headers();
+	bool receive_body(bool &r_progressed);
+	bool store(const PackedByteArray &p_bytes);
+	bool exceeds_limit(uint64_t p_size) const { return !spec.tooling && p_size > spec.response_limit; }
+};
+bool RNHTTPService::Transfer::fail(const String &p_message, const String &p_code) {
+	response.error = http_error(p_message, p_code);
+	response.body = PackedByteArray();
+	return true;
+}
+bool RNHTTPService::Transfer::step(bool &r_progressed) {
+	if (client.is_null()) {
+		r_progressed = true;
+		return connect();
+	}
+	const HTTPClient::Status status = client->get_status();
+	switch (status) {
+		case HTTPClient::STATUS_RESOLVING:
+		case HTTPClient::STATUS_CONNECTING:
+		case HTTPClient::STATUS_REQUESTING:
+			client->poll();
+			r_progressed |= client->get_status() != status;
+			return false;
+		case HTTPClient::STATUS_CONNECTED:
+			r_progressed = true;
+			return requested ? receive_headers() : send();
+		// Polling the client here would report a connection that the server closed after its last
+		// bytes as an error, so this only reads.
+		case HTTPClient::STATUS_BODY:
+			return (!answered && receive_headers()) || receive_body(r_progressed);
+		case HTTPClient::STATUS_CANT_RESOLVE:
+			return fail("The HTTP host name could not be resolved");
+		case HTTPClient::STATUS_CANT_CONNECT:
+			return fail("The HTTP host could not be reached");
+		case HTTPClient::STATUS_TLS_HANDSHAKE_ERROR:
+			return fail("The TLS handshake failed");
+		default:
+			return fail("The HTTP connection was lost");
+	}
+}
+void RNHTTPService::Transfer::disconnect() {
+	client.unref();
+	decompressor.unref();
+}
+bool RNHTTPService::Transfer::connect() {
+	RNParsedURL url;
+	RNParsedURL::parse(spec.url, url);
+	client.instantiate();
+	return client->connect_to_host(url.host, url.port, url.scheme == "https" ? tls_options : Ref<TLSOptions>()) != OK && fail("The HTTP host could not be reached");
+}
+bool RNHTTPService::Transfer::send() {
+	RNParsedURL url;
+	RNParsedURL::parse(spec.url, url);
+	PackedStringArray headers = spec.headers;
+	if (!has_header(headers, "accept-encoding")) {
+		headers.push_back("Accept-Encoding: gzip, deflate");
+	}
+	requested = true;
+	return client->request_raw(method_of(spec.method), url.path, headers, spec.body) != OK && fail("The HTTP request could not be sent");
+}
+bool RNHTTPService::Transfer::receive_headers() {
+	if (!client->has_response()) {
+		return fail("The HTTP response has no headers");
+	}
+	answered = true;
+	response.status = client->get_response_code();
+	response.headers = client->get_response_headers();
+	const bool has_body = client->get_status() == HTTPClient::STATUS_BODY && spec.method != "HEAD" && response.status != 204 && response.status != 304;
+	if (!has_body || is_redirect(response)) {
+		return true;
+	}
+	const int64_t length = client->get_response_body_length();
+	if (length < -1) {
+		return fail("The HTTP response has an invalid length");
+	}
+	if (length > 0 && exceeds_limit(length)) {
+		return fail("HTTP body exceeds configured limit", RNErrorCode::LIMIT);
+	}
+	ends_with_connection = length == -1 && !client->is_response_chunked();
+	const String encoding = header_value(response.headers, "content-encoding").to_lower();
+	if (encoding == "gzip" || encoding == "deflate") {
+		decompressor.instantiate();
+		decompressor->start_decompression(encoding == "deflate", DECOMPRESSION_BYTES);
+	}
+	return false;
+}
+bool RNHTTPService::Transfer::receive_body(bool &r_progressed) {
+	const PackedByteArray bytes = client->read_response_body_chunk();
+	r_progressed |= !bytes.is_empty();
+	if (store(bytes)) {
+		return true;
+	}
+	switch (client->get_status()) {
+		case HTTPClient::STATUS_BODY:
+			return false;
+		case HTTPClient::STATUS_CONNECTED:
+			return true;
+		case HTTPClient::STATUS_DISCONNECTED:
+			return ends_with_connection || fail("The HTTP connection closed before the response ended");
+		default:
+			return fail("The HTTP connection was lost");
+	}
+}
+// Returns whether the transfer has failed. The limit bounds the decompressed size too, and every
+// round is small, so a few compressed bytes can't expand into gigabytes first.
+bool RNHTTPService::Transfer::store(const PackedByteArray &p_bytes) {
+	if (decompressor.is_null()) {
+		response.body.append_array(p_bytes);
+		return exceeds_limit(response.body.size()) && fail("HTTP body exceeds configured limit", RNErrorCode::LIMIT);
+	}
+	for (int64_t offset = 0; offset < p_bytes.size();) {
+		const Array written = decompressor->put_partial_data(p_bytes.slice(offset, offset + DECOMPRESSION_BYTES));
+		if (int(written[0]) != OK) {
+			return fail("The HTTP body could not be decompressed");
+		}
+		const int available = decompressor->get_available_bytes();
+		// The compressed stream has ended, and what follows it isn't part of the body.
+		if (int(written[1]) == 0 && available == 0) {
+			return false;
+		}
+		offset += int(written[1]);
+		response.body.append_array(Array(decompressor->get_partial_data(available))[1]);
+		if (exceeds_limit(response.body.size())) {
+			return fail("HTTP body exceeds configured limit", RNErrorCode::LIMIT);
+		}
+	}
+	return false;
+}
+bool RNHTTPService::can_start_next() const {
+	return !waiting.empty() && active < settings.max_active_requests && buffered + waiting.front()->spec.response_limit <= buffer_budget();
+}
+void RNHTTPService::run_worker() {
+	std::vector<std::shared_ptr<Transfer>> transfers;
+	std::chrono::microseconds sleep = SHORTEST_SLEEP;
+	bool progressed = false;
+	std::unique_lock lock(mutex);
+	while (true) {
+		const auto has_news = [this] { return closed || can_start_next(); };
+		if (transfers.empty()) {
+			worker_wake.wait(lock, has_news);
+		} else if (!progressed) {
+			worker_wake.wait_for(lock, sleep, has_news);
+		}
+		if (closed) {
+			return;
+		}
+		while (can_start_next()) {
+			const std::shared_ptr<Transfer> &transfer = transfers.emplace_back(std::move(waiting.front()));
+			waiting.pop_front();
+			transfer->reserved = transfer->spec.response_limit;
+			buffered += transfer->reserved;
+			++active;
+			++started;
+		}
+		lock.unlock();
+		sleep = progressed ? SHORTEST_SLEEP : std::min(sleep * 2, LONGEST_SLEEP);
+		progressed = false;
+		std::vector<std::shared_ptr<Transfer>> ended;
+		for (auto it = transfers.begin(); it != transfers.end();) {
+			if (!(*it)->cancelled && !(*it)->step(progressed)) {
+				++it;
+				continue;
+			}
+			(*it)->disconnect();
+			ended.push_back(std::move(*it));
+			it = transfers.erase(it);
+		}
+		lock.lock();
+		for (std::shared_ptr<Transfer> &transfer : ended) {
+			--active;
+			buffered -= transfer->reserved;
+			if (!transfer->cancelled) {
+				transfer->reserved = transfer->spec.tooling ? 0 : transfer->response.body.size();
+				buffered += transfer->reserved;
+				finished.push_back(std::move(transfer));
+			}
+		}
+	}
+}
+
 double RNHTTPService::now() {
 	return double(Time::get_singleton()->get_ticks_usec()) / 1000;
 }
 RNHTTPService::RNHTTPService(const RNServiceSettings &p_settings) :
 		settings(p_settings) {
-	set_process_mode(Node::PROCESS_MODE_ALWAYS);
 	RNError error;
 	if (!set_trust_resource(settings.trusted_certificates, error)) {
 		ERR_PRINT(error.describe());
@@ -69,7 +301,6 @@ RNHTTPService::RNHTTPService(const RNServiceSettings &p_settings) :
 RNHTTPService::~RNHTTPService() {
 	shutdown();
 }
-void RNHTTPService::_bind_methods() {}
 bool RNHTTPService::set_trust_resource(const String &p_path, RNError &r_error) {
 	if (p_path.is_empty()) {
 		tls_options = TLSOptions::client();
@@ -103,29 +334,42 @@ uint64_t RNHTTPService::submit(const RNHTTPRequest &p_request, std::function<voi
 			return 0;
 		}
 	}
-	if (uint64_t(p_request.body.size()) > _available_budget()) {
-		r_error = http_error("HTTP upload budget exceeded", RNErrorCode::LIMIT);
-		return 0;
-	}
+	const uint64_t body_size = p_request.body.size();
 	const uint64_t max_body = settings.max_body_bytes;
 	const uint64_t requested_limit = p_request.response_limit ? std::min(p_request.response_limit, max_body) : max_body;
-	const uint64_t response_limit = p_request.tooling ? 0 : requested_limit;
-	if (uint64_t(p_request.body.size()) + response_limit > buffer_budget()) {
+	Request request;
+	request.spec = p_request;
+	request.spec.response_limit = p_request.tooling ? 0 : requested_limit;
+	request.deadline = p_request.timeout_ms > 0 ? now() + p_request.timeout_ms : 0;
+	request.completion = std::move(p_completion);
+	if (body_size + request.spec.response_limit > buffer_budget()) {
 		r_error = http_error("Upload and response reservation exceed the buffer ceiling", RNErrorCode::LIMIT);
 		return 0;
 	}
-	Request request;
-	request.id = next_id++;
-	request.spec = p_request;
-	request.spec.response_limit = response_limit;
-	request.deadline = p_request.timeout_ms > 0 ? now() + p_request.timeout_ms : 0;
-	request.completion = std::move(p_completion);
-	buffered += p_request.body.size();
-	const uint64_t id = request.id;
+	const uint64_t id = next_id++;
+	request.transfer = make_transfer(id, request.spec);
+	{
+		std::lock_guard lock(mutex);
+		if (buffered + body_size > buffer_budget()) {
+			r_error = http_error("HTTP upload budget exceeded", RNErrorCode::LIMIT);
+			return 0;
+		}
+		buffered += body_size;
+		waiting.push_back(request.transfer);
+	}
 	requests.emplace(id, std::move(request));
-	waiting.push_back(id);
-	process_requests();
+	if (!worker.joinable()) {
+		worker = std::thread([this] { run_worker(); });
+	}
+	worker_wake.notify_one();
 	return id;
+}
+std::shared_ptr<RNHTTPService::Transfer> RNHTTPService::make_transfer(uint64_t p_request, const RNHTTPRequest &p_spec) const {
+	auto transfer = std::make_shared<Transfer>();
+	transfer->request = p_request;
+	transfer->spec = p_spec;
+	transfer->tls_options = tls_options;
+	return transfer;
 }
 void RNHTTPService::settle(uint64_t p_request, RNHTTPResponse p_response) {
 	auto found = requests.find(p_request);
@@ -133,328 +377,143 @@ void RNHTTPService::settle(uint64_t p_request, RNHTTPResponse p_response) {
 		return;
 	}
 	auto callback = std::move(found->second.completion);
-	buffered -= found->second.spec.body.size();
+	{
+		std::lock_guard lock(mutex);
+		buffered -= found->second.spec.body.size();
+	}
+	worker_wake.notify_one();
 	requests.erase(found);
 	if (callback) {
 		callback(std::move(p_response));
 	}
 }
-uint64_t RNHTTPService::_available_budget() const {
-	const uint64_t budget = buffer_budget();
-	return buffered >= budget ? 0 : budget - buffered;
-}
-// HTTPRequest's cancel_request joins its thread, which blocks reading the
-// response, so the node of a request still in flight leaves its slot and frees
-// itself once the server answers. The slot and the request are released at
-// once; the response bytes the node may still receive stay in the buffer
-// budget until then, which also bounds how many nodes drain.
-void RNHTTPService::quarantine(size_t p_slot, bool p_in_flight) {
-	Slot &slot = slots[p_slot];
-	if (slot.state == State::DRAINING) {
-		return;
+// Takes a request out of the queue, or off the wire at the worker's next poll. Returns whether it was queued.
+bool RNHTTPService::withdraw(const Request &p_request) {
+	p_request.transfer->cancelled = true;
+	std::lock_guard lock(mutex);
+	const auto queued = std::find(waiting.begin(), waiting.end(), p_request.transfer);
+	if (queued == waiting.end()) {
+		return false;
 	}
-	slot.state = State::DRAINING;
-	HTTPRequest *node = Object::cast_to<HTTPRequest>(ObjectDB::get_instance(slot.node));
-	if (p_in_flight && node) {
-		node->disconnect("request_completed", slot.callback);
-		node->connect("request_completed", callable_mp(this, &RNHTTPService::_retired_completed).bind(uint64_t(slot.node)), CONNECT_ONE_SHOT | CONNECT_DEFERRED);
-		// Tooling responses have no limit or reservation, so a draining one
-		// holds max_body_bytes as its share of the budget, which can overcommit
-		// it until the node finishes.
-		const auto request = requests.find(slot.request);
-		const bool tooling = request != requests.end() && request->second.spec.tooling;
-		const uint64_t held = tooling ? uint64_t(settings.max_body_bytes) : slot.reservation;
-		buffered += held - slot.reservation;
-		retired[slot.node] = held;
-		slot.reservation = 0;
-		slot.node = ObjectID();
-		slot.callback = Callable();
-	}
-	callable_mp(this, &RNHTTPService::_drained).call_deferred(int(p_slot), int64_t(slot.sequence));
-}
-void RNHTTPService::_retired_completed(int, int, const PackedStringArray &, const PackedByteArray &, uint64_t p_node_id) {
-	const ObjectID node_id(p_node_id);
-	if (const uint64_t *reservation = retired.getptr(node_id)) {
-		buffered -= *reservation;
-	}
-	retired.erase(node_id);
-	if (Node *node = Object::cast_to<Node>(ObjectDB::get_instance(node_id))) {
-		remove_child(node);
-		memdelete(node);
-	}
-	if (!closed) {
-		process_requests();
-	}
-}
-void RNHTTPService::_drained(int p_slot, int64_t p_sequence) {
-	if (p_slot < 0 || size_t(p_slot) >= slots.size()) {
-		return;
-	}
-	Slot &slot = slots[p_slot];
-	if (slot.sequence != uint64_t(p_sequence) || slot.state != State::DRAINING) {
-		return;
-	}
-	HTTPRequest *node = Object::cast_to<HTTPRequest>(ObjectDB::get_instance(slot.node));
-	if (node && node->is_connected("request_completed", slot.callback)) {
-		node->disconnect("request_completed", slot.callback);
-	}
-	slot.callback = Callable();
-	buffered -= slot.reservation;
-	slot.reservation = 0;
-	slot.state = State::FREE;
-	const uint64_t request_id = slot.request;
-	slot.request = 0;
-	auto request = requests.find(request_id);
-	if (request != requests.end() && request->second.cancelled) {
-		RNHTTPResponse response;
-		response.error = http_error("HTTP request cancelled", RNErrorCode::CANCELLED);
-		settle(request_id, std::move(response));
-	}
-	if (node) {
-		remove_child(node);
-		memdelete(node);
-	}
-	slots[p_slot].node = ObjectID();
-	if (!closed) {
-		process_requests();
-	}
+	waiting.erase(queued);
+	return true;
 }
 bool RNHTTPService::cancel(uint64_t p_request) {
 	auto found = requests.find(p_request);
 	if (found == requests.end()) {
 		return true;
 	}
-	for (size_t index = 0; index < slots.size(); ++index) {
-		if (slots[index].request == p_request && slots[index].state != State::FREE) {
-			found->second.cancelled = true;
-			quarantine(index, true);
-			return false;
-		}
+	found->second.cancelled = true;
+	if (!withdraw(found->second)) {
+		return false;
 	}
-	buffered -= found->second.spec.body.size();
-	requests.erase(found);
-	waiting.erase(std::remove(waiting.begin(), waiting.end(), p_request), waiting.end());
+	found->second.completion = nullptr;
+	settle(p_request, RNHTTPResponse());
 	return true;
 }
-void RNHTTPService::lease(size_t p_slot, uint64_t p_request) {
-	Slot &slot = slots[p_slot];
-	Request &request = requests.at(p_request);
-	HTTPRequest *node = Object::cast_to<HTTPRequest>(ObjectDB::get_instance(slot.node));
-	if (!node) {
-		node = memnew(HTTPRequest);
-		node->set_use_threads(true);
-		node->set_process_mode(Node::PROCESS_MODE_ALWAYS);
-		add_child(node);
-		slot.node = node->get_instance_id();
-	}
-	slot.state = State::LEASED;
-	slot.request = p_request;
-	++slot.sequence;
-	slot.reservation = request.spec.response_limit;
-	buffered += slot.reservation;
-	++started;
-	slot.callback = callable_mp(this, &RNHTTPService::_completed).bind(int(p_slot), int64_t(slot.sequence));
-	node->connect("request_completed", slot.callback);
-	node->set_max_redirects(0);
-	node->set_body_size_limit(request.spec.tooling ? -1 : int(request.spec.response_limit));
-	// process_requests enforces the deadline: HTTPRequest's own timeout would
-	// cancel the request on the main thread, waiting for its thread.
-	node->set_timeout(0);
-	node->set_tls_options(tls_options.is_valid() ? tls_options : TLSOptions::client());
-	const Error error = node->request_raw(request.spec.url, request.spec.headers, method_of(request.spec.method), request.spec.body);
-	if (error != OK) {
-		RNHTTPResponse response;
-		response.error = http_error(vformat("HTTPRequest failed to start (%d)", error));
-		quarantine(p_slot, false);
-		settle(p_request, std::move(response));
-	}
-}
 void RNHTTPService::process_requests() {
-	if (closed) {
-		return;
-	}
-	std::vector<uint64_t> expired;
-	for (const auto &entry : requests) {
-		if (entry.second.deadline > 0 && now() >= entry.second.deadline && !entry.second.cancelled) {
-			expired.push_back(entry.first);
+	std::vector<std::shared_ptr<Transfer>> answered;
+	{
+		std::lock_guard lock(mutex);
+		answered.swap(finished);
+		for (const auto &transfer : answered) {
+			buffered -= transfer->reserved;
 		}
 	}
-	for (uint64_t id : expired) {
+	if (!answered.empty()) {
+		worker_wake.notify_one();
+	}
+	for (const auto &transfer : answered) {
+		if (!transfer->cancelled) {
+			complete(transfer->request, std::move(transfer->response));
+		}
+	}
+	std::vector<uint64_t> ended;
+	for (const auto &[id, request] : requests) {
+		if (request.cancelled || (request.deadline > 0 && now() >= request.deadline)) {
+			ended.push_back(id);
+		}
+	}
+	for (uint64_t id : ended) {
 		auto found = requests.find(id);
 		if (found == requests.end()) {
 			continue;
 		}
 		RNHTTPResponse response;
-		response.error = http_error("HTTP request timed out", "E_TIMEOUT");
-		for (size_t index = 0; index < slots.size(); ++index) {
-			if (slots[index].request == id) {
-				quarantine(index, true);
-				break;
-			}
-		}
+		response.error = found->second.cancelled ? http_error("HTTP request cancelled", RNErrorCode::CANCELLED) : http_error("HTTP request timed out", "E_TIMEOUT");
+		withdraw(found->second);
 		settle(id, std::move(response));
 	}
-	// The host adds the service to the tree at the end of the frame that
-	// created it; requests submitted before then wait here.
-	if (!is_inside_tree()) {
-		return;
-	}
-	while (!waiting.empty()) {
-		const uint64_t id = waiting.front();
-		auto found = requests.find(id);
-		if (found == requests.end()) {
-			waiting.pop_front();
-			continue;
-		}
-		bool draining = false;
-		for (const Slot &slot : slots) {
-			draining = draining || (slot.state != State::FREE && slot.request == id);
-		}
-		if (draining) {
-			break;
-		}
-		if (found->second.spec.response_limit > _available_budget()) {
-			break;
-		}
-		size_t index = 0;
-		while (index < slots.size() && slots[index].state != State::FREE) {
-			++index;
-		}
-		if (index == slots.size()) {
-			if (slots.size() >= uint64_t(settings.max_active_requests)) {
-				break;
-			}
-			slots.emplace_back();
-		}
-		waiting.pop_front();
-		lease(index, id);
-	}
 }
-void RNHTTPService::_completed(int p_result, int p_status, const PackedStringArray &p_headers, const PackedByteArray &p_body, int p_slot, int64_t p_sequence) {
-	if (p_slot < 0 || size_t(p_slot) >= slots.size()) {
-		return;
-	}
-	Slot &slot = slots[p_slot];
-	if (slot.sequence != uint64_t(p_sequence) || slot.state != State::LEASED) {
-		return;
-	}
-	auto found = requests.find(slot.request);
+void RNHTTPService::complete(uint64_t p_request, RNHTTPResponse p_response) {
+	auto found = requests.find(p_request);
 	if (found == requests.end()) {
-		quarantine(p_slot, false);
 		return;
 	}
 	Request &request = found->second;
-	RNHTTPResponse response;
-	response.url = request.spec.url;
-	response.status = p_status;
-	response.headers = p_headers;
-	const String location = header_value(p_headers, "location");
-	if ((p_status == 301 || p_status == 302 || p_status == 303 || p_status == 307 || p_status == 308) && !location.is_empty() && (p_result == HTTPRequest::RESULT_REDIRECT_LIMIT_REACHED || p_result == HTTPRequest::RESULT_SUCCESS)) {
-		if (request.redirects >= MAX_REDIRECTS) {
-			response.error = http_error("HTTP redirect limit exceeded");
-		} else {
-			RNParsedURL old_url;
-			RNParsedURL::parse(request.spec.url, old_url);
-			String next;
-			RNParsedURL new_url;
-			if (!RNParsedURL::resolve(request.spec.url, location, next) || !RNParsedURL::parse(next, new_url) || (new_url.scheme != "http" && new_url.scheme != "https")) {
-				response.error = http_error("Invalid redirect URL");
-			} else {
-				PackedStringArray headers;
-				for (const auto &header : request.spec.headers) {
-					const String name = header.get_slice(":", 0).to_lower();
-					if (old_url.origin() != new_url.origin() && (name == "authorization" || name == "cookie" || name == "proxy-authorization")) {
-						continue;
-					}
-					headers.push_back(header);
-				}
-				request.spec.headers = headers;
-				if ((p_status == 303 && request.spec.method != "HEAD") || ((p_status == 301 || p_status == 302) && request.spec.method == "POST")) {
-					request.spec.method = "GET";
-					buffered -= request.spec.body.size();
-					request.spec.body.clear();
-					PackedStringArray retained;
-					for (const auto &header : request.spec.headers) {
-						const String name = header.get_slice(":", 0).to_lower();
-						if (name != "content-type" && name != "content-length") {
-							retained.push_back(header);
-						}
-					}
-					request.spec.headers = retained;
-				}
-				request.spec.url = next;
-				++request.redirects;
-				waiting.push_front(request.id);
-				quarantine(p_slot, false);
-				return;
-			}
-		}
-	} else if (p_result != HTTPRequest::RESULT_SUCCESS) {
-		response.error = http_error(vformat("HTTPRequest transport result %d", p_result), p_result == HTTPRequest::RESULT_TIMEOUT ? String("E_TIMEOUT") : p_result == HTTPRequest::RESULT_BODY_SIZE_LIMIT_EXCEEDED ? String(RNErrorCode::LIMIT)
-																																																				   : String(RNErrorCode::NATIVE));
-	} else if (!request.spec.tooling && uint64_t(p_body.size()) > request.spec.response_limit) {
-		response.error = http_error("HTTP body exceeds configured limit", RNErrorCode::LIMIT);
-	} else {
-		response.body = p_body;
+	p_response.url = request.spec.url;
+	if (p_response.error.is_set() || !is_redirect(p_response) || !follow_redirect(p_request, request, p_response, p_response.error)) {
+		settle(p_request, std::move(p_response));
 	}
-	const uint64_t id = slot.request;
-	quarantine(p_slot, false);
-	settle(id, std::move(response));
 }
-bool RNHTTPService::has_pending_work() const {
-	if (!requests.empty()) {
-		return true;
+bool RNHTTPService::follow_redirect(uint64_t p_request, Request &r_request, const RNHTTPResponse &p_response, RNError &r_error) {
+	RNHTTPRequest &spec = r_request.spec;
+	String next;
+	RNParsedURL old_url;
+	RNParsedURL new_url;
+	RNParsedURL::parse(spec.url, old_url);
+	if (r_request.redirects >= MAX_REDIRECTS) {
+		r_error = http_error("HTTP redirect limit exceeded");
+		return false;
 	}
-	for (const auto &slot : slots) {
-		if (slot.state != State::FREE) {
-			return true;
-		}
+	if (!RNParsedURL::resolve(spec.url, header_value(p_response.headers, "location"), next) || !RNParsedURL::parse(next, new_url) || (new_url.scheme != "http" && new_url.scheme != "https")) {
+		r_error = http_error("Invalid redirect URL");
+		return false;
 	}
-	return false;
+	if (old_url.origin() != new_url.origin()) {
+		spec.headers = without_headers(spec.headers, { "authorization", "cookie", "proxy-authorization" });
+	}
+	const int status = p_response.status;
+	uint64_t dropped = 0;
+	if ((status == 303 && spec.method != "HEAD") || ((status == 301 || status == 302) && spec.method == "POST")) {
+		spec.method = "GET";
+		spec.headers = without_headers(spec.headers, { "content-type", "content-length" });
+		dropped = spec.body.size();
+		spec.body = PackedByteArray();
+	}
+	spec.url = next;
+	++r_request.redirects;
+	r_request.transfer = make_transfer(p_request, spec);
+	{
+		std::lock_guard lock(mutex);
+		buffered -= dropped;
+		waiting.push_front(r_request.transfer);
+	}
+	worker_wake.notify_one();
+	return true;
 }
 void RNHTTPService::shutdown() {
-	if (closed) {
-		return;
-	}
-	closed = true;
-	for (auto &slot : slots) {
-		auto node = Object::cast_to<HTTPRequest>(ObjectDB::get_instance(slot.node));
-		if (node) {
-			node->cancel_request();
-			if (slot.callback.is_valid() && node->is_connected("request_completed", slot.callback)) {
-				node->disconnect("request_completed", slot.callback);
-			}
-			remove_child(node);
-			memdelete(node);
+	{
+		std::lock_guard lock(mutex);
+		if (closed) {
+			return;
 		}
-		slot.node = ObjectID();
-		slot.callback = Callable();
-		slot.state = State::FREE;
+		closed = true;
 	}
-	for (const KeyValue<ObjectID, uint64_t> &entry : retired) {
-		if (HTTPRequest *node = Object::cast_to<HTTPRequest>(ObjectDB::get_instance(entry.key))) {
-			node->cancel_request();
-			remove_child(node);
-			memdelete(node);
-		}
+	worker_wake.notify_one();
+	if (worker.joinable()) {
+		worker.join();
 	}
-	retired.clear();
 	requests.clear();
 	waiting.clear();
+	finished.clear();
 	buffered = 0;
+	active = 0;
 }
 Dictionary RNHTTPService::stats() const {
+	std::lock_guard lock(mutex);
 	Dictionary value;
-	int active = 0, draining = 0;
-	for (const auto &slot : slots) {
-		if (slot.state == State::LEASED) {
-			++active;
-		} else if (slot.state == State::DRAINING) {
-			++draining;
-		}
-	}
 	value["active"] = active;
-	value["draining"] = draining + int(retired.size());
 	value["queued"] = int(waiting.size());
 	value["bufferedBytes"] = int64_t(buffered);
 	value["started"] = int64_t(started);
@@ -464,14 +523,13 @@ Dictionary RNHTTPService::stats() const {
 namespace {
 class HTTPImageTransport : public RNImageTransport {
 	std::weak_ptr<RNHTTPService> service;
-	ObjectID service_id;
 
 public:
 	explicit HTTPImageTransport(const std::shared_ptr<RNHTTPService> &p_service) :
-			service(p_service), service_id(p_service->get_instance_id()) {}
+			service(p_service) {}
 	uint64_t start(const RNImageSource &p_source, uint64_t p_limit, std::function<void(RNImageTransportResponse)> p_completion) override {
 		auto owner = service.lock();
-		if (!owner || !ObjectDB::get_instance(service_id)) {
+		if (!owner) {
 			RNImageTransportResponse response;
 			response.error = http_error("Image transport closed");
 			p_completion(std::move(response));
@@ -494,7 +552,7 @@ public:
 	}
 	bool cancel(uint64_t p_request) override {
 		auto owner = service.lock();
-		return !owner || !ObjectDB::get_instance(service_id) || owner->cancel(p_request);
+		return !owner || owner->cancel(p_request);
 	}
 };
 } //namespace

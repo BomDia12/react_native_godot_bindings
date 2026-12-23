@@ -284,7 +284,6 @@ std::atomic<int64_t> RNHostInstance::live_instances = 0;
 RNHostInstance::RNHostInstance(const Setup &p_setup) :
 		on_error(p_setup.on_error) {
 	++live_instances;
-	SceneTree *tree = SceneTree::get_singleton();
 	telemetry = std::make_shared<RNRuntimeTelemetry>();
 	pointer_events_at_start = RNInputRouter::get_pointer_events_sent();
 	main_thread = std::make_shared<RNMainThreadQueue>();
@@ -294,17 +293,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	// JavaScript reads dimensions, appearance and locale while the bundle loads.
 	application->poll();
 	blobs = std::make_shared<RNBlobService>();
-	RNHTTPService *http_node = memnew(RNHTTPService(p_setup.settings));
-	tree->get_root()->call_deferred("add_child", http_node, false, Node::INTERNAL_MODE_BACK);
-	http = std::shared_ptr<RNHTTPService>(http_node, [id = http_node->get_instance_id()](RNHTTPService *p_service) {
-		if (ObjectDB::get_instance(id) != p_service) {
-			return;
-		}
-		if (p_service->get_parent()) {
-			p_service->get_parent()->remove_child(p_service);
-		}
-		memdelete(p_service);
-	});
+	http = std::make_shared<RNHTTPService>(p_setup.settings);
 	images = RNImageService::for_generation(p_setup.generation);
 	images->set_transport(rn_http_image_transport(http));
 	websockets = std::make_shared<RNWebSocketHub>(blobs, p_setup.settings);

@@ -31,26 +31,67 @@ func run() -> void:
 	await action("httpChecks", [network.http, network.https])
 	if not await network_step("httpEvidence", "the HTTP checks"):
 		return
-	check((await fixture()).httpEvidence.size() >= 15, "HTTP/binary contract evidence is incomplete: %s" % [(await fixture()).httpEvidence])
+	check((await fixture()).httpEvidence.size() == 86, "HTTP/binary contract evidence is incomplete: %d %s" % [(await fixture()).httpEvidence.size(), (await fixture()).httpEvidence])
 	var stats := ReactNativeHost.get_service_stats()
 	check(int(stats.blob_bytes) < 1024, "Native Blob storage was not reclaimed: %s" % [stats])
-	check(int(stats.http.active) + int(stats.http.draining) <= 8 and int(stats.http.active) <= 8, "HTTP pool exceeded its node bound: %s" % [stats.http])
+	check(int(stats.http.active) == 0 and int(stats.http.bufferedBytes) == 0, "Finished requests still hold the HTTP pool: %s" % [stats.http])
 	await action("refresh", [network.http])
 	if not await wait_until(func(): return "remote-load" in (await fixture()).events, "the remote image"):
 		return
 	check(inventory.items[0].quantity == 4 and (await fixture()).inventory.items[0].quantity == 4, "HTTP inventory bypassed Godot authority")
 	check(target("remote-image") is TextureRect and target("remote-image").texture != null, "Shared HTTP image transport did not decode")
-	if not await check_image_requests():
+	if not await check_image_requests() or not await check_stalled_body():
 		return
 	var records := FileAccess.get_file_as_string(network.records)
 	check(records.contains('"path": "/icon.png"') and records.contains('"path": "/echo"'), "Server records lack real image/upload requests")
+	if not await check_silent_reload():
+		return
+	# Quitting right after this must not wait for the server either.
+	await wait_on_silent_server()
 
 func http_active() -> int:
 	return int(ReactNativeHost.get_service_stats().http.active)
 
-func runs_beside_draining(requests: int) -> bool:
-	var http: Dictionary = ReactNativeHost.get_service_stats().http
-	return int(http.active) == requests and int(http.draining) == 1
+func stalled(state: String) -> int:
+	return FileAccess.get_file_as_string(network.records).count('"stalled": "%s"' % state)
+
+# Leaves connections open to a port that accepts them and never answers.
+func wait_on_silent_server() -> bool:
+	await js("""
+		for (const scheme of ['http', 'https']) {fetch(scheme + '://%s').catch(() => {});}
+		fetch('%s/stalled').catch(() => {});
+		for (const scheme of ['ws', 'wss']) {new WebSocket(scheme + '://%s').onerror = () => {};}
+		undefined;
+	""" % [network.silent.trim_prefix("tcp://"), network.http, network.silent.trim_prefix("tcp://")])
+	return await wait_until(func(): return http_active() == 3 and int(ReactNativeHost.get_service_stats().websocket_peers) == 2, "the requests to a silent server")
+
+func check_silent_reload() -> bool:
+	if not await wait_on_silent_server():
+		return false
+	# The sockets have connected by then, and wait for a handshake.
+	await get_tree().create_timer(0.2).timeout
+	check(http_active() == 3 and int(ReactNativeHost.get_service_stats().websocket_peers) == 2, "Waiting for a silent server ended early")
+	var generation := ReactNativeHost.get_generation()
+	var started := Time.get_ticks_msec()
+	ReactNativeHost.reload()
+	var stopped := Time.get_ticks_msec() - started
+	check(stopped < 1000, "Reloading waited %d ms for a silent server" % stopped)
+	check(http_active() == 0, "A reload kept a request of the old runtime")
+	return await wait_until(func(): return ReactNativeHost.get_generation() == generation + 1 and await game_ready(), "the reload while a server is silent")
+
+# Aborting a request while its body arrives closes the connection at once.
+func check_stalled_body() -> bool:
+	await js("globalThis.stalled = new XMLHttpRequest(); stalled.open('GET', '%s/stalled'); stalled.send(); undefined;" % network.http)
+	if not await wait_until(func(): return stalled("started") == 1, "the stalled body"):
+		return false
+	await get_tree().create_timer(0.1).timeout
+	check(http_active() == 1 and stalled("closed") == 0, "The stalled request ended early")
+	var aborted := Time.get_ticks_msec()
+	await js("stalled.abort(); undefined;")
+	if not await wait_until(func(): return http_active() == 0 and stalled("closed") == 1, "the aborted request to close its connection"):
+		return false
+	check(Time.get_ticks_msec() - aborted < 1000, "Aborting a request left its connection open for %d ms" % (Time.get_ticks_msec() - aborted))
+	return true
 
 func requested_loads() -> Array:
 	return (await fixture()).events.filter(func(event): return String(event).begins_with("requested-load"))
@@ -77,24 +118,18 @@ func check_image_requests() -> bool:
 	if not await wait_until(func(): return http_active() == 0, "the unmounted image's request to leave the pool"):
 		return false
 	check(Time.get_ticks_msec() - unmounted < 500, "Cancelling an image's HTTP request stalled the game for %d ms" % (Time.get_ticks_msec() - unmounted))
-	# The draining node keeps its response bytes in the buffer budget, and as
-	# many one-second requests as the rest allows run at once beside it.
-	var held := int(ReactNativeHost.get_service_stats().http.bufferedBytes)
-	check(held > 0, "A draining request released its response budget early")
-	var active_requests := int(ProjectSettings.get_setting("react_native/network/http/max_active_requests"))
-	var body_bytes := int(ProjectSettings.get_setting("react_native/network/http/max_body_bytes"))
-	var capacity := mini(active_requests, (active_requests * body_bytes - held) / body_bytes)
+	check(int(ReactNativeHost.get_service_stats().http.bufferedBytes) == 0, "A cancelled request still holds the buffer budget")
+	# The server still works on the cancelled request, which leaves the whole pool to others.
+	var capacity := int(ProjectSettings.get_setting("react_native/network/http/max_active_requests"))
 	await action("parallelFetch", [network.http, capacity])
-	if not await wait_until(func(): return runs_beside_draining(capacity), "%d requests running while the cancelled one drains" % capacity):
+	if not await wait_until(func(): return http_active() == capacity, "%d requests at once after a cancelled one" % capacity):
 		return false
-	if not await wait_until(func(): return (await fixture()).has("parallelFetch") or (await fixture()).has("networkError"), "the requests that ran beside the cancelled one"):
+	if not await wait_until(func(): return (await fixture()).has("parallelFetch") or (await fixture()).has("networkError"), "the requests that ran after the cancelled one"):
 		return false
 	await get_tree().create_timer(1.5).timeout
 	check((await requested_loads()).size() == 1, "An unmounted Image reported onLoad: %s" % [await requested_loads()])
-	var drained: Dictionary = ReactNativeHost.get_service_stats().http
-	check(int(drained.draining) == 0 and int(drained.bufferedBytes) == 0, "A cancelled request's node outlived its response: %s" % [drained])
 
-	# A request that times out drains the same way instead of stalling the game.
+	# A request that times out doesn't stall the game either.
 	var longest := 0
 	var previous := Time.get_ticks_msec()
 	var timeout_started := previous
