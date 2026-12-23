@@ -54,7 +54,8 @@ func _ready() -> void:
 # Release exports strip assert(), so the attach can't happen inside one.
 func _attach(view: ReactNativeRootView, target: Node, binding: RNSceneBinding) -> void:
 	var error := view.attach_scene_binding(target, binding)
-	assert(error.is_empty(), str(error))
+	if not error.is_empty():
+		push_error("The %s binding failed: %s" % [view.application_key, error])
 
 # The HUD, the sprite-framed inventory slots and the settings screen, in a column
 # next to the inventory, over a minimap camera on the live world.

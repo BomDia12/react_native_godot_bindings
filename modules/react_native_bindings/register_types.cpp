@@ -47,7 +47,6 @@ static ReactNativeHost *react_native_host = nullptr;
 
 void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_CORE) {
-		rn_capture_main_thread();
 		// Upstream fixes its feature flags at first use, so they are installed
 		// before anything can touch React Native.
 		rn_install_logging();
@@ -59,6 +58,8 @@ void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) 
 	}
 
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+		// Android initializes the core level on its UI thread, and the game runs on another.
+		rn_capture_main_thread();
 		rn_capture_text_server();
 		rn_global_def("react_native/text/font_aliases", Dictionary());
 		rn_register_image_settings();
