@@ -78,6 +78,7 @@ public:
 
 	void executeMount(facebook::react::SurfaceId p_surface, facebook::react::MountingTransaction &&p_transaction) override;
 	void dispatchCommand(const facebook::react::ShadowView &p_view, const std::string &p_command, const folly::dynamic &p_args) override;
+	void setIsJSResponder(const facebook::react::ShadowView &p_view, bool p_is_responder, bool p_block_native_responder) override;
 	void synchronouslyUpdateViewOnUIThread(facebook::react::Tag p_tag, const folly::dynamic &p_props) override;
 	facebook::react::ComponentRegistryFactory getComponentRegistryFactory() override { return registry_factory; }
 	bool hasComponent(const std::string &p_name) override { return factories->has(p_name); }

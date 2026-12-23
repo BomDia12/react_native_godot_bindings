@@ -85,5 +85,10 @@ public:
 	void refresh_content();
 	void scroll_to(const Point2 &p_offset, bool p_animated);
 	void set_offset(const Point2 &p_offset);
+	// The controls that received the press being held.
+	static constexpr const char *PRESSED_GROUP = "_react_native_pressed_scroll";
+	// Ends the drag of that press when p_responder is around this control, or
+	// inside it and blocks native responders.
+	void yield_to_responder(Object *p_responder, bool p_blocks);
 	void prepare_anchor() { _capture_anchor(); }
 };
