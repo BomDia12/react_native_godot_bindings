@@ -1,0 +1,123 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# Unlike the default, Bash by name also fails when part of a pipeline does.
+defaults:
+  run:
+    shell: bash
+
+env:
+  ROLLING_TAG: baseline-linux-latest
+
+jobs:
+  linux:
+    name: Linux extension
+    uses: ./.github/workflows/_linux-extension-build.yml
+
+  # Sanitizer reports show on main without holding the prerelease back.
+  sanitizers:
+    name: Linux sanitizers
+    uses: ./.github/workflows/_linux-sanitizer-build.yml
+
+  files:
+    name: Release files
+    uses: ./.github/workflows/_release-files.yml
+
+  # The jobs that can write to the release run nothing but this repository's scripts, and
+  # restore no caches.
+  upload:
+    name: Upload the commit's files
+    needs: [linux, files]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: release-files
+          path: artifacts/release
+
+      - name: Upload the commit's files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/release_files.py rolling artifacts/release artifacts/rolling --commit "$GITHUB_SHA"
+          gh release upload "$ROLLING_TAG" artifacts/rolling/* --clobber
+          gh release view "$ROLLING_TAG" --json assets | python3 scripts/release_files.py uploaded artifacts/rolling
+
+  check:
+    name: Consumer project from the prerelease
+    needs: upload
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - name: Download the commit's files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BUILD="g${GITHUB_SHA::12}"
+          gh release download "$ROLLING_TAG" --dir artifacts/rolling --pattern "godot-react-native-*.$BUILD.tgz" --pattern "react_native-[0-9]*.$BUILD-linux.zip"
+
+      - name: Run a consumer project
+        run: scripts/run_consumer.sh --published artifacts/rolling
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: consumer-prerelease-failure
+          if-no-files-found: ignore
+          path: artifacts/smoke-logs/**
+
+  publish:
+    name: Update the rolling prerelease
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Update the rolling prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if ! git merge-base --is-ancestor "$ROLLING_TAG" "$GITHUB_SHA"; then
+            echo "The prerelease already holds a later commit, so this one's files stay beside it."
+            exit
+          fi
+          gh release download "$ROLLING_TAG" --output godot-react-native.tgz --pattern "godot-react-native-*.g${GITHUB_SHA::12}.tgz"
+          gh release upload "$ROLLING_TAG" godot-react-native.tgz --clobber
+          git tag --force "$ROLLING_TAG" "$GITHUB_SHA"
+          git push --force origin "refs/tags/$ROLLING_TAG"
+          gh release edit "$ROLLING_TAG" --prerelease --latest=false --target "$GITHUB_SHA" --title "Preview ${GITHUB_SHA::12}" \
+            --notes "Built from $GITHUB_SHA by $RUN_URL. The files of the last five builds are kept."
+          gh release view "$ROLLING_TAG" --json assets | python3 scripts/release_files.py expired > expired.txt
+          while read -r name; do
+            gh release delete-asset "$ROLLING_TAG" "$name" --yes
+          done < expired.txt
