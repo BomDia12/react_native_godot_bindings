@@ -1,12 +1,11 @@
 'use strict';
 
-const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {spawnSync} = require('child_process');
 const {generateLibrary} = require('./codegen.cjs');
-const {cacheRoot, readPlatform} = require('./editor.cjs');
+const {resolveEditor} = require('./editor.cjs');
 const {linkNativeLibraries, staleNativeLibraries, usesExtension} = require('./native-libraries.cjs');
 const {readProjectSettings} = require('./project.cjs');
 
@@ -38,17 +37,7 @@ function writeLock(jsRoot, {addons, binaries}) {
 
 // A project that never linked a native module has no manifest.
 function readManifest(jsRoot) {
-  return readJson(manifestPath(jsRoot), {hash: null, modules: [], codegen: []});
-}
-
-// The editor built for this exact set of native modules, when one exists.
-function linkedEditor(manifest) {
-  const directory = path.join(cacheRoot(), 'editors', manifest.hash);
-  if (!fs.existsSync(directory)) {
-    return null;
-  }
-  const binary = fs.readdirSync(directory).find(name => /^godot\..*\.editor\./.test(name));
-  return binary ? path.join(directory, binary) : null;
+  return readJson(manifestPath(jsRoot), {modules: [], codegen: []});
 }
 
 // What a library declares under dependency.platforms.godot in its
@@ -64,7 +53,6 @@ function dependencyConfig(root, userConfig) {
   }
   return {
     root,
-    version: manifest.version,
     module: resolve(userConfig.module),
     addon: resolve(userConfig.addon),
     binaries: resolve(userConfig.binaries),
@@ -100,13 +88,6 @@ function treeFiles(root) {
     .sort();
 }
 
-function hashTree(hash, root) {
-  for (const file of treeFiles(root)) {
-    hash.update(file + '\0');
-    hash.update(fs.readFileSync(path.join(root, file)));
-  }
-}
-
 function sameFiles(a, b, files) {
   return files.every(file => fs.readFileSync(path.join(a, file)).equals(fs.readFileSync(path.join(b, file))));
 }
@@ -138,8 +119,8 @@ function copyAddon(source, copy) {
   fs.cpSync(source, copy, {recursive: true});
 }
 
-// Native modules, and the codegen they compile against, go into the editor
-// build. The hash names the editor built for exactly this set.
+// Native modules, and the codegen they compile against, go into the engine
+// build that names this manifest.
 function nativeManifest(libraries, outputDir, staging) {
   const native = libraries.filter(library => library.module != null);
   // Godot names a module after its directory and keeps one module per name.
@@ -160,22 +141,17 @@ function nativeManifest(libraries, outputDir, staging) {
       codegenNames[library.codegen.name] = library.name;
     }
   }
-  const hash = crypto.createHash('sha256');
-  hash.update(readPlatform()?.bindingsCommit ?? 'development');
   const codegen = [];
   for (const library of native) {
-    hash.update(`\0${library.name}@${library.version}\0`);
-    hashTree(hash, library.module);
     const generated = path.join(staging, library.name);
     if (library.codegen) {
       generateLibrary(library.codegen.name, library.codegen.sources, generated);
     }
     if (fs.existsSync(generated)) {
-      hashTree(hash, generated);
       codegen.push(path.join(outputDir, 'codegen', library.name));
     }
   }
-  return {hash: native.length > 0 ? hash.digest('hex') : null, modules: native.map(library => library.module), codegen};
+  return {modules: native.map(library => library.module), codegen};
 }
 
 function enabledPlugins(godotRoot) {
@@ -253,14 +229,8 @@ function staleOutputs(project, jsRoot, libraries, manifest, staging) {
   return problems;
 }
 
-// Whether the linked native modules wait for an editor built with them. A
-// project on React Native's GDExtension loads their binaries instead.
-function editorPending(project, manifest, godot) {
-  return manifest.hash != null && !usesExtension(project.godotRoot) && godot == null && process.env.GODOT_EDITOR == null && linkedEditor(manifest) == null;
-}
-
 // Links the project's React Native libraries into Godot: codegen and a
-// manifest for the native modules an editor build compiles, or their binaries
+// manifest for the native modules an engine build compiles, or their binaries
 // when the project uses React Native's GDExtension, and copies of their
 // addons, enabled in project.godot.
 async function autolink(project, config, {check = false, godot} = {}) {
@@ -275,9 +245,6 @@ async function autolink(project, config, {check = false, godot} = {}) {
       if (usesExtension(project.godotRoot)) {
         problems.push(...staleNativeLibraries(project.godotRoot, libraries, readLock(jsRoot).binaries, LOCK_FILE));
       }
-      if (editorPending(project, manifest, godot)) {
-        problems.push('no editor is built for the linked native modules; run react-native build-godot-editor');
-      }
       return problems;
     }
     warnAboutUnsupportedLibraries(config);
@@ -288,50 +255,37 @@ async function autolink(project, config, {check = false, godot} = {}) {
       fs.writeFileSync(manifestPath(jsRoot), JSON.stringify(manifest, null, 2) + '\n');
     }
     const binaries = usesExtension(project.godotRoot) ? linkNativeLibraries(project.godotRoot, libraries, readLock(jsRoot).binaries) : {};
-    await linkAddons(project, jsRoot, libraries, manifest, godot, binaries);
+    await linkAddons(project, jsRoot, libraries, godot, binaries);
     return [];
   } finally {
     fs.rmSync(staging, {recursive: true, force: true});
   }
 }
 
-async function linkAddons(project, jsRoot, libraries, manifest, godot, binaries) {
+async function linkAddons(project, jsRoot, libraries, godot, binaries) {
   const lock = readLock(jsRoot);
   const locked = lock.addons;
   const addons = libraries.filter(library => library.addon != null);
   const current = addonOwners(libraries);
   const removed = Object.keys(locked).filter(directory => !(directory in current));
   const enabled = enabledPlugins(project.godotRoot);
-  // A plugin of a library with a native module may use the module's classes,
-  // so it waits for the editor built with them; build-godot-editor enables it.
-  const pending = editorPending(project, manifest, godot);
-  const waiting = addons.filter(library => pending && library.module != null).map(addonDirectory);
   // An updated addon goes through its plugin's lifecycle again, so changes to
   // what _enable_plugin sets up, such as autoloads, apply.
   const updated = addons
     .filter(library => {
       const directory = addonDirectory(library);
-      return directory in locked && enabled.includes(directory) && !waiting.includes(directory) && !sameAddon(library.addon, path.join(project.godotRoot, 'addons', directory));
+      return directory in locked && enabled.includes(directory) && !sameAddon(library.addon, path.join(project.godotRoot, 'addons', directory));
     })
     .map(addonDirectory);
-  const toEnable = Object.keys(current).filter(directory => (!enabled.includes(directory) || updated.includes(directory)) && !waiting.includes(directory));
-  if (waiting.some(directory => !enabled.includes(directory))) {
-    console.info(`Run react-native build-godot-editor to enable ${waiting.join(', ')}.`);
-  }
+  const toEnable = Object.keys(current).filter(directory => !enabled.includes(directory) || updated.includes(directory));
   const toDisable = [...removed.filter(directory => enabled.includes(directory)), ...updated];
   for (const directory of Object.keys(current)) {
     if (!(directory in locked) && fs.existsSync(path.join(project.godotRoot, 'addons', directory))) {
       throw new Error(`res://addons/${directory} already exists and was not linked by autolink-godot. Remove it to link ${current[directory]}.`);
     }
   }
-  let editor = null;
-  // A plugin may use classes of the linked native modules, so their editor is
-  // preferred; before it is built, the plugins load in the prebuilt editor.
-  const {resolveEditor} = require('./editor.cjs');
-  const fallback = error => (usesExtension(project.godotRoot) ? Promise.reject(error) : resolveEditor({godot}));
-  const resolve = async () => (editor ??= await resolveEditor({godot, project}).catch(fallback));
   if (toDisable.length > 0) {
-    setPlugins(await resolve(), project.godotRoot, {disable: toDisable});
+    setPlugins(await resolveEditor({godot}), project.godotRoot, {disable: toDisable});
   }
   for (const directory of removed) {
     fs.rmSync(path.join(project.godotRoot, 'addons', directory), {recursive: true, force: true});
@@ -346,8 +300,8 @@ async function linkAddons(project, jsRoot, libraries, manifest, godot, binaries)
     writeLock(jsRoot, {addons: current, binaries});
   }
   if (toEnable.length > 0) {
-    setPlugins(await resolve(), project.godotRoot, {enable: toEnable});
+    setPlugins(await resolveEditor({godot}), project.godotRoot, {enable: toEnable});
   }
 }
 
-module.exports = {autolink, autolinkingDir, dependencyConfig, linkedEditor, manifestPath, readManifest};
+module.exports = {autolink, dependencyConfig, readManifest};

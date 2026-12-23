@@ -166,9 +166,10 @@ def add_link_inputs(env, platform, archives):
     """Links the archives as one group, since Hermes, JSI and ICU refer to each other."""
     env.Append(LIBS=[env.File(path) for path in archives])
     # Upstream feature flags keep std::atomic<std::optional<double>>, whose 16-byte
-    # operations GCC lowers to libatomic calls.
+    # operations GCC lowers to libatomic calls. glibc before 2.34 keeps its threads and
+    # dlopen in libraries of their own.
     if platform == "linux":
-        env.Append(LIBS=[":libatomic.a"])
+        env.Append(LIBS=[":libatomic.a", "pthread", "dl"])
     # Hermes and React Native's asserts log through Android's liblog.
     if platform == "android":
         env.Append(LIBS=["log"])

@@ -3,14 +3,14 @@
 React Native 0.87.1 inside Godot. Upstream React Native's C++ core (Fabric, TurboModules and
 `ReactHost`) and Hermes build from pinned submodules, and a Godot platform adds component
 views over Godot controls, TurboModules over Godot services and the `godot-react-native`
-JavaScript package. It builds as a Godot engine module and as a GDExtension for the official
-Godot binaries. React Native for Godot is [MIT licensed](LICENSE); the software it ships is
+JavaScript package. It ships as a GDExtension for the official Godot binaries, and also builds
+as a Godot engine module. React Native for Godot is [MIT licensed](LICENSE); the software it ships is
 listed in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 
 ## Use it in a Godot project
 
-Add React Native to a Godot project, new or existing, with the package and editor from the
-rolling Linux prerelease. Node.js 22.13.0 or newer is required:
+Add React Native to a Godot project, new or existing, with the package and addon from the
+rolling prerelease. Node.js 22.13.0 or newer is required:
 
 ```sh
 cd my-godot-game
@@ -70,7 +70,7 @@ RN_AUTOLINKING=tests/view-text/node_modules/.cache/godot-react-native/autolinkin
 | `run_smoke_tests.py [ids…] [--repeat n]` | Headless smoke tests from `tests/*/smoke/tests/*/smoke_test.json` |
 | `run_baseline.sh` | Every smoke test, with fresh bundles |
 | `run_component_display.sh`, `run_visual_regression.sh` | Display tests and golden images under Xvfb; `RN_VISUAL_UPDATE=1` rewrites goldens |
-| `run_staged_game.sh`, `run_consumer.sh` | The staged demo, and a project made by `godot-react-native`, exported and run |
+| `run_staged_game.sh`, `run_consumer.sh` | The staged demo, and a project made by `godot-react-native` from `artifacts/release/`, edited, run and exported |
 | `check_format.sh` | clang-format for the C++ sources |
 | `verify_provenance.py` | Pins, unmodified sources and an up-to-date `THIRD_PARTY_NOTICES.txt` |
 
@@ -93,7 +93,7 @@ scripts/bootstrap.sh
 scripts/build_hermes.sh linux-x86_64-debugger
 scripts/build_extension.sh editor
 scripts/fetch_godot_release.sh
-python3 scripts/install_extension.py path/to/godot-project
+node scripts/install_extension.cjs path/to/godot-project
 ```
 
 - `build_extension.sh <editor|template_debug|template_release> [--android] [--asan]` writes
@@ -102,12 +102,34 @@ python3 scripts/install_extension.py path/to/godot-project
   developing. `--asan` libraries need clang's ASan runtime in `LD_PRELOAD`.
 - `fetch_godot_release.sh` downloads and checks the official editor and templates, and prints
   the editor's path.
-- `install_extension.py <project> [--bin <dir>] [--uninstall]` installs the addon into
+- `install_extension.cjs <project> [--bin <dir>] [--uninstall]` installs the addon into
   `addons/react_native/`.
 - The test scripts take `--extension <bin dir>` to run the official editor with the addon.
   `run_extension_editor_check.py` checks the editor integration, and
   `run_extension_library_check.py` builds native libraries against the SDK
   (`package_extension_sdk.sh`) and checks they load.
+
+### Release packages
+
+```sh
+scripts/bootstrap.sh
+scripts/build_portable_linux.sh
+scripts/package_addon.py
+scripts/package_npm.sh
+scripts/run_consumer.sh
+```
+
+- `build_portable_linux.sh [scons args]` builds ICU, Hermes, godot-cpp and the three Linux
+  libraries in the manylinux 2.28 container with Docker, and fails when a library needs a newer
+  glibc or libstdc++ (`check_portability.py`). Run it in a checkout without host builds. `JOBS`
+  limits its cores.
+- `package_addon.py [--version <version>]` writes `artifacts/release/` from the libraries in
+  `extension/bin/`: `react_native-<version>-<target>.zip` per target, `react_native-<version>.zip`
+  with every target, `react_native-sdk-<version>-<target>.zip` and `SHA512-SUMS.txt`.
+- `package_npm.sh [version] [release url]` adds `godot-react-native-<version>.tgz`, whose
+  `godot-platform.json` names the official Godot release and the addon archives at the release
+  URL, by default this repository's release `v<version>`. A version other than `package.json`'s
+  is a preview, whose projects depend on the package at the release URL instead of npm's.
 
 The sources keep their engine include paths: `extension/engine_headers.py` maps each engine
 header to the godot-cpp headers that replace it, and `godot_compat.h` and

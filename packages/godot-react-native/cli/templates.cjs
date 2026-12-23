@@ -1,67 +1,57 @@
 'use strict';
 
-const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const {download, extractZip, withStaging} = require('./download.cjs');
 const editor = require('./editor.cjs');
 
-const TEMPLATE_ALTERNATIVES = 'Update the vendored godot-react-native package, or pass --file <tpz>.';
+// Godot's data folder on each host.
+function godotDataRoot() {
+  if (process.platform === 'win32') {
+    return path.join(process.env.APPDATA, 'Godot');
+  }
+  if (process.platform === 'darwin') {
+    return path.join(os.homedir(), 'Library', 'Application Support', 'Godot');
+  }
+  const dataHome = process.env.XDG_DATA_HOME;
+  return path.join(dataHome && path.isAbsolute(dataHome) ? dataHome : path.join(os.homedir(), '.local', 'share'), 'godot');
+}
 
 function exportTemplatesRoot() {
-  const dataHome = process.env.XDG_DATA_HOME;
-  const data = dataHome && path.isAbsolute(dataHome) ? dataHome : path.join(os.homedir(), '.local', 'share');
-  return path.join(data, 'godot', 'export_templates');
+  return path.join(godotDataRoot(), 'export_templates');
 }
 
-async function downloadTemplates() {
-  const release = editor.readPlatform()?.templates;
-  if (release == null) {
-    throw new Error('This godot-react-native has no released export templates. Pass --file <tpz>.');
-  }
-  console.info(`Downloading the React Native Godot export templates from ${release.url}`);
-  const response = await fetch(release.url);
-  if (!response.ok) {
-    throw new Error(`Downloading the export templates from ${release.url} failed: HTTP ${response.status}. ${TEMPLATE_ALTERNATIVES}`);
-  }
-  const archive = Buffer.from(await response.arrayBuffer());
-  const digest = crypto.createHash('sha256').update(archive).digest('hex');
-  if (digest !== release.sha256) {
-    throw new Error(`The export templates at ${release.url} changed since this package was built (sha256 ${digest}). ${TEMPLATE_ALTERNATIVES}`);
-  }
-  return archive;
-}
-
+// Installs Godot's official export templates, from a file or by downloading the ones that match the editor.
 async function installTemplates({file} = {}) {
-  if (process.platform !== 'linux') {
-    throw new Error('React Native Godot publishes Linux export templates only.');
-  }
   const root = exportTemplatesRoot();
-  fs.mkdirSync(root, {recursive: true});
-  const staging = fs.mkdtempSync(path.join(root, '.godot-react-native-'));
-  try {
-    let archivePath = file && path.resolve(file);
-    if (archivePath == null) {
-      archivePath = path.join(staging, 'templates.tpz');
-      fs.writeFileSync(archivePath, await downloadTemplates());
+  const platform = editor.readPlatform();
+  if (file == null && platform == null) {
+    throw new Error('This godot-react-native was not packed for a release, so it names no export templates. Pass --file <tpz>.');
+  }
+  if (file == null && fs.existsSync(path.join(root, `${platform.godot}.stable`, 'version.txt'))) {
+    return path.join(root, `${platform.godot}.stable`);
+  }
+  return withStaging(root, async staging => {
+    const archive = file == null ? path.join(staging, 'templates.tpz') : path.resolve(file);
+    if (file == null) {
+      await download(platform.templates, archive);
     }
     const extracted = path.join(staging, 'extracted');
-    editor.extractZip(archivePath, extracted);
+    extractZip(archive, extracted);
     const versionFile = path.join(extracted, 'templates', 'version.txt');
     if (!fs.existsSync(versionFile)) {
-      throw new Error(`${archivePath} is not an export templates archive: it has no templates/version.txt.`);
+      throw new Error(`${archive} is not an export templates archive: it has no templates/version.txt.`);
     }
     const version = fs.readFileSync(versionFile, 'utf8').trim();
     if (!/^\w+\.\w+(\.\w+)+$/.test(version)) {
-      throw new Error(`${archivePath} names an invalid template version: ${version}.`);
+      throw new Error(`${archive} names an invalid template version: ${version}.`);
     }
     const destination = path.join(root, version);
     fs.rmSync(destination, {recursive: true, force: true});
     fs.renameSync(path.join(extracted, 'templates'), destination);
     return destination;
-  } finally {
-    fs.rmSync(staging, {recursive: true, force: true});
-  }
+  });
 }
 
 module.exports = {exportTemplatesRoot, installTemplates};

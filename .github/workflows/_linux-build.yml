@@ -128,9 +128,6 @@ jobs:
       - name: Run the staged game demo
         run: scripts/run_staged_game.sh
 
-      - name: Run a consumer project
-        run: scripts/run_consumer.sh
-
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v5

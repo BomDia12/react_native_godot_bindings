@@ -68,7 +68,7 @@ def copy_sample() -> None:
     (PROJECT / "node_modules/typescript").symlink_to(REPO_ROOT / "packages/godot-react-native/node_modules/typescript")
     settings = PROJECT / "project.godot"
     settings.write_text(settings.read_text(encoding="utf-8").replace("[react_native]\n", f'[react_native]\n\ndev_server/entry="{ENTRY}"\n'), encoding="utf-8")
-    subprocess.run([sys.executable, str(REPO_ROOT / "scripts/install_extension.py"), str(PROJECT)], check=True)
+    subprocess.run(["node", str(REPO_ROOT / "scripts/install_extension.cjs"), str(PROJECT)], check=True)
 
 
 def import_project(editor: str) -> None:

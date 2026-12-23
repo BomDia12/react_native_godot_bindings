@@ -25,7 +25,6 @@ import time
 from pathlib import Path
 
 from godot_release import release_editor
-from install_extension import install, uninstall
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PROJECT = REPO_ROOT / "tests/view-text"
@@ -231,11 +230,12 @@ def main() -> int:
     arguments = parser.parse_args()
     if arguments.in_session:
         return check(arguments.update)
-    install(PROJECT, REPO_ROOT / "extension/bin")
+    installer = ["node", str(REPO_ROOT / "scripts/install_extension.cjs"), str(PROJECT)]
+    subprocess.run(installer, check=True)
     try:
         return start_session(["--update"] if arguments.update else [])
     finally:
-        uninstall(PROJECT)
+        subprocess.run([*installer, "--uninstall"], check=True)
 
 
 if __name__ == "__main__":
