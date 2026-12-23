@@ -737,10 +737,10 @@ Changing libraries takes an editor restart. `install_extension.py` replaces
 | Boost, ICU | 1.83.0 headers, 78.3 |
 | `@react-native-community/slider`, `@react-native-async-storage/async-storage` | 5.2.2, 3.1.1 |
 | Node.js | 22.13.0 or newer |
-| Toolchain | GCC 13 (C++20), Clang 18 for sanitizers, Python 3.12, SCons 4.8.1, CMake 3.28 |
+| Toolchain | GCC 13 (C++20), Clang 18 for sanitizers, llvm-mingw 20261215 for Windows, Python 3.12, SCons 4.8.1, CMake 3.28 |
 
-Only Linux x86_64 is built and tested; the [platform matrix](compatibility/platforms.md)
-tracks the others. The GDExtension needs the system `libstdc++` of GCC 13 or newer.
+Linux x86_64 is the tested platform. The Windows x86_64 libraries build on Linux and have only
+run under Wine; the [platform matrix](compatibility/platforms.md) tracks each platform. The GDExtension needs the system `libstdc++` of GCC 13 or newer.
 
 React Native for Godot is MIT licensed ([LICENSE](../LICENSE)).
 [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt) holds the licenses of everything it
