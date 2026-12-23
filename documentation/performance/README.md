@@ -5,7 +5,7 @@ against, and describes the tools for measuring a game.
 
 ## The HUD comparison
 
-`samples/hud-comparison` plays one game three ways on the same optimized `template_release`:
+`samples/hud-comparison` plays one game three ways on Godot's official `template_release`:
 with no HUD (A), with a HUD written in GDScript and Godot controls (B), and with the same HUD
 written in React Native (C). B's theme, [`godot_hud_theme.tres`](../../samples/hud-comparison/godot_hud_theme.tres),
 draws the React Native HUD's flat colors and spacing, so both HUDs draw the same picture. One
@@ -31,12 +31,11 @@ Campaigns write their runs into `artifacts/hud-comparison/campaigns/<name>/`, wh
 committed. A published campaign commits only its `report.md`, `report.html`, `report.json`,
 `parity.json` and `exports.json`.
 
-### On the GDExtension
+### The latest campaign
 
 [`hud-comparison-gdextension/`](hud-comparison-gdextension/report.md) holds the latest campaign,
-run on the [GDExtension build](../../README.md#gdextension-build) under gamescope: A, B and C
-exported by the official Godot 4.7.2 editor onto its official release template, C with React
-Native's GDExtension. All 72 runs were valid, none redone, and C's checkpoint frames differed from
+run under gamescope: A, B and C exported by the official Godot 4.7.2 editor onto its official
+release template, C with React Native's GDExtension. All 72 runs were valid, none redone, and C's checkpoint frames differed from
 B's in at most 0.37% of their pixels.
 
 | Measure | B (GDScript) | C (React Native) | C − B |
@@ -59,9 +58,9 @@ is non-inferior.
 scripts/fetch_godot_release.sh
 scripts/build_extension.sh template_release
 scripts/build_extension.sh editor
-python3 scripts/hud_comparison/export.py --extension extension/bin
-python3 scripts/hud_comparison/run.py --extension parity
-python3 scripts/hud_comparison/run.py --output gamescope --extension campaign gdextension
+python3 scripts/hud_comparison/export.py
+python3 scripts/hud_comparison/run.py parity
+python3 scripts/hud_comparison/run.py --output gamescope campaign gdextension
 C=artifacts/hud-comparison/campaigns/gdextension
 python3 scripts/hud_comparison/analyze.py $C --exports $C/exports.json
 ```
@@ -90,8 +89,8 @@ one above; all 72 runs were valid.
 
 ```sh
 P=samples/hud-comparison/protocol-stress.json
-python3 scripts/hud_comparison/run.py --protocol $P --extension parity
-python3 scripts/hud_comparison/run.py --output gamescope --protocol $P --extension campaign stress
+python3 scripts/hud_comparison/run.py --protocol $P parity
+python3 scripts/hud_comparison/run.py --output gamescope --protocol $P campaign stress
 S=artifacts/hud-comparison/campaigns/stress
 python3 scripts/hud_comparison/analyze.py $S --protocol $P --exports $S/exports.json
 ```
@@ -102,7 +101,7 @@ python3 scripts/hud_comparison/analyze.py $S --protocol $P --exports $S/exports.
 same HUD written with [godot-react-ui](https://github.com/BreakaClub/godot-react-ui) 0.11.0, which
 draws one `ReactUiRoot` from React components that read the world from JavaScript on GodotJS. D
 needs GodotJS's engine module, so it runs on a GodotJS release template beside A and B on that
-template (A-js and B-js), while A, B and C run on this project's. Six exports share each slot in a
+template (A-js and B-js), while A, B and C run on the official one. Six exports share each slot in a
 Williams design, and the analysis is descriptive. D − C compares each HUD's change from the
 GDScript HUD on its own template, so the templates' own difference cancels. D runs JavaScript on
 the main thread and C on its own, so process CPU (M5) is the CPU comparison, and main-thread CPU
@@ -110,7 +109,7 @@ the main thread and C on its own, so process CPU (M5) is the CPU comparison, and
 
 GodotJS publishes no build for Godot 4.7, so
 [`build_godotjs.sh`](../../scripts/hud_comparison/build_godotjs.sh) compiles the template and
-the editor that exports to it into `artifacts/`, from `GODOT_COMMIT` and the GodotJS commit and
+the editor that exports to it into `artifacts/`, from the Godot and GodotJS commits and
 patches godot-react-ui qualifies. V8 and godot-react-ui's native library are downloaded prebuilt.
 One more GodotJS patch,
 [`godotjs_patches/`](../../scripts/hud_comparison/godotjs_patches/), reads a GDExtension method's
@@ -124,7 +123,7 @@ P=samples/hud-comparison/protocol-react-ui.json
 python3 scripts/hud_comparison/run.py --protocol $P parity
 python3 scripts/hud_comparison/run.py self-check
 python3 scripts/hud_comparison/run.py self-check --export check-js
-python3 scripts/hud_comparison/run.py --output gamescope --protocol $P campaign react-ui --no-control
+python3 scripts/hud_comparison/run.py --output gamescope --protocol $P campaign react-ui
 python3 scripts/hud_comparison/analyze.py artifacts/hud-comparison/campaigns/react-ui --protocol $P
 ```
 
@@ -140,11 +139,15 @@ python3 scripts/hud_comparison/analyze.py artifacts/hud-comparison/campaigns/rea
 | p95 commit, layout and mount durations | 0.0501, 0.0437 and 0.0497 ms |
 | draw calls of C | 110 |
 
-[`budgets.json`](budgets.json) holds the exact values that `run.py check-budgets` reads.
+[`budgets.json`](budgets.json) holds the exact values that `run.py check-budgets` reads. They come
+from a build that compiled React Native into the engine. A protocol names its budgets file in
+`budgets` and the quantities it covers in `budgeted`, and `analyze.py <campaign> --protocol
+<protocol> --write-budgets` writes that file from a campaign. The long-list protocol budgets p99
+frame time and peak RSS of C over A in `budgets-stress.json`, which no campaign has written yet.
 Budgets are regression baselines on the reference machine, not targets. A check runs four
 slots of both lanes and compares the median of each budgeted quantity over them with its
-budget, which is the `1 − 0.025 / 8` percentile of 10,000 four-slot medians resampled from the
-valid slots of the build the budgets come from. A failing quantity is checked once more with
+budget, which is the `1 − 0.025 / n` percentile, for n budgets besides draw calls, of 10,000
+four-slot medians resampled from the valid slots of the build the budgets come from. A failing quantity is checked once more with
 four new slots and fails only if it exceeds its budget again. Draw calls fail at once when any
 slot exceeds theirs, and so does a check in which no valid slot measured a budgeted quantity,
 as when a hidden window stops drawing. C issues the same draw calls on a display and under
@@ -155,16 +158,8 @@ output of a check in their description, as they record negative controls:
 
 ```sh
 python3 scripts/hud_comparison/export.py            # stage and export the arms
+python3 scripts/hud_comparison/run.py parity
 python3 scripts/hud_comparison/run.py check-budgets
-```
-
-Changes to the GDExtension record the same check on it, with the same budgets, as each arm
-there is compared with A on the official engine:
-
-```sh
-python3 scripts/hud_comparison/export.py --extension extension/bin
-python3 scripts/hud_comparison/run.py --extension parity
-python3 scripts/hud_comparison/run.py --extension check-budgets
 ```
 
 A check also prints two quantities that have no budget yet. M16 is the share of presented-lane
@@ -174,22 +169,14 @@ frame draws late and the next is short. M17 is the share of C's damage updates w
 over one period, the updates that missed their frame. Until M16 has a budget, those pull requests
 also record M16 and C's presented-lane intervals over 20 ms.
 
-The exports need `artifacts/hud-comparison/templates/module_template_release.x86_64`, a
-`scripts/build_godot.sh --release template_release` build of the change copied from
-`godot/bin/godot.linuxbsd.template_release.x86_64.react_native`, and
-`control_template_release.x86_64` from `--release template_release --no-module`, copied from
-`godot/bin/godot.linuxbsd.template_release.x86_64`, for arm A on the control template.
-`export.py --extension <bin dir>` exports `A-official`, `B-official` and `C-extension` instead,
-with the official editor, onto the official release template that `fetch_godot_release.sh` copies to
-`artifacts/hud-comparison/templates/official_template_release.x86_64`; C-extension installs React
-Native's GDExtension from the bin directory. `run.py --extension` runs them wherever the protocol
-names A, B and C, in `parity`, `campaign` and `check-budgets`, keeps its parity in
-`artifacts/hud-comparison/parity-extension/`, records the exports in each campaign's
-`exports.json` and has no control arm. `run.py parity`, `self-check` and `campaign <name>` run
-the rest of the protocol, and `analyze.py <campaign>` writes `report.json`, `report.md` and
+`export.py` exports the arms with the official editor onto the official release template, which
+`fetch_godot_release.sh` copies to
+`artifacts/hud-comparison/templates/official_template_release.x86_64`, and installs React
+Native's GDExtension from `extension/bin/` into C. Each campaign's `exports.json` records the
+exports it ran. `run.py parity`, `self-check` and `campaign <name>` run the rest of the protocol, and `analyze.py <campaign>` writes `report.json`, `report.md` and
 `report.html`, a self-contained page of charts, into the campaign, with the export sizes from
 `export.py`'s `exports.json`. `--exports <campaign>/exports.json` takes them from the exports the
-campaign ran instead, since `export.py`'s file also holds exports of other builds. Runs appear on the display by default;
+campaign ran instead, which later exports don't change. Runs appear on the display by default;
 `--output gamescope` renders them off-screen on the GPU, and `--output xvfb` in Xvfb, both with
 the presented lane limited to 60 frames per second instead of V-Sync.
 

@@ -2,7 +2,7 @@ extends Node
 
 # Records frame times, draw calls, CPU, memory, input latency and startup for
 # one run. It reaches React Native only by name, so it also runs where the
-# module isn't built in.
+# library isn't installed.
 const LATENCY_TIMEOUT_FRAMES := 60
 const CLOCK_TICKS_PER_SECOND := 100.0
 
