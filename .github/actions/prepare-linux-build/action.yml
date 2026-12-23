@@ -66,7 +66,7 @@ runs:
         )
         sudo timeout 15m apt-get "${APT_OPTIONS[@]}" update
         # shellcheck disable=SC2086
-        sudo timeout 15m apt-get "${APT_OPTIONS[@]}" install --yes cmake gcc-13 g++-13 llvm libreadline-dev ninja-build zip $EXTRA_PACKAGES
+        sudo timeout 15m apt-get "${APT_OPTIONS[@]}" install --yes --no-upgrade cmake gcc-13 g++-13 llvm libreadline-dev ninja-build zip $EXTRA_PACKAGES
         python -m pip install --requirement requirements-ci.txt
 
     - name: Restore Boost headers
