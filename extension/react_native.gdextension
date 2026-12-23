@@ -14,6 +14,8 @@ android.release.x86_64 = "bin/libreact_native.android.template_release.x86_64.so
 windows.editor.x86_64 = "bin/libreact_native.windows.editor.x86_64.dll"
 windows.debug.x86_64 = "bin/libreact_native.windows.template_debug.x86_64.dll"
 windows.release.x86_64 = "bin/libreact_native.windows.template_release.x86_64.dll"
+web.debug.threads.wasm32 = "bin/libreact_native.web.template_debug.wasm32.wasm"
+web.release.threads.wasm32 = "bin/libreact_native.web.template_release.wasm32.wasm"
 
 [dependencies]
 

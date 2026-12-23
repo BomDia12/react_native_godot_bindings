@@ -101,6 +101,11 @@ void RNNativeLibraries::open() {
 	if (names.is_empty()) {
 		return;
 	}
+#ifdef __EMSCRIPTEN__
+	// The library exports only its entry point there, so there's nothing for another to link.
+	ERR_PRINT("React Native loads no native libraries on the web.");
+	return;
+#endif
 	const String own_path = own_library_path();
 	own_library = open_own_library(own_path);
 	if (!own_library) {

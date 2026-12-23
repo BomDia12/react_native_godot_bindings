@@ -14,6 +14,8 @@ REACT_CXX_PLATFORM_DIR = os.path.join(REACT_NATIVE_DIR, "ReactCxxPlatform")
 REACT_PLATFORM_DIR = os.path.join(MODULE_DIR, "react_platform")
 # Headers that MinGW lacks or names in lowercase, and sources that only Windows replaces.
 WINDOWS_PLATFORM_DIR = os.path.join(REACT_PLATFORM_DIR, "windows")
+# Sources that only the web replaces.
+WEB_PLATFORM_DIR = os.path.join(REACT_PLATFORM_DIR, "web")
 GENERATED_DIR = os.path.join(MODULE_DIR, "generated")
 HERMES_DIR = os.path.join(MODULE_DIR, "engines", "hermes")
 ENGINE_BUILD_DIR = os.path.join(MODULE_DIR, "engines", "build")
@@ -80,6 +82,10 @@ WINDOWS_REPLACED_SOURCES = {
     "folly/FileUtil.cpp",
     "folly/net/NetOps.cpp",
     "folly/portability/SysUio.cpp",
+}
+WEB_REPLACED_SOURCES = {
+    "ReactCommon/react/runtime/hermes/HermesInstance.cpp",
+    "folly/lang/Exception.cpp",
 }
 
 EXCLUDED_DIRECTORY_NAMES = {"tests", "__tests__", "iostests", "jni", "android", "ios", "androidswitch"}
@@ -152,12 +158,23 @@ WINDOWS_DEFINES = ["_USE_MATH_DEFINES", "_WINDOWS", "NOMINMAX", "WIN32_LEAN_AND_
 WINDOWS_MISSING_HEADERS = ["-include", "cstdlib", "-include", "pthread.h"]
 
 
+# double-conversion only builds for the architectures it lists. WebAssembly rounds doubles like
+# this one, which nothing else checks for.
+WEB_DEFINES = ["_MIPS_ARCH_MIPS32R2"]
+
+
 def react_native_defines(platform, debugger):
     defines = FOLLY_DEFINES + ["HERMES_V1_ENABLED=1", 'LOG_TAG=\\"ReactNative\\"']
     if platform == "windows":
         defines += WINDOWS_DEFINES
+    if platform == "web":
+        defines += WEB_DEFINES
     return defines + ["HERMES_ENABLE_DEBUGGER=1"] if debugger else defines
 
+
+# Godot's web templates share their C++ runtime with every module they load, so a weak function
+# such as std::string::at would bind to the engine's copy, which is built without exceptions.
+WEB_VISIBILITY_FLAGS = ["-fvisibility=hidden", "-fvisibility-inlines-hidden", "-D_LIBCPP_DISABLE_VISIBILITY_ANNOTATIONS", "-D_LIBCXXABI_DISABLE_VISIBILITY_ANNOTATIONS"]
 
 LANGUAGE_FLAGS = ["-std=c++20", "-fexceptions", "-frtti"]
 
@@ -167,7 +184,7 @@ def _isystem(paths):
 
 
 def hermes_variant(platform, arch, debugger, sanitizer=""):
-    """Names the Hermes build that scripts/build_hermes.sh writes for a platform ("linux", "android" or "windows")."""
+    """Names the Hermes build that scripts/build_hermes.sh writes for a platform ("linux", "android", "windows" or "web")."""
     return "%s-%s%s%s" % (platform, arch, "-debugger" if debugger else "", "-" + sanitizer if sanitizer else "")
 
 
@@ -220,6 +237,8 @@ LINKERS = {
         "find_beside_itself": [],
         "system_libraries": ["dbghelp", "ole32", "uuid", "winmm", "winpthread", "ws2_32"],
     },
+    # A side module imports what it leaves undefined from the engine.
+    "web": {"whole_archive": ["{archive}"], "archives": "$_LIBFLAGS", "own_name": [], "find_beside_itself": [], "system_libraries": []},
     "macos": {
         **_APPLE_LINKER,
         "own_name": ["-Wl,-install_name,@rpath/{file}"],
@@ -346,7 +365,7 @@ def _is_foreign_platform_directory(relative_path):
 
 
 def replaced_sources(platform):
-    return REPLACED_SOURCES | WINDOWS_REPLACED_SOURCES if platform == "windows" else REPLACED_SOURCES
+    return REPLACED_SOURCES | {"windows": WINDOWS_REPLACED_SOURCES, "web": WEB_REPLACED_SOURCES}.get(platform, set())
 
 
 def _collect(root, relative_dirs, label, replaced):
@@ -408,7 +427,8 @@ def platform_headers_hash(extra_dirs=()):
 
 
 def react_platform_sources(platform):
-    return [path for path in cpp_sources(REACT_PLATFORM_DIR) if platform == "windows" or not path.startswith(WINDOWS_PLATFORM_DIR + os.sep)]
+    others = tuple(directory + os.sep for name, directory in (("windows", WINDOWS_PLATFORM_DIR), ("web", WEB_PLATFORM_DIR)) if name != platform)
+    return [path for path in cpp_sources(REACT_PLATFORM_DIR) if not path.startswith(others)]
 
 
 def _platform_cxx_include_dirs(root):
