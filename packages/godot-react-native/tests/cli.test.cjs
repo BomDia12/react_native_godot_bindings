@@ -381,7 +381,7 @@ function nativeLibrary(root, name, binaries, {module = null, dependencies = [], 
   fs.mkdirSync(bin, {recursive: true});
   for (const [file, abi] of Object.entries(binaries)) {
     writeBinary(path.join(bin, file), abi);
-    const binaryName = /lib(\w+)\.linux\./.exec(file)?.[1];
+    const binaryName = /lib(\w+)\.\w+\.(?:editor|template_)/.exec(file)?.[1];
     if (metadata && binaryName != null) {
       fs.writeFileSync(path.join(bin, `${binaryName}.react_native.json`), JSON.stringify({dependencies, engine_headers: {}}));
     }
@@ -526,6 +526,45 @@ test('autolinking links only binaries built against the installed React Native',
   writeBinary(path.join(root, 'addons', 'react_native', 'bin', `libreact_native.${EDITOR}`), 'a1');
   await autolink(project, {root, dependencies: {sanitized}});
   assert.match(linked(), /RN_ABI_ID=a1/);
+});
+
+test('a binary for every architecture is listed without an architecture tag', async t => {
+  withoutEditorVariable(t);
+  const root = extensionProject({'libreact_native.macos.editor.universal.dylib': 'e1'});
+  const meter = nativeLibrary(root, 'meter', {'librn_meter.macos.editor.universal.dylib': 'e1'});
+  await autolink(loadGodotProject(root), {root, dependencies: {meter}});
+  const extension = fs.readFileSync(path.join(root, 'addons', 'react_native', 'react_native.gdextension'), 'utf8');
+  assert.ok(extension.endsWith('\nmacos.editor = {"bin/librn_meter.macos.editor.universal.dylib": ""}\n'));
+});
+
+test('autolinking links xcframeworks whose slices match the installed React Native', async t => {
+  withoutEditorVariable(t);
+  const xcframework = (name, abis) =>
+    Object.fromEntries(Object.entries(abis).map(([slice, abi]) => [`lib${name}.ios.template_debug.xcframework/${slice}/lib${name}.ios.template_debug.framework/lib${name}.ios.template_debug`, abi]));
+  const slices = {'ios-arm64': 'd1', 'ios-x86_64-simulator': 's1'};
+  const root = extensionProject(xcframework('react_native', slices));
+  const project = loadGodotProject(root);
+  const link = (name, abis) => ({root, dependencies: {[name]: nativeLibrary(root, name, xcframework(`rn_${name}`, abis))}});
+  const directory = path.join(root, 'addons', 'react_native', 'bin', 'librn_meter.ios.template_debug.xcframework');
+  const simulator = Object.keys(xcframework('rn_meter', {'ios-x86_64-simulator': 's1'}))[0];
+
+  const meter = link('meter', slices);
+  await autolink(project, meter);
+  assert.match(fs.readFileSync(path.join(path.dirname(directory), simulator), 'utf8'), /RN_ABI_ID=s1/);
+  const extension = fs.readFileSync(path.join(root, 'addons', 'react_native', 'react_native.gdextension'), 'utf8');
+  assert.ok(extension.endsWith('\nios.debug = {"bin/librn_meter.ios.template_debug.xcframework": ""}\n'));
+  assert.deepEqual(await autolink(project, meter, {check: true}), []);
+
+  fs.appendFileSync(path.join(root, 'libraries', 'meter', 'godot', 'bin', simulator), 'rebuilt');
+  assert.deepEqual(await autolink(project, meter, {check: true}), ['res://addons/react_native/bin/librn_meter.ios.template_debug.xcframework differs from its native library']);
+  await autolink(project, meter);
+  assert.match(fs.readFileSync(path.join(path.dirname(directory), simulator), 'utf8'), /rebuilt$/);
+
+  await assert.rejects(autolink(project, link('device', {'ios-arm64': 'd1'})), /was built for React Native ABI d1 \(ios-arm64\), not ABI d1 \(ios-arm64\), s1 \(ios-x86_64-simulator\)/);
+  await assert.rejects(autolink(project, link('stale', {...slices, 'ios-arm64': 'd0'})), /was built for React Native ABI d0 \(ios-arm64\), s1/);
+
+  await autolink(project, {root, dependencies: {}});
+  assert.ok(!fs.existsSync(directory));
 });
 
 test('native libraries load after the packages their builds link against', async t => {

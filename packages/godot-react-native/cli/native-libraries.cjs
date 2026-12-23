@@ -7,8 +7,9 @@ const {readProjectSettings, setProjectSetting} = require('./project.cjs');
 const ADDON = path.join('addons', 'react_native');
 const EXTENSION = path.join(ADDON, 'react_native.gdextension');
 const SETTING = 'react_native/native_libraries';
-// lib<name>.<platform>.<target>.<arch>.<extension>, as ReactNativeLibrary names them.
-const BINARY = /^lib(\w+)\.(\w+)\.(editor|template_debug|template_release)\.(\w+)\.\w+$/;
+// lib<name>.<platform>.<target>.<arch>.<extension>, as ReactNativeLibrary names them. An
+// xcframework, which is a folder, has no <arch>.
+const BINARY = /^lib(\w+)\.(\w+)\.(editor|template_debug|template_release)(?:\.(\w+))?\.\w+$/;
 // react_native_abi.h's RN_ABI_TAG, which React Native's binaries and ReactNativeLibrary's hold.
 const ABI_TAG = /RN_ABI_ID=(\w+)/;
 
@@ -17,8 +18,10 @@ function usesExtension(godotRoot) {
   return fs.existsSync(path.join(godotRoot, EXTENSION));
 }
 
+// Godot has no feature tag for a binary that holds every architecture.
 function featureTag(platform, target, arch) {
-  return [platform, target === 'editor' ? 'editor' : target.replace('template_', ''), arch].join('.');
+  const tags = [platform, target.replace('template_', '')];
+  return (arch == null || arch === 'universal' ? tags : [...tags, arch]).join('.');
 }
 
 function binariesIn(directory) {
@@ -33,7 +36,19 @@ function binariesIn(directory) {
     .map(([file, [, name, platform, target, arch]]) => ({name, file, source: path.join(directory, file), tag: featureTag(platform, target, arch)}));
 }
 
+// An xcframework's id names the slices it holds, which are built apart: each is a folder that
+// holds the framework with the slice's binary.
+function xcframeworkAbiId(directory) {
+  const slices = fs.readdirSync(directory).sort().filter(slice => fs.statSync(path.join(directory, slice)).isDirectory());
+  const name = path.basename(directory, '.xcframework');
+  const ids = slices.map(slice => [slice, abiId(path.join(directory, slice, `${name}.framework`, name))]);
+  return ids.some(([, id]) => id == null) ? null : ids.map(([slice, id]) => `${id} (${slice})`).join(', ');
+}
+
 function abiId(file) {
+  if (fs.statSync(file).isDirectory()) {
+    return xcframeworkAbiId(file);
+  }
   return ABI_TAG.exec(fs.readFileSync(file).toString('latin1'))?.[1] ?? null;
 }
 
@@ -253,15 +268,31 @@ function mergeExtensions(texts) {
   return joinSections(configuration, ['[libraries]', '', ...Object.values(libraries)].join('\n'), formatDependencies(merged));
 }
 
+function filesIn(directory) {
+  return fs.readdirSync(directory, {recursive: true}).sort().filter(file => fs.statSync(path.join(directory, file)).isFile());
+}
+
+// Compares two files, or two folders by the files they hold.
 function sameFile(a, b) {
-  return fs.existsSync(b) && fs.readFileSync(a).equals(fs.readFileSync(b));
+  if (!fs.existsSync(b) || fs.statSync(a).isDirectory() !== fs.statSync(b).isDirectory()) {
+    return false;
+  }
+  if (!fs.statSync(a).isDirectory()) {
+    return fs.readFileSync(a).equals(fs.readFileSync(b));
+  }
+  const files = filesIn(a);
+  return files.join('\n') === filesIn(b).join('\n') && files.every(file => sameFile(path.join(a, file), path.join(b, file)));
 }
 
 // A running editor maps the old binary, which a rename leaves intact.
 function replaceFile(source, destination) {
   if (!sameFile(source, destination)) {
     fs.mkdirSync(path.dirname(destination), {recursive: true});
-    fs.copyFileSync(source, destination + '.tmp');
+    fs.rmSync(destination + '.tmp', {recursive: true, force: true});
+    fs.cpSync(source, destination + '.tmp', {recursive: true, dereference: true});
+    if (fs.statSync(source).isDirectory()) {
+      fs.rmSync(destination, {recursive: true, force: true}); // A rename replaces no folder.
+    }
     fs.renameSync(destination + '.tmp', destination);
   }
 }
@@ -312,7 +343,7 @@ function linkNativeLibraries(godotRoot, libraries, locked) {
   const current = binaryOwners(binaries);
   const bin = path.join(godotRoot, ADDON, 'bin');
   for (const file of Object.keys(locked).filter(file => !(file in current))) {
-    fs.rmSync(path.join(bin, file), {force: true});
+    fs.rmSync(path.join(bin, file), {recursive: true, force: true});
   }
   for (const binary of binaries) {
     replaceFile(binary.source, path.join(bin, binary.file));
