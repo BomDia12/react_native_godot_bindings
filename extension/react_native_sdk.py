@@ -83,8 +83,29 @@ def abi_header(abi_id):
         '#define RN_ABI_TAG_PREFIX "%s"\n'
         "// Autolinking reads a binary's ABI id from this string.\n"
         "#define RN_ABI_TAG RN_ABI_TAG_PREFIX RN_ABI_ID\n"
-        '#define RN_LIBRARY_EXPORT __attribute__((visibility("default")))\n'
+        '#define RN_LIBRARY_EXPORT __attribute__((visibility("default")))\n\n'
+        "// Whether a class is bound, which GDCLASS keeps in each library that derives from it.\n"
+        "struct RNClassFlag {\n\tconst char *name;\n\tbool *value;\n};\n"
     ) % (abi_id, ABI_TAG_PREFIX)
+
+
+CLASS_FLAG = re.compile(r"^(?:__imp_)?(_ZZ\w+16initialize_classEvE11initialized) ", re.MULTILINE)
+
+
+def class_flags(symbols):
+    """The GDCLASS flags in what nm -P prints, which an import library's symbols prefix with __imp_."""
+    return set(CLASS_FLAG.findall(symbols))
+
+
+def class_flags_source(names):
+    """Lets React Native set a library's copies of the flags of the classes it derives from."""
+    return (
+        '#include "react_native_abi.h"\n\n'
+        + "".join('extern bool flag_%d __asm__("%s");\n' % (index, name) for index, name in enumerate(names))
+        + '\nextern "C" RN_LIBRARY_EXPORT const RNClassFlag *rn_library_class_flags() {\n\tstatic const RNClassFlag flags[] = {\n'
+        + "".join('\t\t{ "%s", &flag_%d },\n' % (name, index) for index, name in enumerate(names))
+        + "\t\t{},\n\t};\n\treturn flags;\n}\n"
+    )
 
 
 def configure_asan(env):
