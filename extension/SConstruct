@@ -119,23 +119,17 @@ env_glog = react_native_sources.glog_environment(env_upstream)
 objects = env_rn.SharedObject(in_object_dir(react_native_sources.module_sources()))
 for source in ("entry", "rn_native_libraries"):
     objects += env_rn.SharedObject(os.path.join(object_dir, "extension", source + env["SHOBJSUFFIX"]), "src/%s.cpp" % source)
-objects += env_upstream.SharedObject(in_object_dir(react_native_sources.upstream_sources()))
-objects += env_glog.SharedObject(in_object_dir(react_native_sources.third_party_sources()["glog"]))
+objects += env_upstream.SharedObject(in_object_dir(react_native_sources.upstream_sources(platform)))
+objects += env_glog.SharedObject(in_object_dir(react_native_sources.third_party_sources(platform)["glog"]))
 env.Depends(objects, hermes_archives)
 
 env_library = env_rn.Clone(LIBS=[])
 react_native_sources.add_link_inputs(env_library, platform, hermes_archives)
+output = os.path.join(EXTENSION_DIR, "bin", "asan" if asan else "", library_name)
+env_library.Append(LINKFLAGS=react_native_sources.linker_flags(platform, "own_name", output))
 # Native libraries call any engine wrapper through this library's single copy of godot-cpp.
-env_library.Append(
-    LINKFLAGS=[
-        "-Wl,-soname," + library_name,
-        "-Wl,--no-undefined",
-        "-Wl,--whole-archive",
-        godot_cpp_archive,
-        "-Wl,--no-whole-archive",
-    ]
-)
+env_library.Append(LINKFLAGS=react_native_sources.linker_flags(platform, "whole_archive", archive=godot_cpp_archive.abspath))
 env_library["SHLINKCOM"] = "${TEMPFILE('%s', '$SHLINKCOMSTR')}" % env_library["SHLINKCOM"]
-library = env_library.SharedLibrary(os.path.join(EXTENSION_DIR, "bin", "asan" if asan else "", library_name), objects)
+library = env_library.SharedLibrary(output, objects)
 env_library.Depends(library, godot_cpp_archive)
 Default(library)

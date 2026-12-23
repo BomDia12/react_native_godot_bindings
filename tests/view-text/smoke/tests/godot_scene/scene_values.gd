@@ -228,6 +228,7 @@ func check_rejected_by_javascript() -> String:
 		[OBJECT, "{$godot: 'Object', handle: '0%d'}" % get_instance_id(), "E_OBJECT_GONE: the handle's Object no longer exists"],
 		[OBJECT, "'%d'" % get_instance_id(), "E_VALIDATION: expected an Object"],
 		[OBJECT, "{$godot: 'Object', handle: ''}", "handle"],
+		[DYNAMIC, "{$godot: 'int64', value: '1.5'}", "E_VALIDATION: int64 value must be a canonical signed decimal in range"],
 		[{"type": "string"}, "{$godot: 'Object', handle: '%d'}" % get_instance_id(), "E_VALIDATION: expected string"],
 		[DYNAMIC, "{$godot: 'Object', handle: '%d'}" % get_instance_id(), "E_VALIDATION: Objects need a schema that declares them"],
 		[DYNAMIC, "(() => { const list = []; list.push(list); return list; })()", "contains itself"],

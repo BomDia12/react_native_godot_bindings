@@ -13,8 +13,8 @@ export const onRootStateChanged = (rootTag, callback) =>
     }
   });
 
-// The visibility, processing and window focus of the root the calling
-// component renders in.
+// The visibility, processing, window focus and safe area insets of the root
+// the calling component renders in.
 export function useGodotRootState() {
   const rootTag = useContext(RootTagContext);
   const [state, setState] = useState(() => getRootState(rootTag));

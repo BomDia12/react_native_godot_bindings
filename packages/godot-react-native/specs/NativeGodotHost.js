@@ -8,10 +8,18 @@ import type {EventEmitter, UnsafeMixed} from 'react-native/Libraries/Types/Codeg
 
 import * as TurboModuleRegistry from 'react-native/Libraries/TurboModule/TurboModuleRegistry';
 
+export type SafeAreaInsets = {
+  top: number,
+  left: number,
+  bottom: number,
+  right: number,
+};
+
 export type RootState = {
   visible: boolean,
   processing: boolean,
   focused: boolean,
+  safeAreaInsets: SafeAreaInsets,
 };
 
 export type RootStateChange = {
@@ -19,6 +27,7 @@ export type RootStateChange = {
   visible: boolean,
   processing: boolean,
   focused: boolean,
+  safeAreaInsets: SafeAreaInsets,
 };
 
 // A message for one root carries its tag; an application message carries null.

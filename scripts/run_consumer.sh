@@ -4,6 +4,7 @@
 # wrote, then builds it, runs it from a bundle file and from Metro, edits it, and exports it
 # with the official templates that scripts/fetch_godot_release.sh downloads.
 # GODOT_EDITOR picks the editor, which defaults to the official one the CLI downloads.
+# RN_CONSUMER_PROJECT names a directory to only create the project in, for Linux and Android.
 # Usage: scripts/run_consumer.sh [release dir]
 set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -15,9 +16,10 @@ if [[ -z $PACKAGE ]]; then
 	exit 1
 fi
 LOG_DIR="$REPO_ROOT/artifacts/smoke-logs"
-PROJECT_DIR=$(mktemp -d)
+PROJECT_DIR=${RN_CONSUMER_PROJECT:-$(mktemp -d)}
+TARGETS=(linux ${RN_CONSUMER_PROJECT:+android})
 PACKAGE_DIR=$(mktemp -d)
-trap 'rm -rf "$PROJECT_DIR" "$PACKAGE_DIR"' EXIT
+trap 'rm -rf "$PACKAGE_DIR"; [[ -n ${RN_CONSUMER_PROJECT:-} ]] || rm -rf "$PROJECT_DIR"' EXIT
 mkdir -p "$LOG_DIR"
 
 check() {
@@ -40,13 +42,13 @@ check_fallback() {
 	python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-fallback.log" --allowlist "$SCRIPT_DIR/consumer_expected_warnings.txt" --exit-code "$run_exit" --test-id consumer
 }
 
-if ! (cd "$PROJECT_DIR" && npx --yes --package="$PACKAGE" godot-react-native --package "$PACKAGE" --addon "$RELEASE_DIR") > "$LOG_DIR/consumer-init.log" 2>&1; then
+if ! (cd "$PROJECT_DIR" && npx --yes --package="$PACKAGE" godot-react-native --package "$PACKAGE" --addon "$RELEASE_DIR" --targets "$(IFS=,; echo "${TARGETS[*]}")") > "$LOG_DIR/consumer-init.log" 2>&1; then
 	echo "Creating the project failed; see $LOG_DIR/consumer-init.log." >&2
 	exit 1
 fi
 GODOT_BINARY=$(sed -n 's/^Godot editor: //p' "$LOG_DIR/consumer-init.log")
-if ! diff <(unzip -Z1 "$RELEASE_DIR"/react_native-[0-9]*-linux.zip | sort) <(cd "$PROJECT_DIR" && find addons -type f | sort); then
-	echo "The project's addon doesn't hold the files of the release's archive." >&2
+if ! diff <(for target in "${TARGETS[@]}"; do unzip -Z1 "$RELEASE_DIR"/react_native-[0-9]*-"$target".zip; done | sort -u) <(cd "$PROJECT_DIR" && find addons -type f | sort); then
+	echo "The project's addon doesn't hold the files of the release's archives." >&2
 	exit 1
 fi
 cp "$SCRIPT_DIR/consumer_check.gd" "$PROJECT_DIR/"
@@ -84,6 +86,9 @@ if [[ ! -f "$PROJECT_DIR/react_native/components/Scoreboard.tsx" ]]; then
 	exit 1
 fi
 (cd "$PROJECT_DIR/react_native" && npx tsc --noEmit)
+if [[ -n ${RN_CONSUMER_PROJECT:-} ]]; then
+	exit 0
+fi
 check consumer-file /dev/null --no-packager
 check_fallback
 RN_CONSUMER_EXPECT_METRO=1 check consumer-metro "$REPO_ROOT/tests/view-text/smoke/tests/dev_server/expected-warnings.txt"
@@ -109,7 +114,9 @@ python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-export-run.
 # Export templates ignore --script, so the exported game starts the check as
 # its main loop. Editor runs don't read the .template override.
 "$SCRIPT_DIR/fetch_godot_release.sh" > /dev/null
-(cd "$REPO_ROOT/artifacts/godot-release" && python3 -m zipfile -c "$PACKAGE_DIR/templates.tpz" templates)
+mkdir "$PACKAGE_DIR/templates"
+ln -s "$REPO_ROOT"/artifacts/godot-release/templates/{version.txt,linux_*} "$PACKAGE_DIR/templates/"
+python3 -m zipfile -c "$PACKAGE_DIR/templates.tpz" "$PACKAGE_DIR/templates"
 export XDG_DATA_HOME="$PACKAGE_DIR/data"
 if ! (cd "$PROJECT_DIR/react_native" && npx react-native install-godot-templates --file "$PACKAGE_DIR/templates.tpz") > "$LOG_DIR/consumer-templates.log" 2>&1; then
 	echo "Installing the export templates failed; see $LOG_DIR/consumer-templates.log." >&2
@@ -133,7 +140,12 @@ for template in debug release; do
 	(cd "$EXPORT_DIR" && timeout 300s ./game.x86_64 --headless --audio-driver Dummy) > "$LOG_DIR/consumer-export-$template-run.log" 2>&1
 	RUN_EXIT=$?
 	set -e
-	python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-export-$template-run.log" --exit-code "$RUN_EXIT" --test-id consumer
+	# Only debug exports look for Metro, which isn't running.
+	ALLOWLIST=/dev/null
+	if [[ $template == debug ]]; then
+		ALLOWLIST="$SCRIPT_DIR/consumer_expected_warnings.txt"
+	fi
+	python3 "$SCRIPT_DIR/check_baseline_log.py" --log "$LOG_DIR/consumer-export-$template-run.log" --allowlist "$ALLOWLIST" --exit-code "$RUN_EXIT" --test-id consumer
 done
 
 # An export whose bundle doesn't build fails.

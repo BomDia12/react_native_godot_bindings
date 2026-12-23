@@ -48,6 +48,10 @@ func run() -> void:
 func http_active() -> int:
 	return int(ReactNativeHost.get_service_stats().http.active)
 
+func runs_beside_draining(requests: int) -> bool:
+	var http: Dictionary = ReactNativeHost.get_service_stats().http
+	return int(http.active) == requests and int(http.draining) == 1
+
 func requested_loads() -> Array:
 	return (await fixture()).events.filter(func(event): return String(event).begins_with("requested-load"))
 
@@ -80,12 +84,11 @@ func check_image_requests() -> bool:
 	var active_requests := int(ProjectSettings.get_setting("react_native/network/http/max_active_requests"))
 	var body_bytes := int(ProjectSettings.get_setting("react_native/network/http/max_body_bytes"))
 	var capacity := mini(active_requests, (active_requests * body_bytes - held) / body_bytes)
-	var parallel_started := Time.get_ticks_msec()
 	await action("parallelFetch", [network.http, capacity])
-	if not await wait_until(func(): return (await fixture()).has("parallelFetch") or (await fixture()).has("networkError"), "requests started while a cancelled one drains"):
+	if not await wait_until(func(): return runs_beside_draining(capacity), "%d requests running while the cancelled one drains" % capacity):
 		return false
-	check(Time.get_ticks_msec() - parallel_started < 1700, "Requests waited on a cancelled one: %d ms for %d one-second requests" % [Time.get_ticks_msec() - parallel_started, capacity])
-	check(int(ReactNativeHost.get_service_stats().http.draining) == 1, "The cancelled request is not draining: %s" % [ReactNativeHost.get_service_stats().http])
+	if not await wait_until(func(): return (await fixture()).has("parallelFetch") or (await fixture()).has("networkError"), "the requests that ran beside the cancelled one"):
+		return false
 	await get_tree().create_timer(1.5).timeout
 	check((await requested_loads()).size() == 1, "An unmounted Image reported onLoad: %s" % [await requested_loads()])
 	var drained: Dictionary = ReactNativeHost.get_service_stats().http

@@ -405,13 +405,14 @@ struct NativeGodotHostGodotMessageBridging {
 
 #pragma mark - NativeGodotHostRootState
 
-template <typename P0, typename P1, typename P2>
+template <typename P0, typename P1, typename P2, typename P3>
 struct NativeGodotHostRootState {
   P0 visible{};
   P1 processing{};
-  P2 focused;
+  P2 focused{};
+  P3 safeAreaInsets;
   bool operator==(const NativeGodotHostRootState &other) const {
-    return visible == other.visible && processing == other.processing && focused == other.focused;
+    return visible == other.visible && processing == other.processing && focused == other.focused && safeAreaInsets == other.safeAreaInsets;
   }
 };
 
@@ -426,7 +427,8 @@ struct NativeGodotHostRootStateBridging {
     T result{
       bridging::fromJs<decltype(types.visible)>(rt, value.getProperty(rt, "visible"), jsInvoker),
       bridging::fromJs<decltype(types.processing)>(rt, value.getProperty(rt, "processing"), jsInvoker),
-      bridging::fromJs<decltype(types.focused)>(rt, value.getProperty(rt, "focused"), jsInvoker)};
+      bridging::fromJs<decltype(types.focused)>(rt, value.getProperty(rt, "focused"), jsInvoker),
+      bridging::fromJs<decltype(types.safeAreaInsets)>(rt, value.getProperty(rt, "safeAreaInsets"), jsInvoker)};
     return result;
   }
 
@@ -440,6 +442,9 @@ struct NativeGodotHostRootStateBridging {
   static bool focusedToJs(jsi::Runtime &rt, decltype(types.focused) value) {
     return bridging::toJs(rt, value);
   }
+  static jsi::Object safeAreaInsetsToJs(jsi::Runtime &rt, decltype(types.safeAreaInsets) value) {
+    return bridging::toJs(rt, value);
+  }
 #endif
 
   static jsi::Object toJs(
@@ -450,6 +455,7 @@ struct NativeGodotHostRootStateBridging {
     result.setProperty(rt, "visible", bridging::toJs(rt, value.visible, jsInvoker));
     result.setProperty(rt, "processing", bridging::toJs(rt, value.processing, jsInvoker));
     result.setProperty(rt, "focused", bridging::toJs(rt, value.focused, jsInvoker));
+    result.setProperty(rt, "safeAreaInsets", bridging::toJs(rt, value.safeAreaInsets, jsInvoker));
     return result;
   }
 };
@@ -458,14 +464,15 @@ struct NativeGodotHostRootStateBridging {
 
 #pragma mark - NativeGodotHostRootStateChange
 
-template <typename P0, typename P1, typename P2, typename P3>
+template <typename P0, typename P1, typename P2, typename P3, typename P4>
 struct NativeGodotHostRootStateChange {
   P0 rootTag{};
   P1 visible{};
   P2 processing{};
-  P3 focused;
+  P3 focused{};
+  P4 safeAreaInsets;
   bool operator==(const NativeGodotHostRootStateChange &other) const {
-    return rootTag == other.rootTag && visible == other.visible && processing == other.processing && focused == other.focused;
+    return rootTag == other.rootTag && visible == other.visible && processing == other.processing && focused == other.focused && safeAreaInsets == other.safeAreaInsets;
   }
 };
 
@@ -481,7 +488,8 @@ struct NativeGodotHostRootStateChangeBridging {
       bridging::fromJs<decltype(types.rootTag)>(rt, value.getProperty(rt, "rootTag"), jsInvoker),
       bridging::fromJs<decltype(types.visible)>(rt, value.getProperty(rt, "visible"), jsInvoker),
       bridging::fromJs<decltype(types.processing)>(rt, value.getProperty(rt, "processing"), jsInvoker),
-      bridging::fromJs<decltype(types.focused)>(rt, value.getProperty(rt, "focused"), jsInvoker)};
+      bridging::fromJs<decltype(types.focused)>(rt, value.getProperty(rt, "focused"), jsInvoker),
+      bridging::fromJs<decltype(types.safeAreaInsets)>(rt, value.getProperty(rt, "safeAreaInsets"), jsInvoker)};
     return result;
   }
 
@@ -498,6 +506,9 @@ struct NativeGodotHostRootStateChangeBridging {
   static bool focusedToJs(jsi::Runtime &rt, decltype(types.focused) value) {
     return bridging::toJs(rt, value);
   }
+  static jsi::Object safeAreaInsetsToJs(jsi::Runtime &rt, decltype(types.safeAreaInsets) value) {
+    return bridging::toJs(rt, value);
+  }
 #endif
 
   static jsi::Object toJs(
@@ -509,6 +520,66 @@ struct NativeGodotHostRootStateChangeBridging {
     result.setProperty(rt, "visible", bridging::toJs(rt, value.visible, jsInvoker));
     result.setProperty(rt, "processing", bridging::toJs(rt, value.processing, jsInvoker));
     result.setProperty(rt, "focused", bridging::toJs(rt, value.focused, jsInvoker));
+    result.setProperty(rt, "safeAreaInsets", bridging::toJs(rt, value.safeAreaInsets, jsInvoker));
+    return result;
+  }
+};
+
+
+
+#pragma mark - NativeGodotHostSafeAreaInsets
+
+template <typename P0, typename P1, typename P2, typename P3>
+struct NativeGodotHostSafeAreaInsets {
+  P0 top{};
+  P1 left{};
+  P2 bottom{};
+  P3 right;
+  bool operator==(const NativeGodotHostSafeAreaInsets &other) const {
+    return top == other.top && left == other.left && bottom == other.bottom && right == other.right;
+  }
+};
+
+template <typename T>
+struct NativeGodotHostSafeAreaInsetsBridging {
+  static T types;
+
+  static T fromJs(
+      jsi::Runtime &rt,
+      const jsi::Object &value,
+      const std::shared_ptr<CallInvoker> &jsInvoker) {
+    T result{
+      bridging::fromJs<decltype(types.top)>(rt, value.getProperty(rt, "top"), jsInvoker),
+      bridging::fromJs<decltype(types.left)>(rt, value.getProperty(rt, "left"), jsInvoker),
+      bridging::fromJs<decltype(types.bottom)>(rt, value.getProperty(rt, "bottom"), jsInvoker),
+      bridging::fromJs<decltype(types.right)>(rt, value.getProperty(rt, "right"), jsInvoker)};
+    return result;
+  }
+
+#ifdef DEBUG
+  static double topToJs(jsi::Runtime &rt, decltype(types.top) value) {
+    return bridging::toJs(rt, value);
+  }
+  static double leftToJs(jsi::Runtime &rt, decltype(types.left) value) {
+    return bridging::toJs(rt, value);
+  }
+  static double bottomToJs(jsi::Runtime &rt, decltype(types.bottom) value) {
+    return bridging::toJs(rt, value);
+  }
+  static double rightToJs(jsi::Runtime &rt, decltype(types.right) value) {
+    return bridging::toJs(rt, value);
+  }
+#endif
+
+  static jsi::Object toJs(
+      jsi::Runtime &rt,
+      const T &value,
+      const std::shared_ptr<CallInvoker> &jsInvoker) {
+    auto result = facebook::jsi::Object(rt);
+    result.setProperty(rt, "top", bridging::toJs(rt, value.top, jsInvoker));
+    result.setProperty(rt, "left", bridging::toJs(rt, value.left, jsInvoker));
+    result.setProperty(rt, "bottom", bridging::toJs(rt, value.bottom, jsInvoker));
+    result.setProperty(rt, "right", bridging::toJs(rt, value.right, jsInvoker));
     return result;
   }
 };

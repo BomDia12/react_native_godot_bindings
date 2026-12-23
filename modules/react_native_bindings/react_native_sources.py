@@ -12,6 +12,8 @@ REACT_NATIVE_DIR = os.path.join(THIRDPARTY_DIR, "react-native", "packages", "rea
 REACT_COMMON_DIR = os.path.join(REACT_NATIVE_DIR, "ReactCommon")
 REACT_CXX_PLATFORM_DIR = os.path.join(REACT_NATIVE_DIR, "ReactCxxPlatform")
 REACT_PLATFORM_DIR = os.path.join(MODULE_DIR, "react_platform")
+# Headers that MinGW lacks or names in lowercase, and sources that only Windows replaces.
+WINDOWS_PLATFORM_DIR = os.path.join(REACT_PLATFORM_DIR, "windows")
 GENERATED_DIR = os.path.join(MODULE_DIR, "generated")
 HERMES_DIR = os.path.join(MODULE_DIR, "engines", "hermes")
 ENGINE_BUILD_DIR = os.path.join(MODULE_DIR, "engines", "build")
@@ -70,6 +72,14 @@ REPLACED_SOURCES = {
     "ReactCxxPlatform/react/http/platform/cxx/WebSocketClient.cpp",
     "ReactCommon/react/renderer/textlayoutmanager/platform/cxx/react/renderer/textlayoutmanager/TextLayoutManager.cpp",
 }
+WINDOWS_REPLACED_SOURCES = {
+    "ReactCommon/cxxreact/JSBigString.cpp",
+    "folly/lang/Exception.cpp",
+    "folly/system/ThreadName.cpp",
+    # File functions that clash with MinGW's. Nothing else uses them.
+    "folly/FileUtil.cpp",
+    "folly/portability/SysUio.cpp",
+}
 
 EXCLUDED_DIRECTORY_NAMES = {"tests", "__tests__", "iostests", "jni", "android", "ios", "androidswitch"}
 
@@ -115,6 +125,8 @@ GLOG_SOURCES = ["demangle.cc", "logging.cc", "raw_logging.cc", "signalhandler.cc
 FMT_SOURCES = ["src/format.cc"]
 DOUBLE_CONVERSION_SOURCES = ["bignum.cc", "bignum-dtoa.cc", "cached-powers.cc", "diy-fp.cc", "double-conversion.cc", "fast-dtoa.cc", "fixed-dtoa.cc", "strtod.cc"]
 
+GLOG_WINDOWS_DIR = os.path.join(THIRDPARTY_DIR, "glog", "src", "windows")
+
 FOLLY_DEFINES = [
     "FOLLY_NO_CONFIG=1",
     "FOLLY_CFG_NO_COROUTINES=1",
@@ -125,8 +137,19 @@ FOLLY_DEFINES = [
 ]
 
 
-def react_native_defines(debugger):
+# M_PI needs _USE_MATH_DEFINES, jsilib-windows.cpp needs _WINDOWS, and glog's Windows headers
+# import its functions from a DLL unless GOOGLE_GLOG_DLL_DECL is empty.
+WINDOWS_DEFINES = ["_USE_MATH_DEFINES", "_WINDOWS", "NOMINMAX", "WIN32_LEAN_AND_MEAN", "GOOGLE_GLOG_DLL_DECL="]
+
+# Headers that React Native, glog and Folly use without including, as other platforms'
+# standard headers bring them in.
+WINDOWS_MISSING_HEADERS = ["-include", "cstdlib", "-include", "pthread.h"]
+
+
+def react_native_defines(platform, debugger):
     defines = FOLLY_DEFINES + ["HERMES_V1_ENABLED=1", 'LOG_TAG=\\"ReactNative\\"']
+    if platform == "windows":
+        defines += WINDOWS_DEFINES
     return defines + ["HERMES_ENABLE_DEBUGGER=1"] if debugger else defines
 
 
@@ -138,7 +161,7 @@ def _isystem(paths):
 
 
 def hermes_variant(platform, arch, debugger, sanitizer=""):
-    """Names the Hermes build that scripts/build_hermes.sh writes for a platform ("linux" or "android")."""
+    """Names the Hermes build that scripts/build_hermes.sh writes for a platform ("linux", "android" or "windows")."""
     return "%s-%s%s%s" % (platform, arch, "-debugger" if debugger else "", "-" + sanitizer if sanitizer else "")
 
 
@@ -162,19 +185,75 @@ def link_archives(platform, arch, debugger, sanitizer=""):
     return archives
 
 
-def add_link_inputs(env, platform, archives):
-    """Links the archives as one group, since Hermes, JSI and ICU refer to each other."""
-    env.Append(LIBS=[env.File(path) for path in archives])
+# How each platform's linker takes the options the extension and its native libraries need.
+# {file} is the library's file name, {framework} the part before its architecture, and
+# {import_library} the path of its import library.
+_ELF_LINKER = {
+    "whole_archive": ["-Wl,--whole-archive", "{archive}", "-Wl,--no-whole-archive"],
+    # Hermes, JSI and ICU refer to each other.
+    "archives": "-Wl,--start-group $_LIBFLAGS -Wl,--end-group",
+    "own_name": ["-Wl,-soname,{file}", "-Wl,--no-undefined"],
+    "find_beside_itself": ["-Wl,-rpath,\\$$ORIGIN"],
+}
+_APPLE_LINKER = {
+    "whole_archive": ["-Wl,-force_load,{archive}"],
+    # Apple's linker searches the archives until nothing is undefined, and refuses undefined symbols.
+    "archives": "$_LIBFLAGS",
+}
+LINKERS = {
     # Upstream feature flags keep std::atomic<std::optional<double>>, whose 16-byte
     # operations GCC lowers to libatomic calls. glibc before 2.34 keeps its threads and
     # dlopen in libraries of their own.
-    if platform == "linux":
-        env.Append(LIBS=[":libatomic.a", "pthread", "dl"])
+    "linux": {**_ELF_LINKER, "system_libraries": [":libatomic.a", "pthread", "dl"]},
     # Hermes and React Native's asserts log through Android's liblog.
-    if platform == "android":
-        env.Append(LIBS=["log"])
+    "android": {**_ELF_LINKER, "system_libraries": ["log"]},
+    # Windows binds a library to the module loaded under the name its import library records.
+    "windows": {
+        **_ELF_LINKER,
+        "own_name": ["-Wl,--export-all-symbols", "-Wl,--out-implib,{import_library}", "-Wl,--no-undefined"],
+        "find_beside_itself": [],
+        "system_libraries": ["dbghelp", "winmm", "ws2_32"],
+    },
+    "macos": {
+        **_APPLE_LINKER,
+        "own_name": ["-Wl,-install_name,@rpath/{file}"],
+        "find_beside_itself": ["-Wl,-rpath,@loader_path"],
+        "system_libraries": [],
+        "frameworks": ["CoreFoundation", "Foundation"],
+    },
+    # Each library is a framework beside the others in the application's Frameworks folder.
+    "ios": {
+        **_APPLE_LINKER,
+        "own_name": ["-Wl,-install_name,@rpath/{framework}.framework/{framework}"],
+        "find_beside_itself": ["-Wl,-rpath,@loader_path/.."],
+        "system_libraries": [],
+        "frameworks": ["CoreFoundation", "Foundation"],
+    },
+}
+
+
+def linker_flags(platform, option, binary="", archive=""):
+    name = os.path.basename(binary)
+    values = {"file": name, "framework": ".".join(name.split(".")[:3]), "import_library": import_library(binary), "archive": archive}
+    return [flag.format(**values) for flag in LINKERS[platform][option]]
+
+
+def import_library(binary):
+    """Where a Windows library's import library is, which other libraries link instead of the DLL."""
+    return binary + ".a"
+
+
+def link_target(platform, binary):
+    """The file that a library which uses binary links."""
+    return import_library(binary) if platform == "windows" else binary
+
+
+def add_link_inputs(env, platform, archives):
+    linker = LINKERS[platform]
+    env.Append(LIBS=[env.File(path) for path in archives] + linker["system_libraries"])
+    env.Append(LINKFLAGS=[flag for name in linker.get("frameworks", []) for flag in ("-framework", name)])
     for command in ("LINKCOM", "SHLINKCOM"):
-        env[command] = env[command].replace("$_LIBFLAGS", "-Wl,--start-group $_LIBFLAGS -Wl,--end-group")
+        env[command] = env[command].replace("$_LIBFLAGS", linker["archives"])
 
 
 def configure_module_environment(env, debugger, codegen_dirs):
@@ -182,12 +261,14 @@ def configure_module_environment(env, debugger, codegen_dirs):
 
     Returns the platform headers hash, which the autolinked codegen objects need too.
     """
-    env.Append(CXXFLAGS=_isystem(hermes_include_dirs() + include_dirs()[1:]))
+    env.Append(CXXFLAGS=_isystem(hermes_include_dirs() + include_dirs(env["platform"])[1:]))
     env.Prepend(CPPPATH=[REACT_PLATFORM_DIR])
     # Godot platform headers under react_platform/ include module headers by module-relative path.
     env.Append(CPPPATH=[MODULE_DIR])
-    env.Append(CPPDEFINES=react_native_defines(debugger))
+    env.Append(CPPDEFINES=react_native_defines(env["platform"], debugger))
     env.Append(CXXFLAGS=LANGUAGE_FLAGS, CCFLAGS=["-fexceptions"])
+    if env["platform"] == "windows":
+        env.Append(CXXFLAGS=WINDOWS_MISSING_HEADERS)
     env.Append(CXXFLAGS=_isystem(codegen_dirs))
     # These objects reach the platform's props through -isystem headers, which SCons
     # doesn't scan. A props change has to rebuild them, or they read the old layout.
@@ -198,31 +279,35 @@ def configure_module_environment(env, debugger, codegen_dirs):
 
 def configure_upstream_environment(env, debugger, codegen_dirs):
     """Flags for upstream React Native, its third-party libraries and react_platform/."""
-    env.Prepend(CPPPATH=include_dirs() + [MODULE_DIR])
+    env.Prepend(CPPPATH=include_dirs(env["platform"]) + [MODULE_DIR])
     env.Append(CXXFLAGS=_isystem(hermes_include_dirs()))
-    env.Append(CPPDEFINES=react_native_defines(debugger))
+    env.Append(CPPDEFINES=react_native_defines(env["platform"], debugger))
     env.Append(CXXFLAGS=LANGUAGE_FLAGS, CCFLAGS=["-fexceptions"])
     # Several React Native sources use standard headers they don't include, which
     # upstream's toolchains happen to pull in: the fixed-width integer types of
     # <cstdint>, and the <mutex> that libc++ before NDK r29 included transitively.
     env.Append(CXXFLAGS=["-include", "cstdint", "-include", "mutex"])
+    if env["platform"] == "windows":
+        env.Append(CXXFLAGS=WINDOWS_MISSING_HEADERS)
     env.Append(CXXFLAGS=_isystem(codegen_dirs))
 
 
 def glog_environment(env_upstream):
     env = env_upstream.Clone()
-    env.Prepend(CPPPATH=glog_private_include_dirs())
-    env.Append(CPPDEFINES=["HAVE_PREAD=1"])
+    windows = env["platform"] == "windows"
+    env.Prepend(CPPPATH=[GLOG_WINDOWS_DIR if windows else os.path.join(CONFIGURED_DIR, "glog-private"), os.path.join(THIRDPARTY_DIR, "glog", "src")])
+    # MinGW declares localtime_r only with _POSIX_THREAD_SAFE_FUNCTIONS.
+    env.Append(CPPDEFINES=["_POSIX_THREAD_SAFE_FUNCTIONS"] if windows else ["HAVE_PREAD=1"])
     return env
 
 
-def upstream_sources():
+def upstream_sources(platform):
     """Upstream and react_platform/ sources, except glog's and autolinked codegen."""
-    third_party = third_party_sources()
+    third_party = third_party_sources(platform)
     return (
-        react_native_sources()
+        react_native_sources(platform)
         + generated_sources()
-        + react_platform_sources()
+        + react_platform_sources(platform)
         + third_party["folly"]
         + third_party["fmt"]
         + third_party["double-conversion"]
@@ -254,7 +339,11 @@ def _is_foreign_platform_directory(relative_path):
     return any(parts[index] == "platform" and parts[index + 1] != "cxx" for index in range(len(parts) - 1))
 
 
-def _collect(root, relative_dirs, label):
+def replaced_sources(platform):
+    return REPLACED_SOURCES | WINDOWS_REPLACED_SOURCES if platform == "windows" else REPLACED_SOURCES
+
+
+def _collect(root, relative_dirs, label, replaced):
     sources = []
     for relative_dir in relative_dirs:
         for directory, subdirectories, files in os.walk(os.path.join(root, relative_dir)):
@@ -265,13 +354,13 @@ def _collect(root, relative_dirs, label):
                 continue
             for name in sorted(files):
                 path = os.path.join(directory, name)
-                if name.endswith(".cpp") and f"{label}/{relative}/{name}" not in REPLACED_SOURCES:
+                if name.endswith(".cpp") and f"{label}/{relative}/{name}" not in replaced:
                     sources.append(path)
     return sources
 
 
 # libjsi from the Hermes build carries only jsi.cpp; these JSI helpers link into the module.
-JSI_SOURCES = ["jsi/JSIDynamic.cpp", "jsi/jsilib-posix.cpp"]
+JSI_SOURCES = ["jsi/JSIDynamic.cpp"]
 
 
 def module_sources():
@@ -281,11 +370,12 @@ def module_sources():
     ]
 
 
-def react_native_sources():
+def react_native_sources(platform):
     cxx_platform_dirs = sorted(name for name in os.listdir(os.path.join(REACT_CXX_PLATFORM_DIR, "react")) if name not in EXCLUDED_DIRECTORY_NAMES)
-    jsi = [os.path.join(REACT_COMMON_DIR, "jsi", path) for path in JSI_SOURCES]
-    return jsi + _collect(REACT_COMMON_DIR, REACT_COMMON_SOURCE_DIRS, "ReactCommon") + _collect(
-        REACT_CXX_PLATFORM_DIR, ["react/" + name for name in cxx_platform_dirs], "ReactCxxPlatform"
+    jsi = [os.path.join(REACT_COMMON_DIR, "jsi", path) for path in JSI_SOURCES + ["jsi/jsilib-%s.cpp" % ("windows" if platform == "windows" else "posix")]]
+    replaced = replaced_sources(platform)
+    return jsi + _collect(REACT_COMMON_DIR, REACT_COMMON_SOURCE_DIRS, "ReactCommon", replaced) + _collect(
+        REACT_CXX_PLATFORM_DIR, ["react/" + name for name in cxx_platform_dirs], "ReactCxxPlatform", replaced
     )
 
 
@@ -311,12 +401,8 @@ def platform_headers_hash(extra_dirs=()):
     return digest.hexdigest()[:16]
 
 
-def react_platform_sources():
-    if not os.path.isdir(REACT_PLATFORM_DIR):
-        return []
-    return sorted(
-        os.path.join(directory, name) for directory, _, files in os.walk(REACT_PLATFORM_DIR) for name in files if name.endswith(".cpp")
-    )
+def react_platform_sources(platform):
+    return [path for path in cpp_sources(REACT_PLATFORM_DIR) if platform == "windows" or not path.startswith(WINDOWS_PLATFORM_DIR + os.sep)]
 
 
 def _platform_cxx_include_dirs(root):
@@ -329,10 +415,11 @@ def _platform_cxx_include_dirs(root):
     return result
 
 
-def include_dirs():
+def include_dirs(platform):
     """Godot platform files first, then each upstream platform/cxx, then the common roots."""
     return (
         [REACT_PLATFORM_DIR]
+        + ([WINDOWS_PLATFORM_DIR] if platform == "windows" else [])
         + _platform_cxx_include_dirs(REACT_COMMON_DIR)
         + _platform_cxx_include_dirs(REACT_CXX_PLATFORM_DIR)
         + [
@@ -348,12 +435,12 @@ def include_dirs():
             os.path.join(REACT_COMMON_DIR, "yoga"),
             REACT_CXX_PLATFORM_DIR,
         ]
-        + third_party_include_dirs()
+        + third_party_include_dirs(platform)
     )
 
 
-def third_party_include_dirs():
-    return [
+def third_party_include_dirs(platform):
+    return ([GLOG_WINDOWS_DIR] if platform == "windows" else []) + [
         os.path.join(THIRDPARTY_DIR, "folly"),
         CONFIGURED_DIR,
         os.path.join(THIRDPARTY_DIR, "fmt", "include"),
@@ -368,17 +455,15 @@ def hermes_include_dirs():
     return [os.path.join(HERMES_DIR, path) for path in ("API", "public", "include")] + [os.path.join(REACT_COMMON_DIR, "jsi")]
 
 
-def third_party_sources():
+def third_party_sources(platform):
+    replaced = replaced_sources(platform)
+    glog = GLOG_SOURCES + ["windows/port.cc"] if platform == "windows" else GLOG_SOURCES
     return {
-        "folly": [os.path.join(THIRDPARTY_DIR, "folly", path) for path in FOLLY_SOURCES],
-        "glog": [os.path.join(THIRDPARTY_DIR, "glog", "src", path) for path in GLOG_SOURCES],
+        "folly": [os.path.join(THIRDPARTY_DIR, "folly", path) for path in FOLLY_SOURCES if path not in replaced],
+        "glog": [os.path.join(THIRDPARTY_DIR, "glog", "src", path) for path in glog],
         "fmt": [os.path.join(THIRDPARTY_DIR, "fmt", path) for path in FMT_SOURCES],
         "double-conversion": [os.path.join(THIRDPARTY_DIR, "double-conversion", "src", path) for path in DOUBLE_CONVERSION_SOURCES],
     }
-
-
-def glog_private_include_dirs():
-    return [os.path.join(CONFIGURED_DIR, "glog-private"), os.path.join(THIRDPARTY_DIR, "glog", "src")]
 
 
 def _write_if_changed(path, content):

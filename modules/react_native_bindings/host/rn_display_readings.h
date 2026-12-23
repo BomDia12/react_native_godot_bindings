@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/math/vector2.h"
+#include "core/math/rect2.h"
 
 #include <cstdint>
 #include <functional>
@@ -17,6 +17,8 @@ public:
 		Size2 screen_size;
 		// Absent when the display server can't tell.
 		std::optional<bool> dark_mode;
+		// Empty except on phones, whose cutouts and system bars cover the window.
+		Rect2 safe_area;
 	};
 	static constexpr uint64_t REFRESH_USEC = 1000000;
 
