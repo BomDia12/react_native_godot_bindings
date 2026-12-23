@@ -6,6 +6,7 @@ import gzip
 import json
 import signal
 import socket
+import socketserver
 import ssl
 import struct
 import threading
@@ -15,6 +16,15 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from websockets.asyncio.server import serve
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    # HTTPServer also looks up the address's host name, which takes seconds on macOS.
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
 
 
 def load_config(path, repo_root):
@@ -190,8 +200,7 @@ async def run(config, repo_root, records):
             self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
             socket.close(self.connection.detach())
             self.close_connection = True
-    http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    http.daemon_threads = True
+    http = Server(("127.0.0.1", 0), Handler)
     http_thread = threading.Thread(target=http.serve_forever, daemon=True)
     http_thread.start()
     async def websocket(socket):
@@ -235,11 +244,10 @@ async def run(config, repo_root, records):
                     files[name].relative_to(repo_root.resolve())
                 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
                 context.load_cert_chain(files["certificate"], files["key"])
-                https = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-                https.daemon_threads = True
+                https = Server(("127.0.0.1", 0), Handler)
                 https.socket = context.wrap_socket(https.socket, server_side=True)
                 threading.Thread(target=https.serve_forever, daemon=True).start()
-                readiness.update({"https": f"https://localhost:{https.server_port}", "ca": str(files["ca"])})
+                readiness.update({"https": f"https://127.0.0.1:{https.server_port}", "ca": str(files["ca"])})
             print(json.dumps(readiness), flush=True)
             await stop.wait()
     finally:

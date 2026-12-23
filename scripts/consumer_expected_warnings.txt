@@ -1,3 +1,5 @@
 # The consumer check runs a project that uses the developer server without
 # starting Metro, so the runtime falls back to the bundle file.
 ^WARNING: The Metro bundle at http://localhost:8081/index\.bundle\?\S+ could not be downloaded \(.+\); loading the prebuilt bundle\.$
+# On macOS and iOS, Godot first takes a refused connection as an open one.
+^WARNING: Unable to set TCP no delay option\.$
