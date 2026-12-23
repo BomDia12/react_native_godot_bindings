@@ -229,11 +229,13 @@ def skipped_library_errors(build: Build, target: str) -> list[str]:
     return [wrong_abi_error(build, target), MISSING_ENTRY_ERROR]
 
 
-def level_failures(lines: list[str]) -> list[str]:
+def level_failures(build: Build, lines: list[str]) -> list[str]:
     events = [match.groups() for match in map(LEVEL_LINE.match, lines) if match]
     levels = [level for library, event, level in events if library == "rn_provider" and event == "initialized"]
     expected = [(library, "initialized", level) for level in levels for library in ("rn_provider", "rn_consumer")]
-    expected += [(library, "uninitialized", level) for level in reversed(levels) for library in ("rn_consumer", "rn_provider")]
+    # Godot prints to stdout while it quits, which Android discards.
+    if build.platform != "android":
+        expected += [(library, "uninitialized", level) for level in reversed(levels) for library in ("rn_consumer", "rn_provider")]
     failures = []
     if levels[:3] != ["0", "1", "2"]:
         failures.append(f"rn_provider initialized at levels {', '.join(levels)}, not at CORE, SERVERS and SCENE first")
@@ -255,7 +257,7 @@ def check_smoke_output(build: Build, name: str, output: str, exit_code: int, smo
     allowlist.write_text(expected + "\n" + "".join(re.escape(error) + "\n" for error in errors), encoding="utf-8")
     failures = validate_log(output, allowlist, exit_code, smoke.id)
     failures += [f"missing: {line}" for line in errors + CONSUMER_LINES if line not in lines]
-    failures += level_failures(lines)
+    failures += level_failures(build, lines)
     if failures:
         sys.exit(f"{name} failed; see {LOGS}/{name}.log\n" + "\n".join(failures))
 
