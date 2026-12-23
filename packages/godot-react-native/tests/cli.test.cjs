@@ -12,6 +12,7 @@ const {autolink, dependencyConfig, readManifest} = require('../cli/autolink.cjs'
 const {buildBundle, findEntry, segmentConfig, segmentPath} = require('../cli/build.cjs');
 const editorModule = require('../cli/editor.cjs');
 const {downloadEditor, hostPlatform, resolveEditor} = editorModule;
+const {PACKAGE_VERSION, installAddons, installReleasedAddons, requireMatchingAddon} = require('../cli/addon.cjs');
 const {addMainScene, packageName, writeTemplate} = require('../cli/init.cjs');
 const {addProjectSettings, ignoreNodeModules, loadGodotProject, readProjectSettings} = require('../cli/project.cjs');
 const {importProject, runEditor} = require('../cli/run.cjs');
@@ -62,10 +63,10 @@ test('entries resolve with or without their extension', () => {
 
 test('the template refuses to overwrite files and fills its placeholders', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-template-'));
-  const values = {contracts: 'res://react_native/contracts', name: 'game', react: '1', reactNative: '2', reactNativeGodot: 'file:vendor/x.tgz', typesReact: '3', typescript: '4'};
+  const values = {contracts: 'res://react_native/contracts', name: 'game', react: '1', reactNative: '2', reactNativeGodot: '1.2.3', typesReact: '3', typescript: '4'};
   writeTemplate(root, values);
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(manifest.dependencies['godot-react-native'], 'file:vendor/x.tgz');
+  assert.equal(manifest.dependencies['godot-react-native'], '1.2.3');
   assert.ok(fs.existsSync(path.join(root, '.gitignore')));
   assert.match(fs.readFileSync(path.join(root, 'godot', 'registry.ts'), 'utf8'), /contracts in res:\/\/react_native\/contracts\. Do not edit/);
   assert.ok(!fs.existsSync(path.join(root, 'Main.tscn')));
@@ -119,119 +120,148 @@ function writeBinary(file, abi) {
   fs.writeFileSync(file, `${path.basename(file)}\0${abi == null ? '' : `RN_ABI_ID=${abi}\0`}`);
 }
 
-test('a project on the extension needs the official editor, not one built with its native modules', async t => {
-  withoutEditorVariable(t);
-  const root = godotProject('config_version=5\n\n[react_native]\n\nproject/root="res://"\n');
-  const manifest = path.join(root, 'node_modules', '.cache', 'godot-react-native', 'autolinking', 'autolinking.json');
-  fs.mkdirSync(path.dirname(manifest), {recursive: true});
-  fs.writeFileSync(manifest, JSON.stringify({hash: 'f'.repeat(64), modules: [], codegen: []}));
-  await assert.rejects(resolveEditor({project: loadGodotProject(root)}), /links native Godot modules. Run react-native build-godot-editor/);
-  installExtension(root);
-  await assert.rejects(resolveEditor({project: loadGodotProject(root)}), /needs the official Godot editor/);
-  const editor = path.join(root, 'official-editor');
-  fs.writeFileSync(editor, '');
-  assert.equal(await resolveEditor({godot: editor, project: loadGodotProject(root)}), editor);
-});
-
-test('the prebuilt editor is downloaded once and checked against the package', async t => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-download-'));
-  const packageDir = path.join(root, 'godot-react-native-linux-x86_64');
-  fs.mkdirSync(packageDir);
-  fs.writeFileSync(path.join(packageDir, 'godot.linuxbsd.editor.dev.x86_64'), '');
-  const archivePath = path.join(root, 'editor.zip');
-  assert.equal(spawnSync('python3', ['-m', 'zipfile', '-c', archivePath, packageDir]).status, 0);
-  const archive = fs.readFileSync(archivePath);
-  let requests = 0;
-  const server = http.createServer((_request, response) => {
-    requests += 1;
-    response.end(archive);
+function serve(t, body) {
+  return new Promise(resolve => {
+    const server = http.createServer((_request, response) => {
+      server.requests += 1;
+      response.end(body);
+    });
+    server.requests = 0;
+    t.after(() => server.close());
+    t.after(() => server.closeAllConnections());
+    t.mock.method(console, 'info', () => {});
+    server.listen(0, '127.0.0.1', () => resolve(server));
   });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => server.close());
-  t.after(() => server.closeAllConnections());
-  const cacheHome = process.env.XDG_CACHE_HOME;
-  process.env.XDG_CACHE_HOME = path.join(root, 'cache');
-  t.after(() => (cacheHome == null ? delete process.env.XDG_CACHE_HOME : (process.env.XDG_CACHE_HOME = cacheHome)));
-  t.mock.method(console, 'info', () => {});
+}
 
-  const url = `http://127.0.0.1:${server.address().port}/editor.zip`;
-  const sha256 = crypto.createHash('sha256').update(archive).digest('hex');
-  const platform = commit => ({bindingsCommit: commit, editors: {[hostPlatform()]: {url, sha256}}});
-  const editor = await downloadEditor(platform('first'));
-  assert.equal(path.basename(editor), 'godot.linuxbsd.editor.dev.x86_64');
-  assert.ok(fs.statSync(editor).mode & 0o100);
-  assert.equal(await downloadEditor(platform('first')), editor);
-  assert.equal(requests, 1);
-  await assert.rejects(
-    downloadEditor({bindingsCommit: 'second', editors: {[hostPlatform()]: {url, sha256: '0'.repeat(64)}}}),
-    /changed since this package was built.*Update the vendored godot-react-native package, or pass --godot/,
-  );
-});
+function useDirectory(t, variable) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-home-'));
+  const previous = process.env[variable];
+  process.env[variable] = directory;
+  t.after(() => (previous == null ? delete process.env[variable] : (process.env[variable] = previous)));
+  return directory;
+}
 
-function templatesArchive(files) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-templates-'));
-  fs.mkdirSync(path.join(root, 'templates'));
+function sha512(contents) {
+  return crypto.createHash('sha512').update(contents).digest('hex');
+}
+
+function zipArchive(files) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-archive-'));
   for (const [name, contents] of Object.entries(files)) {
-    fs.writeFileSync(path.join(root, 'templates', name), contents);
+    fs.mkdirSync(path.dirname(path.join(root, 'files', name)), {recursive: true});
+    fs.writeFileSync(path.join(root, 'files', name), contents);
   }
-  const archive = path.join(root, 'templates.tpz');
-  assert.equal(spawnSync('python3', ['-m', 'zipfile', '-c', archive, path.join(root, 'templates')]).status, 0);
+  const archive = path.join(root, 'archive.zip');
+  const entries = fs.readdirSync(path.join(root, 'files')).map(name => path.join(root, 'files', name));
+  assert.equal(spawnSync('python3', ['-m', 'zipfile', '-c', archive, ...entries]).status, 0);
   return archive;
 }
 
-function useDataHome(t) {
-  const dataHome = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-data-'));
-  const previous = process.env.XDG_DATA_HOME;
-  process.env.XDG_DATA_HOME = dataHome;
-  t.after(() => (previous == null ? delete process.env.XDG_DATA_HOME : (process.env.XDG_DATA_HOME = previous)));
-  return path.join(dataHome, 'godot', 'export_templates');
-}
+test('the official editor is downloaded once and checked against the package', {skip: process.platform !== 'linux'}, async t => {
+  const archive = fs.readFileSync(zipArchive({'Godot_v4.7.2-stable_linux.x86_64': 'editor'}));
+  const server = await serve(t, archive);
+  const cache = useDirectory(t, 'XDG_CACHE_HOME');
+  const release = {url: `http://127.0.0.1:${server.address().port}/editor.zip`, sha512: sha512(archive)};
+  const platform = {godot: '4.7.2', editors: {[hostPlatform()]: release}};
+  await assert.rejects(downloadEditor({...platform, editors: {[hostPlatform()]: {...release, sha512: sha512('another build')}}}), /isn't the file this godot-react-native was released with/);
+  const editor = await downloadEditor(platform);
+  assert.equal(editor, path.join(cache, 'godot-react-native', 'godot-4.7.2', 'Godot_v4.7.2-stable_linux.x86_64'));
+  assert.ok(fs.statSync(editor).mode & 0o100);
+  assert.equal(await downloadEditor(platform), editor);
+  assert.equal(server.requests, 2);
+  await assert.rejects(downloadEditor({...platform, editors: {}}), /doesn't support Godot editors on/);
+});
 
 test('export templates install from a file into the folder of their version', {skip: process.platform !== 'linux'}, async t => {
-  const templatesRoot = useDataHome(t);
-  const version = '4.7.2.stable.react_native';
-  fs.mkdirSync(path.join(templatesRoot, version), {recursive: true});
-  fs.writeFileSync(path.join(templatesRoot, version, 'stale'), '');
-  const archive = templatesArchive({'version.txt': version + '\n', 'linux_debug.x86_64': 'debug'});
-  assert.equal(await installTemplates({file: archive}), path.join(templatesRoot, version));
-  assert.deepEqual(fs.readdirSync(templatesRoot), [version]);
-  assert.deepEqual(fs.readdirSync(path.join(templatesRoot, version)).sort(), ['linux_debug.x86_64', 'version.txt']);
-  assert.equal(fs.readFileSync(path.join(templatesRoot, version, 'linux_debug.x86_64'), 'utf8'), 'debug');
+  const root = path.join(useDirectory(t, 'XDG_DATA_HOME'), 'godot', 'export_templates');
+  fs.mkdirSync(path.join(root, '4.7.2.stable'), {recursive: true});
+  fs.writeFileSync(path.join(root, '4.7.2.stable', 'stale'), '');
+  const file = zipArchive({'templates/version.txt': '4.7.2.stable\n', 'templates/linux_debug.x86_64': 'debug'});
+  assert.equal(await installTemplates({file}), path.join(root, '4.7.2.stable'));
+  assert.deepEqual(fs.readdirSync(root), ['4.7.2.stable']);
+  assert.deepEqual(fs.readdirSync(path.join(root, '4.7.2.stable')).sort(), ['linux_debug.x86_64', 'version.txt']);
+
+  await assert.rejects(installTemplates({file: zipArchive({'templates/linux_debug.x86_64': 'debug'})}), /has no templates\/version\.txt/);
+  assert.deepEqual(fs.readdirSync(root), ['4.7.2.stable']);
 });
 
-test('released export templates are downloaded and checked against the package', {skip: process.platform !== 'linux'}, async t => {
-  const templatesRoot = useDataHome(t);
-  const archive = fs.readFileSync(templatesArchive({'version.txt': '4.7.2.stable.react_native'}));
-  const server = http.createServer((_request, response) => response.end(archive));
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => server.close());
-  t.after(() => server.closeAllConnections());
-  t.mock.method(console, 'info', () => {});
-  const url = `http://127.0.0.1:${server.address().port}/templates.tpz`;
-  const sha256 = crypto.createHash('sha256').update(archive).digest('hex');
-  t.mock.method(editorModule, 'readPlatform', () => ({templates: {url, sha256}}));
-  assert.equal(await installTemplates(), path.join(templatesRoot, '4.7.2.stable.react_native'));
+test('the official export templates are downloaded once and checked against the package', {skip: process.platform !== 'linux'}, async t => {
+  const root = path.join(useDirectory(t, 'XDG_DATA_HOME'), 'godot', 'export_templates');
+  const archive = fs.readFileSync(zipArchive({'templates/version.txt': '4.7.2.stable'}));
+  const server = await serve(t, archive);
+  const platform = {godot: '4.7.2', templates: {url: `http://127.0.0.1:${server.address().port}/templates.tpz`, sha512: sha512('another build')}};
+  t.mock.method(editorModule, 'readPlatform', () => platform);
+  await assert.rejects(installTemplates(), /isn't the file this godot-react-native was released with/);
+  assert.deepEqual(fs.readdirSync(root), []);
+  platform.templates.sha512 = sha512(archive);
+  assert.equal(await installTemplates(), path.join(root, '4.7.2.stable'));
+  assert.equal(await installTemplates(), path.join(root, '4.7.2.stable'));
+  assert.equal(server.requests, 2);
 });
 
-test('export templates that changed since the package was built are refused', {skip: process.platform !== 'linux'}, async t => {
-  const templatesRoot = useDataHome(t);
-  const archive = fs.readFileSync(templatesArchive({'version.txt': '4.7.2.stable.react_native'}));
-  const server = http.createServer((_request, response) => response.end(archive));
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => server.close());
-  t.after(() => server.closeAllConnections());
-  t.mock.method(console, 'info', () => {});
-  const url = `http://127.0.0.1:${server.address().port}/templates.tpz`;
-  t.mock.method(editorModule, 'readPlatform', () => ({templates: {url, sha256: '0'.repeat(64)}}));
-  await assert.rejects(installTemplates(), /changed since this package was built.*pass --file <tpz>/);
-  assert.deepEqual(fs.readdirSync(templatesRoot), []);
+function addonExtension(target, version) {
+  return `[configuration]\nversion = "${version}"\nentry_symbol = "react_native_library_init"\n\n[libraries]\n\n${target}.debug = "bin/libreact_native.${target}.so"\n\n[dependencies]\n\n${target}.debug = {"bin/libruntime.${target}.so": ""}\n`;
+}
+
+// Writes the archives of a release and returns their directory.
+function releasedAddons(t, targets, version = PACKAGE_VERSION) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-release-'));
+  const addon = {};
+  for (const target of targets) {
+    const name = `react_native-${target}.zip`;
+    fs.renameSync(
+      zipArchive({
+        'addons/react_native/react_native.gdextension': addonExtension(target, version),
+        [`addons/react_native/bin/libreact_native.${target}.so`]: `${target} ${version}`,
+        'addons/react_native/LICENSE': 'MIT',
+      }),
+      path.join(directory, name),
+    );
+    addon[target] = {url: `http://127.0.0.1:1/${name}`, sha512: ''};
+  }
+  t.mock.method(editorModule, 'readPlatform', () => ({addon}));
+  return directory;
+}
+
+test("targets are added beside the project's installed targets and native libraries", {skip: process.platform !== 'linux'}, async t => {
+  const root = godotProject('config_version=5\n');
+  const archives = releasedAddons(t, ['linux', 'android']);
+  const addon = file => fs.readFileSync(path.join(root, 'addons', 'react_native', file), 'utf8');
+  await installReleasedAddons(root, {archives});
+  assert.equal(addon('react_native.gdextension'), addonExtension('linux', PACKAGE_VERSION));
+  assert.equal(addon('LICENSE'), 'MIT');
+  assert.equal(fs.readFileSync(path.join(root, '.godot', 'extension_list.cfg'), 'utf8'), 'res://addons/react_native/react_native.gdextension\n');
+
+  const linked = addon('react_native.gdextension').replace('.so": ""}', '.so": "", "bin/librn_meter.so": ""}');
+  fs.writeFileSync(path.join(root, 'addons', 'react_native', 'react_native.gdextension'), linked);
+  await installReleasedAddons(root, {targets: ['android'], archives});
+  assert.equal(
+    addon('react_native.gdextension'),
+    `[configuration]\nversion = "${PACKAGE_VERSION}"\nentry_symbol = "react_native_library_init"\n\n[libraries]\n\nlinux.debug = "bin/libreact_native.linux.so"\nandroid.debug = "bin/libreact_native.android.so"\n\n` +
+      '[dependencies]\n\nandroid.debug = {"bin/libruntime.android.so": ""}\nlinux.debug = {"bin/libruntime.linux.so": "", "bin/librn_meter.so": ""}\n',
+  );
+  await assert.rejects(installReleasedAddons(root, {targets: ['web'], archives}), /has no addon for web\. It has linux, android\./);
+  // An up-to-date project downloads nothing, or the unreachable release would fail.
+  await installReleasedAddons(root);
 });
 
-test('an archive without version.txt is not installed', {skip: process.platform !== 'linux'}, async t => {
-  const templatesRoot = useDataHome(t);
-  const archive = templatesArchive({'linux_debug.x86_64': 'debug'});
-  await assert.rejects(installTemplates({file: archive}), /has no templates\/version\.txt/);
-  assert.deepEqual(fs.readdirSync(templatesRoot), []);
+test('an addon and a godot-react-native of different versions are refused', {skip: process.platform !== 'linux'}, async t => {
+  const root = godotProject('config_version=5\n');
+  await assert.rejects(installReleasedAddons(root, {archives: releasedAddons(t, ['linux'], '0.0.1')}), new RegExp(`addon to install is version 0\\.0\\.1, but godot-react-native is ${PACKAGE_VERSION}`));
+  assert.ok(!fs.existsSync(path.join(root, 'addons')));
+
+  const archives = releasedAddons(t, ['linux', 'android']);
+  await installReleasedAddons(root, {targets: ['android'], archives});
+  requireMatchingAddon(root);
+  const extension = path.join(root, 'addons', 'react_native', 'react_native.gdextension');
+  fs.writeFileSync(extension, fs.readFileSync(extension, 'utf8').replace(PACKAGE_VERSION, '0.0.1'));
+  assert.throws(() => requireMatchingAddon(root), /res:\/\/addons\/react_native is version 0\.0\.1, but godot-react-native is/);
+  // Updating replaces every target the project has.
+  fs.writeFileSync(path.join(root, 'addons', 'react_native', 'bin', 'libreact_native.android.so'), 'android 0.0.1');
+  await installReleasedAddons(root, {archives});
+  requireMatchingAddon(root);
+  assert.equal(fs.readFileSync(path.join(root, 'addons', 'react_native', 'bin', 'libreact_native.android.so'), 'utf8'), `android ${PACKAGE_VERSION}`);
 });
 
 test('an editor that cannot start or import fails with a clear error', async () => {
@@ -293,7 +323,6 @@ test('autolinking writes the native manifest and owns the addons it copies', asy
 
   assert.deepEqual(await autolink(project, config, {godot}), []);
   const manifest = readManifest(root);
-  assert.match(manifest.hash, /^[0-9a-f]{64}$/);
   assert.deepEqual(manifest.modules, [path.join(root, 'libraries', 'lib_a', 'godot', 'rn_module')]);
   assert.deepEqual(manifest.codegen, []);
   assert.ok(fs.existsSync(path.join(root, 'addons', 'lib_a', 'plugin.cfg')));
@@ -302,10 +331,8 @@ test('autolinking writes the native manifest and owns the addons it copies', asy
 
   fs.writeFileSync(path.join(root, 'addons', 'lib_a', 'plugin.cfg.uid'), 'uid://kept');
   assert.deepEqual(await autolink(project, config, {check: true, godot}), []);
-  fs.appendFileSync(path.join(root, 'libraries', 'lib_a', 'godot', 'rn_module', 'config.py'), '# changed\n');
-  assert.deepEqual(await autolink(project, config, {check: true, godot}), ['the native module manifest or its codegen is out of date']);
-  await autolink(project, config, {godot});
-  assert.notEqual(readManifest(root).hash, manifest.hash);
+  const scriptOnly = {root, dependencies: {'lib-a': library(root, 'lib_a', {addon: 'godot/addons/lib_a'})}};
+  assert.deepEqual(await autolink(project, scriptOnly, {check: true, godot}), ['the native module manifest or its codegen is out of date']);
 
   fs.mkdirSync(path.join(root, 'addons', 'lib_b'));
   const withB = {root, dependencies: {...config.dependencies, 'lib-b': library(root, 'lib_b', {addon: 'godot/addons/lib_b'})}};
@@ -315,10 +342,10 @@ test('autolinking writes the native manifest and owns the addons it copies', asy
   assert.ok(!fs.existsSync(path.join(root, 'addons', 'lib_a')));
   assert.ok(fs.existsSync(path.join(root, 'addons', 'lib_b')));
   assert.match(fs.readFileSync(path.join(root, 'editor-args'), 'utf8'), /--react-native-disable-plugins=lib_a/);
-  assert.deepEqual(readManifest(root), {hash: null, modules: [], codegen: []});
+  assert.deepEqual(readManifest(root), {modules: [], codegen: []});
 });
 
-test('autolinking checks addon ownership, rejects colliding addons and waits for native editors', async t => {
+test('autolinking checks addon ownership, and rejects colliding addons', async () => {
   const root = godotProject('config_version=5\n\n[react_native]\n\nproject/root="res://"\n');
   const godot = fakeEditor(root);
   const project = loadGodotProject(root);
@@ -329,17 +356,6 @@ test('autolinking checks addon ownership, rejects colliding addons and waits for
 
   const twin = library(path.join(root, 'other'), 'scores', {addon: 'godot/addons/scores'});
   await assert.rejects(autolink(project, {root, dependencies: {scores: scriptOnly, twin}}, {godot}), /scores and twin both link an addon named scores/);
-
-  const editorVariable = process.env.GODOT_EDITOR;
-  delete process.env.GODOT_EDITOR;
-  t.after(() => editorVariable != null && (process.env.GODOT_EDITOR = editorVariable));
-  t.mock.method(console, 'info', () => {});
-  const native = library(root, 'meter', {module: 'godot/rn_module', addon: 'godot/addons/meter'});
-  fs.rmSync(path.join(root, 'addons', 'scores'), {recursive: true});
-  await autolink(project, {root, dependencies: {meter: native}});
-  assert.ok(fs.existsSync(path.join(root, 'addons', 'meter', 'plugin.cfg')));
-  assert.doesNotMatch(fs.readFileSync(path.join(root, 'editor-args'), 'utf8'), /enable-plugins=meter/);
-  assert.match(console.info.mock.calls.at(-1).arguments[0], /build-godot-editor to enable meter/);
 });
 
 // A project with React Native's extension, whose binaries map to their ABI ids.
@@ -457,7 +473,7 @@ test('autolinking removes only the binaries it linked, also after the extension 
   assert.equal(fs.readFileSync(extensionFile, 'utf8'), EXTENSION_CONFIG + `\n[dependencies]\n\nlinux.editor.x86_64 = {${foreign}, "bin/librn_meter.${EDITOR}": ""}\n`);
   assert.ok(fs.existsSync(path.join(bin, 'libfmod.so')) && !fs.existsSync(path.join(bin, `librn_scores.${EDITOR}`)));
 
-  // install_extension.py writes react_native.gdextension afresh, without [dependencies].
+  // A project can restore the addon without its [dependencies].
   fs.writeFileSync(extensionFile, EXTENSION_CONFIG);
   assert.deepEqual(await autolink(project, {root, dependencies: {}}, {check: true}), [
     "godot-autolinking.lock.json doesn't record the linked native library binaries",
@@ -580,7 +596,7 @@ test('autolinking re-enables updated plugins and rejects colliding native module
 test('autolinking rejects colliding or reserved codegen names and incomplete codegen configs', async () => {
   const root = godotProject('config_version=5\n\n[react_native]\n\nproject/root="res://"\n');
   const project = loadGodotProject(root);
-  const native = (name, module, codegen) => ({platforms: {godot: {root, version: '1.0.0', module: path.join(root, module), addon: null, codegen: {name: codegen, sources: root}}}});
+  const native = (name, module, codegen) => ({platforms: {godot: {root, module: path.join(root, module), addon: null, codegen: {name: codegen, sources: root}}}});
   await assert.rejects(autolink(project, {root, dependencies: {spec: native('spec', 'a/rn_a', 'ReactNativeGodotSpec')}}), /godot-react-native and spec both use the codegen name ReactNativeGodotSpec/);
   await assert.rejects(autolink(project, {root, dependencies: {one: native('one', 'a/rn_a', 'Shared'), two: native('two', 'b/rn_b', 'Shared')}}), /one and two both use the codegen name Shared/);
 

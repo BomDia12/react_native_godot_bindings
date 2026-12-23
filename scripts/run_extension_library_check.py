@@ -156,7 +156,7 @@ def copy_sample(build: Build) -> None:
     shutil.copy2(REPO_ROOT / "scripts/consumer_export_presets.cfg", PROJECT / "export_presets.cfg")
     settings = PROJECT / "project.godot"
     settings.write_text(settings.read_text(encoding="utf-8").replace("[react_native]\n", f'[react_native]\n\ndev_server/entry="{ENTRY}"\n'), encoding="utf-8")
-    subprocess.run([sys.executable, str(REPO_ROOT / "scripts/install_extension.py"), str(PROJECT), "--bin", str(build.extension_bin)], check=True)
+    subprocess.run(["node", str(REPO_ROOT / "scripts/install_extension.cjs"), str(PROJECT), "--bin", str(build.extension_bin)], check=True)
 
 
 def feature_tag(binary: Path) -> str:

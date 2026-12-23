@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const {requireMatchingAddon} = require('./addon.cjs');
 const {loadGodotProject} = require('./project.cjs');
 
 const parseBoolean = value => value !== 'false';
@@ -11,6 +12,7 @@ function requireProject(config) {
   if (project == null) {
     throw new Error(`No Godot project (project.godot) contains ${config.root}.`);
   }
+  requireMatchingAddon(project.godotRoot);
   return project;
 }
 
@@ -25,7 +27,7 @@ const commands = [
       {name: '--minify [boolean]', description: 'Minify the bundle', parse: parseBoolean, default: false},
       {name: '--bytecode [boolean]', description: 'Compile a release bundle to Hermes bytecode; on by default', parse: parseBoolean},
       {name: '--segment <entry>', description: 'Build the entry as a segment of the bundle in --out, beside it as <entry>.segment.js'},
-      {name: '--godot <editor>', description: 'Godot editor that regenerates component contracts; defaults to GODOT_EDITOR, then the editor built for the linked native modules, then the prebuilt editor. GDExtension projects must name their official editor'},
+      {name: '--godot <editor>', description: 'Godot editor that regenerates component contracts; defaults to GODOT_EDITOR, then the official editor of the supported Godot release'},
     ],
     func: async (_argv, config, args) => {
       const project = requireProject(config);
@@ -33,7 +35,7 @@ const commands = [
       const {generateContracts} = require('./contracts.cjs');
       const {resolveEditor} = require('./editor.cjs');
       if (fs.existsSync(path.join(project.jsRoot, 'contracts'))) {
-        generateContracts(project, await resolveEditor({godot: args.godot, project}));
+        generateContracts(project, await resolveEditor(args));
       }
       const options = {dev: args.dev, minify: args.minify, bytecode: args.bytecode};
       const bundle = path.resolve(config.root, args.out ?? project.bundlePath);
@@ -67,7 +69,7 @@ const commands = [
     options: [
       {name: '--no-packager', description: 'Build the bundle file instead of serving it from Metro'},
       {name: '--editor', description: 'Open the Godot editor instead of running the game'},
-      {name: '--godot <editor>', description: 'Godot editor binary; defaults to GODOT_EDITOR, then the editor built for the linked native modules, then the prebuilt editor. GDExtension projects must name their official editor'},
+      {name: '--godot <editor>', description: 'Godot editor binary; defaults to GODOT_EDITOR, then the official editor of the supported Godot release'},
     ],
     func: async ([godotArgs], config, args) => {
       const {runGodot} = require('./run.cjs');
@@ -79,7 +81,7 @@ const commands = [
     description: 'Links the native modules and addons of installed React Native Godot libraries into the project',
     options: [
       {name: '--check', description: 'Exit with an error when the linked outputs are out of date, without changing them'},
-      {name: '--godot <editor>', description: 'Godot editor that enables linked plugins; defaults to GODOT_EDITOR, then the editor built for the linked native modules, then the prebuilt editor. GDExtension projects must name their official editor'},
+      {name: '--godot <editor>', description: 'Godot editor that enables linked plugins; defaults to GODOT_EDITOR, then the official editor of the supported Godot release'},
     ],
     func: async (_argv, config, args) => {
       const {autolink} = require('./autolink.cjs');
@@ -91,23 +93,9 @@ const commands = [
     },
   },
   {
-    name: 'build-godot-editor',
-    description: 'Builds a Linux Godot editor with the native modules that autolink-godot linked',
-    options: [{name: '--source <checkout>', description: 'React Native Godot bindings checkout to build from; defaults to the commit this package was released from'}],
-    func: async (_argv, config, args) => {
-      const {autolink} = require('./autolink.cjs');
-      const {buildGodotEditor} = require('./build-editor.cjs');
-      const project = requireProject(config);
-      const editor = buildGodotEditor(project, args);
-      // Plugins of native libraries wait for this editor to be enabled.
-      await autolink(project, config, {godot: editor});
-      console.info('Built ' + editor);
-    },
-  },
-  {
     name: 'install-godot-templates',
-    description: "Installs the export templates this package was built with into Godot's export_templates folder",
-    options: [{name: '--file <tpz>', description: 'Templates archive to install instead of downloading the released one'}],
+    description: "Installs Godot's official export templates of the supported release",
+    options: [{name: '--file <tpz>', description: 'Templates archive to install instead of downloading the official one'}],
     func: async (_argv, _config, args) => {
       const {installTemplates} = require('./templates.cjs');
       console.info('Installed export templates in ' + (await installTemplates(args)));
