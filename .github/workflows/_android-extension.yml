@@ -26,7 +26,9 @@ jobs:
           hermes-variant: linux-x86_64-debugger
 
       - name: Install the Android NDK and emulator
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION" platform-tools emulator "$EMULATOR_IMAGE" > /dev/null
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION" platform-tools emulator "$EMULATOR_IMAGE" > /dev/null
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
       - name: Restore Android Hermes library cache
         id: hermes-android-cache
