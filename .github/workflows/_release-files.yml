@@ -101,9 +101,13 @@ jobs:
     name: macOS
     uses: ./.github/workflows/_macos-extension.yml
 
+  ios:
+    name: iOS
+    uses: ./.github/workflows/_ios-extension.yml
+
   package:
     name: Package the release files
-    needs: [linux, android, windows, macos]
+    needs: [linux, android, windows, macos, ios]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -236,4 +240,46 @@ jobs:
           path: |
             emulator.log
             artifacts/android-logs/**
+            artifacts/smoke-logs/**
+
+  check-ios:
+    name: Consumer project on iOS
+    needs: package
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # The scripts need a later Bash than macOS's and GNU's tools.
+      - name: Install tools
+        run: |
+          brew install --quiet bash coreutils
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: release-files
+          path: artifacts/release
+
+      - name: Run the consumer project on the simulator
+        run: python3 -u scripts/run_ios_check.py --release artifacts/release
+        env:
+          # Godot's templates use iOS 26 symbols, which the default Xcode's SDK lacks.
+          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: consumer-iOS-failure
+          if-no-files-found: ignore
+          path: |
+            artifacts/ios-logs/**
             artifacts/smoke-logs/**

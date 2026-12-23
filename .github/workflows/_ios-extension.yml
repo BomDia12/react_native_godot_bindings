@@ -1,0 +1,90 @@
+name: iOS extension
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: iOS extension build and simulator check
+    runs-on: macos-15
+    env:
+      SCONS_CACHE: ${{ github.workspace }}/.scons-cache
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      # The macOS editor that exports the games links macos-universal-debugger, whose host
+      # compilers build iOS's.
+      - uses: ./.github/actions/prepare-macos-build
+        with:
+          hermes-variants: macos-universal-debugger ios-arm64-debugger ios-arm64 ios-simulator-debugger ios-simulator
+
+      - name: Fetch the official Godot release
+        run: echo "GODOT_EDITOR=$(scripts/fetch_godot_release.sh | tail -n 1)" >> "$GITHUB_ENV"
+
+      - name: Install JavaScript packages
+        run: |
+          npm --prefix packages/godot-react-native ci
+          npm --prefix tests/view-text ci
+
+      - name: Restore SCons cache
+        id: scons-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .scons-cache
+          key: scons-extension-ios-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'modules/react_native_bindings/**', '!modules/react_native_bindings/engines/**', '!modules/react_native_bindings/thirdparty/**', '.github/workflows/_ios-extension.yml') }}
+          restore-keys: |
+            scons-extension-ios-
+
+      - name: Build the extension
+        id: build
+        run: |
+          set -o pipefail
+          {
+            JOBS=$(nproc) scripts/build_extension.sh editor --macos
+            for target in template_debug template_release; do
+              for slice in ios-arm64 ios-simulator; do
+                JOBS=$(nproc) scripts/build_extension.sh "$target" "--$slice"
+              done
+            done
+          } 2>&1 | tee extension-build.log
+
+      - name: Prune SCons cache
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
+        run: python3 scripts/prune_scons_cache.py .scons-cache 3
+
+      - name: Save SCons cache
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .scons-cache
+          key: ${{ steps.build.outcome == 'success' && steps.scons-cache.outputs.cache-primary-key || format('{0}-failed-{1}-{2}', steps.scons-cache.outputs.cache-primary-key, github.run_id, github.run_attempt) }}
+
+      - uses: ./.github/actions/upload-extension
+        with:
+          platform: ios
+
+      # _release-files.yml checks the consumer project with the packaged release.
+      - name: Check games
+        run: python3 -u scripts/run_ios_check.py game libraries
+        env:
+          # Godot's templates use iOS 26 symbols, which the default Xcode's SDK lacks.
+          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: ios-extension-failure
+          if-no-files-found: ignore
+          path: |
+            hermes-build.log
+            extension-build.log
+            artifacts/ios-logs/**
+            artifacts/smoke-logs/**
+            artifacts/extension-libraries-logs/**
+            ~/Library/Logs/DiagnosticReports/**
