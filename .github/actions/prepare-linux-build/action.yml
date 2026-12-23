@@ -52,13 +52,6 @@ runs:
         restore-keys: |
           pip-${{ runner.os }}-
 
-    - name: Restore Godot source cache
-      id: godot-source-cache
-      uses: actions/cache/restore@v5
-      with:
-        path: godot
-        key: godot-source-${{ runner.os }}-${{ hashFiles('baseline.env', 'scripts/bootstrap.sh') }}
-
     - name: Install native toolchain
       shell: bash
       env:
@@ -91,13 +84,6 @@ runs:
     - name: Bootstrap pinned sources
       shell: bash
       run: scripts/bootstrap.sh
-
-    - name: Save Godot source cache
-      if: steps.godot-source-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v5
-      with:
-        path: godot
-        key: ${{ steps.godot-source-cache.outputs.cache-primary-key }}
 
     - name: Load pinned versions
       shell: bash

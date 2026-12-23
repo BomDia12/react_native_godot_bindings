@@ -41,10 +41,6 @@
 #include "core/config/project_settings.h"
 #include "core/object/class_db.h"
 
-#ifdef TESTS_ENABLED
-void rn_force_link_tests();
-#endif
-
 static ReactNativeFileSingleton *react_native_file_singleton = nullptr;
 static GodotAlerts *godot_alerts = nullptr;
 static ReactNativeHost *react_native_host = nullptr;
@@ -52,11 +48,8 @@ static ReactNativeHost *react_native_host = nullptr;
 void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_CORE) {
 		rn_capture_main_thread();
-#ifdef TESTS_ENABLED
-		rn_force_link_tests();
-#endif
 		// Upstream fixes its feature flags at first use, so they are installed
-		// before anything, tests included, can touch React Native.
+		// before anything can touch React Native.
 		rn_install_logging();
 		rn_install_feature_flags();
 		ClassDB::register_class<ReactNativeFileSingleton>();

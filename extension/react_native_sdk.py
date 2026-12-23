@@ -47,7 +47,7 @@ def _files(root, directory, skipped=()):
 
 
 def headers(root):
-    skipped = {MODULE_DIR + "/" + name for name in ("engines", "thirdparty", "tests")}
+    skipped = {MODULE_DIR + "/" + name for name in ("engines", "thirdparty")}
     module = [path for path in _files(root, MODULE_DIR, skipped) if path.endswith(".h") and not path.endswith(".gen.h")]
     return module + [path for directory in HEADER_DIRS for path in _files(root, directory) if path.endswith(HEADER_EXTENSIONS)]
 

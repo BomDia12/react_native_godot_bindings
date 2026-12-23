@@ -63,7 +63,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .scons-cache
-          key: scons-extension-android-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'modules/react_native_bindings/**', '!modules/react_native_bindings/engines/**', '!modules/react_native_bindings/thirdparty/**', '!modules/react_native_bindings/tests/**', '.github/workflows/_android-extension.yml') }}
+          key: scons-extension-android-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'modules/react_native_bindings/**', '!modules/react_native_bindings/engines/**', '!modules/react_native_bindings/thirdparty/**', '.github/workflows/_android-extension.yml') }}
           restore-keys: |
             scons-extension-android-
 

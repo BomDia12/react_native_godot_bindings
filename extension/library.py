@@ -70,7 +70,7 @@ env_upstream.Prepend(CPPPATH=[SHIM_DIR])
 env_upstream.Append(CCFLAGS=["-w"])
 
 react_native_sources.configure_module_environment(env_react_native, env.debug_features, [])
-# Libraries include React Native's headers as react_native_bindings/<path>, as in the engine build.
+# Libraries include React Native's headers as react_native_bindings/<path>.
 env_react_native.Prepend(CPPPATH=[SHIM_DIR, abi_dir, os.path.dirname(MODULE_DIR)])
 
 ENTRY_POINTS = """#include "modules/register_module_types.h"
@@ -162,11 +162,11 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     It compiles the sources and the package's codegen output, links against libreact_native,
     and adds the entry points through which React Native calls initialize_<name>_module() and
     uninitialize_<name>_module(). dependencies names the packages of the native libraries
-    this one uses: it sees their module's headers and their codegen's, as in an engine build,
-    and links against their binaries, which must be built first. engine_headers maps engine
-    headers that React Native's SDK has no shim for to the godot-cpp headers that replace
-    them; the dependencies' entries apply too, as their headers may include those engine
-    headers. abi_id replaces the SDK's ABI id, which only tests do.
+    this one uses: it sees their module's headers and their codegen's, and links against
+    their binaries, which must be built first. engine_headers maps engine headers that React
+    Native's SDK has no shim for to the godot-cpp headers that replace them; the
+    dependencies' entries apply too, as their headers may include those engine headers.
+    abi_id replaces the SDK's ABI id, which only tests do.
 
     It records the dependencies and the engine header entries in godot/bin/<name>.react_native.json,
     which autolinking orders libraries by and the libraries that depend on this one read.
@@ -186,7 +186,6 @@ def ReactNativeLibrary(env, name, sources, dependencies=None, engine_headers=Non
     codegen_dir = os.path.join(build_dir, "codegen")
     codegen_sources = generate_codegen(root, codegen_dir)
 
-    # An engine build puts each module's directory, and the one holding it, on the include path.
     include_dirs = [source_dir, os.path.dirname(source_dir)]
     codegen_dirs = [codegen_dir]
     linked = [env.File(react_native_sources.link_target(platform, react_native_binary))]

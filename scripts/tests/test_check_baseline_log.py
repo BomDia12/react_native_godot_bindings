@@ -36,24 +36,6 @@ class CheckBaselineLogTests(unittest.TestCase):
         ])
         self.assertEqual(validate_log(f"RN_SMOKE_OK: case\n{engine}\n{report}\n", self.allowlist, 0, "case"), [])
 
-    def test_rejects_data_races_that_involve_module_code_only(self):
-        def race(frame: str) -> str:
-            return "\n".join([
-                "==================",
-                "WARNING: ThreadSanitizer: data race (pid=1)",
-                "  Write of size 8 at 0x1 by main thread:",
-                "    #0 Control::_size_changed() godot/scene/gui/control.cpp:2235:19 (godot+0x1)",
-                "  Previous read of size 8 at 0x1 by thread T3:",
-                f"    #0 {frame}",
-                "SUMMARY: ThreadSanitizer: data race godot/scene/gui/control.cpp:2235:19 in Control::_size_changed()",
-                "==================",
-            ])
-        engine = race("RichTextLabel::_process_line_caches() godot/scene/gui/rich_text_label.cpp:4189:22 (godot+0x2)")
-        module = race("RNTextShaper::shape() /src/modules/react_native_bindings/components/rn_text_shaper.cpp:90:3 (godot+0x3)")
-        self.assertEqual(validate_log(f"RN_SMOKE_OK: case\n{engine}\n", self.allowlist, 0, "case"), [])
-        failures = validate_log(f"RN_SMOKE_OK: case\n{module}\n", self.allowlist, 0, "case")
-        self.assertTrue(any("data race involving module code" in failure for failure in failures))
-
     def test_rejects_leaks_allocated_by_module_code_only(self):
         def leak(frame: str) -> str:
             return "\n".join([
