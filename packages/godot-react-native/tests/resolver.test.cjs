@@ -62,11 +62,12 @@ for (const dev of [false, true]) {
   );
 }
 
-test('foreign platform module detection is extension-specific', () => {
-  assert.equal(isForeignPlatformModule('/x/Thing.android.js'), true);
-  assert.equal(isForeignPlatformModule('/x/Thing.ios.tsx'), true);
-  assert.equal(isForeignPlatformModule('/x/AndroidNamedGeneric.js'), false);
-  assert.equal(isForeignPlatformModule('/x/Thing.native.js'), false);
+test('foreign platform modules are React Native files with another platform extension', () => {
+  assert.equal(isForeignPlatformModule('/x/Thing.android.js', '/x'), true);
+  assert.equal(isForeignPlatformModule('/x/Thing.ios.tsx', '/x'), true);
+  assert.equal(isForeignPlatformModule('/x/AndroidNamedGeneric.js', '/x'), false);
+  assert.equal(isForeignPlatformModule('/x/Thing.native.js', '/x'), false);
+  assert.equal(isForeignPlatformModule('/application/Thing.android.js', '/x'), false);
 });
 
 test('React Native modules without a generic file resolve to their Godot platform file', () => {
