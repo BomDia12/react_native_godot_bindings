@@ -34,6 +34,10 @@ func node(native_id: String) -> Control:
 func center(native_id: String) -> Vector2:
 	return node(native_id).get_global_rect().get_center()
 
+# Inside the headless window, which is smaller than the inputs and cuts clipped controls off.
+func corner(native_id: String) -> Vector2:
+	return node(native_id).global_position + Vector2(5, 5)
+
 func mouse(at: Vector2, pressed: bool) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
@@ -88,7 +92,7 @@ func _run() -> void:
 	if not await wait_until(func(): return node("opacity") != null, "the touchables to mount"):
 		return
 	await pause(0.2)
-	for check in [check_opacity, check_disabled, check_highlight, check_without_feedback, check_virtualized_list, check_section_list, check_background, check_keyboard]:
+	for check in [check_opacity, check_disabled, check_highlight, check_without_feedback, check_virtualized_list, check_section_list, check_background, check_keyboard, check_text_input, check_text_input_editors, check_switch, check_scrolling, check_modal_focus]:
 		if not await check.call():
 			return
 	print("RN_SMOKE_OK: %s" % TEST_ID)
@@ -273,5 +277,169 @@ func check_keyboard() -> bool:
 		return false
 	await js("__godotUpstream.hideKeyboard()")
 	if not await wait_until(func(): return keyboard_layout() == before, "KeyboardAvoidingView to restore its layout"):
+		return false
+	return true
+
+func press_action(action: StringName) -> void:
+	for pressed in [true, false]:
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = pressed
+		get_viewport().push_input(event)
+
+func click(at: Vector2) -> void:
+	mouse(at, true)
+	mouse(at, false)
+
+func type(text: String) -> void:
+	for character in text:
+		for pressed in [true, false]:
+			var event := InputEventKey.new()
+			event.unicode = character.unicode_at(0)
+			event.pressed = pressed
+			get_viewport().push_input(event)
+
+func editor(native_id: String) -> Control:
+	return node(native_id).get_child(0)
+
+func editor_selection() -> Array:
+	var line: LineEdit = editor("input")
+	return [line.get_selection_from_column(), line.get_selection_to_column()] if line.has_selection() else []
+
+func check_text_input() -> bool:
+	if not await show_case("inputs", "input"):
+		return false
+	var line: LineEdit = editor("input")
+	# JavaScript counts the emoji as two UTF-16 units and Godot as one character.
+	await js("__godotUpstream.selectInput(1, 3)")
+	if not await wait_until(func(): return editor_selection() == [1, 2], "JavaScript's selection to reach the editor"):
+		return false
+	line.select(2, 3)
+	if not await wait_until(func(): return await js("__godotUpstream.selection.start === 3 && __godotUpstream.selection.end === 4"), "the editor's selection to reach JavaScript"):
+		return false
+	line.grab_focus()
+	line.edit()
+	line.select_all()
+	await clear_events()
+	type("native")
+	if not await wait_until(func(): return await has_event("native"), "the typed text"):
+		return false
+	await js("__godotUpstream.replaceInput(__godotUpstream.eventCount - 1, 'stale', 0, 0)")
+	await pause(0.1)
+	if line.text != "native":
+		return fail("a replacement that hadn't seen the last edit set the input to %s" % line.text)
+	await clear_events()
+	await js("__godotUpstream.replaceInput(__godotUpstream.eventCount, 'accepted', 2, 4)")
+	if not await wait_until(func(): return line.text == "accepted", "the replacement that acknowledged every edit"):
+		return false
+	await pause(0.1)
+	var fired: Array = await events()
+	if not fired.is_empty() or editor_selection() != [2, 4]:
+		return fail("a replacement from JavaScript fired %s and left the selection at %s" % [fired, editor_selection()])
+	return true
+
+func update(change: String) -> void:
+	await js("__godotUpstream.update(%s)" % change)
+
+func check_text_input_editors() -> bool:
+	for multiline in [false, true]:
+		var kind := "TextEdit" if multiline else "LineEdit"
+		editor("other_input").grab_focus()
+		await update("{inputProps: {multiline: %s}}" % multiline)
+		if not await wait_until(func(): return editor("input").is_class(kind), "a %s" % kind):
+			return false
+		if editor("input").text != "accepted" or not editor("other_input").has_focus():
+			return fail("the %s took the focus or lost the text: %s" % [kind, editor("input").text])
+		if multiline and editor("input").has_undo():
+			return fail("the new editor can undo the text it was given")
+
+		await update("{inputProps: {multiline: %s, pointerEvents: 'none'}}" % multiline)
+		if not await wait_until(func(): return editor("input").mouse_filter == Control.MOUSE_FILTER_IGNORE, "pointerEvents none on the %s" % kind):
+			return false
+		click(corner("input"))
+		if editor("input").has_focus() or not editor("input").editable:
+			return fail("a click focused the %s with pointerEvents none, or it stopped being editable" % kind)
+
+		await update("{inputProps: {multiline: %s, style: {width: 4, height: 4}}}" % multiline)
+		if not await wait_until(func(): return node("input").size.x == 4 and editor("input").size == node("input").size, "a %s smaller than its minimum" % kind):
+			return false
+		await update("{inputProps: {multiline: %s}}" % multiline)
+		if not await wait_until(func(): return editor("input").size == Vector2(200, 60), "the %s to grow back" % kind):
+			return false
+		click(corner("input"))
+		if not editor("input").has_focus():
+			return fail("a click did not focus the %s" % kind)
+	return true
+
+func check_switch() -> bool:
+	await clear_events()
+	var toggle: CheckButton = node("switch")
+	toggle.grab_focus()
+	press_action(&"ui_accept")
+	if not await wait_until(func(): return await has_event("switch:true") and not toggle.button_pressed, "the controlled Switch to report the click and keep its value"):
+		return false
+	await update("{switchValue: true}")
+	if not await wait_until(func(): return toggle.button_pressed, "the Switch's new value"):
+		return false
+	await pause(0.1)
+	var fired: Array = await events()
+	if fired != ["switch:true"]:
+		return fail("setting the Switch from JavaScript fired %s" % [fired])
+	return true
+
+func check_scrolling() -> bool:
+	if not await show_case("scrolling", "scroll"):
+		return false
+	var scroll: ScrollContainer = node("scroll")
+	scroll.scroll_vertical = 850
+	if scroll.scroll_vertical != 850:
+		return fail("a ScrollView with 1000 points of content scrolled to %d instead of 850" % scroll.scroll_vertical)
+	scroll.scroll_vertical = 250
+	await pause(0.1)
+	var top := node("row_2").get_global_rect().position.y
+	await update("{order: ['new_0', 'new_1', 'row_0', 'row_1', 'row_2', 'row_3', 'row_4']}")
+	if not await wait_until(func(): return node("new_0") != null, "the rows above the visible one"):
+		return false
+	await pause(0.1)
+	if scroll.scroll_vertical != 450 or not is_equal_approx(node("row_2").get_global_rect().position.y, top):
+		return fail("rows added above moved the visible one to %s, scrolled to %d" % [node("row_2").get_global_rect().position.y, scroll.scroll_vertical])
+	await update("{order: ['row_0']}")
+	if not await wait_until(func(): return scroll.scroll_vertical == 0, "content that fits to scroll back to the top"):
+		return false
+	return true
+
+func focused() -> String:
+	var owner := get_viewport().gui_get_focus_owner()
+	for native_id in ["background_input", "lower_input", "upper_input"]:
+		var input := node(native_id)
+		if owner != null and input != null and input.is_ancestor_of(owner):
+			return native_id
+	return str(owner)
+
+func check_modal_focus() -> bool:
+	if not await show_case("modals", "background_input"):
+		return false
+	editor("background_input").grab_focus()
+	for modal in ["lower", "upper"]:
+		await update("{%s: true}" % modal)
+		if not await wait_until(func(): return node(modal + "_input") != null and node(modal + "_input").is_visible_in_tree(), "the %s Modal" % modal):
+			return false
+		if focused() in ["background_input", "lower_input"]:
+			return fail("%s kept the focus under the %s Modal" % [focused(), modal])
+		editor(modal + "_input").grab_focus()
+	# Tab cycles inside the Modal, also through a view that clips its children.
+	press_action(&"ui_focus_next")
+	if not node("upper_clipped").has_focus():
+		return fail("Tab did not reach the clipped view inside the Modal")
+	# The Modal's backdrop is the last stop.
+	press_action(&"ui_focus_next")
+	press_action(&"ui_focus_next")
+	if focused() != "upper_input":
+		return fail("Tab from the end of the Modal went to %s" % focused())
+	await update("{upper: false}")
+	if not await wait_until(func(): return focused() == "lower_input", "the upper Modal to give the focus back to the lower one"):
+		return false
+	await update("{lower: false}")
+	if not await wait_until(func(): return focused() == "background_input", "the last Modal to give the focus back to the view under it"):
 		return false
 	return true

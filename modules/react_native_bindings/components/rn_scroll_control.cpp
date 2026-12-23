@@ -217,8 +217,7 @@ void RNScrollControl::_scroll_ended() {
 	}
 }
 void RNScrollControl::_capture_anchor() {
-	anchor = ObjectID();
-	if (!settings.maintain_visible_position || content->get_child_count() == 0) {
+	if (anchor.is_valid() || !settings.maintain_visible_position || content->get_child_count() == 0) {
 		return;
 	}
 	Control *rows = Object::cast_to<Control>(content->get_child(0));
