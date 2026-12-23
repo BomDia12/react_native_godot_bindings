@@ -373,9 +373,24 @@ void rn_resolve_color_stops(const std::vector<ColorStop> &p_stops, real_t p_leng
 			stops[j].second = from + (to - from) * (j - i + 1) / (end - i + 1);
 		}
 	}
-	for (const auto &[color, offset] : stops) {
-		r_offsets.push_back(CLAMP(*offset, 0.0f, 1.0f));
-		r_colors.push_back(color);
+	auto push = [&](const ::Color &p_color, real_t p_offset) {
+		r_offsets.push_back(CLAMP(p_offset, 0.0f, 1.0f));
+		r_colors.push_back(p_color);
+	};
+	for (size_t i = 0; i < stops.size(); ++i) {
+		const ::Color &color = stops[i].first;
+		const real_t offset = *stops[i].second;
+		if (color.a > 0) {
+			push(color, offset);
+			continue;
+		}
+		// CSS blends premultiplied colors, so the neighbors fade without taking the color of a transparent stop.
+		if (i > 0) {
+			push(::Color(stops[i - 1].first, 0), offset);
+		}
+		if (i + 1 < stops.size()) {
+			push(::Color(stops[i + 1].first, 0), offset);
+		}
 	}
 }
 
