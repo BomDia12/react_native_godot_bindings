@@ -600,6 +600,7 @@ function InternalTextInput(props: TextInputProps): React.Node {
         accessible={accessible}
         submitBehavior={submitBehavior}
         caretHidden={caretHidden}
+        cursorColor={cursorColor}
         dataDetectorTypes={props.dataDetectorTypes}
         focusable={tabIndex !== undefined ? !tabIndex : focusable}
         mostRecentEventCount={mostRecentEventCount}
