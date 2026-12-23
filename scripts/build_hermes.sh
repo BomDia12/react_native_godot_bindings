@@ -116,8 +116,25 @@ case "$BASE_VARIANT" in
 			-DIMPORT_HOST_COMPILERS="$HOST_COMPILERS"
 		)
 		;;
+	web-wasm32-debugger | web-wasm32)
+		if [[ ! -f "$HOST_COMPILERS" ]]; then
+			echo "Build linux-x86_64-debugger first: the web imports its host compilers." >&2
+			exit 1
+		fi
+		EMCC=$(command -v emcc) || { echo "Emscripten $EMSCRIPTEN_VERSION is not on PATH. Source its emsdk_env.sh." >&2; exit 1; }
+		# The flags of react_native_sources.py's web_environment().
+		WEB_FLAGS="-pthread -fwasm-exceptions -sSUPPORT_LONGJMP=wasm -fvisibility=hidden"
+		PLATFORM_ARGS=(
+			-DCMAKE_TOOLCHAIN_FILE="$(dirname "$(realpath "$EMCC")")/cmake/Modules/Platform/Emscripten.cmake"
+			-DCMAKE_C_FLAGS="$WEB_FLAGS"
+			-DCMAKE_CXX_FLAGS="$WEB_FLAGS -fvisibility-inlines-hidden -D_LIBCPP_DISABLE_VISIBILITY_ANNOTATIONS -D_LIBCXXABI_DISABLE_VISIBILITY_ANNOTATIONS"
+			-DHAVE_SYS_IOCTL_H=0
+			-DHERMES_ALLOW_BOOST_CONTEXT=0
+			-DIMPORT_HOST_COMPILERS="$HOST_COMPILERS"
+		)
+		;;
 	*)
-		echo "Unknown Hermes variant: $VARIANT. Use linux-x86_64, windows-x86_64, android-arm64 or android-x86_64, each also with -debugger, or linux-x86_64-debugger-asan." >&2
+		echo "Unknown Hermes variant: $VARIANT. Use linux-x86_64, windows-x86_64, web-wasm32, android-arm64 or android-x86_64, each also with -debugger, or linux-x86_64-debugger-asan." >&2
 		exit 1
 		;;
 esac
