@@ -25,6 +25,7 @@ npx react-native run-godot --editor
   components, services, native libraries and settings.
 - [Native libraries](documentation/native-libraries.md): linking one, and building it for each target.
 - [Releases](documentation/releases.md): versions that work together, release policy and upgrading.
+- [Web](documentation/web.md): building for browsers, exporting, and what it costs.
 - [Limitations](documentation/limitations.md): what doesn't work in Godot.
 - [Compatibility matrices](documentation/compatibility/): what React Native supports here,
   with test evidence.
@@ -85,6 +86,7 @@ done
 | `run_extension_editor_check.py` | The editor integration |
 | `run_extension_library_check.py` | Builds native libraries against the SDK (`package_extension_sdk.sh`) and checks they load |
 | `run_android_check.py [game\|consumer\|libraries\|phone…]` | Exports games with the official Android templates and runs them on the device `adb` finds. `--export-only <arm64\|x86_64>` only builds the APKs and checks what they hold, and `--release <directory>` checks a consumer project with a packaged release. See [Android](documentation/reference.md#android) |
+| `run_web_check.py [smokes…] [--template debug\|release]` | Exports smoke tests with the official web templates and runs them in headless Chrome, see [web](documentation/web.md) |
 | `run_staged_game.sh` | The staged demo |
 | `run_consumer.sh [--published] [release dir]` | A project made by `godot-react-native` from `artifacts/release/`, edited, run and exported, on the host. `--published` downloads the addon from the package's release instead |
 | `release_files.py check <release dir>` | A packaged release has every target's archives, each with its libraries, version, `LICENSE` and notices |
@@ -109,8 +111,8 @@ fails.
 
 ### Building the libraries
 
-- `build_extension.sh <editor|template_debug|template_release> [--android-<arm64|x86_64>|--windows] [--asan]`
-  writes `extension/bin/libreact_native.<platform>.<target>.<arch>.<so|dll>` with `JOBS`
+- `build_extension.sh <editor|template_debug|template_release> [--android-<arm64|x86_64>|--windows|--web] [--asan]`
+  writes `extension/bin/libreact_native.<platform>.<target>.<arch>.<so|dll|wasm>` with `JOBS`
   compiles (8 by default). Other arguments go to SCons. Android builds need `ANDROID_HOME` and
   its pinned NDK. Linux builds use link-time optimization; pass `lto=none` to link faster while
   developing. `--asan` libraries need clang's ASan runtime in `LD_PRELOAD`.
@@ -119,6 +121,7 @@ fails.
   `build_hermes.sh windows-x86_64-debugger`, or `windows-x86_64` for `template_release`,
   after `linux-x86_64-debugger`, whose compilers they use. The build also puts the C++
   runtime DLLs the library loads into `extension/bin`.
+- `--web` builds a template's library with the `emcc` on `PATH`, see [web](documentation/web.md).
 
 ### Release packages
 

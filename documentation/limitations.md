@@ -69,4 +69,14 @@ API, and no test has run them on a phone yet.
 
 ## Web
 
-Hermes and React Native's C++ runtime don't build for browsers, so the web needs another runtime.
+Games [export for the web](web.md) with a library you build yourself. In a browser:
+
+- `fetch` often fails or never answers, because Godot's web `HTTPClient` loses responses that are
+  polled off the main thread.
+- A write to `AsyncStorage` can be missing after the page reloads: replacing its file from a worker
+  thread can make Godot's copy to the browser's IndexedDB fail, and Godot doesn't retry it.
+- [Native libraries](native-libraries.md) don't load.
+- `toUpperCase`, `toLowerCase` and `normalize` leave characters outside ASCII unchanged, and dates
+  have no localized format.
+- Hermes has no sampling profiler.
+- Sound starts after the player's first click or key press, as in every web game.
