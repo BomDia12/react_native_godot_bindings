@@ -51,6 +51,13 @@ Godot doesn't tell a game which URL opened it, so `Linking` has no initial URL a
 
 A response reaches JavaScript whole, without progress events or partial `responseText`.
 
+## Refused connections on Windows
+
+Godot on Windows reports that nothing listens on a port only when its connect timeout runs out,
+after 30 seconds, where other systems report it at once. `fetch` and WebSockets fail that late, and
+`localhost` first tries IPv6. `network/limits/tcp/connect_timeout_seconds` in the project settings
+shortens it.
+
 ## Intl
 
 Hermes is built without its internationalization APIs, so `Intl` is not defined.
