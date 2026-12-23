@@ -2,7 +2,7 @@ extends "res://smoke/support/smoke_case.gd"
 
 const LONG := "a sentence that is far too long for its box"
 const ELLIPSIS := "…"
-const NAMES := ["natural", "naturalRtl", "right", "leftRtl", "start", "startRtl", "end", "endRtl", "capitalize", "uppercase", "head", "middle", "tail", "fitted", "floored"]
+const NAMES := ["natural", "naturalRtl", "right", "leftRtl", "start", "startRtl", "end", "endRtl", "capitalize", "uppercase", "head", "middle", "tail", "fitted", "floored", "wrapped", "padded", "broken", "centered", "mixedHeights", "spans"]
 
 var lines: Dictionary
 
@@ -51,4 +51,51 @@ func validate_smoke():
 	var floored: int = get_native_node("floored").get_font_size()
 	if floored != 14 or line("floored").get("text") == LONG:
 		return "minimumFontScale 0.9 did not stop at 14 and truncate: %d %s" % [floored, line("floored")]
+	var failure := check_lines()
+	return failure if not failure.is_empty() else await check_presses()
+
+func check_lines() -> String:
+	for case in [["wrapped", 120.0], ["padded", 80.0]]:
+		var texts: Array = lines[case[0]].map(func(entry): return entry.text)
+		if texts.size() < 2 or " ".join(texts) != LONG or lines[case[0]].any(func(entry): return entry.width > case[1]):
+			return "%s text did not wrap its words to %s: %s" % [case[0], case[1], lines[case[0]]]
+	var padded_height: float = lines.padded.reduce(func(sum, entry): return sum + entry.height, 40.0)
+	if not is_equal_approx(get_native_node("padded").size.y, padded_height):
+		return "padded text is %s tall, not %s" % [get_native_node("padded").size.y, padded_height]
+	# A trailing newline starts an empty last line, as tall as the others.
+	var broken: Array = lines.broken
+	if broken.map(func(entry): return entry.text.strip_edges()) != ["one", "two", ""] or not is_equal_approx(broken[2].height, broken[0].height):
+		return "mandatory breaks shaped %s" % [broken]
+	if not is_equal_approx(line("centered").get("x", 0.0) + line("centered").get("width", 0.0) / 2, 100.0):
+		return "a line in a box wider than it isn't centered: %s" % line("centered")
+	# The tallest span sets the line, and the extra height goes above and below the glyphs alike.
+	var natural := line("natural")
+	var mixed := line("mixedHeights")
+	if not is_equal_approx(mixed.get("height", 0.0), 44.0) or not is_equal_approx(mixed.ascender, natural.ascender + (44.0 - natural.height) / 2):
+		return "a line with spans 30 and 44 tall shaped %s, and one with neither %s" % [mixed, natural]
+	return ""
+
+func press_text(x: float) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = get_native_node("spans").global_position + Vector2(x, 5)
+		event.global_position = event.position
+		get_viewport().push_input(event)
+
+func check_presses() -> String:
+	for lead in ["first ", "a much longer first part, "]:
+		await js("__godotSetTextLead('%s'); __godotTextPresses.length = 0" % lead)
+		var failure := await wait_until(func(): return (await js("__godotTextLayout.spans[0].text")) == lead + "second", "the text to change")
+		if not failure.is_empty():
+			return failure
+		for i in 3:
+			await next_frame()
+		press_text(1)
+		press_text(get_native_node("spans").size.x - 2)
+		failure = await wait_until(func(): return (await js("__godotTextPresses.length")) >= 2, "the presses on the text")
+		var presses = await js("__godotTextPresses")
+		if presses != ["outer", "inner"]:
+			return "presses on the ends of '%ssecond' reached %s" % [lead, presses]
 	return ""
