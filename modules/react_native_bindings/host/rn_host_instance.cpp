@@ -449,7 +449,7 @@ bool RNHostInstance::load_script(const String &p_bundle) {
 		return loaded;
 	}
 	const std::string bundle_url = dev_server->bundle_url();
-	dev_server->download(*http, bundle_url, [this, p_bundle, bundle_file, bundle_url](bool p_downloaded) {
+	dev_server->download_bundle(*http, [this, p_bundle, bundle_file, bundle_url](bool p_downloaded) {
 		if (retired) {
 			return;
 		}
