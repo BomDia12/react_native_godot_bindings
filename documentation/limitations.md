@@ -69,4 +69,5 @@ API, and no test has run them on a phone yet.
 
 ## Web
 
-Hermes and React Native's C++ runtime don't build for browsers, so the web needs another runtime.
+No release runs in a browser. [Web](web.md) has the chosen approach, what a prototype of it measured,
+and what it still needs.
