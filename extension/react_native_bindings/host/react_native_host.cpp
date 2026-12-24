@@ -527,6 +527,10 @@ ReactNativeRootView *ReactNativeHost::find_root(SurfaceId p_surface) const {
 }
 
 void ReactNativeHost::reload() {
+	// Game code that runs while a reload stops the roots gets that reload.
+	if (stopping_roots) {
+		return;
+	}
 	if (_defer([this] { reload(); })) {
 		return;
 	}

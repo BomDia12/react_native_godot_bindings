@@ -55,7 +55,7 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	for check: Callable in [check_nested_reload, check_evicting_reload, check_departure_while_reloading, check_return_while_restarting, check_departure_while_mounting]:
+	for check: Callable in [check_nested_reload, check_evicting_reload, check_departure_while_reloading, check_return_while_restarting, check_reload_while_reloading, check_departure_while_mounting]:
 		if not failed:
 			await check.call()
 	if not failed:
@@ -133,6 +133,19 @@ func check_return_while_restarting() -> void:
 			if not await wait_until(func(): return await surface_state(tag) == "E_STALE_HANDLE", "surface %d to stop" % tag):
 				return
 		root.free()
+
+func check_reload_while_reloading() -> void:
+	var root := add_root("GodotSceneApp")
+	root.set_meta("reloads", true)
+	if not await wait_until(func(): return mounted(root), "the scene root to mount") or not await show_scene(root, LEAVER):
+		return
+	var generation := ReactNativeHost.get_generation()
+	if not await reload() or not await wait_until(func(): return mounted(root), "the root to mount after the reload"):
+		return
+	if ReactNativeHost.get_generation() != generation + 1:
+		fail("one reload started %d runtimes" % (ReactNativeHost.get_generation() - generation))
+		return
+	root.free()
 
 func check_departure_while_mounting() -> void:
 	for i in 3:
