@@ -2,10 +2,7 @@
 
 #include "../godot_compat.h"
 
-#include "core/config/project_settings.h"
-#include "core/io/resource_loader.h"
-#include "core/object/class_db.h"
-#include "core/os/os.h"
+#include <godot_cpp/classes/os.hpp>
 
 namespace {
 
@@ -279,19 +276,19 @@ String rn_contract_event_prop(const String &p_event) {
 }
 
 bool rn_is_generating_contracts() {
-	return rn_has_cmdline_arg("--react-native-generate-contracts");
+	return OS::get_singleton()->get_cmdline_args().has("--react-native-generate-contracts");
 }
 
 String rn_contracts_directory() {
-	return String(GLOBAL_GET("react_native/project/root")).path_join("contracts");
+	return String(rn_global_get("react_native/project/root")).path_join("contracts");
 }
 
 Ref<RNComponentContract> rn_load_contract(const String &p_component) {
 	const String path = rn_contracts_directory().path_join(p_component + ".tres");
-	if (p_component.is_empty() || !rn_resource_exists(path)) {
+	if (p_component.is_empty() || !ResourceLoader::get_singleton()->exists(path)) {
 		return Ref<RNComponentContract>();
 	}
-	Ref<RNComponentContract> contract = rn_load(path, "RNComponentContract");
+	Ref<RNComponentContract> contract = ResourceLoader::get_singleton()->load(path, "RNComponentContract");
 	if (contract.is_valid() && contract->get_component() != p_component) {
 		ERR_PRINT(vformat("%s declares the component '%s'; a contract file is named after its component.", path, contract->get_component()));
 		return Ref<RNComponentContract>();

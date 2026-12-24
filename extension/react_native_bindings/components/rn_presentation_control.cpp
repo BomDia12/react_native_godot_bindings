@@ -4,11 +4,8 @@
 #include "../root_view/react_native_root_view.h"
 #include "rn_accessibility.h"
 
-#include "core/math/math_funcs.h"
-#include "core/object/callable_mp.h"
-#include "scene/main/scene_tree.h"
-#include "scene/resources/style_box_flat.h"
-#include "servers/display/accessibility_server.h"
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/style_box_flat.hpp>
 
 #include <map>
 
@@ -154,8 +151,8 @@ void RNModalOverlay::_notification(int p_what) {
 	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
 		const RID element = get_accessibility_element();
 		ERR_FAIL_COND(!element.is_valid());
-		AccessibilityServer::get_singleton()->update_set_role(element, AccessibilityServerEnums::ROLE_DIALOG);
-		AccessibilityServer::get_singleton()->update_set_flag(element, AccessibilityServerEnums::FLAG_MODAL, true);
+		AccessibilityServer::get_singleton()->update_set_role(element, AccessibilityServer::ROLE_DIALOG);
+		AccessibilityServer::get_singleton()->update_set_flag(element, AccessibilityServer::FLAG_MODAL, true);
 	}
 }
 
@@ -188,7 +185,7 @@ void RNModalControl::present(bool p_visible, const Color &p_backdrop, const Size
 	Ref<StyleBoxFlat> backdrop;
 	backdrop.instantiate();
 	backdrop->set_bg_color(p_backdrop);
-	rn_add_stylebox_override(overlay, "panel", backdrop);
+	overlay->add_theme_stylebox_override("panel", backdrop);
 	if (showing) {
 		domain = modal_domain(this, container);
 		Control *focus_owner = get_viewport()->gui_get_focus_owner();
@@ -227,7 +224,7 @@ void RNModalControl::request_close() {
 		callbacks.request_close();
 	}
 }
-void RNModalControl::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
+void RNModalControl::_input(const Ref<InputEvent> &p_event) {
 	Ref<InputEventKey> key = p_event;
 	if (key.is_valid() && key->is_pressed() && !key->is_echo() && key->get_keycode() == KEY_ESCAPE && is_top()) {
 		Control *focus_owner = get_viewport()->gui_get_focus_owner();

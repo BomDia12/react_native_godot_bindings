@@ -3,15 +3,14 @@
 #include "../godot_compat.h"
 #include "rn_resource_requests.h"
 
-#include "core/object/callable_mp.h"
-
+#include <godot_cpp/classes/video_stream.hpp>
 #include <react/renderer/components/ReactNativeGodotSpec/EventEmitters.h>
 #include <react/renderer/components/ReactNativeGodotSpec/Props.h>
 
 using namespace facebook::react;
 
 RNVideoControl::RNVideoControl() {
-	connect(SceneStringName(finished), callable_mp(this, &RNVideoControl::_finished));
+	connect(SNAME("finished"), callable_mp(this, &RNVideoControl::_finished));
 }
 
 void RNVideoControl::_finished() {

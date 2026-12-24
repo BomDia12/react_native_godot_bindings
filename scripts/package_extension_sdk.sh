@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Writes the SDK that native libraries build against into extension/sdk/: React Native's
-# headers and the headers they include, the engine header shims, godot-cpp's headers and
+# headers and the headers they include, godot-cpp's headers and
 # build tools, library.py, and the libreact_native binaries in extension/bin/ and
 # extension/bin/asan/ with their ABI ids. Its layout follows the repository's, so library.py
 # finds them as the extension build does. Build the extension's targets first with
@@ -41,8 +41,8 @@ mkdir -p "$SDK"
 python3 extension/react_native_sdk.py headers "$REPO_ROOT" | tar --null --dereference -cf - -T - | tar -xf - -C "$SDK"
 copy baseline.env "$MODULE/react_native_sources.py"
 
-copy extension/engine_headers.py extension/godot_shims.py extension/godot_cpp_options.py extension/react_native_sdk.py extension/xcframework.py
-copy extension/build/include extension/build/abi."${PLATFORM:-}"*
+copy extension/godot_cpp_options.py extension/react_native_sdk.py extension/xcframework.py
+copy extension/build/abi."${PLATFORM:-}"*
 copy "${packaged[@]}"
 copy "$GODOT_CPP/gen/include" "$GODOT_CPP"/*.py
 tar --exclude=__pycache__ -C "$GODOT_CPP" -cf - tools | tar -xf - -C "$SDK"

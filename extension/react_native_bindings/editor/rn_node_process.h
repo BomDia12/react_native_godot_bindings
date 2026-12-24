@@ -1,9 +1,9 @@
 #pragma once
 
 #ifdef TOOLS_ENABLED
+#include "../rn_godot.h"
 
-#include "core/io/file_access.h"
-#include "core/os/os.h"
+#include <godot_cpp/classes/file_access.hpp>
 
 // A Node.js tool the editor runs in the background, read a line at a time
 // without blocking.

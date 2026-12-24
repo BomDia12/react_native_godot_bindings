@@ -1,12 +1,16 @@
 #include "rn_javascript_language.h"
 
-#if defined(TOOLS_ENABLED) && defined(RN_GDEXTENSION)
+#ifdef TOOLS_ENABLED
 
+#include "../rn_godot.h"
 #include "rn_javascript_syntax.h"
 
-#include "core/io/file_access.h"
-#include "core/io/resource_uid.h"
-#include "core/object/class_db.h"
+#include <godot_cpp/classes/class_db_singleton.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/resource.hpp>
+#include <godot_cpp/classes/resource_uid.hpp>
+#include <godot_cpp/classes/script.hpp>
+#include <godot_cpp/classes/script_language.hpp>
 
 #include <algorithm>
 #include <iterator>

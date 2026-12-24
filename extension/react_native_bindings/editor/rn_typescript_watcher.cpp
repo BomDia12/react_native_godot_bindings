@@ -5,7 +5,7 @@
 #include "../godot_compat.h"
 #include "rn_tooling.h"
 
-#include "core/io/dir_access.h"
+#include <godot_cpp/classes/dir_access.hpp>
 
 bool rn_parse_typescript_problem(const String &p_line, RNProblem &r_problem) {
 	const int position = p_line.find("): error TS");
@@ -30,7 +30,7 @@ bool rn_is_typescript_summary(const String &p_line) {
 
 void RNTypeScriptWatcher::start() {
 	const String project = rn_project_root_path();
-	if (!rn_file_exists(project.path_join("tsconfig.json")) || !rn_file_exists(project.path_join("node_modules/typescript/bin/tsc"))) {
+	if (!FileAccess::file_exists(project.path_join("tsconfig.json")) || !FileAccess::file_exists(project.path_join("node_modules/typescript/bin/tsc"))) {
 		return;
 	}
 	process.start(project.path_join("node_modules/typescript/bin/tsc"), { "--noEmit", "--watch", "--pretty", "false", "-p", project });

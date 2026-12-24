@@ -2,20 +2,9 @@
 
 #ifdef TOOLS_ENABLED
 
-#include "core/string/ustring.h"
-#include "core/templates/hash_set.h"
-#include "core/variant/variant.h"
+#include "rn_godot.h"
 
-#ifdef RN_GDEXTENSION
-using RNExportFeatures = PackedStringArray;
-using RNExportFlags = uint32_t;
-#else
-using RNExportFeatures = HashSet<String>;
-using RNExportFlags = int;
-#endif
-
-// The extension's editor opens the React project's sources as scripts of a
-// JavaScript language, and the engine's editor as text files.
+// The editor opens the React project's sources as scripts of a JavaScript language.
 void rn_register_javascript_language();
 void rn_unregister_javascript_language();
 // Lists the language disabled in the dialogs that create scripts, such as Attach Script.
@@ -37,9 +26,7 @@ void rn_update_files(const PackedStringArray &p_files);
 // exporting, or started with no window to draw in. Construct it as the editor
 // starts, when EditorNode reads whether its window can draw.
 class RNCommandLineEditor {
-#ifdef RN_GDEXTENSION
 	bool started_without_window = false;
-#endif
 
 public:
 	RNCommandLineEditor();

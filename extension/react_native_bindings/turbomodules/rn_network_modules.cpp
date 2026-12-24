@@ -7,9 +7,7 @@
 #include "../native_modules/rn_http_service.h"
 #include "rn_js_promise.h"
 
-#include "core/os/os.h"
-#include "core/os/time.h"
-
+#include <godot_cpp/classes/time.hpp>
 #include <jsi/JSIDynamic.h>
 
 #include <cstring>
@@ -239,7 +237,7 @@ void RNWebSocketHub::connect(int p_id, const String &p_url, const PackedStringAr
 		return;
 	}
 	Socket socket;
-	socket.peer = rn_create_web_socket();
+	socket.peer = Ref<WebSocketPeer>(memnew(WebSocketPeer));
 	socket.peer->set_inbound_buffer_size(_buffer_bytes());
 	socket.peer->set_outbound_buffer_size(_buffer_bytes());
 	socket.peer->set_max_queued_packets(SOCKET_QUEUED_PACKETS);
@@ -264,7 +262,7 @@ void RNWebSocketHub::send(int p_id, const PackedByteArray &p_bytes, bool p_text)
 		socket.peer->close(-1);
 		return;
 	}
-	rn_send(socket.peer, p_bytes, p_text);
+	socket.peer->send(p_bytes, p_text ? WebSocketPeer::WRITE_MODE_TEXT : WebSocketPeer::WRITE_MODE_BINARY);
 }
 
 void RNWebSocketHub::send_blob(int p_id, const Dictionary &p_blob) {

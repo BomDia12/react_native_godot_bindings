@@ -2,11 +2,9 @@
 
 #include "../root_view/react_native_root_view.h"
 
-#include "core/object/callable_mp.h"
-#include "core/object/class_db.h"
-#include "scene/gui/dialogs.h"
-#include "scene/main/scene_tree.h"
-#include "scene/main/window.h"
+#include <godot_cpp/classes/accept_dialog.hpp>
+#include <godot_cpp/classes/button.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
 
 GodotAlerts *GodotAlerts::singleton = nullptr;
 

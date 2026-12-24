@@ -5,11 +5,10 @@
 #include "../godot_compat.h"
 #include "rn_tooling.h"
 
-#include "core/config/project_settings.h"
-#include "core/io/file_access.h"
-#include "core/io/json.h"
-#include "core/object/callable_mp.h"
-#include "editor/debugger/script_editor_debugger.h"
+#include <godot_cpp/classes/editor_debugger_session.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/http_client.hpp>
+#include <godot_cpp/classes/json.hpp>
 
 // A long session keeps its most recent output, as the Metro log does.
 constexpr int CONSOLE_LINES = 2000;
@@ -86,7 +85,7 @@ void RNDebuggerTab::_show_frame(TreeItem *p_item, const String &p_method, const 
 // rebuild can keep the map's modified time, so its content tells them apart.
 std::shared_ptr<RNSourceMap> RNDebuggerTab::_source_map(const String &p_bundle) {
 	const String path = p_bundle + ".map";
-	const String content_hash = rn_file_exists(path) ? FileAccess::get_md5(path) : String();
+	const String content_hash = FileAccess::file_exists(path) ? FileAccess::get_md5(path) : String();
 	CachedSourceMap &cached = source_maps[p_bundle];
 	if (cached.content_hash == content_hash) {
 		return cached.map;
@@ -142,7 +141,7 @@ void RNDebuggerTab::_frame_activated() {
 	}
 }
 
-bool RNDebuggerPlugin::RN_OVERRIDE(capture)(const String &p_message, const Array &p_data, int p_session) {
+bool RNDebuggerPlugin::_capture(const String &p_message, const Array &p_data, int p_session) {
 	RNDebuggerTab **tab = tabs.getptr(p_session);
 	if (!tab) {
 		return false;
@@ -155,7 +154,7 @@ bool RNDebuggerPlugin::RN_OVERRIDE(capture)(const String &p_message, const Array
 	return true;
 }
 
-void RNDebuggerPlugin::RN_OVERRIDE(setup_session)(int p_session) {
+void RNDebuggerPlugin::_setup_session(int p_session) {
 	const Ref<EditorDebuggerSession> session = get_session(p_session);
 	RNDebuggerTab *tab = memnew(RNDebuggerTab);
 	session->add_session_tab(tab);

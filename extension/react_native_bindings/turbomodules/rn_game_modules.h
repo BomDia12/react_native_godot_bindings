@@ -1,8 +1,7 @@
 #pragma once
 
+#include "../rn_godot.h"
 #include "rn_host_module_context.h"
-
-#include "core/string/ustring.h"
 
 #include <ReactNativeGodotSpec/ReactNativeGodotSpecJSI.h>
 

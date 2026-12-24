@@ -2,10 +2,11 @@
 
 #include "../components/rn_color.h"
 #include "../components/rn_rounded_rect.h"
-
-#include "scene/gui/control.h"
+#include "../rn_godot.h"
 
 #include <folly/dynamic.h>
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/node.hpp>
 #include <react/renderer/components/view/TouchEventEmitter.h>
 #include <react/renderer/components/view/ViewProps.h>
 #include <react/renderer/core/ComponentDescriptor.h>

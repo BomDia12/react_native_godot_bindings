@@ -3,17 +3,11 @@
 #include "../godot_compat.h"
 #include "rn_image_probe.h"
 
-#include "core/config/project_settings.h"
-#include "core/crypto/hashing_context.h"
-#include "core/io/config_file.h"
-#include "core/io/file_access.h"
-#include "core/io/resource_loader.h"
-#include "core/math/math_funcs.h"
-#include "core/os/os.h"
-#include "core/os/thread.h"
-#include "core/profiling/profiling.h"
-#include "scene/resources/image_texture.h"
-
+#include <godot_cpp/classes/config_file.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/hashing_context.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
+#include <godot_cpp/classes/os.hpp>
 #include <react/renderer/imagemanager/primitives.h>
 
 #include <algorithm>
@@ -85,7 +79,7 @@ RNImageService::~RNImageService() {
 		WorkerThreadPool::get_singleton()->wait_for_task_completion(decode->task);
 	}
 	for (const ImportedLoad &load : imported_loads) {
-		rn_load_threaded_get(load.path);
+		ResourceLoader::get_singleton()->load_threaded_get(load.path);
 	}
 }
 std::shared_ptr<RNImageService> RNImageService::for_generation(uint64_t p_generation) {
@@ -102,11 +96,11 @@ std::shared_ptr<RNImageService> RNImageService::for_generation(uint64_t p_genera
 		return service;
 	}
 	RNImageLimits config;
-	config.cache_bytes = GLOBAL_GET("react_native/images/cache_bytes");
-	config.encoded_bytes = GLOBAL_GET("react_native/images/max_encoded_bytes");
-	config.decoded_bytes = GLOBAL_GET("react_native/images/max_decoded_bytes");
-	config.total_bytes = GLOBAL_GET("react_native/images/total_bytes");
-	config.concurrent_decodes = GLOBAL_GET("react_native/images/max_concurrent_decodes");
+	config.cache_bytes = rn_global_get("react_native/images/cache_bytes");
+	config.encoded_bytes = rn_global_get("react_native/images/max_encoded_bytes");
+	config.decoded_bytes = rn_global_get("react_native/images/max_decoded_bytes");
+	config.total_bytes = rn_global_get("react_native/images/total_bytes");
+	config.concurrent_decodes = rn_global_get("react_native/images/max_concurrent_decodes");
 	service = std::make_shared<RNImageService>(config);
 	services[p_generation] = service;
 	return service;
@@ -184,7 +178,7 @@ bool RNImageService::normalize(const Dictionary &p_source, RNImageSource &r_sour
 		}
 	}
 	const String imported = r_source.remote || r_source.uri.begins_with("data:") ? String() : imported_path(r_source.uri);
-	if (!imported.is_empty() && rn_file_exists(imported)) {
+	if (!imported.is_empty() && FileAccess::file_exists(imported)) {
 		hash_part(String::num_uint64(FileAccess::get_modified_time(imported)));
 		hash_part(String::num_uint64(FileAccess::get_size(imported)));
 	}
@@ -192,7 +186,7 @@ bool RNImageService::normalize(const Dictionary &p_source, RNImageSource &r_sour
 	hashing.instantiate();
 	hashing->start(HashingContext::HASH_SHA256);
 	hashing->update(identity);
-	r_source.key = rn_hex_encode(hashing->finish());
+	r_source.key = hashing->finish().hex_encode();
 	return true;
 }
 bool RNImageService::evict(uint64_t p_required) {
@@ -340,7 +334,7 @@ RNImageResult RNImageService::finish_decode(const Decode &p_decode) {
 }
 
 RNImageResult RNImageService::finish_imported(const String &p_path) {
-	Ref<Texture2D> texture = rn_load_threaded_get(p_path);
+	Ref<Texture2D> texture = ResourceLoader::get_singleton()->load_threaded_get(p_path);
 	if (texture.is_null()) {
 		return failure(RNErrorCode::NATIVE, "Native imported texture load failed");
 	}
@@ -385,7 +379,7 @@ RNError RNImageService::load_local(uint64_t p_pending, const RNImageSource &p_so
 	} else {
 		const String path = imported_path(p_source.uri);
 		if (path != p_source.uri) {
-			if (rn_load_threaded_request(p_source.uri, "Texture2D", ResourceLoader::CACHE_MODE_IGNORE) != OK) {
+			if (ResourceLoader::get_singleton()->load_threaded_request(p_source.uri, "Texture2D", false, ResourceLoader::CACHE_MODE_IGNORE) != OK) {
 				return failure(RNErrorCode::NATIVE, "Native imported texture load failed").error;
 			}
 			imported_loads.push_back({ p_pending, p_source.uri });
@@ -499,7 +493,6 @@ void RNImageService::complete(uint64_t p_pending, const RNImageResult &p_result,
 }
 
 void RNImageService::process() {
-	GodotProfileZone("RNImageService::process");
 	for (size_t i = 0; i < running_decodes.size();) {
 		const std::shared_ptr<Decode> decode = running_decodes[i];
 		if (!WorkerThreadPool::get_singleton()->is_task_completed(decode->task)) {
@@ -512,7 +505,7 @@ void RNImageService::process() {
 	}
 	for (size_t i = 0; i < imported_loads.size();) {
 		const ImportedLoad load = imported_loads[i];
-		const ResourceLoader::ThreadLoadStatus status = rn_load_threaded_get_status(load.path);
+		const ResourceLoader::ThreadLoadStatus status = ResourceLoader::get_singleton()->load_threaded_get_status(load.path);
 		if (status == ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
 			++i;
 			continue;

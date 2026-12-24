@@ -119,7 +119,7 @@ String transformed(const String &p_text, std::optional<TextTransform> p_transfor
 			return p_text.to_lower();
 		case TextTransform::Capitalize: {
 			String result = p_text;
-			const PackedInt32Array words = TS->string_get_word_breaks(p_text);
+			const PackedInt32Array words = rn_text_server()->string_get_word_breaks(p_text);
 			for (int i = 0; i + 1 < words.size(); i += 2) {
 				result[words[i]] = String::chr(p_text[words[i]]).to_upper()[0];
 			}

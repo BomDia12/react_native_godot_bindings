@@ -2,9 +2,10 @@
 
 #include "../godot_compat.h"
 
-#include "scene/animation/tween.h"
-#include "scene/gui/control.h"
-#include "scene/gui/scroll_container.h"
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/scroll_container.hpp>
+#include <godot_cpp/classes/tween.hpp>
 
 #include <functional>
 #include <memory>
@@ -73,7 +74,7 @@ protected:
 	void _notification(int p_what);
 
 public:
-	void RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) override;
+	void _gui_input(const Ref<InputEvent> &p_event) override;
 	RNScrollControl();
 	Control *get_content() const { return content; }
 	Rect2 usable_viewport() const;

@@ -5,11 +5,12 @@
 #include "../godot_compat.h"
 #include "rn_source_map.h"
 
-#include "editor/debugger/editor_debugger_plugin.h"
-#include "scene/gui/box_container.h"
-#include "scene/gui/text_edit.h"
-#include "scene/gui/tree.h"
-#include "scene/main/http_request.h"
+#include <godot_cpp/classes/editor_debugger_plugin.hpp>
+#include <godot_cpp/classes/http_request.hpp>
+#include <godot_cpp/classes/text_edit.hpp>
+#include <godot_cpp/classes/tree.hpp>
+#include <godot_cpp/classes/tree_item.hpp>
+#include <godot_cpp/classes/v_box_container.hpp>
 
 #include <map>
 
@@ -52,9 +53,9 @@ protected:
 	static void _bind_methods() {}
 
 public:
-	bool RN_OVERRIDE(has_capture)(const String &p_capture) const override { return p_capture == "react_native"; }
-	bool RN_OVERRIDE(capture)(const String &p_message, const Array &p_data, int p_session) override;
-	void RN_OVERRIDE(setup_session)(int p_session) override;
+	bool _has_capture(const String &p_capture) const override { return p_capture == "react_native"; }
+	bool _capture(const String &p_message, const Array &p_data, int p_session) override;
+	void _setup_session(int p_session) override;
 };
 
 #endif // TOOLS_ENABLED

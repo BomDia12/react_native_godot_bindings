@@ -1,6 +1,5 @@
 #pragma once
-
-#include "core/object/object.h"
+#include "../rn_godot.h"
 
 #include <functional>
 #include <memory>

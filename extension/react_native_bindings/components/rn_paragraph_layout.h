@@ -1,10 +1,9 @@
 #pragma once
+#include "../rn_godot.h"
 
-#include "core/math/rect2.h"
-#include "core/templates/local_vector.h"
-#include "core/templates/vector.h"
-#include "scene/resources/font.h"
-#include "servers/text/text_server.h"
+#include <godot_cpp/classes/font.hpp>
+#include <godot_cpp/classes/glyph.hpp>
+#include <godot_cpp/classes/text_server.hpp>
 
 #include <optional>
 

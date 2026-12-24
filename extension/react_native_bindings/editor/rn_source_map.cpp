@@ -1,9 +1,10 @@
 #include "rn_source_map.h"
 
 #ifdef TOOLS_ENABLED
+#include "../rn_godot.h"
 
-#include "core/io/file_access.h"
-#include "core/io/json.h"
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/json.hpp>
 
 #include <string_view>
 

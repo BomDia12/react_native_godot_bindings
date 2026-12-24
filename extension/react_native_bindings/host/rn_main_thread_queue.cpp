@@ -3,10 +3,6 @@
 #include "../godot_compat.h"
 #include "rn_runtime_telemetry.h"
 
-#include "core/error/error_macros.h"
-#include "core/profiling/profiling.h"
-#include "core/variant/variant.h"
-
 #include <algorithm>
 #include <chrono>
 
@@ -99,7 +95,6 @@ bool RNMainThreadQueue::run_queued() {
 }
 
 void RNMainThreadQueue::drain() {
-	GodotProfileZone("RNMainThreadQueue::drain");
 	const auto started = std::chrono::steady_clock::now();
 	const auto deadline = started + SYNC_CALLS_BUDGET;
 	{

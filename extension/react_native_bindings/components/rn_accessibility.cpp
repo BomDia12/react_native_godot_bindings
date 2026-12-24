@@ -2,14 +2,11 @@
 
 #include "rn_view_control.h"
 
-#include "core/templates/hash_map.h"
-#include "scene/main/scene_tree.h"
-#include "scene/main/window.h"
-#include "servers/display/accessibility_server.h"
+#include <godot_cpp/classes/scene_tree.hpp>
 
-using Role = AccessibilityServerEnums::AccessibilityRole;
+using Role = AccessibilityServer::AccessibilityRole;
 
-AccessibilityServerEnums::AccessibilityRole rn_accessibility_role(const String &p_name, String &r_description) {
+AccessibilityServer::AccessibilityRole rn_accessibility_role(const String &p_name, String &r_description) {
 	static const HashMap<String, Role> roles = {
 		{ "button", Role::ROLE_BUTTON },
 		{ "togglebutton", Role::ROLE_BUTTON },
@@ -84,10 +81,10 @@ void rn_publish_accessibility(const RNAccessibility &p_accessibility, const RID 
 	if (p_accessibility.expanded) {
 		server->update_set_list_item_expanded(p_element, *p_accessibility.expanded);
 	}
-	server->update_set_flag(p_element, AccessibilityServerEnums::FLAG_DISABLED, p_accessibility.disabled);
-	server->update_set_flag(p_element, AccessibilityServerEnums::FLAG_BUSY, p_accessibility.busy);
-	server->update_set_flag(p_element, AccessibilityServerEnums::FLAG_HIDDEN, p_accessibility.hidden);
-	server->update_set_flag(p_element, AccessibilityServerEnums::FLAG_MODAL, p_accessibility.modal);
+	server->update_set_flag(p_element, AccessibilityServer::FLAG_DISABLED, p_accessibility.disabled);
+	server->update_set_flag(p_element, AccessibilityServer::FLAG_BUSY, p_accessibility.busy);
+	server->update_set_flag(p_element, AccessibilityServer::FLAG_HIDDEN, p_accessibility.hidden);
+	server->update_set_flag(p_element, AccessibilityServer::FLAG_MODAL, p_accessibility.modal);
 	if (p_accessibility.range) {
 		server->update_set_num_range(p_element, p_accessibility.range->x, p_accessibility.range->y);
 		server->update_set_num_value(p_element, p_accessibility.range->z);
@@ -100,7 +97,7 @@ void rn_publish_accessibility(const RNAccessibility &p_accessibility, const RID 
 void rn_hide_inside_grouped_view(const Control *p_control) {
 	const RNViewControl *parent = Object::cast_to<RNViewControl>(p_control->get_parent());
 	if (parent && parent->is_accessibility_grouped()) {
-		AccessibilityServer::get_singleton()->update_set_flag(p_control->get_accessibility_element(), AccessibilityServerEnums::FLAG_HIDDEN, true);
+		AccessibilityServer::get_singleton()->update_set_flag(p_control->get_accessibility_element(), AccessibilityServer::FLAG_HIDDEN, true);
 	}
 }
 
@@ -126,9 +123,9 @@ void RNAnnouncer::_notification(int p_what) {
 	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
 		AccessibilityServer *server = AccessibilityServer::get_singleton();
 		const RID element = get_accessibility_element();
-		server->update_set_role(element, AccessibilityServerEnums::ROLE_STATIC_TEXT);
+		server->update_set_role(element, AccessibilityServer::ROLE_STATIC_TEXT);
 		// Screen readers read static text by its value.
 		server->update_set_value(element, announcement);
-		server->update_set_live(element, AccessibilityServerEnums::LIVE_ASSERTIVE);
+		server->update_set_live(element, AccessibilityServer::LIVE_ASSERTIVE);
 	}
 }

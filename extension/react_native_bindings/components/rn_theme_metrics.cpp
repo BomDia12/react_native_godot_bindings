@@ -2,13 +2,14 @@
 
 #include "../godot_compat.h"
 
-#include "core/object/class_db.h"
-#include "scene/gui/check_button.h"
-#include "scene/gui/progress_bar.h"
-#include "scene/gui/rich_text_label.h"
-#include "scene/gui/slider.h"
-#include "scene/main/window.h"
-#include "scene/theme/theme_db.h"
+#include <godot_cpp/classes/check_button.hpp>
+#include <godot_cpp/classes/h_slider.hpp>
+#include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/classes/progress_bar.hpp>
+#include <godot_cpp/classes/theme.hpp>
+#include <godot_cpp/classes/theme_db.hpp>
+#include <godot_cpp/classes/v_slider.hpp>
+#include <godot_cpp/classes/window.hpp>
 
 #include <algorithm>
 #include <deque>
@@ -60,7 +61,7 @@ Vector<Ref<Theme>> themes_of(Control *p_owner) {
 Vector<StringName> theme_variations(Control *p_owner, const StringName &p_class) {
 	Vector<StringName> variations = { StringName() };
 	for (const Ref<Theme> &theme : themes_of(p_owner)) {
-		for (const StringName &name : rn_type_variation_list(theme, p_class)) {
+		for (const StringName &name : theme->get_type_variation_list(p_class)) {
 			if (!variations.has(name)) {
 				variations.push_back(name);
 			}
@@ -105,8 +106,8 @@ std::string color_key(const StringName &p_type, const StringName &p_name) {
 void capture_colors(RNThemeMetrics &r_metrics, Control *p_owner) {
 	for (const Ref<Theme> &theme : themes_of(p_owner)) {
 		RNThemeColors colors;
-		for (const StringName &type : rn_theme_color_types(theme)) {
-			for (const StringName &name : rn_theme_color_names(theme, type)) {
+		for (const StringName &type : theme->get_color_type_list()) {
+			for (const StringName &name : theme->get_color_list(type)) {
 				colors[color_key(type, name)] = theme->get_color(name, type);
 			}
 		}

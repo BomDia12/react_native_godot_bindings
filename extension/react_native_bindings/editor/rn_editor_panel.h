@@ -2,15 +2,16 @@
 
 #ifdef TOOLS_ENABLED
 
+#include "../rn_godot.h"
 #include "rn_node_process.h"
 #include "rn_typescript_watcher.h"
 
-#include "scene/gui/box_container.h"
-#include "scene/gui/check_box.h"
-#include "scene/gui/item_list.h"
-#include "scene/gui/label.h"
-#include "scene/gui/text_edit.h"
-#include "scene/main/http_request.h"
+#include <godot_cpp/classes/check_box.hpp>
+#include <godot_cpp/classes/http_request.hpp>
+#include <godot_cpp/classes/item_list.hpp>
+#include <godot_cpp/classes/label.hpp>
+#include <godot_cpp/classes/text_edit.hpp>
+#include <godot_cpp/classes/v_box_container.hpp>
 
 // The editor's React Native bottom panel: the Metro server the project uses,
 // with its log and commands, and the TypeScript problems of the React project.

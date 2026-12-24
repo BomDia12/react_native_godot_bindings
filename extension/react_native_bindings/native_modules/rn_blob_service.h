@@ -1,8 +1,7 @@
 #pragma once
 
 #include "../interop/rn_error.h"
-
-#include "core/variant/variant.h"
+#include "../rn_godot.h"
 
 #include <jsi/jsi.h>
 

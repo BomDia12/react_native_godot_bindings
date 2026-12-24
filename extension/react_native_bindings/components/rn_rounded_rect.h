@@ -1,7 +1,5 @@
 #pragma once
-
-#include "core/math/rect2.h"
-#include "core/templates/vector.h"
+#include "../rn_godot.h"
 
 // A CSS box with elliptical corners: top-left, top-right, bottom-right, bottom-left.
 // x is the horizontal radius and y the vertical one.

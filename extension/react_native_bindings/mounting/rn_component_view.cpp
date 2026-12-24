@@ -3,8 +3,9 @@
 #include "../components/rn_clip.h"
 #include "../components/rn_exact_rect.h"
 #include "../interop/rn_dynamic.h"
+#include "../rn_godot.h"
 
-#include "core/templates/hash_map.h"
+#include <godot_cpp/classes/accessibility_server.hpp>
 
 #include <algorithm>
 
@@ -71,14 +72,14 @@ std::optional<Control::CursorShape> cursor_shape(Cursor p_cursor) {
 	}
 }
 
-AccessibilityServerEnums::AccessibilityLiveMode live_mode(AccessibilityLiveRegion p_region) {
+AccessibilityServer::AccessibilityLiveMode live_mode(AccessibilityLiveRegion p_region) {
 	switch (p_region) {
 		case AccessibilityLiveRegion::Assertive:
-			return AccessibilityServerEnums::LIVE_ASSERTIVE;
+			return AccessibilityServer::LIVE_ASSERTIVE;
 		case AccessibilityLiveRegion::Polite:
-			return AccessibilityServerEnums::LIVE_POLITE;
+			return AccessibilityServer::LIVE_POLITE;
 		default:
-			return AccessibilityServerEnums::LIVE_OFF;
+			return AccessibilityServer::LIVE_OFF;
 	}
 }
 

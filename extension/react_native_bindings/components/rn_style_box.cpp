@@ -3,11 +3,10 @@
 #include "../godot_compat.h"
 #include "../mounting/rn_component_view.h"
 
-#include "core/math/geometry_2d.h"
-#include "core/object/class_db.h"
-#include "scene/resources/gradient.h"
-#include "scene/resources/gradient_texture.h"
-#include "servers/rendering/rendering_server.h"
+#include <godot_cpp/classes/gradient.hpp>
+#include <godot_cpp/classes/gradient_texture1_d.hpp>
+#include <godot_cpp/classes/gradient_texture2d.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
 
 #include <algorithm>
 #include <variant>
@@ -498,7 +497,7 @@ void RNStyleBox::_build() {
 	batches.push_back(lines);
 }
 
-void RNStyleBox::draw_batches(RID p_canvas_item, const Rect2 &p_rect) const {
+void RNStyleBox::_draw(const RID &p_canvas_item, const Rect2 &p_rect) const {
 	const bool offset = p_rect.position != Point2();
 	for (const Batch &batch : batches) {
 		if (batch.indices.is_empty()) {
@@ -510,10 +509,10 @@ void RNStyleBox::draw_batches(RID p_canvas_item, const Rect2 &p_rect) const {
 				point += p_rect.position;
 			}
 		}
-		RS::get_singleton()->canvas_item_add_triangle_array(p_canvas_item, batch.indices, points, batch.colors, batch.uvs, PackedInt32Array(), PackedFloat32Array(), batch.texture.is_valid() ? batch.texture->get_rid() : RID());
+		RenderingServer::get_singleton()->canvas_item_add_triangle_array(p_canvas_item, batch.indices, points, batch.colors, batch.uvs, PackedInt32Array(), PackedFloat32Array(), batch.texture.is_valid() ? batch.texture->get_rid() : RID());
 	}
 }
 
-Rect2 RNStyleBox::RN_OVERRIDE(get_draw_rect)(const Rect2 &p_rect) const {
+Rect2 RNStyleBox::_get_draw_rect(const Rect2 &p_rect) const {
 	return p_rect.grow(paint.extent());
 }

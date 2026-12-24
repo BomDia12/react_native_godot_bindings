@@ -2,16 +2,20 @@
 
 #include "../godot_compat.h"
 
-#include "core/config/project_settings.h"
-#include "core/input/input.h"
-#include "core/input/input_map.h"
-#include "core/object/callable_mp.h"
-#include "scene/audio/audio_stream_player.h"
-#include "scene/gui/rich_text_label.h"
-#include "scene/main/scene_tree.h"
-#include "scene/main/window.h"
-#include "scene/resources/audio_stream_polyphonic.h"
-#include "servers/audio/audio_server.h"
+#include <godot_cpp/classes/audio_server.hpp>
+#include <godot_cpp/classes/audio_stream_playback_polyphonic.hpp>
+#include <godot_cpp/classes/audio_stream_polyphonic.hpp>
+#include <godot_cpp/classes/input.hpp>
+#include <godot_cpp/classes/input_event_joypad_button.hpp>
+#include <godot_cpp/classes/input_event_joypad_motion.hpp>
+#include <godot_cpp/classes/input_event_key.hpp>
+#include <godot_cpp/classes/input_event_mouse.hpp>
+#include <godot_cpp/classes/input_event_screen_drag.hpp>
+#include <godot_cpp/classes/input_event_screen_touch.hpp>
+#include <godot_cpp/classes/input_map.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/classes/window.hpp>
 
 namespace {
 
@@ -106,7 +110,7 @@ void RNGameServices::cancel_capture() {
 	}
 }
 
-void RNGameServices::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
+void RNGameServices::_input(const Ref<InputEvent> &p_event) {
 	const String device = rn_input_device_of(p_event);
 	if (!device.is_empty() && device != last_device) {
 		last_device = device;
@@ -124,7 +128,7 @@ void RNGameServices::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
 	finished(p_event);
 }
 
-void RNGameServices::RN_OVERRIDE(unhandled_input)(const Ref<InputEvent> &p_event) {
+void RNGameServices::_unhandled_input(const Ref<InputEvent> &p_event) {
 	if (!action_changed || watched_actions.is_empty()) {
 		return;
 	}
@@ -180,7 +184,7 @@ void RNGameServices::play_audio(const Ref<AudioStream> &p_stream, const StringNa
 	if (!player) {
 		Ref<AudioStreamPolyphonic> voices;
 		voices.instantiate();
-		voices->set_polyphony(GLOBAL_GET("react_native/audio/max_polyphony"));
+		voices->set_polyphony(rn_global_get("react_native/audio/max_polyphony"));
 		player = memnew(AudioStreamPlayer);
 		player->set_stream(voices);
 		player->set_bus(p_bus);

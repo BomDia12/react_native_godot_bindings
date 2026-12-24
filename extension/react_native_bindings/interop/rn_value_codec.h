@@ -1,8 +1,7 @@
 #pragma once
 
+#include "../rn_godot.h"
 #include "rn_schema.h"
-
-#include "core/variant/variant.h"
 
 #include <jsi/jsi.h>
 

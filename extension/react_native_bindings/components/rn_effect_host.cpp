@@ -5,11 +5,15 @@
 #include "rn_clip.h"
 #include "rn_shader_cache.h"
 
-#include "core/config/engine.h"
-#include "core/input/input.h"
-#include "core/object/callable_mp.h"
-#include "scene/main/window.h"
-#include "servers/rendering/rendering_server.h"
+#include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/input.hpp>
+#include <godot_cpp/classes/input_event_gesture.hpp>
+#include <godot_cpp/classes/input_event_mouse.hpp>
+#include <godot_cpp/classes/input_event_screen_drag.hpp>
+#include <godot_cpp/classes/input_event_screen_touch.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/theme.hpp>
+#include <godot_cpp/classes/window.hpp>
 
 using namespace facebook::react;
 
@@ -172,7 +176,7 @@ void RNEffectHost::configure(const Size2 &p_size, real_t p_margin, const ::Vecto
 }
 
 void RNEffectHost::_update_filters() {
-	RS::get_singleton()->canvas_item_set_canvas_group_mode(content->get_canvas_item(), RSE::CANVAS_GROUP_MODE_TRANSPARENT, margin, true, margin, rn_filter_blurs(stages));
+	RenderingServer::get_singleton()->canvas_item_set_canvas_group_mode(content->get_canvas_item(), RenderingServer::CANVAS_GROUP_MODE_TRANSPARENT, margin, true, margin, rn_filter_blurs(stages));
 	const String shader = rn_filter_shader(stages);
 	if (shader != filter_shader) {
 		filter_shader = shader;
@@ -229,7 +233,7 @@ void RNEffectHost::_update_blend() {
 	const String clip = rn_clip_shader_code();
 	if (blend == BlendMode::Normal || blend == BlendMode::PlusLighter) {
 		blend_material->set_shader(rn_cached_shader(vformat(COMPOSITE_SHADER, blend == BlendMode::Normal ? "blend_mix" : "blend_add", clip, RN_CLIP_VERTEX)));
-		RS::get_singleton()->canvas_item_set_copy_to_backbuffer(get_canvas_item(), false, Rect2());
+		RenderingServer::get_singleton()->canvas_item_set_copy_to_backbuffer(get_canvas_item(), false, Rect2());
 		return;
 	}
 	blend_material->set_shader(rn_cached_shader(vformat(BLEND_SHADER, clip, RN_CLIP_VERTEX)));
@@ -237,7 +241,7 @@ void RNEffectHost::_update_blend() {
 	// Every host blends against what was drawn before it, including earlier hosts.
 	// The compatibility renderer copies an item's rectangle without its
 	// transform, so the whole viewport is copied.
-	RS::get_singleton()->canvas_item_set_copy_to_backbuffer(get_canvas_item(), true, Rect2());
+	RenderingServer::get_singleton()->canvas_item_set_copy_to_backbuffer(get_canvas_item(), true, Rect2());
 }
 
 // Themes don't cross into a SubViewport, so the subtree gets the one around the host.
@@ -339,7 +343,7 @@ void RNEffectHost::_inner_focus_changed(Control *p_control) {
 	}
 }
 
-void RNEffectHost::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
+void RNEffectHost::_input(const Ref<InputEvent> &p_event) {
 	Control *focused = Object::cast_to<Control>(ObjectDB::get_instance(inner_focus));
 	if (!focused || !focused->has_focus() || !is_ancestor_of(focused)) {
 		set_process_input(false);
@@ -364,20 +368,18 @@ void RNEffectHost::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
 	effect_viewport->push_input(p_event);
 }
 
-void RNEffectHost::RN_OVERRIDE(unhandled_input)(const Ref<InputEvent> &p_event) {
+void RNEffectHost::_unhandled_input(const Ref<InputEvent> &p_event) {
 	if (!is_positional(p_event) && !Engine::get_singleton()->is_editor_hint()) {
 		viewport->push_input(p_event);
 	}
 }
 
-#ifdef RN_GDEXTENSION
 // Godot runs SubViewportContainer's handlers after these virtuals. input and
 // unhandled_input above forward non-positional events themselves, so the base
 // class forwards only the positional ones, from gui_input.
 bool RNEffectHost::_propagate_input_event(const Ref<InputEvent> &p_event) const {
 	return is_positional(p_event);
 }
-#endif
 
 void RNEffectHost::_notification(int p_what) {
 	switch (p_what) {

@@ -1,6 +1,6 @@
 #include "rn_blob_service.h"
 
-#include "core/os/os.h"
+#include "../rn_godot.h"
 
 #include <cstring>
 

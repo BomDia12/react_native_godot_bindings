@@ -3,14 +3,13 @@
 #include "../godot_compat.h"
 #include "rn_text_control.h"
 
-#include "core/object/callable_mp.h"
-#include "scene/gui/texture_rect.h"
-#include "scene/main/window.h"
-#include "servers/display/accessibility_server.h"
+#include <godot_cpp/classes/input_event_key.hpp>
+#include <godot_cpp/classes/input_event_mouse_button.hpp>
+#include <godot_cpp/classes/texture_rect.hpp>
 
 RNViewControl::RNViewControl() {
 	style.instantiate();
-	rn_add_stylebox_override(this, SNAME("panel"), style);
+	add_theme_stylebox_override(SNAME("panel"), style);
 }
 
 void RNViewControl::set_skin(const Ref<StyleBox> &p_skin, const StringName &p_theme_type) {
@@ -21,9 +20,9 @@ void RNViewControl::set_skin(const Ref<StyleBox> &p_skin, const StringName &p_th
 	set_theme_type_variation(p_theme_type);
 	skinned = p_skin.is_valid() || p_theme_type != StringName();
 	if (skinned && p_skin.is_null()) {
-		rn_remove_stylebox_override(this, SNAME("panel"));
+		remove_theme_stylebox_override(SNAME("panel"));
 	} else {
-		rn_add_stylebox_override(this, SNAME("panel"), skinned ? p_skin : Ref<StyleBox>(style));
+		add_theme_stylebox_override(SNAME("panel"), skinned ? p_skin : Ref<StyleBox>(style));
 	}
 	if (skinned && outline.is_null()) {
 		outline.instantiate();
@@ -42,9 +41,9 @@ void RNViewControl::set_drag_callbacks(std::function<void(const Variant &, const
 	drag_ended = std::move(p_ended);
 }
 
-Variant RNViewControl::RN_OVERRIDE(get_drag_data)(const Point2 &p_point) {
+Variant RNViewControl::_get_drag_data(const Point2 &p_point) {
 	if (drag_data.is_empty()) {
-		return RN_BASE_RESULT(Panel::get_drag_data(p_point), Variant());
+		return Variant();
 	}
 	drag_source = true;
 	if (drag_preview.is_valid()) {
@@ -61,14 +60,14 @@ Variant RNViewControl::RN_OVERRIDE(get_drag_data)(const Point2 &p_point) {
 	return drag_data;
 }
 
-bool RNViewControl::RN_OVERRIDE(can_drop_data)(const Point2 &p_point, const Variant &p_data) const {
+bool RNViewControl::_can_drop_data(const Point2 &p_point, const Variant &p_data) const {
 	if (drop_types.is_empty() || p_data.get_type() != Variant::DICTIONARY) {
-		return RN_BASE_RESULT(Panel::can_drop_data(p_point, p_data), false);
+		return false;
 	}
 	return drop_types.has(Dictionary(p_data).get("type", Variant()));
 }
 
-void RNViewControl::RN_OVERRIDE(drop_data)(const Point2 &p_point, const Variant &p_data) {
+void RNViewControl::_drop_data(const Point2 &p_point, const Variant &p_data) {
 	if (dropped) {
 		dropped(p_data, p_point);
 	}
@@ -232,11 +231,11 @@ void RNViewControl::_notification(int p_what) {
 				server->update_set_name(element, _descendant_text());
 			}
 			if (accessibility.clickable) {
-				server->update_add_action(element, AccessibilityServerEnums::ACTION_CLICK, callable_mp(this, &RNViewControl::_accessibility_activate));
+				server->update_add_action(element, AccessibilityServer::ACTION_CLICK, callable_mp(this, &RNViewControl::_accessibility_activate));
 			}
 			for (const RNNamedAccessibilityAction &known : RN_NAMED_ACCESSIBILITY_ACTIONS) {
 				// Activation goes through the click action above.
-				if (known.action != AccessibilityServerEnums::ACTION_CLICK && accessibility.*known.listed) {
+				if (known.action != AccessibilityServer::ACTION_CLICK && accessibility.*known.listed) {
 					server->update_add_action(element, known.action, callable_mp(this, &RNViewControl::_accessibility_named).bind(String(known.name)));
 				}
 			}
@@ -244,7 +243,7 @@ void RNViewControl::_notification(int p_what) {
 				server->update_add_custom_action(element, i, accessibility.custom_labels[i]);
 			}
 			if (!accessibility.custom_names.is_empty()) {
-				server->update_add_action(element, AccessibilityServerEnums::ACTION_CUSTOM, callable_mp(this, &RNViewControl::_accessibility_custom));
+				server->update_add_action(element, AccessibilityServer::ACTION_CUSTOM, callable_mp(this, &RNViewControl::_accessibility_custom));
 			}
 			rn_hide_inside_grouped_view(this);
 		} break;
@@ -260,12 +259,11 @@ void RNViewControl::_notification(int p_what) {
 	}
 }
 
-bool RNViewControl::RN_OVERRIDE(has_point)(const Point2 &p_point) const {
+bool RNViewControl::_has_point(const Point2 &p_point) const {
 	return Rect2(Point2(), get_size()).grow_individual(hit_slop.x, hit_slop.y, hit_slop.z, hit_slop.w).has_point(p_point);
 }
 
-void RNViewControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
-	RN_BASE_HANDLER(Panel::gui_input(p_event));
+void RNViewControl::_gui_input(const Ref<InputEvent> &p_event) {
 	if (!menu || published_entries.is_empty()) {
 		return;
 	}

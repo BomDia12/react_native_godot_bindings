@@ -1,10 +1,10 @@
 #pragma once
 
+#include "react_native_bindings/rn_godot.h"
 #include "react_native_bindings/turbomodules/rn_host_module_context.h"
 
-#include "scene/main/node.h"
-
 #include <RNGodotExampleSpec/RNGodotExampleSpecJSI.h>
+#include <godot_cpp/classes/node.hpp>
 
 #include <functional>
 #include <memory>

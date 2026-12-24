@@ -1,6 +1,5 @@
 #pragma once
-
-#include "core/variant/variant.h"
+#include "../rn_godot.h"
 
 #include <atomic>
 #include <cstdint>

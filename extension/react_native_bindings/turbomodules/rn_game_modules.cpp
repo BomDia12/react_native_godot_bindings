@@ -9,12 +9,10 @@
 #include "../interop/rn_value_codec.h"
 #include "rn_js_promise.h"
 
-#include "core/config/project_settings.h"
-#include "core/input/input.h"
-#include "core/input/input_map.h"
-#include "core/string/translation_server.h"
-#include "servers/audio/audio_server.h"
-#include "servers/audio/audio_stream.h"
+#include <godot_cpp/classes/audio_server.hpp>
+#include <godot_cpp/classes/input.hpp>
+#include <godot_cpp/classes/input_map.hpp>
+#include <godot_cpp/classes/translation_server.hpp>
 
 namespace facebook::react {
 
@@ -181,7 +179,7 @@ jsi::Value RNGodotInputModule::getActionEvents(jsi::Runtime &rt, jsi::String nam
 	_require_action(rt, action);
 	Array events;
 	run_on_main(rt, *host.main_thread, [&](RNError &) {
-		for (const Ref<InputEvent> event : rn_action_events(action)) {
+		for (const Ref<InputEvent> event : InputMap::get_singleton()->action_get_events(action)) {
 			const Dictionary value = rn_input_event_to_value(event);
 			if (!value.is_empty()) {
 				events.push_back(value);

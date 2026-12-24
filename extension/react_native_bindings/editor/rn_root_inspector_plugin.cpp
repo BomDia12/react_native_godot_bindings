@@ -8,13 +8,14 @@
 #include "../root_view/react_native_root_view.h"
 #include "rn_contract_codegen.h"
 
-#include "core/config/project_settings.h"
-#include "core/io/dir_access.h"
-#include "core/io/resource_saver.h"
-#include "core/object/callable_mp.h"
-#include "editor/editor_interface.h"
-#include "scene/gui/button.h"
-#include "scene/gui/check_box.h"
+#include <godot_cpp/classes/button.hpp>
+#include <godot_cpp/classes/check_box.hpp>
+#include <godot_cpp/classes/dir_access.hpp>
+#include <godot_cpp/classes/editor_interface.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/h_box_container.hpp>
+#include <godot_cpp/classes/resource_saver.hpp>
+#include <godot_cpp/classes/text_server.hpp>
 
 namespace {
 
@@ -58,7 +59,7 @@ HBoxContainer *removable_row(Control *p_first) {
 void add_remove_button(HBoxContainer *p_row) {
 	Button *remove = memnew(Button);
 	remove->set_text("Remove");
-	remove->connect(SceneStringName(pressed), callable_mp(static_cast<Node *>(p_row), &Node::queue_free));
+	remove->connect(SNAME("pressed"), callable_mp(static_cast<Node *>(p_row), &Node::queue_free));
 	p_row->add_child(remove);
 }
 
@@ -90,13 +91,13 @@ RNContractDialog::RNContractDialog() {
 		content->add_child(section.first);
 		Button *add = memnew(Button);
 		add->set_text("Add");
-		add->connect(SceneStringName(pressed), section.second);
+		add->connect(SNAME("pressed"), section.second);
 		content->add_child(add);
 	}
 	error = memnew(Label);
 	error->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
 	content->add_child(error);
-	get_ok_button()->connect(SceneStringName(pressed), callable_mp(this, &RNContractDialog::_create));
+	get_ok_button()->connect(SNAME("pressed"), callable_mp(this, &RNContractDialog::_create));
 	set_hide_on_ok(false);
 }
 
@@ -194,12 +195,12 @@ void RNContractDialog::_create() {
 		error->set_text(compile_error.describe());
 		return;
 	}
-	if (rn_file_exists(path)) {
+	if (FileAccess::file_exists(path)) {
 		error->set_text(vformat("%s already exists.", path));
 		return;
 	}
 	DirAccess::make_dir_recursive_absolute(ProjectSettings::get_singleton()->globalize_path(rn_contracts_directory()));
-	if (rn_save(contract, path) != OK || !rn_generate_contracts(compile_error)) {
+	if (ResourceSaver::get_singleton()->save(contract, path) != OK || !rn_generate_contracts(compile_error)) {
 		error->set_text(compile_error.is_set() ? compile_error.describe() : vformat("Could not save %s.", path));
 		return;
 	}
@@ -211,7 +212,7 @@ void RNContractDialog::_create() {
 RNComponentPicker::RNComponentPicker() {
 	options = memnew(OptionButton);
 	options->set_clip_text(true);
-	options->connect(SceneStringName(item_selected), callable_mp(this, &RNComponentPicker::_selected));
+	options->connect(SNAME("item_selected"), callable_mp(this, &RNComponentPicker::_selected));
 	add_child(options);
 	add_focusable(options);
 	dialog = memnew(RNContractDialog);
@@ -240,7 +241,7 @@ void RNComponentPicker::_keys_received(const Variant &p_keys) {
 	_list();
 }
 
-void RNComponentPicker::RN_OVERRIDE(update_property)() {
+void RNComponentPicker::_update_property() {
 	_list();
 }
 
@@ -291,26 +292,26 @@ void RNComponentPicker::_created(const String &p_component) {
 	emit_changed(get_edited_property(), p_component);
 }
 
-bool RNRootInspectorPlugin::_is_root(Object *p_object) {
+bool RNRootInspectorPlugin::_can_handle(Object *p_object) const {
 	return Object::cast_to<ReactNativeRootView>(p_object) != nullptr;
 }
 
-void RNRootInspectorPlugin::RN_OVERRIDE(parse_begin)(Object *) {
+void RNRootInspectorPlugin::_parse_begin(Object *) {
 	HBoxContainer *summary = memnew(HBoxContainer);
 	Label *runtime = memnew(Label);
 	runtime->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	runtime->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
-	const bool development = GLOBAL_GET("react_native/dev_server/enabled");
-	runtime->set_text(vformat("Bundle %s\n%s", GLOBAL_GET("react_native/bundle/path"), development ? vformat("Development: Metro on %s:%d", GLOBAL_GET("react_native/dev_server/host"), int(GLOBAL_GET("react_native/dev_server/port"))) : String("Release bundle; the developer server is off")));
+	const bool development = rn_global_get("react_native/dev_server/enabled");
+	runtime->set_text(vformat("Bundle %s\n%s", rn_global_get("react_native/bundle/path"), development ? vformat("Development: Metro on %s:%d", rn_global_get("react_native/dev_server/host"), int(rn_global_get("react_native/dev_server/port"))) : String("Release bundle; the developer server is off")));
 	summary->add_child(runtime);
 	Button *settings = memnew(Button);
 	settings->set_text(U"Project Settings…");
-	settings->connect(SceneStringName(pressed), callable_mp_static(&rn_open_project_settings));
+	settings->connect(SNAME("pressed"), callable_mp_static(&rn_open_project_settings));
 	summary->add_child(settings);
 	add_custom_control(summary);
 }
 
-bool RNRootInspectorPlugin::RN_OVERRIDE(parse_property)(Object *, Variant::Type, const String &p_path, PropertyHint, const String &, BitField<PropertyUsageFlags>, bool) {
+bool RNRootInspectorPlugin::_parse_property(Object *, Variant::Type, const String &p_path, PropertyHint, const String &, BitField<PropertyUsageFlags>, bool) {
 	if (p_path != "application_key") {
 		return false;
 	}

@@ -4,9 +4,7 @@
 
 #include "../godot_compat.h"
 
-#include "core/templates/hash_map.h"
-#include "core/templates/local_vector.h"
-#include "editor/script/syntax_highlighters.h"
+#include <godot_cpp/classes/editor_syntax_highlighter.hpp>
 
 enum class RNJavaScriptToken {
 	TEXT,
@@ -46,17 +44,12 @@ class RNJavaScriptSyntaxHighlighter : public EditorSyntaxHighlighter {
 	mutable HashMap<int, RNJavaScriptLineState> line_end_states;
 
 	RNJavaScriptLineState _line_start_state(int p_line) const;
-	Dictionary _highlight_line(int p_line) const;
 
 protected:
 	static void _bind_methods() {}
 
 public:
-#ifdef RN_GDEXTENSION
-	Dictionary _get_line_syntax_highlighting(int32_t p_line) const override { return _highlight_line(p_line); }
-#else
-	Dictionary _get_line_syntax_highlighting_impl(int p_line) override { return _highlight_line(p_line); }
-#endif
+	Dictionary _get_line_syntax_highlighting(int32_t p_line) const override;
 	void _clear_highlighting_cache() override { line_end_states.clear(); }
 	void _update_cache() override;
 	String _get_name() const override { return "JavaScript"; }

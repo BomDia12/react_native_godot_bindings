@@ -1,8 +1,5 @@
 #include "rn_extension_registry.h"
 
-#include "core/error/error_macros.h"
-#include "core/variant/variant.h"
-
 using namespace facebook::react;
 
 namespace {

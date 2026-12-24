@@ -1,7 +1,8 @@
 #pragma once
+#include "react_native_bindings/rn_godot.h"
 
-#include "scene/main/node.h"
-#include "scene/main/timer.h"
+#include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/classes/timer.hpp>
 
 class RNProviderNode : public Node {
 	GDCLASS(RNProviderNode, Node);
@@ -11,5 +12,5 @@ protected:
 
 public:
 	int provided_value() const;
-	Timer *make_timer() const;
+	godot::Timer *make_timer() const;
 };

@@ -1,6 +1,5 @@
 #pragma once
-
-#include "core/math/rect2.h"
+#include "../rn_godot.h"
 
 #include <cstdint>
 #include <functional>

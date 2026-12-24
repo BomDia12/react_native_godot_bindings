@@ -1,8 +1,7 @@
 #pragma once
 
 #include "../interop/rn_error.h"
-
-#include "core/variant/variant.h"
+#include "../rn_godot.h"
 
 struct RNDevServerSettings {
 	bool enabled = false;

@@ -4,9 +4,9 @@
 #include "rn_accessibility.h"
 #include "rn_exact_rect.h"
 
-#include "core/math/math_funcs.h"
-#include "core/object/callable_mp.h"
-#include "scene/main/viewport.h"
+#include <godot_cpp/classes/input_event_key.hpp>
+#include <godot_cpp/classes/line_edit.hpp>
+#include <godot_cpp/classes/text_edit.hpp>
 
 namespace {
 int utf16_offset(const String &p_text, int p_native) {

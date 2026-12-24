@@ -1,5 +1,13 @@
 #include "rn_input_event_value.h"
 
+#include "../rn_godot.h"
+
+#include <godot_cpp/classes/input_event_joypad_button.hpp>
+#include <godot_cpp/classes/input_event_joypad_motion.hpp>
+#include <godot_cpp/classes/input_event_key.hpp>
+#include <godot_cpp/classes/input_event_mouse_button.hpp>
+#include <godot_cpp/classes/input_event_with_modifiers.hpp>
+
 namespace {
 
 Dictionary modifiers_of(const InputEventWithModifiers *p_event) {

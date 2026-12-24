@@ -7,8 +7,6 @@
 #include "../root_view/react_native_root_view.h"
 #include "rn_js_promise.h"
 
-#include "core/os/thread.h"
-
 namespace {
 
 class SceneSignalCallable : public RNCallableCustom {

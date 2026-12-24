@@ -1,8 +1,7 @@
 #pragma once
 
 #ifdef TOOLS_ENABLED
-
-#include "core/string/ustring.h"
+#include "../rn_godot.h"
 
 // Where the editor finds the React project and the Node.js tools it runs.
 String rn_node_path();

@@ -1,10 +1,12 @@
 #pragma once
 
 #include "../mounting/rn_component_view.h"
+#include "../rn_godot.h"
 #include "rn_texture_sources.h"
 
-#include "scene/gui/slider.h"
-
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/slider.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
 #include <react/renderer/components/RNCSlider/Props.h>
 
 #include <functional>

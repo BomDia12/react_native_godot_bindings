@@ -1,9 +1,9 @@
 #include "rn_native_libraries.h"
 
 #include "react_native_abi.h"
+#include "rn_godot.h"
 
-#include "core/config/project_settings.h"
-#include "core/error/error_macros.h"
+#include <godot_cpp/classes/project_settings.hpp>
 
 #ifdef _WIN32
 #include <windows.h>

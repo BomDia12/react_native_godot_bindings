@@ -1,8 +1,9 @@
 #pragma once
 
+#include "../rn_godot.h"
 #include "rn_schema.h"
 
-#include "core/io/resource.h"
+#include <godot_cpp/classes/resource.hpp>
 
 #include <memory>
 

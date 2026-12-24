@@ -3,10 +3,12 @@
 #include "../godot_compat.h"
 #include "rn_accessibility.h"
 
-#include "core/math/math_funcs.h"
-#include "core/object/callable_mp.h"
-#include "core/object/class_db.h"
-#include "scene/resources/texture.h"
+#include <godot_cpp/classes/h_scroll_bar.hpp>
+#include <godot_cpp/classes/input_event_mouse_button.hpp>
+#include <godot_cpp/classes/input_event_pan_gesture.hpp>
+#include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/classes/style_box.hpp>
+#include <godot_cpp/classes/v_scroll_bar.hpp>
 
 namespace {
 Rect2 viewport_for(Control *p_control, bool p_horizontal, bool p_indicator, const Size2 &p_size) {
@@ -277,7 +279,7 @@ void RNScrollControl::_snap() {
 	offset[axis] = target;
 	scroll_to(offset, true);
 }
-void RNScrollControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
+void RNScrollControl::_gui_input(const Ref<InputEvent> &p_event) {
 	Ref<InputEventMouseButton> button = p_event;
 	Ref<InputEventPanGesture> pan = p_event;
 	if (button.is_valid() && button->get_button_index() == MOUSE_BUTTON_LEFT) {
@@ -297,7 +299,6 @@ void RNScrollControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 		release_pending = true;
 		callable_mp(this, &RNScrollControl::_begin_momentum).call_deferred();
 	}
-	RN_BASE_HANDLER(ScrollContainer::gui_input(p_event));
 }
 
 // Runs after ScrollContainer has handled the release. A drag still pending then

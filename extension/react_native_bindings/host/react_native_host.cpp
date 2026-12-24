@@ -9,20 +9,13 @@
 #include "../turbomodules/rn_async_storage_module.h"
 #include "rn_host_instance.h"
 
-#include "core/config/engine.h"
-#include "core/config/project_settings.h"
-#include "core/input/input.h"
-#include "core/io/resource_loader.h"
-#include "core/object/callable_mp.h"
-#include "core/object/class_db.h"
-#include "core/os/os.h"
-#include "core/os/time.h"
-#include "main/performance.h"
-#include "scene/main/scene_tree.h"
-#include "scene/main/viewport.h"
-#include "scene/main/window.h"
-#include "scene/scene_string_names.h"
-#include "servers/rendering/rendering_server.h"
+#include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/input.hpp>
+#include <godot_cpp/classes/performance.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/time.hpp>
+#include <godot_cpp/classes/window.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -167,8 +160,8 @@ bool ReactNativeHost::_start() {
 	// The root leaves the tree only when the game quits, once every node has
 	// left it and before any is freed. Godot frees TextServer's fallback fonts
 	// next, so the JS thread must not be laying out text anymore.
-	if (!tree->get_root()->is_connected(SceneStringName(tree_exited), callable_mp(this, &ReactNativeHost::shutdown))) {
-		tree->get_root()->connect(SceneStringName(tree_exited), callable_mp(this, &ReactNativeHost::shutdown));
+	if (!tree->get_root()->is_connected(SNAME("tree_exited"), callable_mp(this, &ReactNativeHost::shutdown))) {
+		tree->get_root()->connect(SNAME("tree_exited"), callable_mp(this, &ReactNativeHost::shutdown));
 	}
 	if (!roots.is_empty()) {
 		if (Control *theme_owner = Object::cast_to<Control>(ObjectDB::get_instance(roots[0]))) {
@@ -455,7 +448,7 @@ void ReactNativeHost::_settings_changed() {
 	if (instance) {
 		instance->settings_changed();
 	}
-	const bool fast_refresh = GLOBAL_GET("react_native/dev_server/fast_refresh");
+	const bool fast_refresh = rn_global_get("react_native/dev_server/fast_refresh");
 	if (instance && fast_refresh != settings.dev_server.fast_refresh) {
 		settings.dev_server.fast_refresh = fast_refresh;
 		instance->set_fast_refresh(fast_refresh);
@@ -656,8 +649,8 @@ void ReactNativeHost::_process_frame() {
 	_sync_back_press();
 	RNResourceRequests::poll();
 	for (int i = scene_loads.size() - 1; i >= 0; --i) {
-		if (rn_load_threaded_get_status(scene_loads[i]) != ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
-			rn_load_threaded_get(scene_loads[i]);
+		if (ResourceLoader::get_singleton()->load_threaded_get_status(scene_loads[i]) != ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
+			ResourceLoader::get_singleton()->load_threaded_get(scene_loads[i]);
 			scene_loads.remove_at(i);
 		}
 	}
@@ -822,7 +815,7 @@ void ReactNativeHost::shutdown() {
 	}
 	_sync_back_press();
 	for (const String &path : scene_loads) {
-		rn_load_threaded_get(path);
+		ResourceLoader::get_singleton()->load_threaded_get(path);
 	}
 	scene_loads.clear();
 	RNResourceRequests::shutdown();

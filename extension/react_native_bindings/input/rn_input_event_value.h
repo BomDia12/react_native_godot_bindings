@@ -1,9 +1,9 @@
 #pragma once
 
 #include "../interop/rn_error.h"
+#include "../rn_godot.h"
 
-#include "core/input/input_event.h"
-#include "core/variant/dictionary.h"
+#include <godot_cpp/classes/input_event.hpp>
 
 // The JSON-compatible form of an InputMap event, which JavaScript shows, rebinds
 // with and saves.

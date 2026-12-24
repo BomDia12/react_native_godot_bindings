@@ -4,8 +4,6 @@
 #include "rn_example_meter_component_view.h"
 #include "rn_example_scene_module.h"
 
-#include "core/object/class_db.h"
-
 #include <react/renderer/components/RNGodotExampleSpec/ComponentDescriptors.h>
 
 using namespace facebook::react;

@@ -3,9 +3,8 @@
 #include "../godot_compat.h"
 #include "rn_rounded_rect.h"
 
-#include "scene/resources/style_box.h"
-#include "scene/resources/texture.h"
-
+#include <godot_cpp/classes/style_box.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
 #include <react/renderer/components/view/primitives.h>
 #include <react/renderer/graphics/BackgroundImage.h>
 #include <react/renderer/graphics/BackgroundPosition.h>
@@ -80,13 +79,8 @@ public:
 	::Color get_border_color(Side p_side) const { return paint.colors[p_side]; }
 	real_t get_border_width(Side p_side) const { return paint.widths[p_side]; }
 
-	void draw_batches(RID p_canvas_item, const Rect2 &p_rect) const;
-#ifdef RN_GDEXTENSION
-	void _draw(const RID &p_canvas_item, const Rect2 &p_rect) const override { draw_batches(p_canvas_item, p_rect); }
-#else
-	void draw(RID p_canvas_item, const Rect2 &p_rect) const override { draw_batches(p_canvas_item, p_rect); }
-#endif
-	Rect2 RN_OVERRIDE(get_draw_rect)(const Rect2 &p_rect) const override;
+	void _draw(const RID &p_canvas_item, const Rect2 &p_rect) const override;
+	Rect2 _get_draw_rect(const Rect2 &p_rect) const override;
 };
 
 // Resolves CSS color stops along a gradient line p_length long into offsets

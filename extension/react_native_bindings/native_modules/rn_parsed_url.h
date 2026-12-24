@@ -1,6 +1,5 @@
 #pragma once
-
-#include "core/string/ustring.h"
+#include "../rn_godot.h"
 
 struct RNParsedURL {
 	String scheme;

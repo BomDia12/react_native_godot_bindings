@@ -9,7 +9,7 @@
 #include "rn_javascript_highlighter.h"
 #include "rn_root_inspector_plugin.h"
 
-#include "editor/plugins/editor_plugin.h"
+#include <godot_cpp/classes/editor_plugin.hpp>
 
 class ReactNativeEditorPlugin : public EditorPlugin {
 	GDCLASS(ReactNativeEditorPlugin, EditorPlugin);

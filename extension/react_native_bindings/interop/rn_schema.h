@@ -1,10 +1,7 @@
 #pragma once
 
+#include "../rn_godot.h"
 #include "rn_error.h"
-
-#include "core/string/string_name.h"
-#include "core/templates/vector.h"
-#include "core/variant/variant.h"
 
 #include <memory>
 

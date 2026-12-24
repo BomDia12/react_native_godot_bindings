@@ -2,12 +2,11 @@
 
 #include "../godot_compat.h"
 
-#include "core/templates/hash_map.h"
-#include "core/variant/variant.h"
-#include "scene/audio/audio_stream_player.h"
-#include "scene/gui/rich_text_label.h"
-#include "scene/main/node.h"
-#include "servers/audio/audio_stream.h"
+#include <godot_cpp/classes/audio_stream.hpp>
+#include <godot_cpp/classes/audio_stream_player.hpp>
+#include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/classes/rich_text_label.hpp>
 
 #include <functional>
 #include <memory>
@@ -52,8 +51,8 @@ protected:
 	void _notification(int p_what);
 
 public:
-	void RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) override;
-	void RN_OVERRIDE(unhandled_input)(const Ref<InputEvent> &p_event) override;
+	void _input(const Ref<InputEvent> &p_event) override;
+	void _unhandled_input(const Ref<InputEvent> &p_event) override;
 	RNGameServices();
 
 	void set_input_callbacks(ActionCallback p_action, DeviceCallback p_device, JoypadsCallback p_joypads);

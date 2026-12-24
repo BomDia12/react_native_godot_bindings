@@ -4,9 +4,10 @@
 #include "rn_filter.h"
 #include "rn_view_control.h"
 
-#include "scene/gui/subviewport_container.h"
-#include "scene/main/viewport.h"
-
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/sub_viewport.hpp>
+#include <godot_cpp/classes/sub_viewport_container.hpp>
 #include <react/renderer/graphics/BlendMode.h>
 
 // Renders a view's subtree in its own SubViewport, so filters, blend modes and
@@ -61,11 +62,9 @@ protected:
 
 public:
 	RNEffectHost();
-	void RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) override;
-	void RN_OVERRIDE(unhandled_input)(const Ref<InputEvent> &p_event) override;
-#ifdef RN_GDEXTENSION
+	void _input(const Ref<InputEvent> &p_event) override;
+	void _unhandled_input(const Ref<InputEvent> &p_event) override;
 	bool _propagate_input_event(const Ref<InputEvent> &p_event) const override;
-#endif
 
 	RNViewControl *get_painter() const { return painter; }
 	// The viewport the painter and the view's children render in.

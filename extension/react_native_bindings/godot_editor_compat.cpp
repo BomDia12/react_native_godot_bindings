@@ -2,21 +2,25 @@
 
 #ifdef TOOLS_ENABLED
 
-#ifdef RN_GDEXTENSION
-
 #include "godot_compat.h"
 
-#include "core/config/engine.h"
-#include "core/io/resource_saver.h"
-#include "editor/editor_interface.h"
-#include "editor/file_system/editor_file_system.h"
 #include "editor/rn_javascript_language.h"
-#include "editor/script/script_editor_plugin.h"
-#include "editor/settings/editor_settings.h"
-#include "scene/gui/option_button.h"
-#include "scene/gui/popup_menu.h"
-#include "scene/main/scene_tree.h"
-#include "servers/display/display_server.h"
+
+#include <godot_cpp/classes/display_server.hpp>
+#include <godot_cpp/classes/editor_file_system.hpp>
+#include <godot_cpp/classes/editor_interface.hpp>
+#include <godot_cpp/classes/editor_settings.hpp>
+#include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/classes/option_button.hpp>
+#include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/popup_menu.hpp>
+#include <godot_cpp/classes/resource_saver.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/script.hpp>
+#include <godot_cpp/classes/script_editor.hpp>
+#include <godot_cpp/classes/shortcut.hpp>
 
 namespace {
 
@@ -107,7 +111,7 @@ void rn_disable_javascript_language() {
 }
 
 bool rn_edit_text_file(const String &p_path, int p_line, int p_column) {
-	const Ref<Script> script = rn_load(p_path);
+	const Ref<Script> script = ResourceLoader::get_singleton()->load(p_path);
 	if (script.is_null()) {
 		return false;
 	}
@@ -119,7 +123,7 @@ bool rn_edit_text_file(const String &p_path, int p_line, int p_column) {
 // importer's loader recognizes its extension without finding it.
 bool rn_is_importable(const String &p_file) {
 	ResourceLoader *loader = ResourceLoader::get_singleton();
-	return rn_file_exists(p_file + ".import") || (loader->get_recognized_extensions_for_type("").has(p_file.get_extension().to_lower()) && !loader->exists(p_file));
+	return FileAccess::file_exists(p_file + ".import") || (loader->get_recognized_extensions_for_type("").has(p_file.get_extension().to_lower()) && !loader->exists(p_file));
 }
 
 void rn_scan_file_system_changes() {
@@ -140,7 +144,7 @@ RNCommandLineEditor::RNCommandLineEditor() :
 
 bool RNCommandLineEditor::is_active() const {
 	for (const char *flag : { "--export-release", "--export-debug", "--export-pack", "--export-patch" }) {
-		if (rn_has_cmdline_arg(flag)) {
+		if (OS::get_singleton()->get_cmdline_args().has(flag)) {
 			return true;
 		}
 	}
@@ -165,57 +169,11 @@ void rn_open_project_settings() {
 		PopupMenu *menu = Object::cast_to<PopupMenu>(child);
 		for (int i = 0; i < menu->get_item_count(); i++) {
 			if (menu->get_item_shortcut(i) == shortcut) {
-				menu->emit_signal(SceneStringName(id_pressed), menu->get_item_id(i));
+				menu->emit_signal(SNAME("id_pressed"), menu->get_item_id(i));
 				return;
 			}
 		}
 	}
 }
-
-#else
-
-#include "core/io/resource_importer.h"
-#include "editor/doc/editor_help.h"
-#include "editor/editor_node.h"
-#include "editor/file_system/editor_file_system.h"
-#include "editor/script/script_editor_plugin.h"
-#include "editor/settings/project_settings_editor.h"
-
-void rn_register_javascript_language() {}
-void rn_unregister_javascript_language() {}
-void rn_disable_javascript_language() {}
-
-bool rn_edit_text_file(const String &p_path, int p_line, int p_column) {
-	const Ref<Resource> file = ScriptEditor::get_singleton()->open_file(p_path);
-	return file.is_valid() && ScriptEditor::get_singleton()->edit(file, p_line - 1, p_column - 1);
-}
-
-bool rn_is_importable(const String &p_file) {
-	return ResourceFormatImporter::get_singleton()->get_importer_by_file(p_file).is_valid();
-}
-
-void rn_scan_file_system_changes() {
-	EditorFileSystem::get_singleton()->scan_changes();
-}
-
-void rn_update_files(const PackedStringArray &p_files) {
-	EditorFileSystem::get_singleton()->update_files(p_files);
-}
-
-RNCommandLineEditor::RNCommandLineEditor() {}
-
-bool RNCommandLineEditor::is_active() const {
-	return EditorNode::is_cmdline_mode();
-}
-
-void rn_wait_for_editor_documentation() {
-	EditorHelp::get_doc_data();
-}
-
-void rn_open_project_settings() {
-	EditorNode::get_singleton()->get_project_settings()->popup_project_settings(false);
-}
-
-#endif
 
 #endif // TOOLS_ENABLED

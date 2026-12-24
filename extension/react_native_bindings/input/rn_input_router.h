@@ -1,9 +1,15 @@
 #pragma once
 
 #include "../mounting/rn_component_view.h"
+#include "../rn_godot.h"
 
-#include "core/input/input_event.h"
-#include "core/templates/hash_map.h"
+#include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/input_event_key.hpp>
+#include <godot_cpp/classes/input_event_mouse_button.hpp>
+#include <godot_cpp/classes/input_event_mouse_motion.hpp>
+#include <godot_cpp/classes/input_event_screen_drag.hpp>
+#include <godot_cpp/classes/input_event_screen_touch.hpp>
+#include <godot_cpp/classes/input_event_with_modifiers.hpp>
 
 #include <functional>
 #include <memory>

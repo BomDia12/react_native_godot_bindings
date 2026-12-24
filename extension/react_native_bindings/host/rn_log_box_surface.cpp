@@ -4,10 +4,10 @@
 #include "../root_view/react_native_root_view.h"
 #include "rn_main_thread_queue.h"
 
-#include "scene/main/canvas_layer.h"
-#include "scene/main/scene_tree.h"
-#include "scene/main/window.h"
-#include "servers/rendering/rendering_server.h"
+#include <godot_cpp/classes/canvas_layer.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/window.hpp>
 
 RNLogBoxSurface::RNLogBoxSurface(std::shared_ptr<RNMainThreadQueue> p_main_thread) :
 		main_thread(std::move(p_main_thread)) {
@@ -39,7 +39,7 @@ void RNLogBoxSurface::_open(const std::string &p_application_key) {
 		return;
 	}
 	CanvasLayer *canvas = memnew(CanvasLayer);
-	canvas->set_layer(RSE::CANVAS_LAYER_MAX);
+	canvas->set_layer(RenderingServer::CANVAS_LAYER_MAX);
 	// LogBox stays usable, and keeps JavaScript running, while the game is paused.
 	canvas->set_process_mode(Node::PROCESS_MODE_ALWAYS);
 	ReactNativeRootView *root = memnew(ReactNativeRootView);

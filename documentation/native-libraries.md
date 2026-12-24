@@ -65,15 +65,11 @@ void initialize_rn_godot_example_module(ModuleInitializationLevel p_level) {
 A TurboModule registered under a built-in name replaces it; a name another library already
 registered keeps the first.
 
-- **Engine headers.** Sources keep their engine includes; each maps to godot-cpp headers.
-  Scene, server and editor headers named after a class map to that class's header
-  (`scene/3d/camera_3d.h` to `godot_cpp/classes/camera3d.hpp`). Pass others with
-  `engine_headers={"scene/resources/3d/primitive_meshes.h": ["godot_cpp/classes/box_mesh.hpp"]}`.
-- **API.** Library code runs in the official binary, so it uses the API Godot binds.
-  `react_native_bindings/godot_compat.h` has what that API spells differently:
-  `RN_OVERRIDE(gui_input)` for virtual overrides, `RN_BASE_HANDLER`/`RN_BASE_RESULT` for base
-  calls, enum members by their extension names (`KEY_ENTER`), and the `SNAME`,
-  `SceneStringName`, `GLOBAL_GET`, `RS` and `TS` macros.
+- **Godot's API** comes from godot-cpp: include `<godot_cpp/classes/camera3d.hpp>` and override
+  virtuals by their bound names, such as `_gui_input`. `react_native_bindings/rn_godot.h` makes the
+  Godot names React Native uses global, such as `Control` and `Ref`; write the others with their
+  namespace, as `godot::Camera3D`. `react_native_bindings/godot_compat.h` has helpers for what
+  godot-cpp lacks.
 
 ## Build it for each target
 

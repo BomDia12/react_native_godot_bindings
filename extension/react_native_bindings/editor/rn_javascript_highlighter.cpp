@@ -4,9 +4,9 @@
 
 #include "rn_javascript_syntax.h"
 
-#include "editor/editor_interface.h"
-#include "editor/settings/editor_settings.h"
-#include "scene/gui/text_edit.h"
+#include <godot_cpp/classes/editor_interface.hpp>
+#include <godot_cpp/classes/editor_settings.hpp>
+#include <godot_cpp/classes/text_edit.hpp>
 
 #include <algorithm>
 #include <iterator>
@@ -188,7 +188,7 @@ RNJavaScriptLineState RNJavaScriptSyntaxHighlighter::_line_start_state(int p_lin
 	return state;
 }
 
-Dictionary RNJavaScriptSyntaxHighlighter::_highlight_line(int p_line) const {
+Dictionary RNJavaScriptSyntaxHighlighter::_get_line_syntax_highlighting(int32_t p_line) const {
 	LocalVector<RNJavaScriptSpan> spans;
 	line_end_states[p_line] = rn_tokenize_javascript_line(get_text_edit()->get_line_with_ime(p_line), _line_start_state(p_line), spans);
 	Dictionary color_map;
@@ -205,7 +205,7 @@ void RNJavaScriptSyntaxHighlighter::_update_cache() {
 	const auto set_color = [&](RNJavaScriptToken p_token, const String &p_setting) {
 		token_colors[int(p_token)] = settings->get_setting("text_editor/theme/highlighting/" + p_setting);
 	};
-	token_colors[int(RNJavaScriptToken::TEXT)] = get_text_edit()->get_theme_color(SceneStringName(font_color));
+	token_colors[int(RNJavaScriptToken::TEXT)] = get_text_edit()->get_theme_color(SNAME("font_color"));
 	set_color(RNJavaScriptToken::SYMBOL, "symbol_color");
 	set_color(RNJavaScriptToken::KEYWORD, "keyword_color");
 	set_color(RNJavaScriptToken::CONTROL_FLOW, "control_flow_keyword_color");
@@ -217,12 +217,8 @@ void RNJavaScriptSyntaxHighlighter::_update_cache() {
 	set_color(RNJavaScriptToken::MEMBER, "member_variable_color");
 }
 
-// The engine's editor matches a highlighter to a text file by its extension,
-// and the extension's editor to a script by its language's name.
 PackedStringArray RNJavaScriptSyntaxHighlighter::_get_supported_languages() const {
-	PackedStringArray languages = rn_javascript_extensions();
-	languages.push_back("JavaScript");
-	return languages;
+	return { "JavaScript" };
 }
 
 Ref<EditorSyntaxHighlighter> RNJavaScriptSyntaxHighlighter::_create() const {

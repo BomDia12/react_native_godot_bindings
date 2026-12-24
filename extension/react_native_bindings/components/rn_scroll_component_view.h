@@ -3,6 +3,9 @@
 #include "../mounting/rn_component_view.h"
 #include "rn_scroll_control.h"
 
+#include <godot_cpp/classes/h_scroll_bar.hpp>
+#include <godot_cpp/classes/v_scroll_bar.hpp>
+
 class RNScrollComponentView : public RNComponentView {
 	RNScrollControl *scroll;
 	void _emit(const StringName &p_event);

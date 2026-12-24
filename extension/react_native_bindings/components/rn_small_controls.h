@@ -1,9 +1,10 @@
 #pragma once
 
+#include "../rn_godot.h"
 #include "rn_accessibility.h"
 
-#include "scene/gui/check_button.h"
-#include "scene/gui/progress_bar.h"
+#include <godot_cpp/classes/check_button.hpp>
+#include <godot_cpp/classes/progress_bar.hpp>
 
 #include <functional>
 #include <memory>

@@ -62,7 +62,7 @@ function reactNativeBinaries(godotRoot) {
 }
 
 // What ReactNativeLibrary records beside the binaries it builds: the packages a library
-// links against and the engine headers it maps.
+// links against.
 function metadataFile(library, name) {
   return path.join(library.binaries, `${name}.react_native.json`);
 }

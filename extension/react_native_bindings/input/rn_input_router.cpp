@@ -4,11 +4,8 @@
 #include "../mounting/rn_component_view_registry.h"
 #include "rn_touch_table.h"
 
-#include "core/os/keyboard.h"
-#include "core/os/os.h"
-#include "core/os/time.h"
-#include "scene/gui/control.h"
-
+#include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/time.hpp>
 #include <react/renderer/components/view/HostPlatformViewEventEmitter.h>
 
 #include <atomic>
@@ -85,7 +82,7 @@ std::string key_name(const Ref<InputEventKey> &p_key) {
 	if (p_key->get_unicode() != 0) {
 		return String::chr(p_key->get_unicode()).utf8().get_data();
 	}
-	const String value = rn_keycode_string(p_key->get_keycode());
+	const String value = OS::get_singleton()->get_keycode_string(p_key->get_keycode());
 	return value.is_empty() ? "Unidentified" : value.utf8().get_data();
 }
 
@@ -101,7 +98,7 @@ std::string code_name(const Ref<InputEventKey> &p_key) {
 	if (const KeyNames *names = special_key_names(physical)) {
 		return names->code;
 	}
-	const String value = rn_keycode_string(physical);
+	const String value = OS::get_singleton()->get_keycode_string(physical);
 	return value.is_empty() ? "Unidentified" : value.utf8().get_data();
 }
 

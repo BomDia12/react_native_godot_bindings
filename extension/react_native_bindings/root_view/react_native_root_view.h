@@ -6,7 +6,9 @@
 #include "../interop/rn_scene_binding.h"
 #include "../mounting/rn_mounting_manager.h"
 
-#include "scene/gui/control.h"
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/node.hpp>
 
 #include <memory>
 
@@ -41,7 +43,7 @@ protected:
 
 public:
 	RNRootContainer();
-	void RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) override;
+	void _input(const Ref<InputEvent> &p_event) override;
 };
 
 // Hosts one React Native surface. The surface restarts with a new id whenever
@@ -140,10 +142,10 @@ public:
 	bool fits_height() const { return fit_content == FIT_CONTENT_HEIGHT || fit_content == FIT_CONTENT_BOTH; }
 	void set_editor_preview(bool p_preview);
 	bool is_editor_preview() const { return editor_preview; }
-	Size2 RN_OVERRIDE(get_minimum_size)() const override;
+	Size2 _get_minimum_size() const override;
 	RNRootState get_state() const;
 	Node *get_native_node(const String &p_native_id) const;
-	PackedStringArray RN_OVERRIDE(get_configuration_warnings)() const override;
+	PackedStringArray _get_configuration_warnings() const override;
 	void set_contract_values(const Dictionary &p_values);
 	Dictionary get_contract_values() const { return contract_values; }
 	// A contract component starts with its contract values as props.

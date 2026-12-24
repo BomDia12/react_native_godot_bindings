@@ -1,7 +1,5 @@
 #pragma once
-
-#include "core/string/ustring.h"
-#include "core/variant/variant.h"
+#include "../rn_godot.h"
 
 // A value's place in what is checked or converted, as a chain of stack frames
 // that becomes text only when something fails.

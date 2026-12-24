@@ -1,9 +1,9 @@
 #pragma once
+#include "../rn_godot.h"
 
-#include "core/math/rect2.h"
-#include "scene/gui/control.h"
-#include "scene/resources/font.h"
-#include "scene/resources/style_box.h"
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/font.hpp>
+#include <godot_cpp/classes/style_box.hpp>
 
 #include <map>
 #include <memory>

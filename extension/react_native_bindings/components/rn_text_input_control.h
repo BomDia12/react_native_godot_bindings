@@ -1,8 +1,9 @@
 #pragma once
+#include "../rn_godot.h"
 
-#include "scene/gui/line_edit.h"
-#include "scene/gui/text_edit.h"
-#include "scene/resources/font.h"
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/font.hpp>
+#include <godot_cpp/classes/input_event.hpp>
 
 #include <functional>
 #include <memory>

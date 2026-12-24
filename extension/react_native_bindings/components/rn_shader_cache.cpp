@@ -2,9 +2,6 @@
 
 #include "../godot_compat.h"
 
-#include "core/os/thread.h"
-#include "core/templates/hash_map.h"
-
 namespace {
 
 HashMap<String, Ref<Shader>> &shaders() {

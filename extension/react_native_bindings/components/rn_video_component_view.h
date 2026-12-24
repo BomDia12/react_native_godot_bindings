@@ -1,9 +1,10 @@
 #pragma once
 
 #include "../mounting/rn_component_view.h"
+#include "../rn_godot.h"
 #include "rn_accessibility.h"
 
-#include "scene/gui/video_stream_player.h"
+#include <godot_cpp/classes/video_stream_player.hpp>
 
 #include <functional>
 

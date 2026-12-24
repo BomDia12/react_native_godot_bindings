@@ -1,10 +1,9 @@
 #pragma once
 
+#include "../rn_godot.h"
 #include "rn_frame_clock.h"
 #include "rn_host_teardown.h"
 #include "rn_service_settings.h"
-
-#include "core/variant/variant.h"
 
 #include <ReactCommon/SchedulerPriority.h>
 #include <react/renderer/core/ReactPrimitives.h>

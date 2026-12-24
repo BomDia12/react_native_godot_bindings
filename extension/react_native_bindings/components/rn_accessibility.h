@@ -1,11 +1,8 @@
 #pragma once
+#include "../rn_godot.h"
 
-#include "core/math/vector3.h"
-#include "core/string/ustring.h"
-#include "core/templates/rid.h"
-#include "core/templates/vector.h"
-#include "scene/gui/control.h"
-#include "servers/display/accessibility_server_enums.h"
+#include <godot_cpp/classes/accessibility_server.hpp>
+#include <godot_cpp/classes/control.hpp>
 
 #include <optional>
 
@@ -13,7 +10,7 @@
 // states, value and actions. Name, description and live region use the
 // Control's own accessibility properties.
 struct RNAccessibility {
-	std::optional<AccessibilityServerEnums::AccessibilityRole> role;
+	std::optional<AccessibilityServer::AccessibilityRole> role;
 	String role_description;
 	std::optional<bool> checked;
 	std::optional<bool> selected;
@@ -43,21 +40,21 @@ struct RNAccessibility {
 // React Native actions that the screen reader's own actions perform.
 struct RNNamedAccessibilityAction {
 	const char *name;
-	AccessibilityServerEnums::AccessibilityAction action;
+	AccessibilityServer::AccessibilityAction action;
 	bool RNAccessibility::*listed;
 };
 
 inline constexpr RNNamedAccessibilityAction RN_NAMED_ACCESSIBILITY_ACTIONS[] = {
-	{ "activate", AccessibilityServerEnums::ACTION_CLICK, &RNAccessibility::activate },
-	{ "increment", AccessibilityServerEnums::ACTION_INCREMENT, &RNAccessibility::increment },
-	{ "decrement", AccessibilityServerEnums::ACTION_DECREMENT, &RNAccessibility::decrement },
-	{ "expand", AccessibilityServerEnums::ACTION_EXPAND, &RNAccessibility::expand },
-	{ "collapse", AccessibilityServerEnums::ACTION_COLLAPSE, &RNAccessibility::collapse },
+	{ "activate", AccessibilityServer::ACTION_CLICK, &RNAccessibility::activate },
+	{ "increment", AccessibilityServer::ACTION_INCREMENT, &RNAccessibility::increment },
+	{ "decrement", AccessibilityServer::ACTION_DECREMENT, &RNAccessibility::decrement },
+	{ "expand", AccessibilityServer::ACTION_EXPAND, &RNAccessibility::expand },
+	{ "collapse", AccessibilityServer::ACTION_COLLAPSE, &RNAccessibility::collapse },
 };
 
 // The Godot role for a React Native role name. Roles without a Godot
 // equivalent map to a container described by the React Native name.
-AccessibilityServerEnums::AccessibilityRole rn_accessibility_role(const String &p_name, String &r_description);
+AccessibilityServer::AccessibilityRole rn_accessibility_role(const String &p_name, String &r_description);
 // Publishes the states and value; the caller adds the actions.
 void rn_publish_accessibility(const RNAccessibility &p_accessibility, const RID &p_element);
 // A grouped view speaks for its children, which stay in the tree but hidden.

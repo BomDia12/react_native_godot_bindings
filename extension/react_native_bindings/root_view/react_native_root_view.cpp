@@ -8,17 +8,13 @@
 #include "../input/rn_touch_table.h"
 #include "../turbomodules/rn_godot_alerts.h"
 
-#include "core/config/engine.h"
-#include "core/config/project_settings.h"
-#include "core/core_string_names.h"
-#include "core/io/file_access.h"
-#include "core/object/callable_mp.h"
-#include "core/object/class_db.h"
-#include "core/object/script_language.h"
-#include "scene/gui/subviewport_container.h"
-#include "scene/main/viewport.h"
-#include "scene/main/window.h"
-#include "scene/resources/font.h"
+#include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/font.hpp>
+#include <godot_cpp/classes/input_event_mouse.hpp>
+#include <godot_cpp/classes/script.hpp>
+#include <godot_cpp/classes/sub_viewport_container.hpp>
+#include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/classes/window.hpp>
 
 using namespace facebook::react;
 
@@ -31,7 +27,7 @@ RNRootContainer::RNRootContainer() {
 
 // As the root's first child, the container reads each input right before the
 // root's own _input.
-void RNRootContainer::RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) {
+void RNRootContainer::_input(const Ref<InputEvent> &p_event) {
 	Object::cast_to<ReactNativeRootView>(get_parent())->_begin_input(p_event, get_viewport()->get_instance_id());
 }
 
@@ -43,8 +39,8 @@ ReactNativeRootView::ReactNativeRootView() :
 	add_child(container, false, INTERNAL_MODE_FRONT);
 	set_mouse_filter(MOUSE_FILTER_PASS);
 	set_notify_transform(true);
-	connect(CoreStringName(script_changed), callable_mp(this, &ReactNativeRootView::_apply_contract));
-	connect(SceneStringName(gui_input), callable_mp(this, &ReactNativeRootView::_accept_claimed_press));
+	connect(SNAME("script_changed"), callable_mp(this, &ReactNativeRootView::_apply_contract));
+	connect(SNAME("gui_input"), callable_mp(this, &ReactNativeRootView::_accept_claimed_press));
 }
 
 ReactNativeRootView::~ReactNativeRootView() {
@@ -279,10 +275,7 @@ void ReactNativeRootView::_content_size_changed(const Size2 &p_size) {
 	}
 }
 
-Size2 ReactNativeRootView::RN_OVERRIDE(get_minimum_size)() const {
-	if (RN_SCRIPT_OVERRIDES(_get_minimum_size)) {
-		return RN_BASE_RESULT(Control::get_minimum_size(), Size2());
-	}
+Size2 ReactNativeRootView::_get_minimum_size() const {
 	return Size2(fits_width() ? content_size.x : 0, fits_height() ? content_size.y : 0);
 }
 
@@ -320,8 +313,8 @@ void ReactNativeRootView::set_editor_preview(bool p_preview) {
 	}
 }
 
-PackedStringArray ReactNativeRootView::RN_OVERRIDE(get_configuration_warnings)() const {
-	PackedStringArray warnings = RN_BASE_RESULT(Control::get_configuration_warnings(), PackedStringArray());
+PackedStringArray ReactNativeRootView::_get_configuration_warnings() const {
+	PackedStringArray warnings;
 	if (!contract_error.is_empty()) {
 		warnings.push_back(vformat("The contract of '%s' is invalid: %s", application_key, contract_error));
 	}
@@ -432,12 +425,12 @@ Viewport *embedder_of(const Window *p_window) {
 // folder. Editing the resource applies it again.
 void ReactNativeRootView::_load_contract() {
 	const Callable reapply = callable_mp(this, &ReactNativeRootView::_apply_contract);
-	if (contract_resource.is_valid() && contract_resource->is_connected(CoreStringName(changed), reapply)) {
-		contract_resource->disconnect(CoreStringName(changed), reapply);
+	if (contract_resource.is_valid() && contract_resource->is_connected(SNAME("changed"), reapply)) {
+		contract_resource->disconnect(SNAME("changed"), reapply);
 	}
 	contract_resource = rn_load_contract(application_key);
 	if (contract_resource.is_valid()) {
-		contract_resource->connect(CoreStringName(changed), reapply);
+		contract_resource->connect(SNAME("changed"), reapply);
 	}
 	_apply_contract();
 }
@@ -652,8 +645,8 @@ void ReactNativeRootView::_detach_surface() {
 
 void ReactNativeRootView::_connect_control(Control *p_control) {
 	const Callable observer = callable_mp(this, &ReactNativeRootView::_on_host_gui_input).bind(uint64_t(p_control->get_instance_id()));
-	if (!p_control->is_connected(SceneStringName(gui_input), observer)) {
-		p_control->connect(SceneStringName(gui_input), observer);
+	if (!p_control->is_connected(SNAME("gui_input"), observer)) {
+		p_control->connect(SNAME("gui_input"), observer);
 	}
 }
 

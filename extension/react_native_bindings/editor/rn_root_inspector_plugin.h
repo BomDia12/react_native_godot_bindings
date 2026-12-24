@@ -4,12 +4,13 @@
 
 #include "../godot_compat.h"
 
-#include "editor/inspector/editor_inspector.h"
-#include "scene/gui/box_container.h"
-#include "scene/gui/dialogs.h"
-#include "scene/gui/label.h"
-#include "scene/gui/line_edit.h"
-#include "scene/gui/option_button.h"
+#include <godot_cpp/classes/confirmation_dialog.hpp>
+#include <godot_cpp/classes/editor_inspector_plugin.hpp>
+#include <godot_cpp/classes/editor_property.hpp>
+#include <godot_cpp/classes/label.hpp>
+#include <godot_cpp/classes/line_edit.hpp>
+#include <godot_cpp/classes/option_button.hpp>
+#include <godot_cpp/classes/v_box_container.hpp>
 
 // Creates a component contract from a name, typed properties and events.
 // Defaults and named record types are edited on the saved resource.
@@ -53,25 +54,19 @@ protected:
 
 public:
 	RNComponentPicker();
-	void RN_OVERRIDE(update_property)() override;
+	void _update_property() override;
 };
 
 class RNRootInspectorPlugin : public EditorInspectorPlugin {
 	GDCLASS(RNRootInspectorPlugin, EditorInspectorPlugin);
 
-	static bool _is_root(Object *p_object);
-
 protected:
 	static void _bind_methods() {}
 
 public:
-#ifdef RN_GDEXTENSION
-	bool _can_handle(Object *p_object) const override { return _is_root(p_object); }
-#else
-	bool can_handle(Object *p_object) override { return _is_root(p_object); }
-#endif
-	void RN_OVERRIDE(parse_begin)(Object *p_object) override;
-	bool RN_OVERRIDE(parse_property)(Object *p_object, Variant::Type p_type, const String &p_path, PropertyHint p_hint, const String &p_hint_text, BitField<PropertyUsageFlags> p_usage, bool p_wide) override;
+	bool _can_handle(Object *p_object) const override;
+	void _parse_begin(Object *p_object) override;
+	bool _parse_property(Object *p_object, Variant::Type p_type, const String &p_path, PropertyHint p_hint, const String &p_hint_text, BitField<PropertyUsageFlags> p_usage, bool p_wide) override;
 };
 
 #endif // TOOLS_ENABLED

@@ -2,9 +2,6 @@
 
 #include "../godot_compat.h"
 
-#include "core/string/string_name.h"
-#include "core/variant/variant.h"
-
 Dictionary RNError::to_dictionary() const {
 	Dictionary result;
 	result[SNAME("code")] = code;

@@ -5,9 +5,7 @@
 #include "../host/rn_main_thread_queue.h"
 #include "../host/rn_runtime_telemetry.h"
 
-#include "core/profiling/profiling.h"
-#include "scene/main/scene_tree.h"
-
+#include <godot_cpp/classes/scene_tree.hpp>
 #include <react/renderer/runtimescheduler/RuntimeScheduler.h>
 #include <react/renderer/scheduler/Scheduler.h>
 #include <react/renderer/uimanager/UIManager.h>
@@ -89,7 +87,6 @@ void RNMountingManager::executeMount(SurfaceId p_surface, MountingTransaction &&
 }
 
 void RNMountingManager::_flush() {
-	GodotProfileZone("RNMountingManager::_flush");
 	std::map<SurfaceId, std::vector<MountingTransaction>> transactions;
 	SchedulerTaskExecutor executor;
 	{

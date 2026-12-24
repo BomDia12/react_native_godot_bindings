@@ -1,11 +1,9 @@
 #include "godot_compat.h"
 #include "host/rn_dev_server.h"
 
-#include "core/config/project_settings.h"
-#include "core/io/dir_access.h"
-#include "core/io/file_access.h"
-
 #include <cxxreact/JSBigString.h>
+#include <godot_cpp/classes/dir_access.hpp>
+#include <godot_cpp/classes/file_access.hpp>
 #include <react/io/ResourceLoader.h>
 
 namespace facebook::react {
@@ -32,7 +30,7 @@ bool ResourceLoader::isResourceDirectory(const std::string &p_path) {
 }
 
 bool ResourceLoader::isResourceFile(const std::string &p_path) {
-	return (is_godot_path(p_path) || is_url(p_path)) && rn_file_exists(godot_file(p_path));
+	return (is_godot_path(p_path) || is_url(p_path)) && FileAccess::file_exists(godot_file(p_path));
 }
 
 std::unique_ptr<const JSBigString> ResourceLoader::getResourceFileContents(const std::string &p_path) {

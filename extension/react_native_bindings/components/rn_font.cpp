@@ -2,8 +2,9 @@
 
 #include "../godot_compat.h"
 
-#include "core/config/project_settings.h"
-#include "core/io/resource_loader.h"
+#include <godot_cpp/classes/font_file.hpp>
+#include <godot_cpp/classes/font_variation.hpp>
+#include <godot_cpp/classes/text_server.hpp>
 
 Ref<Font> rn_load_font_family(const String &p_family, Dictionary &r_variation) {
 	const Dictionary aliases = ProjectSettings::get_singleton()->get_setting("react_native/text/font_aliases", Dictionary());
@@ -22,7 +23,7 @@ Ref<Font> rn_load_font_family(const String &p_family, Dictionary &r_variation) {
 	if (!path.begins_with("res://") || path.simplify_path() != path) {
 		return Ref<Font>();
 	}
-	Ref<Font> font = rn_load(path, "Font");
+	Ref<Font> font = ResourceLoader::get_singleton()->load(path, "Font");
 	if (font.is_null() && (path.get_extension() == "ttf" || path.get_extension() == "otf")) {
 		Ref<FontFile> file;
 		file.instantiate();
@@ -39,7 +40,7 @@ Ref<Font> styled_font(const Ref<Font> &p_base, const RNFontStyle &p_style, bool 
 	if (p_base.is_null()) {
 		return p_base;
 	}
-	const int64_t weight_tag = TS->name_to_tag("wght");
+	const int64_t weight_tag = rn_text_server()->name_to_tag("wght");
 	const bool variable = p_base->get_supported_variation_list().has(weight_tag);
 	// A FontVariation author's own settings stay, and the style only adds to them.
 	const Ref<FontVariation> authored = p_base;
@@ -70,7 +71,7 @@ Ref<Font> styled_font(const Ref<Font> &p_base, const RNFontStyle &p_style, bool 
 	variation->set_spacing(TextServer::SPACING_GLYPH, variation->get_spacing(TextServer::SPACING_GLYPH) + int(Math::round(p_style.letter_spacing)));
 	Dictionary features = Dictionary(p_base->get_opentype_features()).duplicate();
 	for (const String &feature : p_style.features) {
-		features[TS->name_to_tag(feature)] = 1;
+		features[rn_text_server()->name_to_tag(feature)] = 1;
 	}
 	variation->set_opentype_features(features);
 	// A FontVariation without fallbacks of its own uses its base font's, or the

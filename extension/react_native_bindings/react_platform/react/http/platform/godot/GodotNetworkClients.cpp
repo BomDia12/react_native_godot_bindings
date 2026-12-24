@@ -4,9 +4,8 @@
 #include "host/rn_main_thread_queue.h"
 #include "native_modules/rn_http_service.h"
 
-#include "modules/websocket/websocket_peer.h"
-
 #include <folly/io/IOBuf.h>
+#include <godot_cpp/classes/web_socket_peer.hpp>
 
 namespace facebook::react {
 
@@ -183,7 +182,7 @@ void RNWebSocketClient::setOnMessageCallback(OnMessageCallback &&callback) noexc
 
 void RNWebSocketClient::connect(const std::string &url, OnConnectCallback &&callback) {
 	state_->post([url, callback = std::move(callback), self = state_](State &state) mutable {
-		state.peer = rn_create_web_socket();
+		state.peer = Ref<WebSocketPeer>(memnew(WebSocketPeer));
 		state.onConnect = std::move(callback);
 		if (state.peer->connect_to_url(godot_string(url)) != OK) {
 			state.peer.unref();

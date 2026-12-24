@@ -1,9 +1,7 @@
 #include "register_types.h"
 
+#include "react_native_bindings/rn_godot.h"
 #include "rn_provider/rn_provider_node.h"
-
-#include "core/object/class_db.h"
-#include "core/string/print_string.h"
 
 #include <react/renderer/components/RNProviderSpec/Props.h>
 

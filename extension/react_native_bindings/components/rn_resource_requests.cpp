@@ -3,9 +3,6 @@
 #include "../godot_compat.h"
 #include "../interop/rn_resource_path.h"
 
-#include "core/io/resource_loader.h"
-#include "core/templates/hash_map.h"
-
 namespace {
 
 struct RNResourceSubscriber {
@@ -27,12 +24,12 @@ uint64_t RNResourceRequests::request(const String &p_path, const String &p_type_
 		p_completion(Ref<Resource>(), error.message);
 		return 0;
 	}
-	if (rn_resource_cached(path)) {
-		p_completion(rn_load(path, p_type_hint), String());
+	if (ResourceLoader::get_singleton()->has_cached(path)) {
+		p_completion(ResourceLoader::get_singleton()->load(path, p_type_hint), String());
 		return 0;
 	}
 	if (!loads.has(path)) {
-		if (rn_load_threaded_request(path, p_type_hint) != OK) {
+		if (ResourceLoader::get_singleton()->load_threaded_request(path, p_type_hint) != OK) {
 			p_completion(Ref<Resource>(), vformat("Could not load '%s'.", path));
 			return 0;
 		}
@@ -60,14 +57,14 @@ void RNResourceRequests::cancel(uint64_t p_request) {
 void RNResourceRequests::poll() {
 	Vector<String> finished;
 	for (const KeyValue<String, Vector<RNResourceSubscriber>> &load : loads) {
-		if (rn_load_threaded_get_status(load.key) != ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
+		if (ResourceLoader::get_singleton()->load_threaded_get_status(load.key) != ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
 			finished.push_back(load.key);
 		}
 	}
 	for (const String &path : finished) {
 		const Vector<RNResourceSubscriber> subscribers = loads[path];
 		loads.erase(path);
-		const Ref<Resource> resource = rn_load_threaded_get(path);
+		const Ref<Resource> resource = ResourceLoader::get_singleton()->load_threaded_get(path);
 		const String error = resource.is_null() ? vformat("Could not load '%s'.", path) : String();
 		for (const RNResourceSubscriber &subscriber : subscribers) {
 			subscriber.completion(resource, error);
@@ -77,7 +74,7 @@ void RNResourceRequests::poll() {
 
 void RNResourceRequests::shutdown() {
 	for (const KeyValue<String, Vector<RNResourceSubscriber>> &load : loads) {
-		rn_load_threaded_get(load.key);
+		ResourceLoader::get_singleton()->load_threaded_get(load.key);
 	}
 	loads.clear();
 }

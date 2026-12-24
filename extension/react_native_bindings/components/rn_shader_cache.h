@@ -1,6 +1,7 @@
 #pragma once
+#include "../rn_godot.h"
 
-#include "scene/resources/shader.h"
+#include <godot_cpp/classes/shader.hpp>
 
 // Shaders are generated from source and shared by every material with the
 // same source. The cache is cleared before the rendering server goes away.

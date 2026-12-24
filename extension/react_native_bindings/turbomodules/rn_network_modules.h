@@ -1,10 +1,10 @@
 #pragma once
 
 #include "../host/rn_service_settings.h"
-
-#include "modules/websocket/websocket_peer.h"
+#include "../rn_godot.h"
 
 #include <FBReactNativeSpec/FBReactNativeSpecJSI.h>
+#include <godot_cpp/classes/web_socket_peer.hpp>
 
 #include <map>
 #include <memory>

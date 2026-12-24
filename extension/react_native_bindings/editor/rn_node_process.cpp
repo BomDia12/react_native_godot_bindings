@@ -5,11 +5,13 @@
 #include "../godot_compat.h"
 #include "rn_tooling.h"
 
+#include <godot_cpp/classes/os.hpp>
+
 bool RNNodeProcess::start(const String &p_script, const PackedStringArray &p_arguments) {
 	stop();
 	PackedStringArray arguments = { p_script };
 	arguments.append_array(p_arguments);
-	const Dictionary process = rn_execute_with_pipe(rn_node_path(), arguments);
+	const Dictionary process = OS::get_singleton()->execute_with_pipe(rn_node_path(), arguments, false);
 	if (process.is_empty()) {
 		return false;
 	}

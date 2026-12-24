@@ -1,6 +1,6 @@
 #include "rn_rounded_rect.h"
 
-#include "core/math/math_funcs.h"
+#include "../rn_godot.h"
 
 RNRoundedRect RNRoundedRect::normalized(const Rect2 &p_rect, const Vector2 p_radii[4]) {
 	RNRoundedRect result;

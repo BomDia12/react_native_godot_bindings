@@ -1,6 +1,7 @@
 #pragma once
+#include "../rn_godot.h"
 
-#include "scene/gui/control.h"
+#include <godot_cpp/classes/control.hpp>
 
 // Godot keeps a control at least as large as its own minimum size, but a
 // maximum size below that minimum wins, which makes React Native's layout exact.

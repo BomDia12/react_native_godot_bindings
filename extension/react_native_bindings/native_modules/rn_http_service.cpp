@@ -5,10 +5,11 @@
 #include "rn_blob_service.h"
 #include "rn_parsed_url.h"
 
-#include "core/io/file_access.h"
-#include "core/io/http_client.h"
-#include "core/io/stream_peer_gzip.h"
-#include "core/os/time.h"
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/http_client.hpp>
+#include <godot_cpp/classes/stream_peer_gzip.hpp>
+#include <godot_cpp/classes/time.hpp>
+#include <godot_cpp/classes/x509_certificate.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -310,7 +311,7 @@ bool RNHTTPService::set_trust_resource(const String &p_path, RNError &r_error) {
 	if (!rn_normalize_local_resource_path(p_path, normalized, r_error)) {
 		return false;
 	}
-	Ref<X509Certificate> certificate = rn_create_certificate();
+	Ref<X509Certificate> certificate = Ref<X509Certificate>(memnew(X509Certificate));
 	if (certificate.is_null() || certificate->load(normalized) != OK) {
 		r_error = http_error("TLS trust resource failed to load", RNErrorCode::VALIDATION);
 		return false;

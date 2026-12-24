@@ -6,11 +6,10 @@
 #include "../host/react_native_host.h"
 #include "rn_tooling.h"
 
-#include "core/config/project_settings.h"
-#include "core/object/callable_mp.h"
-#include "scene/gui/button.h"
-#include "scene/gui/tab_container.h"
-#include "servers/display/display_server.h"
+#include <godot_cpp/classes/button.hpp>
+#include <godot_cpp/classes/h_box_container.hpp>
+#include <godot_cpp/classes/http_client.hpp>
+#include <godot_cpp/classes/tab_container.hpp>
 
 namespace {
 
@@ -29,7 +28,7 @@ RNEditorPanel::RNEditorPanel() {
 	toolbar->add_child(status);
 	fast_refresh = memnew(CheckBox);
 	fast_refresh->set_text("Fast Refresh");
-	fast_refresh->connect(SceneStringName(toggled), callable_mp(this, &RNEditorPanel::_fast_refresh_toggled));
+	fast_refresh->connect(SNAME("toggled"), callable_mp(this, &RNEditorPanel::_fast_refresh_toggled));
 	toolbar->add_child(fast_refresh);
 	const std::pair<const char *, Callable> buttons[] = {
 		{ "Restart Metro", callable_mp(this, &RNEditorPanel::_restart) },
@@ -39,7 +38,7 @@ RNEditorPanel::RNEditorPanel() {
 	for (const auto &[label, action] : buttons) {
 		Button *button = memnew(Button);
 		button->set_text(label);
-		button->connect(SceneStringName(pressed), action);
+		button->connect(SNAME("pressed"), action);
 		toolbar->add_child(button);
 	}
 
@@ -94,9 +93,9 @@ void RNEditorPanel::_notification(int p_what) {
 // A headless editor only runs tools, such as imports and exports, which
 // shouldn't start a server that outlives them.
 void RNEditorPanel::_settings_changed() {
-	fast_refresh->set_pressed_no_signal(GLOBAL_GET("react_native/dev_server/fast_refresh"));
-	const bool enabled = GLOBAL_GET("react_native/dev_server/enabled") && rn_has_react_project() && DisplayServer::get_singleton()->get_name() != "headless";
-	const String next = enabled ? vformat("%s:%d", GLOBAL_GET("react_native/dev_server/host"), int(GLOBAL_GET("react_native/dev_server/port"))) : String();
+	fast_refresh->set_pressed_no_signal(rn_global_get("react_native/dev_server/fast_refresh"));
+	const bool enabled = rn_global_get("react_native/dev_server/enabled") && rn_has_react_project() && DisplayServer::get_singleton()->get_name() != "headless";
+	const String next = enabled ? vformat("%s:%d", rn_global_get("react_native/dev_server/host"), int(rn_global_get("react_native/dev_server/port"))) : String();
 	if (next == server) {
 		return;
 	}
@@ -138,7 +137,7 @@ void RNEditorPanel::_probe_completed(int p_result, int p_code, const PackedStrin
 }
 
 void RNEditorPanel::_start_metro() {
-	const PackedStringArray arguments = { "--project-root", rn_project_root_path(), "--host", GLOBAL_GET("react_native/dev_server/host"), "--port", itos(int(GLOBAL_GET("react_native/dev_server/port"))) };
+	const PackedStringArray arguments = { "--project-root", rn_project_root_path(), "--host", rn_global_get("react_native/dev_server/host"), "--port", itos(int(rn_global_get("react_native/dev_server/port"))) };
 	state = metro.start(rn_package_path("scripts/start.cjs"), arguments) ? METRO_STARTING : METRO_FAILED;
 	probe_delay = PROBE_INTERVAL;
 }

@@ -1,9 +1,11 @@
 #pragma once
 
 #include "../mounting/rn_component_view.h"
+#include "../rn_godot.h"
 
-#include "scene/gui/rich_text_effect.h"
-#include "scene/gui/rich_text_label.h"
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/classes/rich_text_label.hpp>
 
 #include <functional>
 #include <string>

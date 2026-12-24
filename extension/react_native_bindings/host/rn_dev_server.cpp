@@ -3,12 +3,10 @@
 #include "../godot_compat.h"
 #include "../native_modules/rn_http_service.h"
 
-#include "core/config/engine.h"
-#include "core/config/project_settings.h"
-#include "core/io/dir_access.h"
-#include "core/io/file_access.h"
-#include "core/os/os.h"
-
+#include <godot_cpp/classes/dir_access.hpp>
+#include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/os.hpp>
 #include <react/devsupport/PackagerConnection.h>
 #include <react/runtime/ReactInstanceConfig.h>
 
@@ -22,7 +20,7 @@ String rn_downloaded_resource_path(const std::string &p_url) {
 // the characters a URL query allows as they are.
 RNDevServer::RNDevServer(const RNDevServerSettings &p_settings) :
 		settings(p_settings) {
-	const String name = GLOBAL_GET("application/config/name");
+	const String name = rn_global_get("application/config/name");
 	String id;
 	for (int i = 0; i < name.length(); ++i) {
 		if (is_ascii_alphanumeric_char(name[i]) || name[i] == '.' || name[i] == '_' || name[i] == '~' || name[i] == '-') {

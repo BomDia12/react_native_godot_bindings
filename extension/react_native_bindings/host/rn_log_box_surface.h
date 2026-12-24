@@ -1,6 +1,5 @@
 #pragma once
-
-#include "core/object/object_id.h"
+#include "../rn_godot.h"
 
 #include <react/renderer/scheduler/SurfaceDelegate.h>
 

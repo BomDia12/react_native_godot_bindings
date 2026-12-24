@@ -1,8 +1,7 @@
 #pragma once
 
 #include "../host/rn_display_readings.h"
-
-#include "core/string/ustring.h"
+#include "../rn_godot.h"
 
 #include <folly/dynamic.h>
 

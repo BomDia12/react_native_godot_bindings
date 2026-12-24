@@ -4,9 +4,8 @@
 #include "../host/react_native_host.h"
 #include "rn_accessibility.h"
 
-#include "core/object/callable_mp.h"
-#include "scene/main/viewport.h"
-
+#include <godot_cpp/classes/texture2d.hpp>
+#include <godot_cpp/classes/viewport_texture.hpp>
 #include <react/renderer/components/ReactNativeGodotSpec/EventEmitters.h>
 #include <react/renderer/components/ReactNativeGodotSpec/Props.h>
 
@@ -67,13 +66,13 @@ void RNViewportViewControl::_follow_viewport(SubViewport *p_viewport) {
 	const Callable exiting = callable_mp(this, &RNViewportViewControl::_viewport_exiting);
 	const Callable entered = callable_mp(this, &RNViewportViewControl::_resolve);
 	if (SubViewport *previous = Object::cast_to<SubViewport>(ObjectDB::get_instance(followed))) {
-		previous->disconnect(SceneStringName(tree_exiting), exiting);
-		previous->disconnect(SceneStringName(tree_entered), entered);
+		previous->disconnect(SNAME("tree_exiting"), exiting);
+		previous->disconnect(SNAME("tree_entered"), entered);
 	}
 	followed = next;
 	if (p_viewport) {
-		p_viewport->connect(SceneStringName(tree_exiting), exiting);
-		p_viewport->connect(SceneStringName(tree_entered), entered);
+		p_viewport->connect(SNAME("tree_exiting"), exiting);
+		p_viewport->connect(SNAME("tree_entered"), entered);
 	}
 }
 
@@ -147,8 +146,7 @@ Transform2D RNViewportViewControl::_to_viewport() const {
 	return Transform2D(0, scale, 0, origin).affine_inverse();
 }
 
-void RNViewportViewControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
-	RN_BASE_HANDLER(TextureRect::gui_input(p_event));
+void RNViewportViewControl::_gui_input(const Ref<InputEvent> &p_event) {
 	SubViewport *viewport = _viewport();
 	if (forward_input && viewport) {
 		viewport->push_input(p_event->xformed_by(_to_viewport()));

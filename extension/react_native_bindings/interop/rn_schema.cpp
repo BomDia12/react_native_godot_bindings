@@ -3,8 +3,6 @@
 #include "../godot_compat.h"
 #include "rn_value_path.h"
 
-#include "core/templates/hash_set.h"
-
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -258,7 +256,7 @@ struct ValueConverter {
 	// conversion, which would otherwise walk every path through them.
 	bool enter(const Variant &p_container, const RNPath &p_path) {
 		for (const Variant &entered : containers) {
-			if (rn_is_same(entered, p_container)) {
+			if (UtilityFunctions::is_same(entered, p_container)) {
 				return fail("a value contains itself", p_path);
 			}
 		}

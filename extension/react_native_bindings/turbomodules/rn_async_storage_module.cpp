@@ -4,9 +4,9 @@
 #include "../interop/rn_error.h"
 #include "rn_js_promise.h"
 
-#include "core/io/dir_access.h"
-#include "core/io/file_access.h"
-#include "core/io/json.h"
+#include <godot_cpp/classes/dir_access.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/json.hpp>
 
 #include <future>
 
@@ -30,7 +30,7 @@ String RNStorageFile::load() {
 	if (loaded) {
 		return String();
 	}
-	if (rn_file_exists(path)) {
+	if (FileAccess::file_exists(path)) {
 		const Ref<FileAccess> file = FileAccess::open(path, FileAccess::READ);
 		if (file.is_null()) {
 			return vformat("Could not read '%s'.", path);

@@ -6,8 +6,10 @@
 #include "rn_shader_cache.h"
 #include "rn_view_control.h"
 
-#include "scene/main/viewport.h"
-#include "servers/rendering/rendering_server.h"
+#include <godot_cpp/classes/canvas_item.hpp>
+#include <godot_cpp/classes/material.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/viewport.hpp>
 
 namespace {
 
@@ -208,7 +210,7 @@ void RNClipControl::_notification(int p_what) {
 			// sets to the whole host as it draws, so square clips narrow it to
 			// the padding box that rounded clips use.
 			if (clip.get_shape() && !clip.is_rounded()) {
-				RS::get_singleton()->canvas_item_set_custom_rect(get_canvas_item(), true, clip.get_shape()->rect);
+				RenderingServer::get_singleton()->canvas_item_set_custom_rect(get_canvas_item(), true, clip.get_shape()->rect);
 			}
 		} break;
 		case NOTIFICATION_ENTER_TREE:

@@ -1,6 +1,6 @@
 #include "rn_small_controls.h"
 
-#include "core/object/callable_mp.h"
+#include "../rn_godot.h"
 
 RNSwitchControl::RNSwitchControl() {
 	connect("toggled", callable_mp(this, &RNSwitchControl::_changed));

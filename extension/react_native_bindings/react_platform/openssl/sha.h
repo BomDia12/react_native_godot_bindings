@@ -2,8 +2,9 @@
 
 // Upstream DevServerHelper hashes the device identity with OpenSSL; Godot ships
 // mbedTLS, so this header provides the same calls over Godot's HashingContext.
+#include "rn_godot.h"
 
-#include "core/crypto/hashing_context.h"
+#include <godot_cpp/classes/hashing_context.hpp>
 
 #include <cstddef>
 #include <cstring>

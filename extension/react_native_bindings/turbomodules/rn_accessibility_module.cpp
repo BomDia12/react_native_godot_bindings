@@ -2,9 +2,10 @@
 
 #include "../components/rn_accessibility.h"
 #include "../host/rn_main_thread_queue.h"
+#include "../rn_godot.h"
 #include "rn_godot_application.h"
 
-#include "scene/main/scene_tree.h"
+#include <godot_cpp/classes/scene_tree.hpp>
 
 namespace facebook::react {
 

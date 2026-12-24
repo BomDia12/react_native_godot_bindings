@@ -1,8 +1,5 @@
 #pragma once
-
-#include "core/string/ustring.h"
-#include "core/templates/vector.h"
-#include "core/variant/dictionary.h"
+#include "../rn_godot.h"
 
 #include <memory>
 #include <vector>

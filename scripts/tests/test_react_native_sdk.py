@@ -18,7 +18,6 @@ class ReactNativeSdkTests(unittest.TestCase):
         for path in [
             "extension/react_native_bindings/host/rn_host.h",
             "extension/react_native_bindings/host/rn_host.cpp",
-            "extension/react_native_bindings/rn_api_enum_names.gen.h",
             "extension/react_native_bindings/thirdparty/folly/folly/Format.h",
             "extension/react_native_bindings/thirdparty/folly/folly/Format.cpp",
             "extension/godot-cpp/include/godot_cpp/core/object.hpp",
@@ -50,7 +49,7 @@ class ReactNativeSdkTests(unittest.TestCase):
         original = self.abi_id()
         self.write("extension/react_native_bindings/thirdparty/folly/folly/Format.h", "struct Format;\n")
         changed_header = self.abi_id()
-        self.write("extension/engine_headers.py", "ENGINE_HEADERS = {}\n")
+        self.write("extension/xcframework.py", "import os\n")
         self.assertEqual(len({original, changed_header, self.abi_id()}), 3)
 
     def test_the_abi_id_ignores_what_the_sdk_does_not_ship(self):
@@ -70,18 +69,6 @@ class ReactNativeSdkTests(unittest.TestCase):
         pinned = {}
         exec((Path(__file__).resolve().parents[2] / "extension/godot_cpp_options.py").read_text(encoding="utf-8"), pinned)
         self.assertLessEqual({name for name in pinned if not name.startswith("__")}, set(react_native_sdk.ABI_OPTIONS))
-
-    def test_a_library_compiles_with_its_dependencies_engine_headers_and_its_own_first(self):
-        provider = react_native_sdk.library_record([], {"scene/main/timer.h": ["godot_cpp/classes/timer.hpp"]}, [])
-        consumer = react_native_sdk.library_record(
-            ["rn-provider"],
-            {"scene/main/timer.h": ["consumer/timer.hpp"], "scene/main/window.h": ["godot_cpp/classes/window.hpp"]},
-            [provider],
-        )
-        self.assertEqual(consumer["dependencies"], ["rn-provider"])
-        self.assertEqual(consumer["engine_headers"], {"scene/main/timer.h": ["consumer/timer.hpp"], "scene/main/window.h": ["godot_cpp/classes/window.hpp"]})
-        chained = react_native_sdk.library_record(["rn-consumer"], {}, [consumer])
-        self.assertEqual(chained["engine_headers"], consumer["engine_headers"])
 
     def packaging_problems(self, binary_id, record_id, record_dir="abi.linux.editor.x86_64", binary_dir="extension/bin"):
         binary = self.root / binary_dir / "libreact_native.linux.editor.x86_64.so"

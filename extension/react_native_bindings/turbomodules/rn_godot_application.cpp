@@ -1,14 +1,16 @@
 #include "rn_godot_application.h"
 
-#include "core/config/project_settings.h"
-#include "core/io/config_file.h"
-#include "core/os/os.h"
-#include "core/os/time.h"
-#include "core/string/translation_server.h"
-#include "scene/main/scene_tree.h"
-#include "scene/main/window.h"
-#include "servers/display/display_server.h"
-#include "servers/text/text_server.h"
+#include "../rn_godot.h"
+
+#include <godot_cpp/classes/config_file.hpp>
+#include <godot_cpp/classes/display_server.hpp>
+#include <godot_cpp/classes/project_settings.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/text_server.hpp>
+#include <godot_cpp/classes/text_server_manager.hpp>
+#include <godot_cpp/classes/time.hpp>
+#include <godot_cpp/classes/translation_server.hpp>
+#include <godot_cpp/classes/window.hpp>
 
 #include <cmath>
 
@@ -36,7 +38,7 @@ RNGodotApplication::RNGodotApplication(std::shared_ptr<RNDisplayReadings> p_disp
 	swap_left_and_right = direction->get_value("direction", "swap_rtl", settings->get_setting("react_native/i18n/swap_rtl", true));
 	DisplayServer *display = DisplayServer::get_singleton();
 	headless = !display || display->get_name() == "headless";
-	virtual_keyboard = display && display->has_feature(DisplayServerEnums::FEATURE_VIRTUAL_KEYBOARD);
+	virtual_keyboard = display && display->has_feature(DisplayServer::FEATURE_VIRTUAL_KEYBOARD);
 	read_settings();
 	read_locale();
 }

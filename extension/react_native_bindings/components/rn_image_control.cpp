@@ -1,10 +1,11 @@
 #include "rn_image_control.h"
 
+#include "../rn_godot.h"
 #include "rn_accessibility.h"
 #include "rn_clip.h"
 #include "rn_shader_cache.h"
 
-#include "servers/display/accessibility_server.h"
+#include <godot_cpp/classes/material.hpp>
 
 namespace {
 
@@ -75,7 +76,7 @@ void RNImageControl::_notification(int p_what) {
 		case NOTIFICATION_ACCESSIBILITY_UPDATE: {
 			const RID element = get_accessibility_element();
 			ERR_FAIL_COND(!element.is_valid());
-			AccessibilityServer::get_singleton()->update_set_role(element, AccessibilityServerEnums::ROLE_IMAGE);
+			AccessibilityServer::get_singleton()->update_set_role(element, AccessibilityServer::ROLE_IMAGE);
 			rn_hide_inside_grouped_view(this);
 		} break;
 		case NOTIFICATION_DRAW: {

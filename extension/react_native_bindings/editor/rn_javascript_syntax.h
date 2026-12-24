@@ -1,8 +1,7 @@
 #pragma once
 
 #ifdef TOOLS_ENABLED
-
-#include "core/variant/variant.h"
+#include "../rn_godot.h"
 
 // The React project's JavaScript and TypeScript, as Godot's script editor colors it.
 inline PackedStringArray rn_javascript_extensions() {

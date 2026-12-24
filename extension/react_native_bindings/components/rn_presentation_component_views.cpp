@@ -1,7 +1,5 @@
 #include "rn_presentation_component_views.h"
 
-#include "scene/main/viewport.h"
-
 #include <react/renderer/components/FBReactNativeSpec/EventEmitters.h>
 #include <react/renderer/components/FBReactNativeSpec/Props.h>
 #include <react/renderer/components/godotwindow/GodotWindowShadowNode.h>

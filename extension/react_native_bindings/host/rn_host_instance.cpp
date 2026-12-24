@@ -40,17 +40,10 @@
 #include "rn_main_thread_queue.h"
 #include "rn_runtime_telemetry.h"
 
-#include "core/config/engine.h"
-#include "core/config/project_settings.h"
-#include "core/debugger/engine_debugger.h"
-#include "core/io/file_access.h"
-#include "core/os/os.h"
-#include "core/os/time.h"
-#include "core/profiling/profiling.h"
-#include "scene/main/scene_tree.h"
-#include "scene/main/window.h"
-#include "servers/display/display_server.h"
-
+#include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/engine_debugger.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/time.hpp>
 #include <hermes/hermes.h>
 #include <jsi/hermes-interfaces.h>
 #include <jsi/instrumentation.h>
@@ -164,7 +157,7 @@ void layout_for(ReactNativeRootView *p_root, const RNGodotApplication &p_applica
 	r_constraints.maximumSize = { .width = p_root->fits_width() ? unbounded : size.x, .height = p_root->fits_height() ? unbounded : size.y };
 	r_constraints.layoutDirection = p_root->is_layout_rtl() || p_application.forces_rtl() ? LayoutDirection::RightToLeft : LayoutDirection::LeftToRight;
 	r_context.pointScaleFactor = std::abs(p_root->get_viewport()->get_final_transform().get_scale().x);
-	r_context.fontSizeMultiplier = double(GLOBAL_GET("react_native/text/font_scale"));
+	r_context.fontSizeMultiplier = double(rn_global_get("react_native/text/font_scale"));
 	const Point2 offset = p_root->get_window()->get_final_transform().affine_inverse().xform(p_root->get_screen_transform().get_origin());
 	r_context.viewportOffset = { .x = offset.x, .y = offset.y };
 	r_context.swapLeftAndRightInRTL = p_application.get_snapshot().swap_left_and_right;
@@ -173,7 +166,7 @@ void layout_for(ReactNativeRootView *p_root, const RNGodotApplication &p_applica
 // A game the editor runs sends its JavaScript errors to the editor's React
 // Native debugger tab, which symbolicates their frames.
 void send_error_to_editor(const JsErrorHandler::ProcessedError &p_error) {
-	if (!rn_debugger_active()) {
+	if (!EngineDebugger::get_singleton()->is_active()) {
 		return;
 	}
 	Array frames;
@@ -373,7 +366,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	};
 	auto logger = [](const std::string &p_message, unsigned int p_level) {
 		const String message = String::utf8(p_message.c_str());
-		if (rn_debugger_active()) {
+		if (EngineDebugger::get_singleton()->is_active()) {
 			EngineDebugger::get_singleton()->send_message("react_native:log", { int(p_level), message });
 		}
 		if (p_level >= ReactNativeLogLevelError) {
@@ -445,7 +438,7 @@ bool RNHostInstance::load_script(const String &p_bundle) {
 		if (!p_downloaded) {
 			source_url->set(bundle_file);
 			bundle_fingerprint = build_mark(file_tail(p_bundle), "godotBundle");
-			if (!rn_file_exists(p_bundle) || !runtime.react_host->loadScript(bundle_file, "")) {
+			if (!FileAccess::file_exists(p_bundle) || !runtime.react_host->loadScript(bundle_file, "")) {
 				const String error = vformat("React Native bundle '%s' could not be loaded from Metro or from disk.", p_bundle);
 				on_error(error);
 				ERR_PRINT(error);
@@ -522,7 +515,7 @@ void RNHostInstance::load_segment(const String &p_path, std::function<void(bool)
 // The file is read on the main thread through FileAccess, so segments can come
 // from packs loaded later, such as DLC. A failing segment doesn't stop later ones.
 void RNHostInstance::_evaluate_segment(const Segment &p_segment) {
-	const PackedByteArray bytes = rn_file_exists(p_segment.file) ? FileAccess::get_file_as_bytes(p_segment.file) : PackedByteArray();
+	const PackedByteArray bytes = FileAccess::file_exists(p_segment.file) ? FileAccess::get_file_as_bytes(p_segment.file) : PackedByteArray();
 	// A segment lacks the modules its base bundle had, so another bundle can't
 	// run it. Metro serves bundles without a fingerprint, which skips the check.
 	const String base = build_mark(tail_of(bytes), "godotBase");
@@ -880,13 +873,12 @@ Rect2 RNHostInstance::get_safe_area() const {
 }
 
 void RNHostInstance::process_frame() {
-	GodotProfileZone("RNHostInstance::process_frame");
 	const uint64_t started = Time::get_singleton()->get_ticks_usec();
 	if (!suspended) {
 		mounting->tick_layout_animations();
 	}
 	main_thread->drain();
-	display = RNFrameClock::Display::from(display_readings->get(started), DisplayServer::get_singleton()->window_get_vsync_mode(DisplayServerEnums::MAIN_WINDOW_ID));
+	display = RNFrameClock::Display::from(display_readings->get(started), DisplayServer::get_singleton()->window_get_vsync_mode(DisplayServer::MAIN_WINDOW_ID));
 	if (!suspended) {
 		_run_animation_frame();
 		frames->process_frame(Time::get_singleton()->get_ticks_usec(), display);

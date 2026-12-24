@@ -3,9 +3,10 @@
 #include "../godot_compat.h"
 #include "rn_paragraph_layout.h"
 
-#include "scene/gui/control.h"
-#include "scene/resources/style_box.h"
-#include "servers/display/accessibility_server_enums.h"
+#include <godot_cpp/classes/accessibility_server.hpp>
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/style_box.hpp>
 
 #include <functional>
 #include <memory>
@@ -26,7 +27,7 @@ class RNTextControl : public Control {
 	// is drawn without shaping again.
 	std::shared_ptr<const RNParagraphLayout> prepared;
 	Ref<StyleBox> box;
-	AccessibilityServerEnums::AccessibilityRole accessibility_role = AccessibilityServerEnums::ROLE_STATIC_TEXT;
+	AccessibilityServer::AccessibilityRole accessibility_role = AccessibilityServer::ROLE_STATIC_TEXT;
 	String accessibility_role_description;
 	// One text run per shaped line, for screen-reader selection.
 	Vector<RID> accessibility_runs;
@@ -51,7 +52,7 @@ protected:
 	void _notification(int p_what);
 
 public:
-	void RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) override;
+	void _gui_input(const Ref<InputEvent> &p_event) override;
 	RNTextControl();
 	String get_text() const;
 	int get_font_size() const;
@@ -61,7 +62,7 @@ public:
 	void set_selection_color(const Color &p_color);
 	// The Text view's own background, borders and outline, drawn under the text.
 	void set_box(const Ref<StyleBox> &p_box);
-	void set_accessibility_role(AccessibilityServerEnums::AccessibilityRole p_role, const String &p_description = String());
+	void set_accessibility_role(AccessibilityServer::AccessibilityRole p_role, const String &p_description = String());
 	void set_content_insets(real_t p_left, real_t p_top, real_t p_right, real_t p_bottom);
 	// A point in this control's coordinates, in the paragraph's.
 	Point2 to_content(const Point2 &p_local) const { return p_local - content_origin; }

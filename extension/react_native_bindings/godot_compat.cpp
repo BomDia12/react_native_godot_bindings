@@ -1,29 +1,27 @@
 #include "godot_compat.h"
 
-#include "core/config/engine.h"
-#include "core/crypto/crypto.h"
-#include "core/crypto/crypto_core.h"
-#include "core/debugger/engine_debugger.h"
-#include "core/input/input_event.h"
-#include "core/input/input_map.h"
-#include "core/io/file_access.h"
-#include "core/io/resource_saver.h"
-#include "core/math/geometry_2d.h"
-#include "core/object/class_db.h"
-#include "core/object/script_language.h"
-#include "core/os/os.h"
-#include "scene/gui/control.h"
-#include "scene/resources/font.h"
-#include "scene/resources/theme.h"
-#include "servers/text/text_server.h"
-
-#include "modules/websocket/websocket_peer.h"
-
-#ifdef RN_GDEXTENSION
-
-#include "core/string/print_string.h"
-#include "core/variant/array.h"
-#include "scene/theme/theme_db.h"
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/engine_debugger.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/font.hpp>
+#include <godot_cpp/classes/font_variation.hpp>
+#include <godot_cpp/classes/geometry2d.hpp>
+#include <godot_cpp/classes/glyph.hpp>
+#include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/input_map.hpp>
+#include <godot_cpp/classes/marshalls.hpp>
+#include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/resource.hpp>
+#include <godot_cpp/classes/resource_saver.hpp>
+#include <godot_cpp/classes/script.hpp>
+#include <godot_cpp/classes/style_box.hpp>
+#include <godot_cpp/classes/text_server.hpp>
+#include <godot_cpp/classes/text_server_manager.hpp>
+#include <godot_cpp/classes/theme.hpp>
+#include <godot_cpp/classes/theme_db.hpp>
+#include <godot_cpp/classes/web_socket_peer.hpp>
+#include <godot_cpp/classes/x509_certificate.hpp>
 
 #include <cstring>
 #include <thread>
@@ -137,6 +135,10 @@ bool rn_is_main_thread() {
 	return std::this_thread::get_id() == main_thread;
 }
 
+Variant rn_global_get(const String &p_name) {
+	return ProjectSettings::get_singleton()->get_setting_with_override(p_name);
+}
+
 Variant rn_global_def(const String &p_name, const Variant &p_default) {
 	return rn_global_def(PropertyInfo(p_default.get_type(), p_name), p_default);
 }
@@ -153,15 +155,7 @@ Variant rn_global_def(const PropertyInfo &p_info, const Variant &p_default) {
 	info["hint"] = p_info.hint;
 	info["hint_string"] = p_info.hint_string;
 	settings->add_property_info(info);
-	return GLOBAL_GET(p_info.name);
-}
-
-void rn_register_singleton(const StringName &p_name, Object *p_object) {
-	Engine::get_singleton()->register_singleton(p_name, p_object);
-}
-
-void rn_unregister_singleton(const StringName &p_name) {
-	Engine::get_singleton()->unregister_singleton(p_name);
+	return rn_global_get(p_info.name);
 }
 
 bool rn_class_has_member(const StringName &p_class, const StringName &p_name) {
@@ -177,10 +171,6 @@ bool rn_class_has_member(const StringName &p_class, const StringName &p_name) {
 	return false;
 }
 
-bool rn_has_cmdline_arg(const String &p_argument) {
-	return OS::get_singleton()->get_cmdline_args().has(p_argument);
-}
-
 int rn_execute(const String &p_path, const PackedStringArray &p_arguments, String &r_output) {
 	Array output;
 	const int exit_code = OS::get_singleton()->execute(p_path, p_arguments, output, true);
@@ -188,65 +178,9 @@ int rn_execute(const String &p_path, const PackedStringArray &p_arguments, Strin
 	return exit_code;
 }
 
-Dictionary rn_execute_with_pipe(const String &p_path, const PackedStringArray &p_arguments) {
-	return OS::get_singleton()->execute_with_pipe(p_path, p_arguments, false);
-}
-
-String rn_keycode_string(Key p_keycode) {
-	return OS::get_singleton()->get_keycode_string(p_keycode);
-}
-
-bool rn_file_exists(const String &p_path) {
-	return FileAccess::file_exists(p_path);
-}
-
-bool rn_resource_cached(const String &p_path) {
-	return ResourceLoader::get_singleton()->has_cached(p_path);
-}
-
-bool rn_resource_exists(const String &p_path) {
-	return ResourceLoader::get_singleton()->exists(p_path);
-}
-
-Ref<Resource> rn_load(const String &p_path, const String &p_type_hint) {
-	return ResourceLoader::get_singleton()->load(p_path, p_type_hint);
-}
-
-Error rn_save(const Ref<Resource> &p_resource, const String &p_path) {
-	return ResourceSaver::get_singleton()->save(p_resource, p_path);
-}
-
-Error rn_load_threaded_request(const String &p_path, const String &p_type_hint, ResourceLoader::CacheMode p_cache_mode) {
-	return ResourceLoader::get_singleton()->load_threaded_request(p_path, p_type_hint, false, p_cache_mode);
-}
-
-ResourceLoader::ThreadLoadStatus rn_load_threaded_get_status(const String &p_path) {
-	return ResourceLoader::get_singleton()->load_threaded_get_status(p_path);
-}
-
-Ref<Resource> rn_load_threaded_get(const String &p_path) {
-	return ResourceLoader::get_singleton()->load_threaded_get(p_path);
-}
-
-Ref<X509Certificate> rn_create_certificate() {
-	return Ref<X509Certificate>(memnew(X509Certificate));
-}
-
-Ref<WebSocketPeer> rn_create_web_socket() {
-	return Ref<WebSocketPeer>(memnew(WebSocketPeer));
-}
-
 Error rn_get_packet(const Ref<WebSocketPeer> &p_peer, PackedByteArray &r_packet) {
 	r_packet = p_peer->get_packet();
 	return p_peer->get_packet_error();
-}
-
-Error rn_send(const Ref<WebSocketPeer> &p_peer, const PackedByteArray &p_bytes, bool p_text) {
-	return p_peer->send(p_bytes, p_text ? WebSocketPeer::WRITE_MODE_TEXT : WebSocketPeer::WRITE_MODE_BINARY);
-}
-
-String rn_hex_encode(const PackedByteArray &p_bytes) {
-	return p_bytes.hex_encode();
 }
 
 String rn_base64_encode(const uint8_t *p_bytes, int64_t p_size) {
@@ -275,8 +209,8 @@ bool rn_base64_decode(const char *p_base64, int64_t p_length, PackedByteArray &r
 }
 
 void rn_copy_glyphs(RID p_shaped, LocalVector<Glyph> &r_glyphs, LocalVector<Glyph> &r_ellipsis) {
-	to_glyphs(TS->shaped_text_get_glyphs(p_shaped), r_glyphs);
-	to_glyphs(TS->shaped_text_get_ellipsis_glyphs(p_shaped), r_ellipsis);
+	to_glyphs(text_server->shaped_text_get_glyphs(p_shaped), r_glyphs);
+	to_glyphs(text_server->shaped_text_get_ellipsis_glyphs(p_shaped), r_ellipsis);
 }
 
 bool rn_callp(Object *p_target, const StringName &p_method, const Variant **p_arguments, int p_count, Variant &r_result) {
@@ -295,10 +229,6 @@ void rn_emit_signalp(Object *p_target, const StringName &p_signal, const Variant
 	Variant result;
 	GDExtensionCallError error;
 	Variant(p_target).callp("emit_signal", arguments.ptr(), int(arguments.size()), result, error);
-}
-
-bool rn_debugger_active() {
-	return EngineDebugger::get_singleton()->is_active();
 }
 
 static bool find_named(const TypedArray<Dictionary> &p_infos, const StringName &p_name, MethodInfo &r_info) {
@@ -347,26 +277,6 @@ int rn_method_argument_count(const Object *p_object, const StringName &p_method,
 	return p_object->get_method_argument_count(p_method);
 }
 
-TypedArray<InputEvent> rn_action_events(const StringName &p_action) {
-	return InputMap::get_singleton()->action_get_events(p_action);
-}
-
-bool rn_is_same(const Variant &p_a, const Variant &p_b) {
-	return UtilityFunctions::is_same(p_a, p_b);
-}
-
-::Vector<StringName> rn_type_variation_list(const Ref<Theme> &p_theme, const StringName &p_base_type) {
-	return to_vector<StringName>(p_theme->get_type_variation_list(p_base_type));
-}
-
-::Vector<StringName> rn_theme_color_types(const Ref<Theme> &p_theme) {
-	return to_vector<StringName>(p_theme->get_color_type_list());
-}
-
-::Vector<StringName> rn_theme_color_names(const Ref<Theme> &p_theme, const StringName &p_type) {
-	return to_vector<StringName>(p_theme->get_color_list(p_type));
-}
-
 // The themes FontVariation looks in outside the editor: the project's, then the default.
 Ref<Font> rn_base_font_or_default(const Ref<FontVariation> &p_font) {
 	if (p_font->get_base_font().is_valid()) {
@@ -383,14 +293,6 @@ Ref<Font> rn_base_font_or_default(const Ref<FontVariation> &p_font) {
 	return themes->get_fallback_font();
 }
 
-void rn_add_stylebox_override(Control *p_control, const StringName &p_name, const Ref<StyleBox> &p_style) {
-	p_control->add_theme_stylebox_override(p_name, p_style);
-}
-
-void rn_remove_stylebox_override(Control *p_control, const StringName &p_name) {
-	p_control->remove_theme_stylebox_override(p_name);
-}
-
 std::vector<KeyValue<Variant, Variant>> rn_entries(const Dictionary &p_dictionary) {
 	const Array keys = p_dictionary.keys();
 	const Array values = p_dictionary.values();
@@ -401,243 +303,3 @@ std::vector<KeyValue<Variant, Variant>> rn_entries(const Dictionary &p_dictionar
 	}
 	return entries;
 }
-
-#else
-
-#include "core/io/resource.h"
-#include "core/os/thread.h"
-
-void rn_capture_text_server() {}
-void rn_release_text_server() {}
-void rn_capture_main_thread() {}
-
-bool rn_is_main_thread() {
-	return Thread::is_main_thread();
-}
-
-Variant rn_global_def(const String &p_name, const Variant &p_default) {
-	return _GLOBAL_DEF(p_name, p_default);
-}
-
-Variant rn_global_def(const PropertyInfo &p_info, const Variant &p_default) {
-	return _GLOBAL_DEF(p_info, p_default);
-}
-
-void rn_register_singleton(const StringName &p_name, Object *p_object) {
-	Engine::get_singleton()->add_singleton(Engine::Singleton(p_name, p_object, p_name));
-}
-
-void rn_unregister_singleton(const StringName &p_name) {
-	Engine::get_singleton()->remove_singleton(p_name);
-}
-
-bool rn_class_has_member(const StringName &p_class, const StringName &p_name) {
-	return ClassDB::has_property(p_class, p_name) || ClassDB::has_signal(p_class, p_name) || ClassDB::has_method(p_class, p_name);
-}
-
-bool rn_has_cmdline_arg(const String &p_argument) {
-	return OS::get_singleton()->get_cmdline_args().find(p_argument) != nullptr;
-}
-
-int rn_execute(const String &p_path, const PackedStringArray &p_arguments, String &r_output) {
-	List<String> arguments;
-	for (const String &argument : p_arguments) {
-		arguments.push_back(argument);
-	}
-	int exit_code = -1;
-	return OS::get_singleton()->execute(p_path, arguments, &r_output, &exit_code, true) == OK ? exit_code : -1;
-}
-
-Dictionary rn_execute_with_pipe(const String &p_path, const PackedStringArray &p_arguments) {
-	List<String> arguments;
-	for (const String &argument : p_arguments) {
-		arguments.push_back(argument);
-	}
-	return OS::get_singleton()->execute_with_pipe(p_path, arguments, false);
-}
-
-String rn_keycode_string(Key p_keycode) {
-	return keycode_get_string(p_keycode);
-}
-
-bool rn_file_exists(const String &p_path) {
-	return FileAccess::exists(p_path);
-}
-
-bool rn_resource_cached(const String &p_path) {
-	return ResourceCache::has(p_path);
-}
-
-bool rn_resource_exists(const String &p_path) {
-	return ResourceLoader::exists(p_path);
-}
-
-Ref<Resource> rn_load(const String &p_path, const String &p_type_hint) {
-	return ResourceLoader::load(p_path, p_type_hint);
-}
-
-Error rn_save(const Ref<Resource> &p_resource, const String &p_path) {
-	return ResourceSaver::save(p_resource, p_path);
-}
-
-Error rn_load_threaded_request(const String &p_path, const String &p_type_hint, ResourceLoader::CacheMode p_cache_mode) {
-	return ResourceLoader::load_threaded_request(p_path, p_type_hint, false, p_cache_mode);
-}
-
-ResourceLoader::ThreadLoadStatus rn_load_threaded_get_status(const String &p_path) {
-	return ResourceLoader::load_threaded_get_status(p_path);
-}
-
-Ref<Resource> rn_load_threaded_get(const String &p_path) {
-	return ResourceLoader::load_threaded_get(p_path);
-}
-
-Ref<X509Certificate> rn_create_certificate() {
-	return Ref<X509Certificate>(X509Certificate::create());
-}
-
-Ref<WebSocketPeer> rn_create_web_socket() {
-	return Ref<WebSocketPeer>(WebSocketPeer::create());
-}
-
-Error rn_get_packet(const Ref<WebSocketPeer> &p_peer, PackedByteArray &r_packet) {
-	return p_peer->get_packet_buffer(r_packet);
-}
-
-Error rn_send(const Ref<WebSocketPeer> &p_peer, const PackedByteArray &p_bytes, bool p_text) {
-	return p_peer->send(p_bytes.ptr(), p_bytes.size(), p_text ? WebSocketPeer::WRITE_MODE_TEXT : WebSocketPeer::WRITE_MODE_BINARY);
-}
-
-String rn_hex_encode(const PackedByteArray &p_bytes) {
-	return String::hex_encode_buffer(p_bytes.ptr(), p_bytes.size());
-}
-
-String rn_base64_encode(const uint8_t *p_bytes, int64_t p_size) {
-	return CryptoCore::b64_encode_str(p_bytes, p_size);
-}
-
-bool rn_base64_decode(const char *p_base64, int64_t p_length, PackedByteArray &r_bytes) {
-	r_bytes.resize((p_length + 3) / 4 * 3);
-	size_t decoded = 0;
-	if (CryptoCore::b64_decode(r_bytes.ptrw(), r_bytes.size(), &decoded, reinterpret_cast<const uint8_t *>(p_base64), p_length) != OK) {
-		r_bytes.clear();
-		return false;
-	}
-	r_bytes.resize(decoded);
-	return true;
-}
-
-Vector<Vector<Point2>> rn_intersect_polygons(const Vector<Point2> &p_a, const Vector<Point2> &p_b) {
-	return Geometry2D::intersect_polygons(p_a, p_b);
-}
-
-void rn_copy_glyphs(RID p_shaped, LocalVector<Glyph> &r_glyphs, LocalVector<Glyph> &r_ellipsis) {
-	const Glyph *glyphs = TS->shaped_text_get_glyphs(p_shaped);
-	r_glyphs.resize(TS->shaped_text_get_glyph_count(p_shaped));
-	for (uint32_t i = 0; i < r_glyphs.size(); ++i) {
-		r_glyphs[i] = glyphs[i];
-	}
-	const Glyph *ellipsis = TS->shaped_text_get_ellipsis_glyphs(p_shaped);
-	r_ellipsis.resize(TS->shaped_text_get_ellipsis_glyph_count(p_shaped));
-	for (uint32_t i = 0; i < r_ellipsis.size(); ++i) {
-		r_ellipsis[i] = ellipsis[i];
-	}
-}
-
-bool rn_callp(Object *p_target, const StringName &p_method, const Variant **p_arguments, int p_count, Variant &r_result) {
-	Callable::CallError error;
-	r_result = p_target->callp(p_method, p_arguments, p_count, error);
-	return error.error == Callable::CallError::CALL_OK;
-}
-
-void rn_emit_signalp(Object *p_target, const StringName &p_signal, const Variant **p_arguments, int p_count) {
-	p_target->emit_signalp(p_signal, p_arguments, p_count);
-}
-
-bool rn_debugger_active() {
-	return EngineDebugger::is_active();
-}
-
-static bool find_named(const List<MethodInfo> &p_infos, const StringName &p_name, MethodInfo &r_info) {
-	for (const MethodInfo &info : p_infos) {
-		if (info.name == p_name) {
-			r_info = info;
-			return true;
-		}
-	}
-	return false;
-}
-
-bool rn_method_info(const Object *p_object, const StringName &p_method, MethodInfo &r_info) {
-	List<MethodInfo> methods;
-	p_object->get_method_list(&methods);
-	return find_named(methods, p_method, r_info);
-}
-
-bool rn_signal_info(const Object *p_object, const StringName &p_signal, MethodInfo &r_info) {
-	List<MethodInfo> signals;
-	p_object->get_signal_list(&signals);
-	return find_named(signals, p_signal, r_info);
-}
-
-List<PropertyInfo> rn_script_property_list(const Ref<Script> &p_script) {
-	List<PropertyInfo> properties;
-	p_script->get_script_property_list(&properties);
-	return properties;
-}
-
-int rn_method_argument_count(const Object *p_object, const StringName &p_method, bool &r_valid) {
-	return p_object->get_method_argument_count(p_method, &r_valid);
-}
-
-TypedArray<InputEvent> rn_action_events(const StringName &p_action) {
-	TypedArray<InputEvent> events;
-	for (const Ref<InputEvent> &event : *InputMap::get_singleton()->action_get_events(p_action)) {
-		events.push_back(event);
-	}
-	return events;
-}
-
-bool rn_is_same(const Variant &p_a, const Variant &p_b) {
-	return p_a.identity_compare(p_b);
-}
-
-static Vector<StringName> to_vector(const List<StringName> &p_names) {
-	Vector<StringName> result;
-	for (const StringName &name : p_names) {
-		result.push_back(name);
-	}
-	return result;
-}
-
-Vector<StringName> rn_type_variation_list(const Ref<Theme> &p_theme, const StringName &p_base_type) {
-	List<StringName> names;
-	p_theme->get_type_variation_list(p_base_type, &names);
-	return to_vector(names);
-}
-
-Vector<StringName> rn_theme_color_types(const Ref<Theme> &p_theme) {
-	List<StringName> types;
-	p_theme->get_color_type_list(&types);
-	return to_vector(types);
-}
-
-Vector<StringName> rn_theme_color_names(const Ref<Theme> &p_theme, const StringName &p_type) {
-	List<StringName> names;
-	p_theme->get_color_list(p_type, &names);
-	return to_vector(names);
-}
-
-Ref<Font> rn_base_font_or_default(const Ref<FontVariation> &p_font) {
-	return p_font->_get_base_font_or_default();
-}
-
-void rn_add_stylebox_override(Control *p_control, const StringName &p_name, const Ref<StyleBox> &p_style) {
-	p_control->add_theme_style_override(p_name, p_style);
-}
-
-void rn_remove_stylebox_override(Control *p_control, const StringName &p_name) {
-	p_control->remove_theme_style_override(p_name);
-}
-
-#endif

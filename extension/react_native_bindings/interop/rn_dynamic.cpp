@@ -1,12 +1,7 @@
 #include "rn_dynamic.h"
 
+#include "../rn_godot.h"
 #include "rn_schema.h"
-
-#include "core/math/color.h"
-#include "core/math/vector2.h"
-#include "core/math/vector3.h"
-#include "core/variant/array.h"
-#include "core/variant/dictionary.h"
 
 namespace {
 

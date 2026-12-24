@@ -5,9 +5,9 @@
 #include "rn_exact_rect.h"
 #include "rn_resource_requests.h"
 
-#include "core/object/callable_mp.h"
-#include "scene/animation/tween.h"
-
+#include <godot_cpp/classes/rich_text_effect.hpp>
+#include <godot_cpp/classes/text_server.hpp>
+#include <godot_cpp/classes/tween.hpp>
 #include <react/renderer/components/ReactNativeGodotSpec/EventEmitters.h>
 #include <react/renderer/components/ReactNativeGodotSpec/Props.h>
 
@@ -87,7 +87,7 @@ void RNRichTextControl::reveal(double p_ratio, double p_seconds) {
 	stop_reveal();
 	reveal_tween = create_tween();
 	reveal_tween->tween_property(label, NodePath("visible_ratio"), p_ratio, p_seconds);
-	reveal_tween->connect(SceneStringName(finished), callable_mp(this, &RNRichTextControl::_reveal_finished));
+	reveal_tween->connect(SNAME("finished"), callable_mp(this, &RNRichTextControl::_reveal_finished));
 }
 
 RNRichTextComponentView::RNRichTextComponentView(Tag p_tag) :

@@ -2,11 +2,7 @@
 
 #include "../godot_compat.h"
 
-#include "core/config/project_settings.h"
-#include "core/error/error_macros.h"
-#include "core/io/file_access.h"
-#include "core/object/class_db.h"
-#include "core/variant/variant.h"
+#include <godot_cpp/classes/file_access.hpp>
 
 ReactNativeFileSingleton *ReactNativeFileSingleton::singleton = nullptr;
 
@@ -71,7 +67,7 @@ void ReactNativeFileSingleton::force_refresh() {
 
 Error ReactNativeFileSingleton::_reload_content(bool p_force_emit) {
 	const bool path_valid = !configured_path.is_empty();
-	if (!path_valid || !rn_file_exists(configured_path)) {
+	if (!path_valid || !FileAccess::file_exists(configured_path)) {
 		_forget_file(p_force_emit);
 		return path_valid ? ERR_FILE_NOT_FOUND : ERR_INVALID_PARAMETER;
 	}

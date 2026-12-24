@@ -1,11 +1,13 @@
 #pragma once
 
 #include "../mounting/rn_component_view.h"
+#include "../rn_godot.h"
 #include "rn_accessibility.h"
 #include "rn_texture_sources.h"
 
-#include "scene/gui/progress_bar.h"
-#include "scene/gui/texture_progress_bar.h"
+#include <godot_cpp/classes/progress_bar.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
+#include <godot_cpp/classes/texture_progress_bar.hpp>
 
 class RNProgressBarControl : public ProgressBar {
 	GDCLASS(RNProgressBarControl, ProgressBar);

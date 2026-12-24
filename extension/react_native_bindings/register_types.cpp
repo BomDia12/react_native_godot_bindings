@@ -35,11 +35,10 @@
 #include "godot_editor_compat.h"
 
 #include "editor/react_native_editor_plugin.h"
-#endif
 
-#include "core/config/engine.h"
-#include "core/config/project_settings.h"
-#include "core/object/class_db.h"
+#include <godot_cpp/classes/editor_plugin_registration.hpp>
+#endif
+#include <godot_cpp/classes/engine.hpp>
 
 static ReactNativeFileSingleton *react_native_file_singleton = nullptr;
 static GodotAlerts *godot_alerts = nullptr;
@@ -53,7 +52,7 @@ void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) 
 		rn_install_feature_flags();
 		ClassDB::register_class<ReactNativeFileSingleton>();
 		react_native_file_singleton = memnew(ReactNativeFileSingleton);
-		rn_register_singleton("ReactNativeFileSingleton", react_native_file_singleton);
+		Engine::get_singleton()->register_singleton("ReactNativeFileSingleton", react_native_file_singleton);
 		return;
 	}
 
@@ -66,14 +65,14 @@ void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) 
 		rn_register_service_settings();
 		ClassDB::register_class<GodotAlerts>();
 		godot_alerts = memnew(GodotAlerts);
-		rn_register_singleton("GodotAlerts", godot_alerts);
+		Engine::get_singleton()->register_singleton("GodotAlerts", godot_alerts);
 		ClassDB::register_internal_class<RNHostLifecycle>();
 		ClassDB::register_internal_class<RNGameServices>();
 		ClassDB::register_abstract_class<RNEvaluation>();
 		ClassDB::register_internal_class<RNAnnouncer>();
 		ClassDB::register_class<ReactNativeHost>();
 		react_native_host = memnew(ReactNativeHost);
-		rn_register_singleton("ReactNativeHost", react_native_host);
+		Engine::get_singleton()->register_singleton("ReactNativeHost", react_native_host);
 		ClassDB::register_internal_class<RNTextControl>();
 		ClassDB::register_internal_class<RNViewControl>();
 		ClassDB::register_class<RNStyleBox>();
@@ -128,20 +127,20 @@ void uninitialize_react_native_bindings_module(ModuleInitializationLevel p_level
 #endif
 		rn_clear_shader_cache();
 		if (react_native_host) {
-			rn_unregister_singleton("ReactNativeHost");
+			Engine::get_singleton()->unregister_singleton("ReactNativeHost");
 			memdelete(react_native_host);
 			react_native_host = nullptr;
 		}
 		rn_release_text_server();
 		if (godot_alerts) {
-			rn_unregister_singleton("GodotAlerts");
+			Engine::get_singleton()->unregister_singleton("GodotAlerts");
 			memdelete(godot_alerts);
 			godot_alerts = nullptr;
 		}
 	}
 
 	if (p_level == MODULE_INITIALIZATION_LEVEL_CORE && react_native_file_singleton) {
-		rn_unregister_singleton("ReactNativeFileSingleton");
+		Engine::get_singleton()->unregister_singleton("ReactNativeFileSingleton");
 		memdelete(react_native_file_singleton);
 		react_native_file_singleton = nullptr;
 	}

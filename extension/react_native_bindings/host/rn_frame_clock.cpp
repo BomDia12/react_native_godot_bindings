@@ -1,12 +1,12 @@
 #include "rn_frame_clock.h"
 
-RNFrameClock::Display RNFrameClock::Display::from(const RNDisplayReadings::Values &p_readings, DisplayServerEnums::VSyncMode p_mode) {
+RNFrameClock::Display RNFrameClock::Display::from(const RNDisplayReadings::Values &p_readings, DisplayServer::VSyncMode p_mode) {
 	return { presents(p_readings.can_draw, p_mode), p_readings.refresh_rate };
 }
 
 // Mailbox replaces frames the display has not shown yet, so it does not pace the loop.
-bool RNFrameClock::presents(bool p_can_draw, DisplayServerEnums::VSyncMode p_mode) {
-	return p_can_draw && (p_mode == DisplayServerEnums::VSYNC_ENABLED || p_mode == DisplayServerEnums::VSYNC_ADAPTIVE);
+bool RNFrameClock::presents(bool p_can_draw, DisplayServer::VSyncMode p_mode) {
+	return p_can_draw && (p_mode == DisplayServer::VSYNC_ENABLED || p_mode == DisplayServer::VSYNC_ADAPTIVE);
 }
 
 uint64_t RNFrameClock::period_usec(double p_refresh_rate) {

@@ -1,9 +1,11 @@
 #pragma once
 
+#include "../rn_godot.h"
 #include "rn_rounded_rect.h"
 
-#include "scene/gui/control.h"
-#include "scene/resources/material.h"
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
 
 #include <optional>
 

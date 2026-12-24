@@ -2,8 +2,7 @@
 
 #include "../godot_compat.h"
 
-#include "core/config/project_settings.h"
-#include "core/os/os.h"
+#include <godot_cpp/classes/os.hpp>
 
 #include <cmath>
 
@@ -79,7 +78,7 @@ bool RNServiceSettings::snapshot(RNServiceSettings &r_settings, RNError &r_error
 	}
 	// Release exports never reach a developer machine's Metro server, and
 	// `run-godot --no-packager` runs the bundle file it has just built.
-	const bool bundle_file_requested = rn_has_cmdline_arg("--react-native-no-dev-server");
+	const bool bundle_file_requested = OS::get_singleton()->get_cmdline_args().has("--react-native-no-dev-server");
 	snapshot.dev_server.enabled = bool(dev_enabled) && !OS::get_singleton()->has_feature("template_release") && !bundle_file_requested;
 	snapshot.dev_server.host = dev_host;
 	snapshot.dev_server.port = dev_port;

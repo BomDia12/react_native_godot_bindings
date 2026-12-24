@@ -1,10 +1,9 @@
 #pragma once
 
 #include "../interop/rn_error.h"
+#include "../rn_godot.h"
 
-#include "core/object/object.h"
-#include "core/templates/hash_map.h"
-#include "scene/main/node.h"
+#include <godot_cpp/classes/node.hpp>
 
 #include <functional>
 #include <mutex>

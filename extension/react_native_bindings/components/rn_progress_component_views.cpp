@@ -1,5 +1,6 @@
 #include "rn_progress_component_views.h"
 
+#include <godot_cpp/classes/range.hpp>
 #include <react/renderer/components/ReactNativeGodotSpec/Props.h>
 
 using namespace facebook::react;

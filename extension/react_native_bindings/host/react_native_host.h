@@ -1,19 +1,16 @@
 #pragma once
 
 #include "../interop/rn_scene_binding.h"
+#include "../rn_godot.h"
 #include "rn_frame_clock.h"
 #include "rn_service_settings.h"
 
-#include "core/input/input_event.h"
-#include "core/object/object.h"
-#include "core/object/ref_counted.h"
-#include "core/templates/hash_map.h"
-#include "core/templates/hash_set.h"
-#include "core/variant/variant.h"
-#include "scene/gui/control.h"
-#include "scene/main/node.h"
-#include "scene/main/viewport.h"
-
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/input_event_action.hpp>
+#include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/sub_viewport.hpp>
 #include <react/renderer/core/ReactPrimitives.h>
 
 #include <deque>

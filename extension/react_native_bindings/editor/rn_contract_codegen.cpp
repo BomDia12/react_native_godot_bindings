@@ -4,9 +4,8 @@
 
 #include "../godot_compat.h"
 
-#include "core/config/project_settings.h"
-#include "core/io/dir_access.h"
-#include "core/io/file_access.h"
+#include <godot_cpp/classes/dir_access.hpp>
+#include <godot_cpp/classes/file_access.hpp>
 
 namespace {
 
@@ -73,7 +72,7 @@ public:
 };
 
 bool write_if_changed(const String &p_path, const String &p_content, RNError &r_error) {
-	if (rn_file_exists(p_path) && FileAccess::get_file_as_string(p_path) == p_content) {
+	if (FileAccess::file_exists(p_path) && FileAccess::get_file_as_string(p_path) == p_content) {
 		return true;
 	}
 	DirAccess::make_dir_recursive_absolute(p_path.get_base_dir());
@@ -165,7 +164,7 @@ bool load_contracts(Vector<Ref<RNComponentContract>> &r_contracts, RNError &r_er
 }
 
 bool file_holds(const String &p_path, const String &p_content) {
-	return rn_file_exists(p_path) && FileAccess::get_file_as_string(p_path) == p_content;
+	return FileAccess::file_exists(p_path) && FileAccess::get_file_as_string(p_path) == p_content;
 }
 
 } // namespace
@@ -178,7 +177,7 @@ bool rn_generated_contracts_current() {
 	if (!load_contracts(contracts, error) || !rn_contract_sources(contracts, sources, error)) {
 		return true;
 	}
-	const String root = GLOBAL_GET("react_native/project/root");
+	const String root = rn_global_get("react_native/project/root");
 	return file_holds(root.path_join("godot/contracts.ts"), sources.contracts) && file_holds(root.path_join("godot/registry.ts"), sources.registry);
 }
 
@@ -188,13 +187,13 @@ bool rn_generate_contracts(RNError &r_error) {
 	if (!load_contracts(contracts, r_error) || !rn_contract_sources(contracts, sources, r_error)) {
 		return false;
 	}
-	const String root = GLOBAL_GET("react_native/project/root");
+	const String root = rn_global_get("react_native/project/root");
 	if (!write_if_changed(root.path_join("godot/contracts.ts"), sources.contracts, r_error) || !write_if_changed(root.path_join("godot/registry.ts"), sources.registry, r_error)) {
 		return false;
 	}
 	for (const Ref<RNComponentContract> &contract : contracts) {
 		const String path = root.path_join("components").path_join(contract->get_component() + ".tsx");
-		if (!rn_file_exists(path) && !write_if_changed(path, rn_contract_component_source(contract), r_error)) {
+		if (!FileAccess::file_exists(path) && !write_if_changed(path, rn_contract_component_source(contract), r_error)) {
 			return false;
 		}
 	}

@@ -3,8 +3,9 @@
 #include "../godot_compat.h"
 #include "../mounting/rn_component_view.h"
 
-#include "scene/gui/texture_rect.h"
-#include "scene/main/viewport.h"
+#include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/sub_viewport.hpp>
+#include <godot_cpp/classes/texture_rect.hpp>
 
 #include <functional>
 
@@ -35,7 +36,7 @@ protected:
 	void _notification(int p_what);
 
 public:
-	void RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) override;
+	void _gui_input(const Ref<InputEvent> &p_event) override;
 	void set_callbacks(std::function<void()> p_loaded, std::function<void(const String &)> p_failed);
 	void set_viewport_name(const String &p_name);
 	void set_match_size(bool p_match);

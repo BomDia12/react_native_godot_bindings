@@ -1,4 +1,4 @@
-"""What the module and the extension build share: React Native's sources, include paths, flags and link inputs."""
+"""React Native's sources, include paths, flags and link inputs, for its build and native libraries'."""
 
 import glob
 import hashlib
@@ -263,11 +263,8 @@ def add_link_inputs(env, platform, archives):
         env[command] = env[command].replace("$_LIBFLAGS", linker["archives"])
 
 
-def configure_module_environment(env, debugger, codegen_dirs):
-    """Flags for the module's own sources, which see React Native's headers as system headers.
-
-    Returns the platform headers hash, which the autolinked codegen objects need too.
-    """
+def configure_module_environment(env, debugger):
+    """Flags for the module's own sources, which see React Native's headers as system headers."""
     env.Append(CXXFLAGS=_isystem(hermes_include_dirs() + include_dirs(env["platform"])[1:]))
     env.Prepend(CPPPATH=[REACT_PLATFORM_DIR])
     # Godot platform headers under react_platform/ include module headers by module-relative path.
@@ -276,15 +273,12 @@ def configure_module_environment(env, debugger, codegen_dirs):
     env.Append(CXXFLAGS=LANGUAGE_FLAGS, CCFLAGS=["-fexceptions"])
     if env["platform"] == "windows":
         env.Append(CXXFLAGS=WINDOWS_MISSING_HEADERS)
-    env.Append(CXXFLAGS=_isystem(codegen_dirs))
     # These objects reach the platform's props through -isystem headers, which SCons
     # doesn't scan. A props change has to rebuild them, or they read the old layout.
-    headers_hash = platform_headers_hash(codegen_dirs)
-    env.Append(CPPDEFINES=[("RN_PLATFORM_HEADERS_HASH", headers_hash)])
-    return headers_hash
+    env.Append(CPPDEFINES=[("RN_PLATFORM_HEADERS_HASH", platform_headers_hash())])
 
 
-def configure_upstream_environment(env, debugger, codegen_dirs):
+def configure_upstream_environment(env, debugger):
     """Flags for upstream React Native, its third-party libraries and react_platform/."""
     env.Prepend(CPPPATH=include_dirs(env["platform"]) + [MODULE_DIR])
     env.Append(CXXFLAGS=_isystem(hermes_include_dirs()))
@@ -296,7 +290,6 @@ def configure_upstream_environment(env, debugger, codegen_dirs):
     env.Append(CXXFLAGS=["-include", "cstdint", "-include", "mutex"])
     if env["platform"] == "windows":
         env.Append(CXXFLAGS=WINDOWS_MISSING_HEADERS)
-    env.Append(CXXFLAGS=_isystem(codegen_dirs))
 
 
 def glog_environment(env_upstream):
@@ -309,7 +302,7 @@ def glog_environment(env_upstream):
 
 
 def upstream_sources(platform):
-    """Upstream and react_platform/ sources, except glog's and autolinked codegen."""
+    """Upstream and react_platform/ sources, except glog's."""
     third_party = third_party_sources(platform)
     return (
         react_native_sources(platform)
@@ -394,11 +387,11 @@ def generated_sources():
     return cpp_sources(GENERATED_DIR)
 
 
-def platform_headers_hash(extra_dirs=()):
+def platform_headers_hash():
     digest = hashlib.sha256()
     with open(os.path.join(MODULE_DIR, "..", "..", "baseline.env"), "rb") as pins:
         digest.update(pins.read())
-    for root in (REACT_PLATFORM_DIR, GENERATED_DIR, *extra_dirs):
+    for root in (REACT_PLATFORM_DIR, GENERATED_DIR):
         for directory, subdirectories, files in os.walk(root):
             subdirectories.sort()
             for name in sorted(files):
@@ -474,7 +467,7 @@ def third_party_sources(platform):
     }
 
 
-def _write_if_changed(path, content):
+def write_if_changed(path, content):
     if os.path.isfile(path):
         with open(path, encoding="utf-8") as existing:
             if existing.read() == content:
@@ -492,9 +485,9 @@ def configure_third_party():
             content = template.read()
         for token, value in GLOG_TOKENS.items():
             content = content.replace("@" + token + "@", value)
-        _write_if_changed(os.path.join(CONFIGURED_DIR, "glog", name.removesuffix(".in")), content)
+        write_if_changed(os.path.join(CONFIGURED_DIR, "glog", name.removesuffix(".in")), content)
     with open(os.path.join(REACT_NATIVE_DIR, "ReactAndroid", "src", "main", "jni", "third-party", "glog", "config.h"), encoding="utf-8") as config:
-        _write_if_changed(os.path.join(CONFIGURED_DIR, "glog-private", "config.h"), config.read())
+        write_if_changed(os.path.join(CONFIGURED_DIR, "glog-private", "config.h"), config.read())
     double_conversion_source = os.path.join(THIRDPARTY_DIR, "double-conversion", "src")
     for name in sorted(os.listdir(double_conversion_source)):
         if name.endswith(".h"):

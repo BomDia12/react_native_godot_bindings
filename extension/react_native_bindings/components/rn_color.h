@@ -1,6 +1,5 @@
 #pragma once
-
-#include "core/math/color.h"
+#include "../rn_godot.h"
 
 #include <react/renderer/graphics/Color.h>
 

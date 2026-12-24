@@ -82,11 +82,11 @@ void RNParagraphComponentView::update_props(const Props::Shared &p_old, const Pr
 	_apply_box();
 	const std::string role = paragraph.role != Role::None ? toString(paragraph.role) : paragraph.accessibilityRole;
 	if (role == "link") {
-		text->set_accessibility_role(AccessibilityServerEnums::ROLE_LINK);
+		text->set_accessibility_role(AccessibilityServer::ROLE_LINK);
 	} else if (role == "header" || role == "heading") {
-		text->set_accessibility_role(AccessibilityServerEnums::ROLE_STATIC_TEXT, "heading");
+		text->set_accessibility_role(AccessibilityServer::ROLE_STATIC_TEXT, "heading");
 	} else {
-		text->set_accessibility_role(AccessibilityServerEnums::ROLE_STATIC_TEXT);
+		text->set_accessibility_role(AccessibilityServer::ROLE_STATIC_TEXT);
 	}
 }
 

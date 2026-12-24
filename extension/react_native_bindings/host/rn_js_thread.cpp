@@ -1,9 +1,9 @@
 #include "rn_js_thread.h"
 
+#include "../rn_godot.h"
 #include "rn_main_thread_queue.h"
 
-#include "core/os/os.h"
-#include "core/os/time.h"
+#include <godot_cpp/classes/time.hpp>
 
 RNJSThread::RNJSThread(std::shared_ptr<RNMainThreadQueue> p_main_thread) :
 		main_thread(std::move(p_main_thread)) {

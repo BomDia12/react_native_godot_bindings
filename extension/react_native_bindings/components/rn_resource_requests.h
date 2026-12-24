@@ -1,7 +1,7 @@
 #pragma once
+#include "../rn_godot.h"
 
-#include "core/io/resource.h"
-#include "core/string/ustring.h"
+#include <godot_cpp/classes/resource.hpp>
 
 #include <cstdint>
 #include <functional>

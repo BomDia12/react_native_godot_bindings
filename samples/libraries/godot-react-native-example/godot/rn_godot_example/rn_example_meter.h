@@ -1,8 +1,9 @@
 #pragma once
 
 #include "react_native_bindings/components/rn_accessibility.h"
+#include "react_native_bindings/rn_godot.h"
 
-#include "scene/gui/progress_bar.h"
+#include <godot_cpp/classes/progress_bar.hpp>
 
 #include <functional>
 

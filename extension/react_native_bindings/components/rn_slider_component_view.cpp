@@ -4,11 +4,12 @@
 #include "rn_accessibility.h"
 #include "rn_exact_rect.h"
 
-#include "core/object/callable_mp.h"
-#include "scene/resources/image_texture.h"
-#include "scene/resources/style_box_flat.h"
-#include "scene/resources/style_box_texture.h"
-
+#include <godot_cpp/classes/h_slider.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
+#include <godot_cpp/classes/style_box.hpp>
+#include <godot_cpp/classes/style_box_flat.hpp>
+#include <godot_cpp/classes/style_box_texture.hpp>
+#include <godot_cpp/classes/v_slider.hpp>
 #include <react/renderer/components/RNCSlider/EventEmitters.h>
 #include <react/renderer/components/RNCSlider/Props.h>
 
@@ -43,9 +44,9 @@ Ref<StyleBox> track_style(const Ref<Texture2D> &p_texture, const SharedColor &p_
 
 void override_style(Control *p_control, const StringName &p_name, const Ref<StyleBox> &p_style) {
 	if (p_style.is_valid()) {
-		rn_add_stylebox_override(p_control, p_name, p_style);
+		p_control->add_theme_stylebox_override(p_name, p_style);
 	} else {
-		rn_remove_stylebox_override(p_control, p_name);
+		p_control->remove_theme_stylebox_override(p_name);
 	}
 }
 
@@ -109,7 +110,7 @@ void RNSliderHost::set_vertical(bool p_vertical) {
 	slider->set_mouse_filter(MOUSE_FILTER_PASS);
 	slider->connect("drag_started", callable_mp(this, &RNSliderHost::_drag_started));
 	slider->connect("drag_ended", callable_mp(this, &RNSliderHost::_drag_ended));
-	slider->connect(SceneStringName(value_changed), callable_mp(this, &RNSliderHost::_value_changed));
+	slider->connect(SNAME("value_changed"), callable_mp(this, &RNSliderHost::_value_changed));
 }
 
 RNSliderComponentView::RNSliderComponentView(Tag p_tag, std::shared_ptr<RNImageService> p_images) :

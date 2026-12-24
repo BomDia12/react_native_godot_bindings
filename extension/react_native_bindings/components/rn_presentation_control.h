@@ -2,9 +2,10 @@
 
 #include "../godot_compat.h"
 
-#include "scene/gui/control.h"
-#include "scene/gui/panel.h"
-#include "scene/main/window.h"
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/panel.hpp>
+#include <godot_cpp/classes/window.hpp>
 
 #include <functional>
 #include <memory>
@@ -48,7 +49,7 @@ protected:
 	void _notification(int p_what);
 
 public:
-	void RN_OVERRIDE(input)(const Ref<InputEvent> &p_event) override;
+	void _input(const Ref<InputEvent> &p_event) override;
 	RNModalControl();
 	~RNModalControl();
 	RNModalOverlay *get_overlay() const { return overlay; }

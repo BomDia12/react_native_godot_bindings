@@ -1,10 +1,13 @@
 #pragma once
 
-#if defined(TOOLS_ENABLED) && defined(RN_GDEXTENSION)
+#ifdef TOOLS_ENABLED
+#include "../rn_godot.h"
 
-#include "core/io/resource_loader.h"
-#include "core/io/resource_saver.h"
-#include "core/object/script_language_extension.h"
+#include <godot_cpp/classes/resource_format_loader.hpp>
+#include <godot_cpp/classes/resource_format_saver.hpp>
+#include <godot_cpp/classes/script_extension.hpp>
+#include <godot_cpp/classes/script_language_extension.hpp>
+#include <godot_cpp/classes/script_language_extension_profiling_info.hpp>
 
 // A JavaScript or TypeScript source of the React project, which the editor
 // opens and colors as a script. React Native runs it from its bundle, so it
@@ -55,7 +58,7 @@ public:
 	Variant _get_rpc_config() const override { return Variant(); }
 };
 
-// Lets the extension's editor open the React project's sources at a line.
+// Lets the editor open the React project's sources at a line.
 class RNJavaScriptLanguage : public ScriptLanguageExtension {
 	GDCLASS(RNJavaScriptLanguage, ScriptLanguageExtension);
 

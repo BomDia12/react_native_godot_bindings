@@ -21,8 +21,9 @@ DIAGNOSTIC_TOKENS = (
 
 
 # Sanitizer reports that involve the module's own code fail a run. Reports only
-# in Godot or in vendored upstream code don't, as in Godot's own CI.
-MODULE_CODE = re.compile(r"extension/react_native_bindings/(?!thirdparty/|engines/)\S+:\d+")
+# in Godot or in vendored upstream code don't, as in Godot's own CI. Undefined behavior
+# is reported with the path the compiler got, relative to extension/, and leaks with the full path.
+MODULE_CODE = re.compile(r"(?:^|extension/)react_native_bindings/(?!thirdparty/|engines/)\S+:\d+")
 UNDEFINED_BEHAVIOR = re.compile(r"\S+:\d+:\d+: runtime error:")
 UNDEFINED_BEHAVIOR_END = "SUMMARY: UndefinedBehaviorSanitizer:"
 LEAK_REPORT_START = "ERROR: LeakSanitizer: detected memory leaks"

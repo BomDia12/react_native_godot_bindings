@@ -1,9 +1,10 @@
 #pragma once
 #include "../native_modules/rn_image_service.h"
+#include "../rn_godot.h"
 #include "rn_rounded_rect.h"
 
-#include "scene/gui/texture_rect.h"
-#include "scene/resources/material.h"
+#include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/classes/texture_rect.hpp>
 
 #include <memory>
 class RNImageControl : public TextureRect {

@@ -151,8 +151,8 @@ scripts/run_consumer.sh
   URL, by default this repository's release `v<version>`. A version other than `package.json`'s
   is a preview, whose projects depend on the package at the release URL instead of npm's.
 
-The sources include engine headers: `extension/engine_headers.py` maps each one to the godot-cpp
-headers that replace it, and `godot_compat.h` and `godot_editor_compat.h` hold what those lack.
+The C++ sources are in `extension/react_native_bindings/` and use godot-cpp. `rn_godot.h` makes the Godot
+names they use global, and `godot_compat.h` and `godot_editor_compat.h` hold what godot-cpp lacks.
 
 ## Releases and CI
 

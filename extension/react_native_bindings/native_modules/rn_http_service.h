@@ -1,9 +1,10 @@
 #pragma once
 
 #include "../host/rn_service_settings.h"
+#include "../rn_godot.h"
 #include "rn_image_service.h"
 
-#include "core/crypto/crypto.h"
+#include <godot_cpp/classes/tls_options.hpp>
 
 #include <condition_variable>
 #include <deque>

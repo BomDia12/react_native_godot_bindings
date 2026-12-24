@@ -1,8 +1,10 @@
 #include "rn_display_readings.h"
 
-#include "core/os/os.h"
-#include "scene/main/node.h"
-#include "servers/display/display_server.h"
+#include "../rn_godot.h"
+
+#include <godot_cpp/classes/display_server.hpp>
+#include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/classes/os.hpp>
 
 RNDisplayReadings::Values RNDisplayReadings::read_display_server() {
 	Values values;

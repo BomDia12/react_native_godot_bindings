@@ -1,6 +1,5 @@
 #pragma once
-
-#include "core/math/vector2i.h"
+#include "../rn_godot.h"
 
 #include <cstddef>
 #include <cstdint>

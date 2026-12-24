@@ -1,11 +1,12 @@
 #pragma once
 
 #include "../interop/rn_error.h"
+#include "../rn_godot.h"
 #include "rn_image_probe.h"
 
-#include "core/io/image.h"
-#include "core/object/worker_thread_pool.h"
-#include "scene/resources/texture.h"
+#include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
+#include <godot_cpp/classes/worker_thread_pool.hpp>
 
 #include <deque>
 #include <functional>

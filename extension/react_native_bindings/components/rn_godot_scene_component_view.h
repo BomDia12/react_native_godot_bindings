@@ -1,8 +1,10 @@
 #pragma once
 
 #include "../mounting/rn_component_view.h"
+#include "../rn_godot.h"
 
-#include "scene/gui/control.h"
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/node.hpp>
 
 #include <functional>
 

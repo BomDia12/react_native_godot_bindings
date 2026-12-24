@@ -4,11 +4,10 @@
 #include "rn_accessibility.h"
 #include "rn_view_control.h"
 
-#include "core/object/class_db.h"
-#include "core/os/os.h"
-#include "core/os/time.h"
-#include "servers/display/accessibility_server.h"
-#include "servers/display/display_server.h"
+#include <godot_cpp/classes/display_server.hpp>
+#include <godot_cpp/classes/input_event_mouse_button.hpp>
+#include <godot_cpp/classes/input_event_mouse_motion.hpp>
+#include <godot_cpp/classes/time.hpp>
 
 namespace {
 
@@ -88,7 +87,7 @@ void RNTextControl::_update_accessibility() {
 	AccessibilityServer *server = AccessibilityServer::get_singleton();
 	server->update_set_role(element, accessibility_role);
 	// Unlike static text, screen readers read a link only by its name.
-	if (accessibility_role == AccessibilityServerEnums::ROLE_LINK && get_accessibility_name().is_empty()) {
+	if (accessibility_role == AccessibilityServer::ROLE_LINK && get_accessibility_name().is_empty()) {
 		server->update_set_name(element, text);
 	}
 	if (!accessibility_role_description.is_empty()) {
@@ -126,7 +125,7 @@ void RNTextControl::_update_accessibility() {
 	}
 }
 
-void RNTextControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
+void RNTextControl::_gui_input(const Ref<InputEvent> &p_event) {
 	if (!is_selectable()) {
 		return;
 	}
@@ -176,7 +175,7 @@ void RNTextControl::RN_OVERRIDE(gui_input)(const Ref<InputEvent> &p_event) {
 }
 
 void RNTextControl::_select_word(int p_character) {
-	const PackedInt32Array words = TS->string_get_word_breaks(text);
+	const PackedInt32Array words = rn_text_server()->string_get_word_breaks(text);
 	for (int i = 0; i + 1 < words.size(); i += 2) {
 		if (p_character >= words[i] && p_character < words[i + 1]) {
 			selection_anchor = words[i];
@@ -193,7 +192,7 @@ void RNTextControl::_free_accessibility_runs() {
 	accessibility_runs.clear();
 }
 
-void RNTextControl::set_accessibility_role(AccessibilityServerEnums::AccessibilityRole p_role, const String &p_description) {
+void RNTextControl::set_accessibility_role(AccessibilityServer::AccessibilityRole p_role, const String &p_description) {
 	accessibility_role = p_role;
 	accessibility_role_description = p_description;
 	queue_accessibility_update();

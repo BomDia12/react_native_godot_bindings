@@ -1,8 +1,6 @@
 #include "rn_logging.h"
 
-#include "core/error/error_macros.h"
-#include "core/string/print_string.h"
-#include "core/variant/variant.h"
+#include "../rn_godot.h"
 
 #include <glog/logging.h>
 

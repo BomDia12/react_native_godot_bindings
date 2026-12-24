@@ -1,6 +1,7 @@
 #pragma once
+#include "../rn_godot.h"
 
-#include "scene/resources/font.h"
+#include <godot_cpp/classes/font.hpp>
 
 Ref<Font> rn_load_font_family(const String &p_family, Dictionary &r_variation);
 struct RNFontStyle {

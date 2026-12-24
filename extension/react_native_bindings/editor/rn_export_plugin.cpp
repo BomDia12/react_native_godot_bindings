@@ -9,13 +9,12 @@
 #include "rn_javascript_syntax.h"
 #include "rn_tooling.h"
 
-#include "core/config/project_settings.h"
-#include "core/io/dir_access.h"
-#include "core/io/file_access.h"
-#include "core/io/json.h"
-#include "core/os/os.h"
-#include "editor/editor_interface.h"
-#include "editor/file_system/editor_file_system.h"
+#include <godot_cpp/classes/dir_access.hpp>
+#include <godot_cpp/classes/editor_export_platform.hpp>
+#include <godot_cpp/classes/editor_export_preset.hpp>
+#include <godot_cpp/classes/editor_file_system.hpp>
+#include <godot_cpp/classes/editor_interface.hpp>
+#include <godot_cpp/classes/file_access.hpp>
 
 namespace {
 
@@ -59,11 +58,11 @@ void RNExportPlugin::_fail(const String &p_message) {
 	}
 }
 
-void RNExportPlugin::_export_begin(const RNExportFeatures &p_features, bool p_debug, const String &p_path, RNExportFlags p_flags) {
+void RNExportPlugin::_export_begin(const PackedStringArray &p_features, bool p_debug, const String &p_path, uint32_t p_flags) {
 	failed = false;
-	const String bundle = GLOBAL_GET("react_native/bundle/path");
+	const String bundle = rn_global_get("react_native/bundle/path");
 	output_directory = bundle.get_base_dir();
-	project_root = GLOBAL_GET("react_native/project/root");
+	project_root = rn_global_get("react_native/project/root");
 	if (!rn_has_react_project()) {
 		return;
 	}
@@ -85,33 +84,15 @@ void RNExportPlugin::_export_begin(const RNExportFeatures &p_features, bool p_de
 	}
 	EditorInterface::get_singleton()->get_resource_filesystem()->reimport_files(assets);
 	add_file(bundle, FileAccess::get_file_as_bytes(bundle), false);
-	for (const String &entry : PackedStringArray(GLOBAL_GET("react_native/bundle/segments"))) {
+	for (const String &entry : PackedStringArray(rn_global_get("react_native/bundle/segments"))) {
 		const String segment = output_directory.path_join(entry.get_file() + ".segment.js");
-		if (!rn_file_exists(segment)) {
+		if (!FileAccess::file_exists(segment)) {
 			_fail(vformat("The React Native segment %s was not built.", segment));
 			continue;
 		}
 		add_file(segment, FileAccess::get_file_as_bytes(segment), false);
 	}
-#ifndef RN_GDEXTENSION
-	_check_native_templates(p_debug);
-#endif
 }
-
-#ifndef RN_GDEXTENSION
-// Export templates hold the engine a game runs on, so a library's native
-// module reaches exported games only through templates built with it. The
-// extension's libraries are plugins that ship beside the official templates.
-void RNExportPlugin::_check_native_templates(bool p_debug) {
-	const String manifest = project_root.path_join("node_modules/.cache/godot-react-native/autolinking/autolinking.json");
-	const Dictionary linked = rn_file_exists(manifest) ? Dictionary(JSON::parse_string(FileAccess::get_file_as_string(manifest))) : Dictionary();
-	const bool native = !Array(linked.get("modules", Array())).is_empty();
-	const Ref<EditorExportPreset> preset = get_export_preset();
-	if (native && preset.is_valid() && String(preset->get(p_debug ? "custom_template/debug" : "custom_template/release")).is_empty() && get_export_platform().is_valid()) {
-		get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_WARNING, "React Native", "The project links native Godot modules, which the default export templates lack. Use export templates built with RN_AUTOLINKING, as the reference's Native libraries section describes.");
-	}
-}
-#endif
 
 // Matches filters as Godot's export does, with and without the res:// prefix.
 bool RNExportPlugin::is_unlisted_source(const String &p_path, const String &p_include_filter) {
@@ -127,10 +108,10 @@ bool RNExportPlugin::is_unlisted_source(const String &p_path, const String &p_in
 	return true;
 }
 
-// The extension's editor loads the React project's sources as scripts, which
+// The editor loads the React project's sources as scripts, which
 // export would then include. Only the sources the preset's non-resource filter
-// names reach the module's export, and _export_begin adds the bundle files.
-void RNExportPlugin::_export_file(const String &p_path, const String &p_type, const RNExportFeatures &p_features) {
+// names reach this plugin's export, and _export_begin adds the bundle files.
+void RNExportPlugin::_export_file(const String &p_path, const String &p_type, const PackedStringArray &p_features) {
 	const Ref<EditorExportPreset> preset = get_export_preset();
 	const String include_filter = preset.is_valid() ? preset->get_include_filter() : String();
 	if (is_tooling_file(p_path, project_root, output_directory) || is_unlisted_source(p_path, include_filter)) {

@@ -1,6 +1,8 @@
 #include "rn_image_probe.h"
 
-#include "core/io/image.h"
+#include "../rn_godot.h"
+
+#include <godot_cpp/classes/image.hpp>
 
 #include <cstring>
 

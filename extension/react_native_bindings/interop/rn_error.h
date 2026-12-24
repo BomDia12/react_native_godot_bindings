@@ -1,7 +1,5 @@
 #pragma once
-
-#include "core/string/ustring.h"
-#include "core/variant/dictionary.h"
+#include "../rn_godot.h"
 
 struct RNError {
 	String code;

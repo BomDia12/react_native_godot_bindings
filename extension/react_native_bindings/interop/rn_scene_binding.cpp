@@ -2,9 +2,6 @@
 
 #include "../godot_compat.h"
 
-#include "core/object/class_db.h"
-#include "core/os/thread.h"
-
 namespace {
 bool invalid(RNError &r_error, const String &p_message, const String &p_path) {
 	r_error = RNError::make(RNErrorCode::VALIDATION, p_message, "scene.attach", p_path);

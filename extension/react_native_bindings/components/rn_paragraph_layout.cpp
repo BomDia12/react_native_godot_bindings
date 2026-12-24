@@ -2,7 +2,7 @@
 
 #include "../godot_compat.h"
 
-#include "servers/rendering/rendering_server.h"
+#include <godot_cpp/classes/rendering_server.hpp>
 
 #include <functional>
 
@@ -30,14 +30,14 @@ BitField<TextServer::TextOverrunFlag> overrun_flags(TextServer::OverrunBehavior 
 void trim(RID p_line, const RNParagraphLayout::Attributes &p_attributes, bool p_lines_cut) {
 	// TextServer trims a line in the direction it inferred but draws it in
 	// the declared one, which reads AUTO as left to right.
-	if (TS->shaped_text_get_inferred_direction(p_line) == TextServer::DIRECTION_RTL) {
-		TS->shaped_text_set_direction(p_line, TextServer::DIRECTION_RTL);
+	if (rn_text_server()->shaped_text_get_inferred_direction(p_line) == TextServer::DIRECTION_RTL) {
+		rn_text_server()->shaped_text_set_direction(p_line, TextServer::DIRECTION_RTL);
 	}
 	BitField<TextServer::TextOverrunFlag> flags = overrun_flags(p_attributes.overrun);
 	if (p_lines_cut && p_attributes.overrun != TextServer::OVERRUN_NO_TRIMMING) {
 		flags.set_flag(TextServer::OVERRUN_ENFORCE_ELLIPSIS);
 	}
-	TS->shaped_text_overrun_trim_to_width(p_line, p_attributes.width > 0 ? p_attributes.width : TS->shaped_text_get_width(p_line), flags);
+	rn_text_server()->shaped_text_overrun_trim_to_width(p_line, p_attributes.width > 0 ? p_attributes.width : rn_text_server()->shaped_text_get_width(p_line), flags);
 }
 
 // The pieces of p_fragments between p_from and p_to, in characters of their joined text.
@@ -84,10 +84,10 @@ RNParagraphLayout::~RNParagraphLayout() {
 
 void RNParagraphLayout::_clear() {
 	for (const RID &line : line_rids) {
-		TS->free_rid(line);
+		rn_text_server()->free_rid(line);
 	}
 	if (paragraph.is_valid()) {
-		TS->free_rid(paragraph);
+		rn_text_server()->free_rid(paragraph);
 	}
 	paragraph = RID();
 	line_rids.clear();
@@ -145,7 +145,7 @@ void RNParagraphLayout::_elide(const Vector<Fragment> &p_fragments, const Attrib
 	}
 	const int length = text.length();
 	Vector<int> boundaries = { 0 };
-	for (int end : TS->string_get_character_breaks(text)) {
+	for (int end : rn_text_server()->string_get_character_breaks(text)) {
 		boundaries.push_back(end);
 	}
 	auto boundary_at_or_below = [&boundaries](int p_index) {
@@ -235,7 +235,7 @@ void RNParagraphLayout::_add_line(const Vector2i &p_range, RID p_line, float p_l
 	const float height = p_line_height > 0 ? p_line_height : p_ascent + p_descent;
 	Line record;
 	record.range = p_range;
-	record.bounds = Rect2(0, size.y, TS->shaped_text_get_width(p_line), height);
+	record.bounds = Rect2(0, size.y, rn_text_server()->shaped_text_get_width(p_line), height);
 	record.baseline = size.y + p_ascent + (height - p_ascent - p_descent) / 2;
 	lines.push_back(record);
 	size = Size2(MAX(size.x, record.bounds.size.x), size.y + height);
@@ -244,12 +244,12 @@ void RNParagraphLayout::_add_line(const Vector2i &p_range, RID p_line, float p_l
 void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attributes &p_attributes) {
 	_clear();
 	fragments = p_fragments;
-	paragraph = TS->create_shaped_text(p_attributes.direction);
+	paragraph = rn_text_server()->create_shaped_text(p_attributes.direction);
 	int offset = 0;
 	for (const Fragment &fragment : fragments) {
 		const bool shaped = fragment.object >= 0
-				? TS->shaped_text_add_object(paragraph, fragment.object, fragment.object_size, InlineAlignment(INLINE_ALIGNMENT_BOTTOM_TO | INLINE_ALIGNMENT_TO_BASELINE))
-				: fragment.font.is_valid() && !fragment.text.is_empty() && TS->shaped_text_add_string(paragraph, fragment.text, fragment.font->get_rids(), fragment.font_size, fragment.font->get_opentype_features());
+				? rn_text_server()->shaped_text_add_object(paragraph, fragment.object, fragment.object_size, InlineAlignment(INLINE_ALIGNMENT_BOTTOM_TO | INLINE_ALIGNMENT_TO_BASELINE))
+				: fragment.font.is_valid() && !fragment.text.is_empty() && rn_text_server()->shaped_text_add_string(paragraph, fragment.text, fragment.font->get_rids(), fragment.font_size, fragment.font->get_opentype_features());
 		const int length = shaped ? fragment.text.length() : 0;
 		fragment_ranges.push_back(Vector2i(offset, offset + length));
 		offset += length;
@@ -260,7 +260,7 @@ void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attrib
 
 	const bool wraps = p_attributes.width > 0;
 	const BitField<TextServer::LineBreakFlag> break_flags = wraps ? (TextServer::BREAK_MANDATORY | TextServer::BREAK_WORD_BOUND | TextServer::BREAK_ADAPTIVE | TextServer::BREAK_TRIM_START_EDGE_SPACES | TextServer::BREAK_TRIM_END_EDGE_SPACES) : (TextServer::BREAK_MANDATORY | TextServer::BREAK_TRIM_END_EDGE_SPACES);
-	const PackedInt32Array breaks = TS->shaped_text_get_line_breaks(paragraph, wraps ? p_attributes.width : UNBOUNDED_WIDTH, 0, break_flags);
+	const PackedInt32Array breaks = rn_text_server()->shaped_text_get_line_breaks(paragraph, wraps ? p_attributes.width : UNBOUNDED_WIDTH, 0, break_flags);
 	int line_count = breaks.size() / 2;
 	const bool limited = p_attributes.max_lines > 0 && line_count > p_attributes.max_lines;
 	truncated = limited;
@@ -269,12 +269,12 @@ void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attrib
 	}
 	for (int i = 0; i < line_count; ++i) {
 		const Vector2i range(breaks[i * 2], breaks[i * 2 + 1]);
-		const RID line = TS->shaped_text_substr(paragraph, range.x, range.y - range.x);
+		const RID line = rn_text_server()->shaped_text_substr(paragraph, range.x, range.y - range.x);
 		const bool last = i == line_count - 1;
 		if (wraps && p_attributes.alignment == HORIZONTAL_ALIGNMENT_FILL && !last) {
-			TS->shaped_text_fit_to_width(line, p_attributes.width, TextServer::JUSTIFICATION_WORD_BOUND | TextServer::JUSTIFICATION_KASHIDA);
+			rn_text_server()->shaped_text_fit_to_width(line, p_attributes.width, TextServer::JUSTIFICATION_WORD_BOUND | TextServer::JUSTIFICATION_KASHIDA);
 		}
-		const bool overflows = wraps && TS->shaped_text_get_width(line) > p_attributes.width;
+		const bool overflows = wraps && rn_text_server()->shaped_text_get_width(line) > p_attributes.width;
 		truncated = truncated || (last && overflows);
 		if (last && (limited || overflows)) {
 			trim(line, p_attributes, limited);
@@ -287,14 +287,14 @@ void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attrib
 				shadowed = shadowed || fragments[j].shadow_color.a > 0;
 			}
 		}
-		_add_line(range, line, line_height, TS->shaped_text_get_ascent(line), TS->shaped_text_get_descent(line), shadowed);
+		_add_line(range, line, line_height, rn_text_server()->shaped_text_get_ascent(line), rn_text_server()->shaped_text_get_descent(line), shadowed);
 	}
 
 	// A trailing newline starts an empty last line, as in an editor.
 	const Fragment &last_fragment = fragments[fragments.size() - 1];
 	const bool room = p_attributes.max_lines <= 0 || lines.size() < p_attributes.max_lines;
 	if (!limited && room && !lines.is_empty() && lines[lines.size() - 1].range.x < offset && last_fragment.text.ends_with("\n") && last_fragment.font.is_valid()) {
-		_add_line(Vector2i(offset, offset), TS->create_shaped_text(), last_fragment.line_height, last_fragment.font->get_ascent(last_fragment.font_size), last_fragment.font->get_descent(last_fragment.font_size), false);
+		_add_line(Vector2i(offset, offset), rn_text_server()->create_shaped_text(), last_fragment.line_height, last_fragment.font->get_ascent(last_fragment.font_size), last_fragment.font->get_descent(last_fragment.font_size), false);
 	}
 
 	alignment = p_attributes.alignment;
@@ -326,14 +326,14 @@ int RNParagraphLayout::hit_test(const Point2 &p_point) const {
 	if (line.range.x == line.range.y) {
 		return _to_original(line.range.x);
 	}
-	return _to_original(TS->shaped_text_hit_test_position(line_rids[index], p_point.x - line.bounds.position.x));
+	return _to_original(rn_text_server()->shaped_text_hit_test_position(line_rids[index], p_point.x - line.bounds.position.x));
 }
 
 int RNParagraphLayout::character_at(const Point2 &p_point) const {
 	for (int i = 0; i < lines.size(); ++i) {
 		const Line &line = lines[i];
 		if (line.bounds.has_point(p_point) && line.range.x < line.range.y) {
-			const int glyph = TS->shaped_text_hit_test_grapheme(line_rids[i], p_point.x - line.bounds.position.x);
+			const int glyph = rn_text_server()->shaped_text_hit_test_grapheme(line_rids[i], p_point.x - line.bounds.position.x);
 			return glyph < 0 ? -1 : _to_original(_copied_glyphs(i).glyphs[glyph].start);
 		}
 	}
@@ -351,7 +351,7 @@ Vector<Rect2> RNParagraphLayout::get_range_rects(int p_from, int p_to) const {
 		if (end <= start) {
 			continue;
 		}
-		for (const Vector2 &segment : TS->shaped_text_get_selection(line_rids[i], start, end)) {
+		for (const Vector2 &segment : rn_text_server()->shaped_text_get_selection(line_rids[i], start, end)) {
 			result.push_back(Rect2(line.bounds.position.x + segment.x, line.bounds.position.y, segment.y - segment.x, line.bounds.size.y));
 		}
 	}
@@ -404,14 +404,14 @@ void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2
 		switch (p_pass) {
 			case PASS_SHADOW_OUTLINE: {
 				if (fragment.shadow_radius > 0) {
-					TS->shaped_text_draw_outline(line, p_canvas_item, p_origin + fragment.shadow_offset, -1, -1, int(Math::ceil(fragment.shadow_radius)), fragment.shadow_color);
+					rn_text_server()->shaped_text_draw_outline(line, p_canvas_item, p_origin + fragment.shadow_offset, -1, -1, int(Math::ceil(fragment.shadow_radius)), fragment.shadow_color);
 				}
 			} break;
 			case PASS_SHADOW: {
-				TS->shaped_text_draw(line, p_canvas_item, p_origin + fragment.shadow_offset, -1, -1, fragment.shadow_color);
+				rn_text_server()->shaped_text_draw(line, p_canvas_item, p_origin + fragment.shadow_offset, -1, -1, fragment.shadow_color);
 			} break;
 			case PASS_TEXT: {
-				TS->shaped_text_draw(line, p_canvas_item, p_origin, -1, -1, fragment.color);
+				rn_text_server()->shaped_text_draw(line, p_canvas_item, p_origin, -1, -1, fragment.color);
 			} break;
 		}
 		return;
@@ -419,10 +419,10 @@ void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2
 
 	const LineGlyphs &copy = _copied_glyphs(p_line);
 	const bool outline = p_pass == PASS_SHADOW_OUTLINE;
-	const bool rtl = TS->shaped_text_get_inferred_direction(line) == TextServer::DIRECTION_RTL;
-	const bool hex_codes = !outline && (TS->shaped_text_get_preserve_control(line) || TS->shaped_text_get_preserve_invalid(line));
-	const int trim = TS->shaped_text_get_trim_pos(line);
-	const int ellipsis_position = TS->shaped_text_get_ellipsis_pos(line);
+	const bool rtl = rn_text_server()->shaped_text_get_inferred_direction(line) == TextServer::DIRECTION_RTL;
+	const bool hex_codes = !outline && (rn_text_server()->shaped_text_get_preserve_control(line) || rn_text_server()->shaped_text_get_preserve_invalid(line));
+	const int trim = rn_text_server()->shaped_text_get_trim_pos(line);
+	const int ellipsis_position = rn_text_server()->shaped_text_get_ellipsis_pos(line);
 	const Fragment *ellipsis_fragment = fragments.is_empty() ? nullptr : &fragments[fragments.size() - 1];
 	Vector2 offset = p_origin;
 
@@ -438,12 +438,12 @@ void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2
 		}
 		if (p_glyph.font_rid.is_valid()) {
 			if (outline) {
-				TS->font_draw_glyph_outline(p_glyph.font_rid, p_canvas_item, p_glyph.font_size, int(Math::ceil(p_fragment.shadow_radius)), position, p_glyph.index, color);
+				rn_text_server()->font_draw_glyph_outline(p_glyph.font_rid, p_canvas_item, p_glyph.font_size, int(Math::ceil(p_fragment.shadow_radius)), position, p_glyph.index, color);
 			} else {
-				TS->font_draw_glyph(p_glyph.font_rid, p_canvas_item, p_glyph.font_size, position, p_glyph.index, color);
+				rn_text_server()->font_draw_glyph(p_glyph.font_rid, p_canvas_item, p_glyph.font_size, position, p_glyph.index, color);
 			}
 		} else if (hex_codes && !(p_glyph.flags & TextServer::GRAPHEME_IS_VIRTUAL) && !(p_glyph.flags & TextServer::GRAPHEME_IS_EMBEDDED_OBJECT)) {
-			TS->draw_hex_code_box(p_canvas_item, p_glyph.font_size, position, p_glyph.index, color);
+			rn_text_server()->draw_hex_code_box(p_canvas_item, p_glyph.font_size, position, p_glyph.index, color);
 		}
 	};
 	auto draw_ellipsis = [&]() {
@@ -505,10 +505,10 @@ void RNParagraphLayout::draw(RID p_canvas_item, const Point2 &p_offset) const {
 	for (int i = 0; i < lines.size(); ++i) {
 		const Line &line = lines[i];
 		const RID line_rid = line_rids[i];
-		const float ascent = TS->shaped_text_get_ascent(line_rid);
-		const float descent = TS->shaped_text_get_descent(line_rid);
-		const float underline = TS->shaped_text_get_underline_position(line_rid);
-		const float thickness = MAX(1.0, TS->shaped_text_get_underline_thickness(line_rid));
+		const float ascent = rn_text_server()->shaped_text_get_ascent(line_rid);
+		const float descent = rn_text_server()->shaped_text_get_descent(line_rid);
+		const float underline = rn_text_server()->shaped_text_get_underline_position(line_rid);
+		const float thickness = MAX(1.0, rn_text_server()->shaped_text_get_underline_thickness(line_rid));
 		const Point2 origin = p_offset + Point2(line.bounds.position.x, line.baseline);
 		auto for_each_segment = [&](const std::function<void(const Fragment &, float, float)> &p_callback) {
 			for (int j = 0; j < fragments.size(); ++j) {
@@ -517,7 +517,7 @@ void RNParagraphLayout::draw(RID p_canvas_item, const Point2 &p_offset) const {
 				if (end <= start) {
 					continue;
 				}
-				for (const Vector2 &segment : TS->shaped_text_get_selection(line_rid, start, end)) {
+				for (const Vector2 &segment : rn_text_server()->shaped_text_get_selection(line_rid, start, end)) {
 					p_callback(fragments[j], p_offset.x + line.bounds.position.x + segment.x, segment.y - segment.x);
 				}
 			}

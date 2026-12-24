@@ -4,7 +4,7 @@
 #include "../mounting/rn_component_view.h"
 #include "rn_shader_cache.h"
 
-#include "servers/rendering/rendering_server.h"
+#include <godot_cpp/classes/rendering_server.hpp>
 
 using namespace facebook::react;
 
@@ -103,7 +103,7 @@ RNBoxShadows::~RNBoxShadows() {
 
 void RNBoxShadows::_free(Layer &r_layer) {
 	if (r_layer.item.is_valid()) {
-		RS::get_singleton()->free_rid(r_layer.item);
+		RenderingServer::get_singleton()->free_rid(r_layer.item);
 		r_layer.item = RID();
 		r_layer.material.unref();
 	}
@@ -134,18 +134,18 @@ void RNBoxShadows::_update(Layer &r_layer, RID p_parent, bool p_inset, const RNS
 		return;
 	}
 	if (!r_layer.item.is_valid()) {
-		r_layer.item = RS::get_singleton()->canvas_item_create();
+		r_layer.item = RenderingServer::get_singleton()->canvas_item_create();
 		r_layer.material.instantiate();
 		r_layer.material->set_shader(rn_cached_shader(vformat(SHADOW_SHADER, rn_clip_shader_code(), MAX_SHADOWS, MAX_SHADOWS, MAX_SHADOWS, MAX_SHADOWS, RN_CLIP_VERTEX)));
 		r_layer.material->set_shader_parameter("inset", p_inset);
-		RS::get_singleton()->canvas_item_set_material(r_layer.item, r_layer.material->get_rid());
+		RenderingServer::get_singleton()->canvas_item_set_material(r_layer.item, r_layer.material->get_rid());
 		if (p_inset) {
-			RS::get_singleton()->canvas_item_set_draw_index(r_layer.item, -1);
+			RenderingServer::get_singleton()->canvas_item_set_draw_index(r_layer.item, -1);
 		} else {
-			RS::get_singleton()->canvas_item_set_draw_behind_parent(r_layer.item, true);
+			RenderingServer::get_singleton()->canvas_item_set_draw_behind_parent(r_layer.item, true);
 		}
 	}
-	RS::get_singleton()->canvas_item_set_parent(r_layer.item, p_parent);
+	RenderingServer::get_singleton()->canvas_item_set_parent(r_layer.item, p_parent);
 	const int count = rects.size();
 	for (int i = count; i < MAX_SHADOWS; ++i) {
 		rects.push_back(Vector4());
@@ -161,9 +161,9 @@ void RNBoxShadows::_update(Layer &r_layer, RID p_parent, bool p_inset, const RNS
 	r_layer.material->set_shader_parameter("box_rect", Vector4(box.rect.position.x, box.rect.position.y, box.rect.size.x, box.rect.size.y));
 	r_layer.material->set_shader_parameter("box_radii_x", Vector4(box.radii[0].x, box.radii[1].x, box.radii[2].x, box.radii[3].x));
 	r_layer.material->set_shader_parameter("box_radii_y", Vector4(box.radii[0].y, box.radii[1].y, box.radii[2].y, box.radii[3].y));
-	RS::get_singleton()->canvas_item_clear(r_layer.item);
+	RenderingServer::get_singleton()->canvas_item_clear(r_layer.item);
 	const Rect2 area = p_inset ? box.rect : p_paint.border_box.rect.grow(p_paint.extent());
-	RS::get_singleton()->canvas_item_add_rect(r_layer.item, area, ::Color(1, 1, 1));
+	RenderingServer::get_singleton()->canvas_item_add_rect(r_layer.item, area, ::Color(1, 1, 1));
 }
 
 void RNBoxShadows::update_clip(const ::Vector<RNClip> &p_stack) {
