@@ -1,9 +1,9 @@
 name: Pull request cache cleanup
 
-# pull_request_target gives fork pull requests a token that can delete caches.
-# It is safe here because the job never checks out or runs pull request code.
+# The token of a fork's pull request can't delete caches, so GitHub removes
+# those itself once they go a week unused.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - closed
 
@@ -13,6 +13,7 @@ permissions:
 jobs:
   cleanup:
     name: Delete pull request caches
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
