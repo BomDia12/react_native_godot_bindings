@@ -1,6 +1,7 @@
 extends Control
 
-# Takes the root that shows it out of the scene once it has left the tree itself.
+# Takes the root that shows it out of the scene once it has left the tree itself,
+# and puts it back when the root has the metadata "returns".
 
 func _ready() -> void:
 	var root := get_parent()
@@ -8,4 +9,7 @@ func _ready() -> void:
 		root = root.get_parent()
 	tree_exited.connect(func():
 		if root.is_inside_tree():
-			root.get_parent().remove_child(root))
+			var parent := root.get_parent()
+			parent.remove_child(root)
+			if root.has_meta("returns"):
+				parent.add_child(root))

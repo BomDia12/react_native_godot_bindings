@@ -608,7 +608,10 @@ test('autolinking copies native library binaries into an installed extension and
     "the react_native/native_libraries setting doesn't list the native libraries",
   ]);
 
+  // Left by an editor on Windows that had it loaded.
+  fs.writeFileSync(binary(`librn_scores.${EDITOR}.old`), '');
   await autolink(project, {root, dependencies: {}});
+  assert.ok(!fs.existsSync(binary(`librn_scores.${EDITOR}.old`)));
   assert.equal(gdextension(), EXTENSION_CONFIG);
   assert.ok(!fs.existsSync(binary(`librn_meter.${EDITOR}`)));
   assert.equal(readProjectSettings(root)['react_native/native_libraries'], undefined);

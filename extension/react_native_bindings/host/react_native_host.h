@@ -71,6 +71,7 @@ class ReactNativeHost : public Object {
 	ObjectID lifecycle_node;
 	bool frame_connected = false;
 	bool processing_frame = false;
+	bool stopping_roots = false;
 	RNFrameStart frame_start;
 	RNRecentTimes<8> render_times;
 	RNRecentTimes<8> after_drain_times;

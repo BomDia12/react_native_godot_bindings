@@ -94,7 +94,7 @@ function createProject(godotRoot, jsRoot, dependency) {
   });
 }
 
-const OTHER_LOCK_FILES = {'yarn.lock': 'yarn', 'pnpm-lock.yaml': 'pnpm', 'bun.lock': 'bun'};
+const OTHER_LOCK_FILES = {'yarn.lock': 'yarn', 'pnpm-lock.yaml': 'pnpm', 'bun.lock': 'bun', 'bun.lockb': 'bun'};
 
 // Finishes an install that npm didn't. npm writes its record of node_modules
 // once every package is in place.

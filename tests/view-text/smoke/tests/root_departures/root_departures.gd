@@ -37,6 +37,9 @@ func add_root(key: String) -> ReactNativeRootView:
 func mounted(root: ReactNativeRootView) -> bool:
 	return root.get_root_tag() != 0 and root.get_child(0, true).get_child_count() > 0
 
+func surface_state(tag: int) -> String:
+	return await js("(() => { try { nativeModuleProxy.GodotHostCxx.getRootState(%d); return 'running'; } catch (error) { return error.code; } })()" % tag)
+
 func show_scene(root: ReactNativeRootView, source: String) -> bool:
 	await js("__godotSetSceneSource('%s')" % source)
 	return await wait_until(func():
@@ -52,7 +55,7 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	for check: Callable in [check_nested_reload, check_evicting_reload, check_departure_while_reloading, check_departure_while_mounting]:
+	for check: Callable in [check_nested_reload, check_evicting_reload, check_departure_while_reloading, check_return_while_restarting, check_departure_while_mounting]:
 		if not failed:
 			await check.call()
 	if not failed:
@@ -94,7 +97,7 @@ func check_evicting_reload() -> void:
 	if not await wait_until(func(): return later.all(mounted), "the later roots to mount again"):
 		return
 	for tag in old_tags:
-		var answer = await js("(() => { try { nativeModuleProxy.GodotHostCxx.getRootState(%d); return 'running'; } catch (error) { return error.code; } })()" % tag)
+		var answer: String = await surface_state(tag)
 		if answer != "E_STALE_HANDLE":
 			fail("surface %d of the old runtime answers %s" % [tag, answer])
 			return
@@ -110,6 +113,26 @@ func check_departure_while_reloading() -> void:
 		fail("the root is still there after the reload")
 		return
 	root.free()
+
+# A scene that leaves takes its own root away and puts it back at once, which
+# leaves the root with one surface.
+func check_return_while_restarting() -> void:
+	for reloads_host in [true, false]:
+		var root := add_root("GodotSceneApp")
+		root.set_meta("returns", true)
+		if not await wait_until(func(): return mounted(root), "the scene root to mount") or not await show_scene(root, LEAVER):
+			return
+		var first := root.get_root_tag()
+		if reloads_host:
+			ReactNativeHost.reload()
+		else:
+			root.reload()
+		if not await wait_until(func(): return root.get_root_tag() > first and mounted(root), "the returned root to mount"):
+			return
+		for tag in range(first, root.get_root_tag(), 10):
+			if not await wait_until(func(): return await surface_state(tag) == "E_STALE_HANDLE", "surface %d to stop" % tag):
+				return
+		root.free()
 
 func check_departure_while_mounting() -> void:
 	for i in 3:

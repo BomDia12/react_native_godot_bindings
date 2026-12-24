@@ -206,12 +206,14 @@ void ReactNativeHost::_retire() {
 		return;
 	}
 	std::vector<SurfaceId> stopped;
+	stopping_roots = true;
 	_for_each_root([&](ReactNativeRootView *p_root) {
 		if (p_root->get_root_tag() != 0) {
 			stopped.push_back(p_root->get_root_tag());
 			_stop_surface(p_root, false);
 		}
 	});
+	stopping_roots = false;
 	// A pending segment load fails with its runtime, and the next one loads
 	// only the segments that had loaded.
 	for (const KeyValue<uint64_t, Ref<RNEvaluation>> &entry : evaluations) {
@@ -231,7 +233,12 @@ void ReactNativeHost::_finish_retired() {
 	}
 }
 
+// Stopping a root can run game code that moves it in the tree. It may have started
+// again by then, and a root moved while the runtime retires starts on the next one.
 void ReactNativeHost::_start_surface(ReactNativeRootView *p_root) {
+	if (stopping_roots || p_root->get_root_tag() != 0) {
+		return;
+	}
 	const SurfaceId surface = next_surface_id;
 	next_surface_id += 10;
 	surfaces[surface] = p_root->get_instance_id();
@@ -283,7 +290,7 @@ void ReactNativeHost::register_root(ReactNativeRootView *p_root) {
 	if (!roots.has(id)) {
 		roots.push_back(id);
 	}
-	if (p_root->get_root_tag() == 0 && _start()) {
+	if (_start()) {
 		_start_surface(p_root);
 	}
 	_update_suspension();
@@ -305,7 +312,6 @@ void ReactNativeHost::restart_root(ReactNativeRootView *p_root) {
 		return;
 	}
 	_stop_surface(p_root);
-	// Stopping can run game code that takes the root out of the tree.
 	if (roots.has(id) && _start()) {
 		_start_surface(p_root);
 	}
