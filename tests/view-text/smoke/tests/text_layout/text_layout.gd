@@ -126,6 +126,8 @@ func validate_inline_views() -> String:
 	if line("clipViews").text.contains(ELLIPSIS):
 		return "clipped text with a view shaped %s" % lines.clipViews
 
+	if get_native_node("nul").get_text() != "before\ufffdafter":
+		return "text with a NUL character reads '%s'" % get_native_node("nul").get_text()
 	if get_native_node("inline").get_text() != "before  link ":
 		return "the text around views reads '%s'" % get_native_node("inline").get_text()
 	var origin: Vector2 = get_native_node("inline").get_global_rect().position

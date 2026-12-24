@@ -79,3 +79,12 @@ func run() -> void:
 	check(root_requests.size() == 1, "Stale root alert was reassigned")
 	await action("window", [false])
 	GodotAlerts.set_alert_handler(Callable())
+
+	await action("ambientAlert")
+	if not await wait_until(func(): return dialogs(get_tree().root).size() == 1, "the dialog of an alert without a root"):
+		return
+	var generation := ReactNativeHost.get_generation()
+	ReactNativeHost.reload()
+	if not await wait_until(func(): return ReactNativeHost.get_generation() != generation and await game_ready(), "the reload"):
+		return
+	check(dialogs(get_tree().root).is_empty(), "A reload left the alert of the old runtime open")

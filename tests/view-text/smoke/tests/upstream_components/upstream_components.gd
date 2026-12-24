@@ -310,6 +310,8 @@ func check_text_input() -> bool:
 	if not await show_case("inputs", "input"):
 		return false
 	var line: LineEdit = editor("input")
+	if node("input").is_processing():
+		return fail("an idle TextInput runs every frame")
 	# JavaScript counts the emoji as two UTF-16 units and Godot as one character.
 	await js("__godotUpstream.selectInput(1, 3)")
 	if not await wait_until(func(): return editor_selection() == [1, 2], "JavaScript's selection to reach the editor"):

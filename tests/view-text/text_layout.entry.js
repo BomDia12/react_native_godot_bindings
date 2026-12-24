@@ -26,6 +26,9 @@ function InlineViews() {
           link <Chip id="nested" />
         </Text>
       </Text>
+      <Text nativeID="nul" style={styles.hugging}>
+        {'before\0after'}
+      </Text>
       <Text style={styles.narrow} onTextLayout={record('wrappedView')}>
         seven words before it <Chip id="wrappedView" width={110} />
       </Text>

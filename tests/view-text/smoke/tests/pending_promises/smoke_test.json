@@ -1,0 +1,5 @@
+{
+  "id": "pending-promises",
+  "scene": "res://smoke/tests/pending_promises/PendingPromises.tscn",
+  "timeout_seconds": 60
+}

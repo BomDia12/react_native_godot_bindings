@@ -54,14 +54,14 @@ class LocalNetworkFixture:
             raise
 
     def validate_readiness(self, readiness):
-        if not isinstance(readiness, dict) or set(readiness) - {"http", "websocket", "https", "silent", "ca", "records"} or not {"http", "websocket", "silent", "records"} <= set(readiness):
+        if not isinstance(readiness, dict) or set(readiness) - {"http", "websocket", "https", "wss", "silent", "ca", "records"} or not {"http", "websocket", "silent", "records"} <= set(readiness):
             raise RuntimeError("malformed network fixture readiness")
-        for name, scheme in (("http", "http"), ("websocket", "ws"), ("https", "https"), ("silent", "tcp")):
+        for name, scheme in (("http", "http"), ("websocket", "ws"), ("https", "https"), ("wss", "wss"), ("silent", "tcp")):
             if name in readiness and (not isinstance(readiness[name], str) or re.fullmatch(scheme + r"://(?:127\.0\.0\.1|localhost):[0-9]{1,5}", readiness[name]) is None):
                 raise RuntimeError("fixture endpoints must use ephemeral localhost ports")
         if readiness["records"] != str(self.records_path):
             raise RuntimeError("fixture records path does not match runner")
-        if ("ca" in readiness) != ("https" in readiness):
+        if not ("ca" in readiness) == ("https" in readiness) == ("wss" in readiness):
             raise RuntimeError("TLS readiness requires explicit CA")
         if "ca" in readiness:
             try:

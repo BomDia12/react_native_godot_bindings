@@ -1,0 +1,9 @@
+{
+  "id": "game-tls-trust",
+  "scene": "res://smoke/tests/tls_trust/SmokeMain.tscn",
+  "timeout_seconds": 60,
+  "fixture": {
+    "kind": "local_network",
+    "config": "fixtures/network.json"
+  }
+}

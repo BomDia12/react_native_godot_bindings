@@ -1,0 +1,5 @@
+{
+  "id": "image-props",
+  "scene": "res://smoke/tests/image_props/ImageProps.tscn",
+  "timeout_seconds": 30
+}

@@ -1,0 +1,2 @@
+# No certificate is trusted for the last server.
+^ERROR: TLS handshake error: -9984$
