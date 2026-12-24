@@ -1,0 +1,160 @@
+{
+  "name": "godot-react-native",
+  "version": "0.1.0",
+  "description": "Godot platform for React Native",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BomDia12/react_native_godot_bindings.git",
+    "directory": "packages/godot-react-native"
+  },
+  "exports": {
+    ".": {
+      "types": "./lib/godot.d.ts"
+    },
+    "./metro": "./metro.cjs",
+    "./resolver": "./resolver.cjs",
+    "./assets": "./assets.cjs",
+    "./app-registry": {
+      "types": "./lib/app-registry.d.ts",
+      "default": "./lib/app-registry.js"
+    },
+    "./contracts": {
+      "types": "./lib/contracts.d.ts",
+      "default": "./lib/contracts.js"
+    },
+    "./scene": {
+      "types": "./lib/scene.d.ts",
+      "default": "./lib/scene.js"
+    },
+    "./messages": {
+      "types": "./lib/messages.d.ts",
+      "default": "./lib/messages.js"
+    },
+    "./modules": {
+      "types": "./lib/modules.d.ts",
+      "default": "./lib/modules.js"
+    },
+    "./input": {
+      "types": "./lib/input.d.ts",
+      "default": "./lib/input.js"
+    },
+    "./audio": {
+      "types": "./lib/audio.d.ts",
+      "default": "./lib/audio.js"
+    },
+    "./i18n": {
+      "types": "./lib/i18n.d.ts",
+      "default": "./lib/i18n.js"
+    },
+    "./root": {
+      "types": "./lib/root.d.ts",
+      "default": "./lib/root.js"
+    },
+    "./GodotWindow": {
+      "types": "./lib/GodotWindow.d.ts",
+      "default": "./lib/GodotWindow.js"
+    },
+    "./GodotScene": {
+      "types": "./lib/GodotScene.d.ts",
+      "default": "./lib/GodotScene.js"
+    },
+    "./GodotProgressBar": {
+      "types": "./lib/GodotProgressBar.d.ts",
+      "default": "./lib/GodotProgressBar.js"
+    },
+    "./GodotTextureProgressBar": {
+      "types": "./lib/GodotTextureProgressBar.d.ts",
+      "default": "./lib/GodotTextureProgressBar.js"
+    },
+    "./GodotRichText": {
+      "types": "./lib/GodotRichText.d.ts",
+      "default": "./lib/GodotRichText.js"
+    },
+    "./GodotViewportView": {
+      "types": "./lib/GodotViewportView.d.ts",
+      "default": "./lib/GodotViewportView.js"
+    },
+    "./GodotVideo": {
+      "types": "./lib/GodotVideo.d.ts",
+      "default": "./lib/GodotVideo.js"
+    },
+    "./fonts": {
+      "types": "./lib/fonts.d.ts",
+      "default": "./lib/fonts.js"
+    },
+    "./values": {
+      "types": "./lib/values.d.ts",
+      "default": "./lib/values.js"
+    },
+    "./package.json": "./package.json",
+    "./setup": {
+      "types": "./lib/setup.d.ts",
+      "default": "./lib/setup.js"
+    },
+    "./specs/*": {
+      "types": "./lib/specs/*.d.ts",
+      "default": "./specs/*.ts"
+    },
+    "./babel": "./babel.cjs",
+    "./tsconfig.json": "./tsconfig.json"
+  },
+  "types": "./lib/godot.d.ts",
+  "bin": {
+    "godot-react-native": "./cli/init.cjs",
+    "godot-react-native-start": "./scripts/start.cjs"
+  },
+  "files": [
+    "Libraries",
+    "cli",
+    "lib",
+    "!lib/*.tsbuildinfo",
+    "src/private",
+    "specs",
+    "scripts/start.cjs",
+    "scripts/build.cjs",
+    "asset-path.cjs",
+    "asset-scale.cjs",
+    "assets.cjs",
+    "babel.cjs",
+    "color.cjs",
+    "metro.cjs",
+    "resolver.cjs",
+    "overrides.json",
+    "react-native.config.js",
+    "tsconfig.json",
+    "godot-platform.json",
+    "THIRD_PARTY_NOTICES.txt"
+  ],
+  "scripts": {
+    "prepare": "tsc -b tsconfig.build.json",
+    "pretest": "npm run prepare",
+    "test": "node --test tests/*.test.cjs",
+    "check-overrides": "node scripts/check-overrides.cjs",
+    "codegen": "node scripts/codegen.cjs"
+  },
+  "dependencies": {
+    "@react-native/babel-preset": "0.87.1",
+    "@react-native/codegen": "0.87.1",
+    "@react-native/metro-config": "0.87.1",
+    "metro": "^0.87.0",
+    "metro-source-map": "^0.87.0",
+    "metro-symbolicate": "^0.87.0"
+  },
+  "peerDependencies": {
+    "react": "19.2.3",
+    "react-native": "0.87.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "react": "19.2.3",
+    "react-native": "0.87.1",
+    "typescript": "^6.0.3",
+    "@babel/core": "^7.25.2",
+    "@react-native-community/slider": "5.2.2",
+    "@react-native-async-storage/async-storage": "3.1.1"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

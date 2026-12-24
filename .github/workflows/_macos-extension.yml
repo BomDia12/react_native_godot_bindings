@@ -1,0 +1,145 @@
+name: macOS extension
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: macOS extension build
+    runs-on: macos-15
+    env:
+      SCONS_CACHE: ${{ github.workspace }}/.scons-cache
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/prepare-macos-build
+        with:
+          hermes-variants: macos-universal-debugger macos-universal
+
+      - name: Install JavaScript packages
+        run: npm --prefix packages/godot-react-native ci
+
+      - name: Restore SCons cache
+        id: scons-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .scons-cache
+          key: scons-extension-macos-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'extension/react_native_bindings/**', '!extension/react_native_bindings/engines/**', '!extension/react_native_bindings/thirdparty/**', '.github/workflows/_macos-extension.yml') }}
+          restore-keys: |
+            scons-extension-macos-
+
+      - name: Build the extension
+        id: build
+        run: |
+          set -o pipefail
+          for target in editor template_debug template_release; do
+            JOBS=$(nproc) scripts/build_extension.sh "$target" --macos
+          done 2>&1 | tee extension-build.log
+
+      # godot-cpp's cache has no size limit.
+      - name: Prune SCons cache
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
+        run: python3 scripts/prune_scons_cache.py .scons-cache 3
+
+      - name: Save SCons cache
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .scons-cache
+          key: ${{ steps.build.outcome == 'success' && steps.scons-cache.outputs.cache-primary-key || format('{0}-failed-{1}-{2}', steps.scons-cache.outputs.cache-primary-key, github.run_id, github.run_attempt) }}
+
+      - name: Build native libraries against the SDK
+        run: python3 -u scripts/run_extension_library_check.py --platform macos --build-only
+
+      - uses: ./.github/actions/upload-extension
+        with:
+          platform: macos
+
+      - name: Upload the native libraries
+        uses: actions/upload-artifact@v5
+        with:
+          name: macos-native-libraries
+          if-no-files-found: error
+          path: |
+            samples/libraries/*/godot/bin/
+            tests/native-libraries/**/godot/bin/
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: macos-extension-build-failure
+          if-no-files-found: ignore
+          path: |
+            hermes-build.log
+            extension-build.log
+            artifacts/extension-libraries-logs/**
+
+  check:
+    name: macOS extension checks
+    needs: build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+
+      # The tests bundle RNTester's sources.
+      - name: Fetch React Native's sources
+        run: git submodule update --init --depth 1 extension/react_native_bindings/thirdparty/react-native
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # The scripts need a later Bash than macOS's and GNU's tools.
+      - name: Install tools
+        run: |
+          brew install --quiet bash coreutils
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+          python -m pip install --requirement requirements-ci.txt
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: extension-macos
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: macos-native-libraries
+
+      - name: Fetch the official Godot release
+        run: echo "GODOT_EDITOR=$(scripts/fetch_godot_release.sh | tail -n 1)" >> "$GITHUB_ENV"
+
+      - name: Install JavaScript packages
+        run: |
+          npm --prefix packages/godot-react-native ci
+          npm --prefix tests/view-text ci
+          npm --prefix tests/game-ui ci
+          (cd tests/game-ui && npx react-native autolink-godot --check)
+
+      - name: Check native library plugins
+        run: python -u scripts/run_extension_library_check.py --platform macos --prebuilt
+
+      - name: Run headless smoke tests
+        run: python -u scripts/run_smoke_tests.py
+
+      - name: Check the editor library
+        run: python -u scripts/run_extension_editor_check.py
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: macos-extension-failure
+          if-no-files-found: ignore
+          path: |
+            artifacts/smoke-logs/**
+            artifacts/extension-editor-logs/**
+            artifacts/extension-libraries-logs/**

@@ -13,26 +13,22 @@ on:
 
 concurrency:
   group: linux-baseline-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  baseline:
-    name: Linux baseline
-    uses: ./.github/workflows/_linux-build.yml
-
   extension:
     name: Linux extension
     uses: ./.github/workflows/_linux-extension-build.yml
-
-  release:
-    name: Linux release build
-    if: github.event_name != 'pull_request'
-    uses: ./.github/workflows/_linux-release-build.yml
 
   sanitizers:
     name: Linux sanitizers
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/_linux-sanitizer-build.yml
+
+  files:
+    name: Release files
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/_release-files.yml

@@ -15,8 +15,12 @@ func result_of(name: String) -> Dictionary:
 	return {}
 
 func validate_smoke():
+	# Headless Godot sleeps between frames, for longer than a frame on macOS runners.
+	var sleep_usec := OS.low_processor_usage_mode_sleep_usec
+	OS.low_processor_usage_mode_sleep_usec = 0
 	await js("__godotFrames.count(2000)")
 	var counted := await result_of("counted")
+	OS.low_processor_usage_mode_sleep_usec = sleep_usec
 	# Upstream's setTimeout(0) runs thousands of callbacks in 2 s; the lower
 	# bound leaves room for stalls on contended runners.
 	var callbacks := int(counted.get("callbacks", 0))

@@ -1,0 +1,5 @@
+{
+  "id": "layout-table",
+  "scene": "res://smoke/tests/layout_table/LayoutTable.tscn",
+  "timeout_seconds": 60
+}

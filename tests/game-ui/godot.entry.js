@@ -1,9 +1,9 @@
 import React, {useState, useRef, useEffect} from 'react';
-import {AccessibilityInfo, Alert, Animated, AppRegistry, Easing, LayoutAnimation, I18nManager, findNodeHandle, View, Text, Image, FlatList, SectionList, ScrollView, TextInput, Button, Pressable, Switch, ActivityIndicator, Modal, Appearance, useWindowDimensions} from 'react-native';
-import {GodotAppRegistry, useGodotAlert} from 'react-native-godot/app-registry';
-import {useGodotScene, call, callAsync} from 'react-native-godot/scene';
-import GodotWindow from 'react-native-godot/GodotWindow';
-import {fontFamily} from 'react-native-godot/fonts';
+import {AccessibilityInfo, Alert, Animated, AppRegistry, Easing, LayoutAnimation, I18nManager, findNodeHandle, View, Text, Image, FlatList, SectionList, ScrollView, TextInput, Button, Pressable, Switch, ActivityIndicator, Modal, Appearance, PlatformColor, useWindowDimensions} from 'react-native';
+import {GodotAppRegistry, useGodotAlert} from 'godot-react-native/app-registry';
+import {useGodotScene, call, callAsync} from 'godot-react-native/scene';
+import GodotWindow from 'godot-react-native/GodotWindow';
+import {fontFamily} from 'godot-react-native/fonts';
 import './communication.entry';
 import '../../samples/game-ui/hud.entry';
 import './godot/registry';
@@ -266,6 +266,23 @@ function AnimationProbe() {
     </Animated.ScrollView>
   </View>;
 }
+// Draws the root's theme colors, which the smoke test changes.
+function ThemeColors() {
+  observations.themeColorRenders = (observations.themeColorRenders ?? 0) + 1;
+  const accent = PlatformColor('Hud/accent');
+  return <View>
+    <View style={{backgroundColor: PlatformColor('Hud/background')}}><View testID="theme-inside" style={{height: 8}} /></View>
+    <View testID="theme-border" style={{height: 8, borderWidth: 2, borderColor: PlatformColor('Hud/missing', 'Hud/accent')}} />
+    <View testID="theme-inherited" style={{height: 8, backgroundColor: PlatformColor('Button/hud_frame')}} />
+    <View testID="theme-unknown" style={{height: 8, backgroundColor: PlatformColor('Hud/unknown')}} />
+    <Text testID="theme-text" style={{color: accent}}>Themed <Text style={{color: '#ffffff'}}>plain</Text></Text>
+    <TextInput testID="theme-input" placeholder="Name" placeholderTextColor={accent} cursorColor={accent} selectionColor={accent} style={{height: 32, color: accent}} />
+    <Switch testID="theme-switch" thumbColor={accent} />
+    <ActivityIndicator testID="theme-indicator" color={accent} />
+    <Image testID="theme-image" source={icon} tintColor={accent} style={{width: 8, height: 8}} />
+  </View>;
+}
+GodotAppRegistry.registerComponent('ThemeColors', () => ThemeColors);
 GodotAppRegistry.registerComponent('AnimationProbe', () => AnimationProbe);
 GodotAppRegistry.registerComponent('SceneProbe', () => SceneProbe);
 GodotAppRegistry.registerComponent('EnemyStatus', () => EnemyStatus);

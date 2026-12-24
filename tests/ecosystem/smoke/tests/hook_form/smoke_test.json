@@ -1,0 +1,5 @@
+{
+  "id": "ecosystem-hook-form",
+  "scene": "res://smoke/tests/hook_form/SmokeMain.tscn",
+  "timeout_seconds": 90
+}

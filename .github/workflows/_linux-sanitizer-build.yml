@@ -7,30 +7,14 @@ permissions:
   contents: read
 
 jobs:
+  # The extension's editor library under AddressSanitizer and
+  # UndefinedBehaviorSanitizer, loaded by the official editor.
   sanitizer:
-    name: Sanitizer ${{ matrix.sanitizer }}
+    name: Sanitizer asan
     runs-on: ubuntu-24.04
     timeout-minutes: 360
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # ThreadSanitizer runs the smokes that cross the JS and main threads
-          # the most: font building, worker decodes, snapshots and teardown.
-          - sanitizer: asan
-            hermes-variant: linux-x86_64-debugger-asan
-            timeout-scale: 3
-            smoke-args: ""
-          - sanitizer: tsan
-            hermes-variant: linux-x86_64-debugger-tsan
-            timeout-scale: 10
-            smoke-args: js-thread multi-root game-direct-sync godot-assets image-decoding game-hud game-layout-animation stress-lists stress-updates stress-lifecycle
-          # The extension's editor library under AddressSanitizer, loaded by the
-          # official editor.
-          - sanitizer: extension-asan
-            hermes-variant: linux-x86_64-debugger-asan
-            timeout-scale: 3
-            smoke-args: --extension extension/bin/asan
+    env:
+      SCONS_CACHE: ${{ github.workspace }}/.scons-cache
     steps:
       - uses: actions/checkout@v6
         with:
@@ -45,93 +29,53 @@ jobs:
 
       - uses: ./.github/actions/prepare-linux-build
         with:
-          hermes-variant: ${{ matrix.hermes-variant }}
-          extra-packages: xvfb xauth libgl1-mesa-dri
+          hermes-variant: linux-x86_64-debugger-asan
 
       - name: Restore SCons cache
         id: scons-cache
         uses: actions/cache/restore@v5
         with:
           path: .scons-cache
-          key: scons-${{ matrix.sanitizer }}-${{ runner.os }}-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_godot.sh', 'modules/react_native_bindings/**', '!modules/react_native_bindings/engines/**', '!modules/react_native_bindings/thirdparty/**', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', '.github/workflows/_linux-sanitizer-build.yml') }}
+          key: scons-extension-asan-${{ runner.os }}-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'extension/react_native_bindings/**', '!extension/react_native_bindings/engines/**', '!extension/react_native_bindings/thirdparty/**', '.github/workflows/_linux-sanitizer-build.yml') }}
           restore-keys: |
-            scons-${{ matrix.sanitizer }}-${{ runner.os }}-
+            scons-extension-asan-${{ runner.os }}-
 
       - name: Install JavaScript packages
         run: |
-          npm --prefix packages/react-native-godot ci
+          npm --prefix packages/godot-react-native ci
           npm --prefix tests/view-text ci
           npm --prefix tests/game-ui ci
-          (cd tests/view-text && npx react-native autolink-godot)
+          npm --prefix tests/conformance ci
+          npm --prefix tests/ecosystem ci
           (cd tests/game-ui && npx react-native autolink-godot --check)
 
-      - name: Build Godot and module
-        id: build
-        if: matrix.sanitizer != 'extension-asan'
-        env:
-          RN_AUTOLINKING: tests/view-text/node_modules/.cache/react-native-godot/autolinking/autolinking.json
-        run: |
-          set -o pipefail
-          scripts/build_godot.sh --sanitizer ${{ matrix.sanitizer }} -j"$(nproc)" \
-            cache_path=${{ github.workspace }}/.scons-cache \
-            cache_limit=6 \
-            module_mono_enabled=no \
-            module_openxr_enabled=no \
-            module_webxr_enabled=no \
-            module_jolt_physics_enabled=no \
-            module_raycast_enabled=no \
-            module_lightmapper_rd_enabled=no \
-            module_basis_universal_enabled=no \
-            module_webrtc_enabled=no \
-            module_mobile_vr_enabled=no \
-            2>&1 | tee godot-build.log
-
       - name: Build the extension
-        id: build-extension
-        if: matrix.sanitizer == 'extension-asan'
-        env:
-          SCONS_CACHE: ${{ github.workspace }}/.scons-cache
+        id: build
         run: |
           set -o pipefail
           JOBS=$(nproc) scripts/build_extension.sh editor --asan 2>&1 | tee extension-build.log
 
-      # godot-cpp's cache has no size limit, unlike Godot's cache_limit.
+      # godot-cpp's cache has no size limit.
       - name: Prune SCons cache
-        if: ${{ !cancelled() && steps.build-extension.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
         run: python3 scripts/prune_scons_cache.py .scons-cache 6
 
       - name: Save SCons cache
-        if: ${{ !cancelled() && (steps.build.outcome != 'skipped' || steps.build-extension.outcome != 'skipped') && steps.scons-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v5
         with:
           path: .scons-cache
-          key: ${{ (steps.build.outcome == 'success' || steps.build-extension.outcome == 'success') && steps.scons-cache.outputs.cache-primary-key || format('{0}-failed-{1}-{2}', steps.scons-cache.outputs.cache-primary-key, github.run_id, github.run_attempt) }}
-
-      # Godot's own suppressions cover the engine; the module's cover third-party
-      # code only. UndefinedBehaviorSanitizer and ThreadSanitizer report without
-      # stopping or failing the run, as in Godot's CI, and the test scripts fail
-      # on reports that involve module code.
-      - name: Configure the sanitizers
-        run: |
-          for sanitizer in asan lsan tsan ubsan; do
-            cat "godot/misc/error_suppressions/$sanitizer.txt" "scripts/sanitizers/$sanitizer.supp" > "$RUNNER_TEMP/$sanitizer.supp"
-          done
-          {
-            echo "ASAN_OPTIONS=detect_leaks=1:halt_on_error=1:detect_stack_use_after_return=1:suppressions=$RUNNER_TEMP/asan.supp"
-            echo "UBSAN_OPTIONS=print_stacktrace=1:suppressions=$RUNNER_TEMP/ubsan.supp"
-            echo "TSAN_OPTIONS=exitcode=0:second_deadlock_stack=1:suppressions=$RUNNER_TEMP/tsan.supp"
-            echo "LSAN_OPTIONS=suppressions=$RUNNER_TEMP/lsan.supp"
-            echo "RN_SMOKE_TIMEOUT_SCALE=${{ matrix.timeout-scale }}"
-          } >> "$GITHUB_ENV"
+          key: ${{ steps.build.outcome == 'success' && steps.scons-cache.outputs.cache-primary-key || format('{0}-failed-{1}-{2}', steps.scons-cache.outputs.cache-primary-key, github.run_id, github.run_attempt) }}
 
       # The official editor opens extensions with RTLD_DEEPBIND, which
       # AddressSanitizer refuses, and carries no sanitizer runtime. The smokes
-      # run it through a wrapper that preloads a dlopen without that flag ahead
-      # of clang's shared runtime, which the library links. The editor is
-      # stripped, so its own leaks can't be told apart or suppressed: leaks stay
-      # on the module lane.
+      # run it through a wrapper that preloads a dlopen without that flag, and a
+      # dlclose that keeps libraries loaded, ahead of clang's shared runtime,
+      # which the library links. The editor is stripped, so its own leaks can't
+      # be suppressed: leaks are reported without failing the process, other
+      # errors abort it, and the smoke runner fails on leaks and undefined
+      # behavior in module code.
       - name: Run the official editor under AddressSanitizer
-        if: matrix.sanitizer == 'extension-asan'
         run: |
           source baseline.env
           RELEASE_EDITOR=$(scripts/fetch_godot_release.sh | tail -n 1)
@@ -140,38 +84,35 @@ jobs:
             echo "clang++-$CLANG_VERSION has no shared AddressSanitizer runtime: it named $ASAN_RUNTIME." >&2
             exit 1
           fi
-          SHIM="$RUNNER_TEMP/dlopen_without_deepbind.so"
-          gcc -shared -fPIC -o "$SHIM" scripts/sanitizers/dlopen_without_deepbind.c -ldl
+          SHIM="$RUNNER_TEMP/extension_loading.so"
+          gcc -shared -fPIC -o "$SHIM" scripts/sanitizers/extension_loading.c -ldl
           printf '#!/bin/sh\nLD_PRELOAD="%s:%s" exec "%s" "$@"\n' "$SHIM" "$ASAN_RUNTIME" "$RELEASE_EDITOR" > "$RUNNER_TEMP/godot-asan"
           chmod +x "$RUNNER_TEMP/godot-asan"
           {
-            echo "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1:detect_stack_use_after_return=1:verify_asan_link_order=0:suppressions=$RUNNER_TEMP/asan.supp"
+            echo "ASAN_OPTIONS=detect_leaks=1:halt_on_error=1:abort_on_error=1:detect_stack_use_after_return=1:verify_asan_link_order=0"
+            echo "UBSAN_OPTIONS=print_stacktrace=1"
+            echo "LSAN_OPTIONS=exitcode=0:suppressions=$GITHUB_WORKSPACE/scripts/sanitizers/lsan.supp"
+            echo "RN_SMOKE_TIMEOUT_SCALE=3"
             echo "GODOT_EDITOR=$RUNNER_TEMP/godot-asan"
           } >> "$GITHUB_ENV"
 
-      - name: Run module unit tests
-        if: matrix.sanitizer != 'extension-asan'
-        run: scripts/run_cpp_tests.sh
-
       - name: Run headless smoke tests
-        run: python3 -u scripts/run_smoke_tests.py ${{ matrix.smoke-args }}
+        run: python3 -u scripts/run_smoke_tests.py --asan
 
       - name: Repeat the reload-quit smoke
-        if: matrix.sanitizer == 'asan'
-        run: python3 -u scripts/run_smoke_tests.py game-reload-quit --repeat 30
+        run: python3 -u scripts/run_smoke_tests.py game-reload-quit --asan --repeat 30
 
       - name: Check native library plugins
-        if: matrix.sanitizer == 'extension-asan'
         run: python3 -u scripts/run_extension_library_check.py --asan
 
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v5
         with:
-          name: linux-sanitizer-${{ matrix.sanitizer }}-failure
+          name: linux-sanitizer-asan-failure
           if-no-files-found: ignore
           path: |
-            godot-build.log
+            hermes-build.log
             extension-build.log
             artifacts/smoke-logs/**
             artifacts/extension-libraries-logs/**

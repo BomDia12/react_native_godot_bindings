@@ -1,9 +1,9 @@
 import React, {useContext, useEffect} from 'react';
 import {AppRegistry, View} from 'react-native';
 import {RootTagContext} from 'react-native/Libraries/ReactNative/RootTag';
-import {onGodotMessage, postGodotMessage, useGodotMessage, usePostGodotMessage} from 'react-native-godot/messages';
-import {getGodotModule} from 'react-native-godot/modules';
-import {useScoreboard} from 'react-native-godot-script-example';
+import {onGodotMessage, postGodotMessage, useGodotMessage, usePostGodotMessage} from 'godot-react-native/messages';
+import {getGodotModule} from 'godot-react-native/modules';
+import {useScoreboard} from 'godot-react-native-script-example';
 
 const communication = (global.__communication = {rootMessages: [], applicationMessages: [], scores: [], scoreboards: {}, asyncScores: []});
 

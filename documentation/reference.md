@@ -1,10 +1,11 @@
 # Reference
 
 What a game developer needs once a project runs. [Getting started](getting-started.md)
-covers creating one.
+covers creating one, [releases](releases.md) the versions that work together, and
+[limitations](limitations.md) what doesn't work in Godot.
 
 - [Project and settings](#project-and-settings)
-- [Module and GDExtension builds](#module-and-gdextension-builds)
+- [GDExtension limits](#gdextension-limits)
 - [Editor](#editor)
 - [Roots](#roots)
 - [Input](#input)
@@ -16,7 +17,10 @@ covers creating one.
 - [Developer server and debugging](#developer-server-and-debugging)
 - [Bundles, segments and assets](#bundles-segments-and-assets)
 - [Native libraries](#native-libraries)
-- [Supported versions and licenses](#supported-versions-and-licenses)
+- [Android](#android)
+- [macOS](#macos)
+- [iOS](#ios)
+- [Licenses](#licenses)
 
 ## Project and settings
 
@@ -24,15 +28,15 @@ The JavaScript project lives in `react_native/project/root` (default `res://reac
 the folder that holds its `package.json`. The editor writes `node_modules/.gdignore` there,
 so Godot neither imports nor exports installed packages.
 
-It uses the `react-native-godot` package's Metro config, Babel preset
-(`react-native-godot/babel`) and TypeScript base (`react-native-godot/tsconfig.json`):
+It uses the `godot-react-native` package's Metro config, Babel preset
+(`godot-react-native/babel`) and TypeScript base (`godot-react-native/tsconfig.json`):
 
 ```js
 // metro.config.js
-module.exports = require('react-native-godot/metro').createGodotMetroConfig(__dirname);
+module.exports = require('godot-react-native/metro').createGodotMetroConfig(__dirname);
 ```
 
-Bundles run React Native's `InitializeCore` and then `react-native-godot/setup` before the
+Bundles run React Native's `InitializeCore` and then `godot-react-native/setup` before the
 entry, so entries need no setup import. `Platform.OS` is `godot`; `Platform.select()` checks
 `godot`, then `native`, then `default`, and files resolve `.godot.*`, then `.native.*`, then
 the generic file. `Platform.constants` holds `reactNativeVersion`, `godotVersion`, `hostOS`,
@@ -48,11 +52,11 @@ Run from the JavaScript project with `npx react-native <command>`:
 | `build-godot [--entry] [--out] [--dev] [--minify] [--bytecode false] [--segment <entry>]` | Builds the bundle, its segments, source maps and assets |
 | `symbolicate-godot <log> [--dir <build output>]` | Rewrites stack frames in an exported game's log |
 | `autolink-godot [--check] [--godot <editor>]` | Links installed libraries' Godot parts |
-| `build-godot-editor [--source <checkout>]` | Builds an editor with the linked native modules (module build) |
-| `install-godot-templates [--file <tpz>]` | Installs the export templates with the module |
+| `install-godot-templates [--file <tpz>]` | Installs Godot's official export templates, unless they are installed |
 
-The editor is `--godot`, then `GODOT_EDITOR`, then the editor built for the project's native
-modules, then the prebuilt editor downloaded to `~/.cache/react-native-godot/`.
+The editor is `--godot`, then `GODOT_EDITOR`, then the official editor downloaded to
+`~/.cache/godot-react-native/`. The commands refuse an addon whose version differs from the
+npm package's.
 
 ### Project settings
 
@@ -71,36 +75,29 @@ All live under `react_native/`:
 | `audio/max_polyphony` | 8 | Voices per audio bus |
 | `images/cache_bytes`, `max_encoded_bytes`, `max_decoded_bytes`, `total_bytes` | 64 MiB, 8 MiB, 64 MiB, 256 MiB | Image memory; a cache of 0 disables caching |
 | `images/max_concurrent_decodes` | 2 | Image decodes at once |
-| `network/http/max_active_requests` | 8 | HTTPRequest nodes at once |
+| `network/http/max_active_requests` | 8 | HTTP requests at once; more wait their turn |
 | `network/http/max_body_bytes` | 8 MiB | Largest response body |
 | `network/websocket/max_message_bytes` | 1 MiB | Largest WebSocket message |
 | `network/tls/trusted_certificates` | empty | Extra trusted certificate file |
-| `native_libraries` | written by autolinking | Native library load order (GDExtension) |
+| `native_libraries` | written by autolinking | Native library load order |
 
 `text/font_scale`, `appearance/*`, `rendering/max_frame_wait` and `dev_server/fast_refresh`
 apply at once. The rest are read when the runtime starts, which fails with an error naming a
 setting that is out of range.
 
-## Module and GDExtension builds
+## GDExtension limits
 
-React Native for Godot ships two ways from the same sources:
+React Native for Godot is the addon that `godot-react-native` installs into
+`addons/react_native/`, a GDExtension for the official Godot 4.7.2 editor and templates. Some
+behavior comes from where the extension API ends:
 
-- **Engine module.** A Godot editor and export templates built with React Native inside.
-  `react-native-godot-init` downloads them. Native libraries need an editor and templates
-  built with them.
-- **GDExtension.** An addon, `addons/react_native/`, that runs in the official Godot 4.7.2
-  editor and templates (see the [README](../README.md#gdextension-build)). Native libraries
-  ship as prebuilt binaries that the extension loads.
-
-Games behave the same in both, except where the extension API doesn't reach:
-
-| | Module | GDExtension |
-|---|---|---|
-| React files in the editor | text files | scripts of a "JavaScript" language, listed disabled in **Attach Script** and the other script dialogs |
-| Exports | the editor adds the bundle and segments | the same, and other `.js`/`.ts` files ship only if the preset's non-resource filter names them |
-| A root script's `_get_configuration_warnings` | joins the root's warnings | replaces them |
-| `set_drag_forwarding()` on a React view's control | runs only where the view has no `godotDragData`/`godotDropTypes`; the drop callable never runs | runs instead of React's handling |
-| Native libraries | compiled into the editor and templates | prebuilt binaries, see [GDExtension libraries](#gdextension-libraries) |
+- The editor lists React files as scripts of a "JavaScript" language, disabled in **Attach
+  Script** and the other script dialogs.
+- The editor adds the bundle and its segments to exports. Other `.js` and `.ts` files ship only
+  if the preset's non-resource filter names them.
+- `_get_configuration_warnings` in a root's script replaces the root's own warnings.
+- `set_drag_forwarding()` on a React view's control runs instead of React's handling of
+  `godotDragData` and `godotDropTypes`.
 
 ## Editor
 
@@ -162,6 +159,10 @@ again. Text and images rasterize at the viewport's pixels per unit.
 
 Each root draws text, TextInput and Switch with the theme it inherits: the `RichTextLabel`
 font and color, and the `LineEdit`, `TextEdit`, `CheckButton` and `ProgressBar` metrics.
+`PlatformColor('Button/font_color', 'Label/font_color')` is the first of these `Type/name`
+colors that the root's theme has, looked up through the type's Godot ancestors as
+`get_theme_color()` does. It works wherever a color does and follows theme changes without a
+render. A color the theme doesn't have draws transparent and warns once.
 
 A **hard reload** replaces the runtime and restarts every root. It comes from
 `ReactNativeHost.reload()`, a bundle change, `DevSettings.reload()` or Metro. Only the
@@ -170,9 +171,19 @@ appears.
 
 ### State and pausing
 
-`useGodotRootState()` from `react-native-godot/root` returns `{visible, processing,
-focused}` for the calling root; `getRootState(rootTag)` and `onRootStateChanged(rootTag,
-callback)` read it outside components.
+`useGodotRootState()` from `godot-react-native/root` returns `{visible, processing, focused,
+safeAreaInsets}` for the calling root; `getRootState(rootTag)` and
+`onRootStateChanged(rootTag, callback)` read it outside components.
+
+`safeAreaInsets` is how far a phone's cutouts and rounded corners reach into the root, as
+`{top, left, bottom, right}` in the root's own units. It follows rotation and the root's size,
+and is zero on desktop, for a root clear of the display's edges, and in a `SubViewport` that
+no container shows:
+
+```js
+const {safeAreaInsets} = useGodotRootState();
+return <View style={{flex: 1, paddingTop: safeAreaInsets.top}}>…</View>;
+```
 
 While no root can process, the runtime is suspended: timers keep their remaining delay,
 `requestAnimationFrame` and native-driver animations wait, and JS-driven animations end at
@@ -189,7 +200,7 @@ A root's script can override any of Control's virtual methods:
 - **`_gui_input`** doesn't see presses React claims; the root accepts them in the handler
   of its own `gui_input` signal, which connected handlers still see.
 - **`_get_minimum_size`** replaces the size `fit_content` sets.
-- **`_get_configuration_warnings`**: see [the builds](#module-and-gdextension-builds).
+- **`_get_configuration_warnings`**: replaces the root's own warnings.
 
 ### The nodes under a root
 
@@ -229,7 +240,7 @@ handles a press, `ui_cancel` reaches the game and a back request quits if
 
 ### Input services
 
-`react-native-godot/input`: `useInputAction(name, handler)` (presses from
+`godot-react-native/input`: `useInputAction(name, handler)` (presses from
 `_unhandled_input`), `useLastInputDevice()` (`keyboard`, `mouse`, `joypad`, `touch`),
 `GodotInput.captureNextEvent({devices})` for rebinding, `getActionEvents`/`setActionEvents`/
 `resetAction` (JSON-compatible events), and `getJoypads`, `onJoypadsChanged`,
@@ -298,7 +309,7 @@ logs print as Godot errors, or with `--verbose` for info and warnings.
 
 Values crossing between JavaScript and Godot are null, booleans, finite numbers, strings
 without an embedded NUL, arrays, plain records, `Uint8Array` (copied into a
-`PackedByteArray`) and wrappers that `react-native-godot/values` builds:
+`PackedByteArray`) and wrappers that `godot-react-native/values` builds:
 
 ```js
 {$godot: 'int64', value: '9223372036854775807'}
@@ -357,7 +368,7 @@ var error := root.attach_scene_binding(sensor, binding)  # {} on success
   target is in the tree; leaving it or rebinding makes old handles stale. A root with a
   contract can't take a binding.
 
-`react-native-godot/scene` exports `getBinding(rootTag)`, `read`, `call`, `callAsync`,
+`godot-react-native/scene` exports `getBinding(rootTag)`, `read`, `call`, `callAsync`,
 `onChanged` and `useGodotScene(rootTag)`. Responses carry `ready`, `binding`, `sequence`,
 `event` and `payload`.
 
@@ -374,13 +385,13 @@ func _ready() -> void:
 ```
 
 A module uses the binding grammar, serves every root and survives hard reloads.
-`unregister_module(name)` removes it. `react-native-godot/modules` exports
+`unregister_module(name)` removes it. `godot-react-native/modules` exports
 `getGodotModule(name)` (`{ready, read(), call(), callAsync(), onChanged()}`),
 `onModuleChanged(name, callback)` and `useGodotModule(name)`.
 
 ### Messages
 
-| Direction | Godot | JavaScript (`react-native-godot/messages`) |
+| Direction | Godot | JavaScript (`godot-react-native/messages`) |
 |---|---|---|
 | Godot to one root | `root.post_message(name, payload)` | `useGodotMessage(name, handler)` |
 | Godot to the application | `ReactNativeHost.post_message(name, payload)` | `onGodotMessage(name, handler)` |
@@ -475,15 +486,18 @@ Resources load on a loader thread and accept `res://` and `user://`. A failed lo
 Text inherits the root's `RichTextLabel` theme font, size and color, and draws the layout the
 JS thread measured, with per-span colors, decorations, shadows, line heights, ellipsis modes
 and `adjustsFontSizeToFit`. Selectable `Text` mounts as `SelectableParagraph`. Fonts come from
-`text/font_aliases` or `fontFamily(require('./font.woff2'))` from `react-native-godot/fonts`
+`text/font_aliases` or `fontFamily(require('./font.woff2'))` from `godot-react-native/fonts`
 (TTF, OTF, WOFF, WOFF2). Font sizes and spacing round to integers.
+
+A View inside `Text` sits on the baseline like a word: it wraps, aligns and orders with the
+text, and is hidden when an ellipsis or `numberOfLines` removes it. Copied text leaves it out.
 
 ### Native components
 
 - **TextInput** uses Godot's `LineEdit`/`TextEdit`, which own editing, IME, undo and the
   clipboard. Prefer uncontrolled `defaultValue`; controlled `value` with `onChangeText` works.
 - **ScrollView** is a `ScrollContainer`, with Tween-animated scrolling, snapping and paging.
-- **Modal** is an overlay in its window; `react-native-godot/GodotWindow` opens a real Godot
+- **Modal** is an overlay in its window; `godot-react-native/GodotWindow` opens a real Godot
   `Window`.
 - **ActivityIndicator** is an indeterminate `ProgressBar`; **Switch** is a `CheckButton`.
 - **Image** loads PNG, JPEG, static WebP, base64, `res://`, `user://` and HTTP sources,
@@ -494,7 +508,7 @@ and `adjustsFontSizeToFit`. Selectable `Text` mounts as `SelectableParagraph`. F
 
 ### Godot components
 
-| Import from `react-native-godot/` | Wraps |
+| Import from `godot-react-native/` | Wraps |
 |---|---|
 | `GodotScene` | A `PackedScene` (`source`), loaded on a thread. Non-Control scenes render in a `SubViewport` |
 | `GodotProgressBar`, `GodotTextureProgressBar` | `ProgressBar`, `TextureProgressBar` |
@@ -509,7 +523,7 @@ Drag and drop is Godot's own. `godotDragData` is what a drag carries (a record w
 `type`), `godotDropTypes` the types a view accepts and `godotDragPreview` an image.
 `onGodotDrop` fires at the target and `onGodotDragEnd` at the source. GDScript controls see
 the same Dictionaries in `_can_drop_data`/`_drop_data`. `useGodotDrag()` from
-`react-native-godot/root` returns the current drag.
+`godot-react-native/root` returns the current drag.
 
 ### Accessibility
 
@@ -522,12 +536,12 @@ map to Godot's. An `accessible` View is one element. `AccessibilityInfo` announc
 
 | Service | Notes |
 |---|---|
-| fetch, XHR | Godot `HTTPRequest` nodes, at most `max_active_requests` at once: TLS, redirects, timeouts, cancellation, decompression, multipart, Blob and binary bodies. Responses arrive complete, not streamed |
+| fetch, XHR | Godot's `HTTPClient` on a thread of its own, at most `max_active_requests` at once: TLS, redirects, timeouts, cancellation, decompression, multipart, Blob and binary bodies. Responses arrive complete, not streamed. The game never waits for a server, not even to reload or quit |
 | Cookies | None automatically, as in Godot: requests send only the `Cookie` headers JavaScript sets, and `clearCookies` reports `false` |
 | WebSocket | `WebSocketPeer`, text and binary, subprotocols, graceful close; no reconnect |
 | Blob, FileReader | Native Blob storage released when the last wrapper closes |
-| Audio | `react-native-godot/audio`: `GodotAudio.play(source, {bus, volumeDb, pitchScale})`, bus volume and mute |
-| Translations | `react-native-godot/i18n`: `tr`, `trN`, `useTranslation()` over Godot's catalogs |
+| Audio | `godot-react-native/audio`: `GodotAudio.play(source, {bus, volumeDb, pitchScale})`, bus volume and mute |
+| Translations | `godot-react-native/i18n`: `tr`, `trN`, `useTranslation()` over Godot's catalogs |
 | AsyncStorage | `@react-native-async-storage/async-storage`, stored in `user://react_native/async_storage/` |
 | Alerts | `Alert.alert` and per-root presenters, see [alerts](#alerts) |
 | AppState, Appearance, Dimensions, PixelRatio | The application window and screen; Appearance follows `appearance/*` |
@@ -542,7 +556,7 @@ Pending: `BackHandler.exitApp`, RefreshControl, and the Android-only components.
 ### Alerts
 
 `GodotAppRegistry.registerComponent(key, component, {alerts})` from
-`react-native-godot/app-registry` chooses how `useGodotAlert()` presents: `true` shows a
+`godot-react-native/app-registry` chooses how `useGodotAlert()` presents: `true` shows a
 Godot `AcceptDialog` in the root, a function presents it in JavaScript, and `false` (the
 default) bubbles to the root's handler, then the application's. Set them with
 `root.set_alert_handler(callable)` and `GodotAlerts.set_alert_handler(callable)`; the Callable
@@ -552,9 +566,11 @@ receives `(request_id, origin, payload)` and answers with `complete_alert(reques
 ## Developer server and debugging
 
 With `dev_server/enabled`, each runtime downloads its bundle from Metro at
-`<host>:<port>/<entry>.bundle`, and falls back to `bundle/path` when Metro can't serve it.
-Exported games always load the bundle file. Start Metro with `run-godot`, the editor panel
-or `react-native-godot-start`.
+`<host>:<port>/<entry>.bundle`, and falls back to `bundle/path` when Metro can't serve it
+or doesn't answer within five seconds.
+Games exported with `--export-debug` do the same, and release exports always load the bundle
+file. Start Metro with `run-godot`, the editor panel or `godot-react-native-start`. A phone
+reaches it as [Android](#android) describes.
 
 - **Fast Refresh** applies saved edits unless `dev_server/fast_refresh` is off.
 - **Reload**: **r** in Metro, DevTools, `DevSettings.reload()` or `ReactNativeHost.reload()`.
@@ -594,149 +610,95 @@ least `assetScale`, or the largest. Under Metro they load from Metro. `res://` a
 
 ## Native libraries
 
-Libraries are npm packages with a Godot part. Link it after installing:
+Packages written only in JavaScript need no setup. [Native libraries](native-libraries.md)
+describes how to link the ones with a Godot part and how to write one, and
+[limitations](limitations.md#packages-with-native-code) what the rest can't do.
+
+
+## Android
+
+Games run on Android 7.0 (API 24) or newer, on `arm64-v8a` and `x86_64`, from the GDExtension and the
+official Godot templates. Set up [Godot's Android export](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html),
+then in the project and its preset:
+
+- turn on `rendering/textures/vram_compression/import_etc2_astc`, which Godot's Android exports
+  need;
+- enable only the `arm64-v8a` and `x86_64` architectures, since the addon has no library for the
+  32-bit ones;
+- grant `INTERNET` for `fetch`, WebSockets, remote images and Metro, and `VIBRATE` for
+  `Vibration`.
+
+A debug export loads its bundle from Metro over USB, with Fast Refresh and DevTools, when the
+developer server is on and the phone forwards the port to the computer:
 
 ```sh
-npm install <library>
-npx react-native autolink-godot
-npx react-native build-godot-editor   # module build, libraries with native modules only
+adb reverse tcp:8081 tcp:8081
 ```
 
-```text
-react-native-godot-example/
-  package.json             codegenConfig: {name: "RNGodotExampleSpec", type: "all", jsSrcsDir: "specs"}
-  react-native.config.js   dependency.platforms.godot: {module, binaries, addon}
-  specs/                   codegen specs
-  src/                     JavaScript API
-  godot/rn_godot_example/  Godot module (config.py, SCsub, SConstruct)
-  godot/bin/               prebuilt binaries for the GDExtension
-  godot/addons/<name>/     Godot addon
-```
+Without it, or over Wi-Fi, set `dev_server/host` to the computer's address. A debug export that
+can't reach Metro warns and loads its own bundle.
 
-[`samples/libraries/`](../samples/libraries/) has a native library and a GDScript-only one.
+### Checking a phone
 
-`autolink-godot` runs codegen for native modules and writes
-`node_modules/.cache/react-native-godot/autolinking/autolinking.json`; copies addons to
-`res://addons/` and enables their plugins; and, with the GDExtension, copies the binaries
-into `addons/react_native/bin/`, lists them in `react_native.gdextension` and writes the
-`native_libraries` load order. `godot-autolinking.lock.json` records what it owns; commit it
-with the addons and `project.godot`. `--check` reports anything out of date.
-
-### Writing native code
-
-A native library follows React Native's pattern: a codegen spec plus a C++ component view or
-TurboModule.
-
-- **Component views** derive from `RNComponentView`, own one Control and apply props, state,
-  layout and events on the main thread. Override `get_child_container()`,
-  `handle_command()`, `get_focus_control()`, `owns_activation()` or `has_native_minimum()`
-  as needed, and call `rn_hide_inside_grouped_view(this)` last in the control's accessibility
-  update.
-- **TurboModules** derive from the generated `Native…CxxSpec` and get an
-  `RNHostModuleContext`. Methods run on the JS thread; reach Godot with
-  `main_thread->run_sync` or settle an `RNJSPromise` from the main thread. Never touch nodes
-  from the JS thread.
-- **Registration** happens at `MODULE_INITIALIZATION_LEVEL_SCENE`:
-
-```cpp
-void initialize_rn_godot_example_module(ModuleInitializationLevel p_level) {
-	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
-		return;
-	}
-	ClassDB::register_internal_class<RNExampleMeterControl>();
-	RNExtensionRegistry::add_component(concreteComponentDescriptorProvider<RNExampleMeterComponentDescriptor>(), [](const ShadowView &p_view) {
-		return std::make_unique<RNExampleMeterComponentView>(p_view.tag);
-	});
-	RNExtensionRegistry::add_turbo_module(std::string(RNExampleSceneModule::kModuleName), [](const std::shared_ptr<CallInvoker> &p_invoker, const RNHostModuleContext &p_host) {
-		return std::make_shared<RNExampleSceneModule>(p_invoker, p_host);
-	});
-}
-```
-
-A TurboModule registered under a built-in name replaces it; a name another library already
-registered keeps the first.
-
-The module's `config.py` depends on `react_native_bindings`, and its `SCsub` clones
-`env_react_native`, which carries React Native's include paths and every linked library's
-codegen:
-
-```python
-# SCsub
-Import("env")
-Import("env_react_native")
-
-env_example = env_react_native.Clone()
-env_example.add_source_files(env.modules_sources, "*.cpp")
-```
-
-### Module builds
-
-Native modules compile into the editor that `build-godot-editor` builds into
-`~/.cache/react-native-godot/editors/`; rerun it whenever native libraries change. Exported
-games need templates built with them too, from a bindings checkout:
+Turn on USB debugging, connect the phone, unlock it and run, with `ANDROID_HOME` set:
 
 ```sh
-RN_AUTOLINKING=<autolinking.json> scripts/build_godot.sh --release template_debug werror=no
-RN_AUTOLINKING=<autolinking.json> scripts/build_godot.sh --release template_release werror=no
+python3 scripts/run_android_check.py
 ```
 
-Set them as the preset's custom templates; an export warns when native modules are linked and
-the preset uses the default templates.
-
-### GDExtension libraries
-
-A library builds binaries against each React Native for Godot release's SDK
-(`scripts/package_extension_sdk.sh`) with an `SConstruct`:
-
-```python
-env = SConscript(ARGUMENTS["react_native_sdk"] + "/library.py")
-env.ReactNativeLibrary("rn_godot_example", Glob("*.cpp"))
-```
+It exports and runs the staged game, a consumer project, the native libraries and a scene that
+checks a touch, the virtual keyboard, back, the safe area, rotation, suspension and vibration
+calls. It sends its own touches and keys, so leave the phone alone meanwhile. For what it can't
+check, install the staged game and the phone scene, and try them:
 
 ```sh
-scons react_native_sdk=<sdk> target=template_debug platform=linux arch=x86_64
+python3 scripts/run_android_check.py --by-hand
 ```
 
-Build `editor`, `template_debug` and `template_release`. `ReactNativeLibrary` runs codegen,
-adds the entry points React Native calls, links against `libreact_native` (which holds the
-only godot-cpp) and writes `godot/bin/lib<name>.<platform>.<target>.<arch>.so` with a
-`<name>.react_native.json` record. `dependencies=["<package>"]` builds against another
-library and loads after it.
+| In | Do | Expect |
+|---|---|---|
+| Phone scene | Hold **Pressed** with one finger and tap **Vibrate** with another | Both turn yellow while touched, and **Pressed** stays yellow until its own finger lifts |
+| Phone scene | Tap **Vibrate** | The phone vibrates for half a second |
+| Phone scene | Type a sentence in the field with suggestions, an accent and an emoji | Each edit shows once, and the field stays above the keyboard |
+| Phone scene | Close the keyboard with the back gesture | The field returns to the bottom, and the scene stays open |
+| Phone scene | Turn the phone so that its cutout is on each side | The buttons and the field stay clear of the cutout |
+| Staged game | Play it with touches, turn the phone, then lock and unlock it | The HUD follows the screen, and the game resumes where it was |
 
-- **Engine headers.** Sources keep their engine includes; each maps to godot-cpp headers.
-  Scene, server and editor headers named after a class map to that class's header
-  (`scene/3d/camera_3d.h` to `godot_cpp/classes/camera3d.hpp`). Pass others with
-  `engine_headers={"scene/resources/3d/primitive_meshes.h": ["godot_cpp/classes/box_mesh.hpp"]}`.
-- **API.** Library code runs in the official binary, so it uses the API Godot binds. Code
-  that builds both ways uses `react_native_bindings/godot_compat.h`: `RN_OVERRIDE(gui_input)`
-  for virtual overrides, `RN_BASE_HANDLER`/`RN_BASE_RESULT` for base calls, enum members by
-  their extension names (`KEY_ENTER`), and the `SNAME`, `SceneStringName`, `GLOBAL_GET`, `RS`
-  and `TS` macros.
-- **ABI ids.** A binary loads only into the `libreact_native` it was built against;
-  autolinking refuses others and React Native skips them with an error naming both ids.
-  Rebuild libraries for each release.
+## macOS
 
-Changing libraries takes an editor restart. `install_extension.py` replaces
-`react_native.gdextension`, so run `autolink-godot` after it.
+Games run on macOS 11 or newer, on Apple silicon and Intel, from one universal library per
+target. Set up [Godot's macOS export](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_macos.html),
+and in the project turn on `rendering/textures/vram_compression/import_etc2_astc`, which
+universal exports need.
 
-## Supported versions and licenses
+The addon's libraries are signed ad hoc. The game's export signs them again with its own identity
+and, for a game people download, notarizes the whole app; the addon isn't notarized by itself.
+Signing with a Developer ID and notarization are untested, and so are Intel Macs.
 
-`baseline.env` pins every version:
+`localhost` doesn't reach a server that listens only on IPv4, see
+[limitations](limitations.md#refused-connections-on-macos-and-ios).
 
-| Component | Version |
-|---|---|
-| Godot | 4.7.2, commit `ed1daf0bf001b61586d9930840f2f1394092c079`, unmodified |
-| godot-cpp (GDExtension) | 10.0.0-stable, `api_version=4.7` |
-| React Native | 0.87.1, with React 19.2.3, Metro 0.87.2 and Community CLI 20.2.0 |
-| Hermes | `hermes-v250829098.0.17` |
-| folly, glog, fmt, double-conversion, fast_float, nlohmann/json | React Native 0.87.1's pins |
-| Boost, ICU | 1.83.0 headers, 78.3 |
-| `@react-native-community/slider`, `@react-native-async-storage/async-storage` | 5.2.2, 3.1.1 |
-| Node.js | 22.13.0 or newer |
-| Toolchain | GCC 13 (C++20), Clang 18 for sanitizers, Python 3.12, SCons 4.8.1, CMake 3.28 |
+## iOS
 
-Only Linux x86_64 is built and tested; the [platform matrix](compatibility/platforms.md)
-tracks the others. The GDExtension needs the system `libstdc++` of GCC 13 or newer.
+Games run on iOS 15 or newer, on arm64 devices and on the simulator. Godot's simulator templates only
+have x86_64 code, so Xcode builds for the simulator need `ARCHS=x86_64`, and an Apple silicon Mac
+needs Rosetta and a simulator runtime that runs such apps.
+Exporting takes a Mac with Xcode 26, whose SDK Godot's templates need. Set up [Godot's iOS export](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_ios.html),
+turn on `import_etc2_astc` as for macOS, and set a project icon or the preset's 1024x1024 one,
+without which the export fails. The export embeds the addon's and the native libraries'
+frameworks in the Xcode project.
+
+The checks run games only on a simulator. Builds for a device compile and link without signing, so
+signing, running on an iPhone or iPad and submitting to the App Store are untested. To repeat the
+checks on a Mac:
+
+```sh
+python3 scripts/run_ios_check.py
+```
+
+It uses the newest iPhone simulator that runs x86_64 apps, or the one whose identifier `IOS_SIMULATOR` holds.
+
+## Licenses
 
 React Native for Godot is MIT licensed ([LICENSE](../LICENSE)).
 [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt) holds the licenses of everything it

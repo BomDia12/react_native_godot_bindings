@@ -1,0 +1,119 @@
+name: Android extension build
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Android extension build and emulator check
+    runs-on: ubuntu-24.04
+    env:
+      CC: gcc-13
+      CXX: g++-13
+      SCONS_CACHE: ${{ github.workspace }}/.scons-cache
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      # The editor that exports the games links this variant, whose host compilers build Android's.
+      - uses: ./.github/actions/prepare-linux-build
+        with:
+          hermes-variant: linux-x86_64-debugger
+
+      - name: Install the Android NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION" > /dev/null
+
+      - name: Restore Android Hermes library cache
+        id: hermes-android-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: extension/react_native_bindings/engines/build/android-*
+          key: hermes-android-${{ env.HERMES_COMMIT }}-${{ env.ANDROID_NDK_VERSION }}-${{ hashFiles('scripts/build_hermes.sh', 'baseline.env') }}
+
+      - name: Build Hermes for Android
+        if: steps.hermes-android-cache.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          for variant in android-{arm64,x86_64}{-debugger,}; do
+            scripts/build_hermes.sh "$variant"
+          done 2>&1 | tee hermes-android-build.log
+
+      - name: Save Android Hermes library cache
+        if: steps.hermes-android-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: extension/react_native_bindings/engines/build/android-*
+          key: ${{ steps.hermes-android-cache.outputs.cache-primary-key }}
+
+      - name: Fetch the official Godot release
+        run: scripts/fetch_godot_release.sh
+
+      - name: Install JavaScript packages
+        run: |
+          npm --prefix packages/godot-react-native ci
+          npm --prefix tests/view-text ci
+
+      - name: Restore SCons cache
+        id: scons-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .scons-cache
+          key: scons-extension-android-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'extension/react_native_bindings/**', '!extension/react_native_bindings/engines/**', '!extension/react_native_bindings/thirdparty/**', '.github/workflows/_android-extension.yml') }}
+          restore-keys: |
+            scons-extension-android-
+
+      - name: Build the extension
+        id: build
+        run: |
+          set -o pipefail
+          {
+            JOBS=$(nproc) scripts/build_extension.sh editor lto=none
+            for target in template_debug template_release; do
+              for arch in arm64 x86_64; do
+                JOBS=$(nproc) scripts/build_extension.sh "$target" "--android-$arch"
+              done
+            done
+          } 2>&1 | tee extension-build.log
+
+      - name: Prune SCons cache
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
+        run: python3 scripts/prune_scons_cache.py .scons-cache 3
+
+      - name: Save SCons cache
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .scons-cache
+          key: ${{ steps.build.outcome == 'success' && steps.scons-cache.outputs.cache-primary-key || format('{0}-failed-{1}-{2}', steps.scons-cache.outputs.cache-primary-key, github.run_id, github.run_attempt) }}
+
+      - uses: ./.github/actions/upload-extension
+        with:
+          platform: android
+
+      # _release-files.yml checks the consumer project with the packaged release.
+      - name: Export the games for arm64
+        run: python3 -u scripts/run_android_check.py game libraries phone --export-only arm64
+
+      - uses: ./.github/actions/start-android-emulator
+
+      - name: Run the games on the emulator
+        run: python3 -u scripts/run_android_check.py game libraries phone
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: android-extension-failure
+          if-no-files-found: ignore
+          path: |
+            hermes-build.log
+            hermes-android-build.log
+            extension-build.log
+            emulator.log
+            artifacts/android-logs/**
+            artifacts/smoke-logs/**
+            artifacts/extension-libraries-logs/**

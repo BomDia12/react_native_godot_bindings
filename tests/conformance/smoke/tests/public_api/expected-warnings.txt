@@ -1,0 +1,4 @@
+WARNING: UTFSequence has been deprecated and will be removed in a future release\. Please insert Unicode escape sequences directly, e\.g\. `'\\ufeff'` \(BOM\)
+ERROR: TLS handshake error: -9984
+# On macOS and iOS, Godot first takes a refused connection as an open one.
+WARNING: Unable to set TCP no delay option.

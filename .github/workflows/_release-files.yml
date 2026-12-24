@@ -1,0 +1,285 @@
+name: Release files
+
+# Builds every target's libraries, packages them once as the release-files artifact, and checks
+# consumer projects created from those files. To add a target, call the workflow that builds it,
+# which uploads its libraries with .github/actions/upload-extension, add it to package's needs,
+# and add a check.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# Unlike the default, Bash by name also fails when part of a pipeline does.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  linux:
+    name: Portable Linux build
+    runs-on: ubuntu-24.04
+    env:
+      SCONS_CACHE: ${{ github.workspace }}/.scons-cache
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/prepare-linux-build
+
+      - name: Restore Hermes library cache
+        id: hermes-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            extension/react_native_bindings/engines/build/linux-x86_64
+            extension/react_native_bindings/engines/build/linux-x86_64-debugger
+            extension/react_native_bindings/engines/build/icu-linux-x86_64
+          key: hermes-portable-linux-${{ env.HERMES_COMMIT }}-${{ hashFiles('scripts/build_hermes.sh', 'scripts/build_portable_linux.sh', 'baseline.env') }}
+
+      - name: Restore SCons cache
+        id: scons-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .scons-cache
+          key: scons-extension-portable-linux-${{ hashFiles('baseline.env', 'scripts/build_portable_linux.sh', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'extension/react_native_bindings/**', '!extension/react_native_bindings/engines/**', '!extension/react_native_bindings/thirdparty/**') }}
+          restore-keys: |
+            scons-extension-portable-linux-
+
+      - name: Build the extension
+        id: build
+        env:
+          BUILD_HERMES: ${{ steps.hermes-cache.outputs.cache-hit != 'true' }}
+        run: |
+          set -o pipefail
+          scripts/build_portable_linux.sh 2>&1 | tee extension-build.log
+
+      - name: Save Hermes library cache
+        if: steps.hermes-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            extension/react_native_bindings/engines/build/linux-x86_64
+            extension/react_native_bindings/engines/build/linux-x86_64-debugger
+            extension/react_native_bindings/engines/build/icu-linux-x86_64
+          key: ${{ steps.hermes-cache.outputs.cache-primary-key }}
+
+      # godot-cpp's cache has no size limit.
+      - name: Prune SCons cache
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
+        run: python3 scripts/prune_scons_cache.py .scons-cache 3
+
+      - name: Save SCons cache
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .scons-cache
+          key: ${{ steps.build.outcome == 'success' && steps.scons-cache.outputs.cache-primary-key || format('{0}-failed-{1}-{2}', steps.scons-cache.outputs.cache-primary-key, github.run_id, github.run_attempt) }}
+
+      - uses: ./.github/actions/upload-extension
+        with:
+          platform: linux
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: portable-linux-failure
+          if-no-files-found: ignore
+          path: extension-build.log
+
+  android:
+    name: Android
+    uses: ./.github/workflows/_android-extension.yml
+
+  windows:
+    name: Windows
+    uses: ./.github/workflows/_windows-extension.yml
+
+  macos:
+    name: macOS
+    uses: ./.github/workflows/_macos-extension.yml
+
+  ios:
+    name: iOS
+    uses: ./.github/workflows/_ios-extension.yml
+
+  package:
+    name: Package the release files
+    needs: [linux, android, windows, macos, ios]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      # The SDKs hold headers of the pinned sources.
+      - uses: ./.github/actions/prepare-linux-build
+
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: extension-*
+          path: artifacts/builds
+
+      - name: Choose the version
+        id: version
+        run: |
+          python3 scripts/release_files.py version --commit "$GITHUB_SHA" | tee version.txt
+          cat version.txt >> "$GITHUB_OUTPUT"
+
+      - name: Package the libraries
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_URL: ${{ steps.version.outputs.url }}
+        run: |
+          npm --prefix packages/godot-react-native ci
+          python3 scripts/release_files.py collect artifacts/builds
+          python3 scripts/package_addon.py --version "$VERSION"
+          scripts/package_npm.sh "$VERSION" "$RELEASE_URL"
+          python3 scripts/release_files.py check artifacts/release --version "$VERSION"
+
+      # The archives are compressed already. A tag publishes this artifact while it lasts.
+      - uses: actions/upload-artifact@v5
+        with:
+          name: release-files
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 90
+          path: artifacts/release
+
+  check-desktop:
+    name: Consumer project on ${{ matrix.name }}
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            runner: ubuntu-24.04
+          - name: Windows
+            runner: windows-2025
+          - name: macOS
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    steps:
+      # Bash sources baseline.env, and tests/game-ui/game is a symbolic link.
+      - name: Keep the repository's line endings and links
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.symlinks true
+
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # fetch_godot_release.sh uses GNU's tools.
+      - name: Install tools
+        if: runner.os == 'macOS'
+        run: |
+          brew install --quiet coreutils
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: release-files
+          path: artifacts/release
+
+      - name: Run a consumer project
+        run: scripts/run_consumer.sh artifacts/release
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: consumer-${{ matrix.name }}-failure
+          if-no-files-found: ignore
+          path: artifacts/smoke-logs/**
+
+  check-android:
+    name: Consumer project on Android
+    needs: package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: release-files
+          path: artifacts/release
+
+      - name: Export the consumer project for arm64
+        run: python3 -u scripts/run_android_check.py --release artifacts/release --export-only arm64
+
+      - uses: ./.github/actions/start-android-emulator
+
+      - name: Run the consumer project on the emulator
+        run: python3 -u scripts/run_android_check.py --release artifacts/release
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: consumer-Android-failure
+          if-no-files-found: ignore
+          path: |
+            emulator.log
+            artifacts/android-logs/**
+            artifacts/smoke-logs/**
+
+  check-ios:
+    name: Consumer project on iOS
+    needs: package
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # The scripts need a later Bash than macOS's and GNU's tools.
+      - name: Install tools
+        run: |
+          brew install --quiet bash coreutils
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: release-files
+          path: artifacts/release
+
+      - name: Run the consumer project on the simulator
+        run: python3 -u scripts/run_ios_check.py --release artifacts/release
+        env:
+          # Godot's templates use iOS 26 symbols, which the default Xcode's SDK lacks.
+          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: consumer-iOS-failure
+          if-no-files-found: ignore
+          path: |
+            artifacts/ios-logs/**
+            artifacts/smoke-logs/**

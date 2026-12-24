@@ -1,3 +1,3 @@
 module.exports = {
-  presets: ['react-native-godot/babel'],
+  presets: ['godot-react-native/babel'],
 };

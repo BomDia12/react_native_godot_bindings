@@ -5,13 +5,26 @@ import base64
 import gzip
 import json
 import signal
+import socket
+import socketserver
 import ssl
+import struct
 import threading
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from websockets.asyncio.server import serve
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    # HTTPServer also looks up the address's host name, which takes seconds on macOS.
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
 
 
 def load_config(path, repo_root):
@@ -36,7 +49,7 @@ async def run(config, repo_root, records):
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for number in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(number, stop.set)
+        signal.signal(number, lambda *_: loop.call_soon_threadsafe(stop.set))
     records_lock = threading.Lock()
     def record(value):
         with records_lock:
@@ -52,6 +65,8 @@ async def run(config, repo_root, records):
             self.respond()
         def do_PUT(self):
             self.respond()
+        def do_HEAD(self):
+            self.respond()
         def respond(self):
             length = int(self.headers.get("Content-Length", 0))
             if not 0 <= length <= 32 * 1024 * 1024:
@@ -63,7 +78,10 @@ async def run(config, repo_root, records):
             status = 200
             headers = []
             content = b"fixture"
-            if parsed.path in config.get("routes", {}):
+            if parsed.query.startswith("redirect-to="):
+                status = 302
+                headers.append(("Location", parse_qs(parsed.query)["redirect-to"][0]))
+            elif parsed.path in config.get("routes", {}):
                 route = config["routes"][parsed.path]
                 if "json" in route:
                     content = json.dumps(route["json"]).encode()
@@ -82,6 +100,33 @@ async def run(config, repo_root, records):
             elif parsed.path == "/compressed":
                 content = gzip.compress(b"compressed\x00payload")
                 headers.append(("Content-Encoding", "gzip"))
+            elif parsed.path == "/compressed/trailing":
+                content = gzip.compress(b"compressed\x00payload") + b"trailing"
+                headers.append(("Content-Encoding", "gzip"))
+            elif parsed.path == "/compressed/corrupt":
+                content = b"not compressed"
+                headers.append(("Content-Encoding", "gzip"))
+            elif parsed.path in ("/compressed/large", "/compressed/deflate"):
+                compress = gzip.compress if parsed.path.endswith("large") else zlib.compress
+                content = compress(b"x" * int(parse_qs(parsed.query)["bytes"][0]))
+                headers.append(("Content-Encoding", "gzip" if parsed.path.endswith("large") else "deflate"))
+            elif parsed.path == "/headers":
+                content = json.dumps(self.headers.items()).encode()
+            elif parsed.path == "/redirect-loop":
+                status = 302
+                headers.append(("Location", "/redirect-loop"))
+            elif parsed.path == "/redirect-echo":
+                status = int(parse_qs(parsed.query)["status"][0])
+                headers.append(("Location", "/echo"))
+            elif parsed.path == "/chunked":
+                self.send_chunks([b"first ", b"x" * 200000, b" last"], ended=parsed.query != "truncated")
+                return
+            elif parsed.path == "/until-close":
+                self.send_until_close(b"x" * 200000)
+                return
+            elif parsed.path == "/stalled":
+                self.stall()
+                return
             elif parsed.path == "/redirect":
                 status = 302
                 headers.extend([("Location", "/cookies"), ("Set-Cookie", "redirect=seen; Path=/; HttpOnly")])
@@ -101,6 +146,9 @@ async def run(config, repo_root, records):
             elif parsed.path == "/slow":
                 delay = min(3.0, max(0.0, float(parse_qs(parsed.query).get("seconds", ["1"])[0])))
                 threading.Event().wait(delay)
+            elif parsed.path == "/reset":
+                self.reset_connection()
+                return
             elif parsed.path == "/large":
                 content = b"x" * min(33 * 1024 * 1024, int(parse_qs(parsed.query).get("bytes", ["1024"])[0]))
             self.send_response(status)
@@ -108,16 +156,57 @@ async def run(config, repo_root, records):
                 self.send_header(key, value)
             self.send_header("Content-Length", str(len(content)))
             self.end_headers()
+            if self.command == "HEAD" or status in (204, 304):
+                return
             try:
                 self.wfile.write(content)
             except (BrokenPipeError, ConnectionResetError):
                 pass
-    http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    http.daemon_threads = True
+        def send_chunks(self, chunks, ended):
+            self.send_response(200)
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            if self.command == "HEAD":
+                return
+            for chunk in chunks:
+                self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk))
+            if ended:
+                self.wfile.write(b"0\r\nTrailer: ignored\r\n\r\n")
+            else:
+                self.close_connection = True
+        # Only the end of the connection marks the end of this body.
+        def send_until_close(self, content):
+            self.send_response(200)
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(content)
+            # The client has read everything by the time the connection ends.
+            threading.Event().wait(0.1)
+            if isinstance(self.connection, ssl.SSLSocket):
+                self.connection.unwrap()
+        # Sends part of a response, then nothing until the client leaves.
+        def stall(self):
+            self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 1024\r\n\r\npart")
+            record({"stalled": "started"})
+            try:
+                self.connection.recv(1)
+            except ConnectionResetError:
+                pass
+            record({"stalled": "closed"})
+            self.close_connection = True
+        # Sends part of a response, then a TCP reset.
+        def reset_connection(self):
+            self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 1024\r\n\r\npart")
+            self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+            socket.close(self.connection.detach())
+            self.close_connection = True
+    http = Server(("127.0.0.1", 0), Handler)
     http_thread = threading.Thread(target=http.serve_forever, daemon=True)
     http_thread.start()
     async def websocket(socket):
         record({"websocket": "connected", "protocol": socket.subprotocol})
+        if socket.request.path == "/greeting":
+            await socket.send("hello")
         async for message in socket:
             record({"websocket": "received", "binary": isinstance(message, bytes)})
             if message == "updates":
@@ -130,15 +219,21 @@ async def run(config, repo_root, records):
                     if min(start + 32, 300) < 300:
                         if await socket.recv() != "ack":
                             raise ValueError("flood acknowledgement missing")
+            elif message == "oversized":
+                await socket.send(b"x" * 2 * 1024 * 1024)
             elif message == "unclean":
                 socket.transport.abort()
                 return
             else:
                 await socket.send(message)
+    def refuse(connection, request):
+        return connection.respond(403, "refused") if request.path == "/refused" else None
     https = None
+    # The system accepts connections to this port, but nothing ever answers them.
+    silent = socket.create_server(("127.0.0.1", 0))
     try:
-        async with serve(websocket, "127.0.0.1", 0, subprotocols=["fixture"], select_subprotocol=lambda connection, protocols: "fixture" if "fixture" in protocols else None, max_size=1024*1024) as ws:
-            readiness = {"http": f"http://127.0.0.1:{http.server_port}", "websocket": f"ws://127.0.0.1:{ws.sockets[0].getsockname()[1]}", "records": str(records)}
+        async with serve(websocket, "127.0.0.1", 0, subprotocols=["fixture"], select_subprotocol=lambda connection, protocols: "fixture" if "fixture" in protocols else None, process_request=refuse, max_size=1024*1024) as ws:
+            readiness = {"http": f"http://127.0.0.1:{http.server_port}", "websocket": f"ws://127.0.0.1:{ws.sockets[0].getsockname()[1]}", "silent": f"tcp://127.0.0.1:{silent.getsockname()[1]}", "records": str(records)}
             if "tls" in config:
                 tls = config["tls"]
                 if set(tls) != {"certificate", "key", "ca"}:
@@ -149,14 +244,14 @@ async def run(config, repo_root, records):
                     files[name].relative_to(repo_root.resolve())
                 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
                 context.load_cert_chain(files["certificate"], files["key"])
-                https = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-                https.daemon_threads = True
+                https = Server(("127.0.0.1", 0), Handler)
                 https.socket = context.wrap_socket(https.socket, server_side=True)
                 threading.Thread(target=https.serve_forever, daemon=True).start()
-                readiness.update({"https": f"https://localhost:{https.server_port}", "ca": str(files["ca"])})
+                readiness.update({"https": f"https://127.0.0.1:{https.server_port}", "ca": str(files["ca"])})
             print(json.dumps(readiness), flush=True)
             await stop.wait()
     finally:
+        silent.close()
         if https:
             https.shutdown()
             https.server_close()

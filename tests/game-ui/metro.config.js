@@ -1,5 +1,5 @@
 const path = require('path');
-const {createGodotMetroConfig} = require('react-native-godot/metro');
+const {createGodotMetroConfig} = require('godot-react-native/metro');
 
 // The tests run the sample game's HUD as it ships. Its bare imports resolve as
 // if this project made them, so both share this project's single React Native.

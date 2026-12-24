@@ -4,8 +4,7 @@ __pycache__/
 /.scons-cache/
 /.phase6a/
 /artifacts/
-/modules/react_native_bindings/engines/build*/
-/modules/react_native_bindings/*.gen.h
+/extension/react_native_bindings/engines/build*/
 /extension/godot-cpp/
 /extension/build/
 /extension/bin/
@@ -24,16 +23,17 @@ __pycache__/
 /tests/*/.godot/
 /tests/**/*.uid
 /tests/view-text/dev-server-*/
-# The GDExtension that run_smoke_tests.py --extension installs.
+# The GDExtension that run_smoke_tests.py installs.
 /samples/*/addons/react_native/
 /tests/*/addons/react_native/
 # Autoloads refer to linked addons' scripts by UID.
 !/tests/game-ui/addons/**/*.uid
 
-/packages/react-native-godot/node_modules/
-/modules/react_native_bindings/thirdparty/boost/
-/modules/react_native_bindings/thirdparty/icu/
-/modules/react_native_bindings/thirdparty/configured/
+/packages/godot-react-native/node_modules/
+/packages/godot-react-native/lib/
+/extension/react_native_bindings/thirdparty/boost/
+/extension/react_native_bindings/thirdparty/icu/
+/extension/react_native_bindings/thirdparty/configured/
 
 /samples/hud-comparison/game/
 /samples/hud-comparison/react_ui/node_modules/

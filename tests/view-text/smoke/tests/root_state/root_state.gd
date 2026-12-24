@@ -50,26 +50,49 @@ func _run() -> void:
 	if not await wait_until(func(): return (await state("pausable")).get("visible") == false, "the hidden state"):
 		return
 	pausable.show()
+	var animated: Control = pausable.get_native_node("animated")
+	if not await wait_until(func(): return animated.get_global_transform().origin.x > 0, "the native animation to start"):
+		return
 
 	await js("__godotStartTimer(%d)" % TIMER_MSEC)
 	get_tree().paused = true
 	if not await wait_until(func(): return (await state("pausable")).get("processing") == false, "the paused state"):
 		return
+	var paused_at := animated.get_global_transform().origin.x
 	await wait_msec(TIMER_MSEC * 3)
 	if await fired() != 0:
 		fail("a timer fired while every root was paused")
 		return
+	if animated.get_global_transform().origin.x != paused_at:
+		fail("a native animation went from %s to %s while every root was paused" % [paused_at, animated.get_global_transform().origin.x])
+		return
 	get_tree().paused = false
+	await wait_msec(TIMER_MSEC / 3)
+	var resumed_at := animated.get_global_transform().origin.x
+	if resumed_at <= paused_at or resumed_at >= paused_at + TIMER_MSEC * 2:
+		fail("a native animation paused at %s went on from %s" % [paused_at, resumed_at])
+		return
 	if not await wait_until(func(): return await fired() == 1, "the timer to resume"):
 		return
 
 	var always := ReactNativeRootView.new()
 	always.process_mode = Node.PROCESS_MODE_ALWAYS
 	always.application_key = "GodotRootStateApp"
-	always.initial_properties = {"label": "always"}
+	always.initial_properties = {
+		"label": "always",
+		"scores": {"first": 9007199254740991, "tint": Color.RED},
+		"bytes": [1, PackedByteArray([1, 2])],
+		"player": {"node": self},
+		"big": 9007199254740993,
+		"ranks": {1: "first"},
+	}
 	always.size = Vector2(200, 100)
 	add_child(always)
 	if not await wait_until(func(): return (await state("always")).get("processing") == true, "the always-processing root"):
+		return
+	var others: Array = (await state("always")).others
+	if not others.has("scores") or others.any(func(name): return name in ["bytes", "player", "big", "ranks"]):
+		fail("the initial properties JavaScript can't receive weren't left out: %s" % [others])
 		return
 	await js("__godotStartTimer(%d)" % TIMER_MSEC)
 	get_tree().paused = true

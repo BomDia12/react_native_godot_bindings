@@ -1,0 +1,5 @@
+{
+  "routes": {
+    "/remote.png": {"asset": "extension/react_native_bindings/thirdparty/react-native/packages/rn-tester/js/assets/bunny.png"}
+  }
+}

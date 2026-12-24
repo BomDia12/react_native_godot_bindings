@@ -2,22 +2,25 @@ import AsyncStorage, {createAsyncStorage} from '@react-native-async-storage/asyn
 import Slider from '@react-native-community/slider';
 import React, {useRef, useState} from 'react';
 import {AppRegistry, PanResponder, Pressable, StyleSheet, Text, TextInput, TurboModuleRegistry, View} from 'react-native';
-import GodotProgressBar from 'react-native-godot/GodotProgressBar';
-import GodotRichText, {GodotRichTextCommands} from 'react-native-godot/GodotRichText';
-import GodotTextureProgressBar from 'react-native-godot/GodotTextureProgressBar';
-import GodotVideo from 'react-native-godot/GodotVideo';
-import GodotViewportView from 'react-native-godot/GodotViewportView';
-import {GodotAudio, useAudioBus} from 'react-native-godot/audio';
-import {getLoadedLocales, setLocale, tr, useTranslation} from 'react-native-godot/i18n';
-import {GodotInput, useInputAction, useLastInputDevice} from 'react-native-godot/input';
-import {useGodotDrag} from 'react-native-godot/root';
-import {color} from 'react-native-godot/values';
+import GodotProgressBar from 'godot-react-native/GodotProgressBar';
+import GodotRichText, {GodotRichTextCommands} from 'godot-react-native/GodotRichText';
+import GodotTextureProgressBar from 'godot-react-native/GodotTextureProgressBar';
+import GodotVideo from 'godot-react-native/GodotVideo';
+import GodotViewportView from 'godot-react-native/GodotViewportView';
+import {GodotAudio, useAudioBus} from 'godot-react-native/audio';
+import {getLoadedLocales, setLocale, tr, useTranslation} from 'godot-react-native/i18n';
+import {GodotInput, useInputAction, useLastInputDevice} from 'godot-react-native/input';
+import {useGodotDrag} from 'godot-react-native/root';
+import {color} from 'godot-react-native/values';
 
-global.__godotStyling = {layouts: {}};
+global.__godotStyling = {layouts: {}, presses: []};
 
 function GameStylingApp() {
   const [strength, setStrength] = useState(0.25);
   global.__godotStyling.setStrength = setStrength;
+  const [{outer, inner}, setNested] = useState({outer: {}, inner: {}});
+  global.__godotStyling.setNested = (nextOuter = {}, nextInner = {}) => setNested({outer: nextOuter, inner: nextInner});
+  const recordPress = name => () => global.__godotStyling.presses.push(name);
   const record = name => event => {
     global.__godotStyling.layouts[name] = event.nativeEvent.layout;
   };
@@ -56,6 +59,9 @@ function GameStylingApp() {
         godotShaderParameters={{strength: 0.75}}
         style={styles.box}
       />
+      <Pressable nativeID="outer" onPress={recordPress('outer')} {...outer} style={[styles.outer, outer.style]}>
+        <Pressable nativeID="inner" onPress={recordPress('inner')} {...inner} style={[styles.fill, inner.style]} />
+      </Pressable>
     </View>
   );
 }
@@ -64,6 +70,7 @@ const styles = StyleSheet.create({
   fill: {flex: 1},
   box: {width: 40, height: 20},
   inner: {width: 10, height: 10, backgroundColor: '#ffffff'},
+  outer: {position: 'absolute', left: 200, top: 100, width: 40, height: 40, backgroundColor: '#0000ff'},
   outline: {outlineWidth: 2, outlineColor: '#00ff00', outlineStyle: 'solid'},
   explicitSize: {fontSize: 15},
   explicitText: {fontSize: 20, color: '#0000ff'},
@@ -76,6 +83,7 @@ const styles = StyleSheet.create({
   alignStart: {alignItems: 'flex-start'},
   slider: {width: 200, height: 24},
   verticalSlider: {width: 24, height: 100},
+  tinySlider: {width: 10, height: 10},
 });
 
 AppRegistry.registerComponent('GameStylingApp', () => GameStylingApp);
@@ -192,6 +200,7 @@ function GameSliderApp() {
         }}
       />
       <Slider nativeID="vertical" vertical style={styles.verticalSlider} value={2} minimumValue={0} maximumValue={10} inverted />
+      <Slider nativeID="tiny" vertical style={styles.tinySlider} />
       <Slider
         nativeID="skinned"
         style={styles.slider}
@@ -261,6 +270,8 @@ global.__godotDrag = {drops: [], ends: [], seen: []};
 function GameDragApp() {
   const state = global.__godotDrag;
   const active = useGodotDrag();
+  const [preview, setPreview] = useState(true);
+  state.setPreview = setPreview;
   if (active) {
     state.seen.push(active);
   }
@@ -269,7 +280,7 @@ function GameDragApp() {
       <View
         nativeID="source"
         godotDragData={{type: 'item', id: 7}}
-        godotDragPreview={{uri: 'res://smoke/tests/game_components/fill.png'}}
+        godotDragPreview={preview ? {uri: 'res://smoke/tests/game_components/fill.png'} : undefined}
         onGodotDragEnd={event => state.ends.push(event.nativeEvent)}
         style={styles.dropBox}>
         <View nativeID="source_child" style={styles.fill} />

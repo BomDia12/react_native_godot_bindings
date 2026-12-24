@@ -1,7 +1,7 @@
 extends Node
 
 ## The Scoreboard module, which every React Native root reaches through
-## useScoreboard() from react-native-godot-script-example.
+## useScoreboard() from godot-react-native-script-example.
 
 signal score_changed(score: int)
 

@@ -1,0 +1,2 @@
+# The fixture compresses one body with garbage.
+^ERROR: Condition "err != 0 && err != 1" is true\. Returning: FAILED$

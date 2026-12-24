@@ -1,10 +1,10 @@
 import React from 'react';
 import ActivityIndicatorViewNativeComponent from 'react-native/Libraries/Components/ActivityIndicator/ActivityIndicatorViewNativeComponent';
 import {AppRegistry, Image, ScrollView, StyleSheet, Switch, View} from 'react-native';
-import GodotProgressBar from 'react-native-godot/GodotProgressBar';
-import GodotTextureProgressBar from 'react-native-godot/GodotTextureProgressBar';
-import GodotVideo from 'react-native-godot/GodotVideo';
-import GodotViewportView from 'react-native-godot/GodotViewportView';
+import GodotProgressBar from 'godot-react-native/GodotProgressBar';
+import GodotTextureProgressBar from 'godot-react-native/GodotTextureProgressBar';
+import GodotVideo from 'godot-react-native/GodotVideo';
+import GodotViewportView from 'godot-react-native/GodotViewportView';
 
 const TEXTURE = {uri: 'res://smoke/tests/game_components/under.png'};
 

@@ -4,10 +4,11 @@ The game has three enemies and a 100-item inventory written in GDScript. Each en
 owns a React Native surface, and so do the inventory and the HUD; all five share one
 runtime and bundle. Godot signals update React directly.
 
-From the binding repository:
+From the binding repository, once its [editor library is built](../../README.md#build-and-test):
 
 ```sh
-GODOT_EDITOR="${GODOT_SOURCE_DIR:-$PWD/godot}/bin/godot.linuxbsd.editor.dev.x86_64.react_native"
+GODOT_EDITOR=$(scripts/fetch_godot_release.sh)
+node scripts/install_extension.cjs samples/game-ui
 npm --prefix samples/game-ui ci
 GODOT_EDITOR="$GODOT_EDITOR" npm --prefix samples/game-ui run build:godot
 "$GODOT_EDITOR" --editor --path samples/game-ui --import
@@ -22,5 +23,5 @@ camera on the live world and sprite-framed slots you drag items between. Its set
 change the volume, the language and the potion key, and restore them on the next start.
 
 The `.tres` and GDScript binding schemas in `game/` are project code; no game rules are
-compiled into the engine. `scripts/stage_game_demo.py` copies the built game, without its
+compiled into React Native. `scripts/stage_game_demo.py` copies the built game, without its
 Node dependencies, to a standalone Godot project (`../godotProjects/Phase6BGame` by default).

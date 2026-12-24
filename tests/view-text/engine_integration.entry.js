@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {AppRegistry, BackHandler, findNodeHandle, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
-import GodotScene from 'react-native-godot/GodotScene';
-import {useGodotRootState} from 'react-native-godot/root';
+import {Animated, AppRegistry, BackHandler, Easing, findNodeHandle, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import GodotScene from 'godot-react-native/GodotScene';
+import {useGodotRootState} from 'godot-react-native/root';
 
 global.__godotEmbedding = {};
 global.__godotRootStates = {};
@@ -36,10 +36,15 @@ function EmbeddingApp({label}) {
   );
 }
 
-function RootStateApp({label}) {
+function RootStateApp({label, ...others}) {
   const state = useGodotRootState();
-  global.__godotRootStates[label] = state;
-  return <View style={styles.fill} />;
+  global.__godotRootStates[label] = {...state, others: Object.keys(others)};
+  const translateX = useRef(new Animated.Value(0)).current;
+  // A point for each millisecond.
+  useEffect(() => {
+    Animated.timing(translateX, {toValue: 60000, duration: 60000, easing: Easing.linear, useNativeDriver: true}).start();
+  }, [translateX]);
+  return <Animated.View nativeID="animated" style={[styles.fill, {transform: [{translateX}]}]} />;
 }
 
 let setSceneSource = null;

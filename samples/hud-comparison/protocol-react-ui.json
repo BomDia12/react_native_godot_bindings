@@ -15,7 +15,7 @@
     {"name": "D − C, each over its own B", "pair": ["D", "B-js"], "minus": ["C", "B"]},
     {"name": "D − A", "pair": ["D", "A-js"]},
     {"name": "C − A", "pair": ["C", "A"]},
-    {"name": "GodotJS template against the module template, A", "pair": ["A-js", "A"]}
+    {"name": "GodotJS template against the official template, A", "pair": ["A-js", "A"]}
   ],
   "measures": ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M13"],
   "level": 0.95,

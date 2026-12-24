@@ -57,6 +57,11 @@ func _run() -> void:
 	if not vertical is VSlider or not is_equal_approx(vertical.value, 8.0):
 		fail("the inverted vertical slider did not mirror its value: %s" % vertical.value)
 		return
+	var tiny := slider_of("tiny")
+	var tiny_host: Control = root.get_native_node("tiny")
+	if tiny.size != tiny_host.size or tiny.size.x != 10 or tiny.get_minimum_size().x <= 10:
+		fail("a slider laid out at %s is %s, with a minimum of %s" % [tiny_host.size, tiny.size, tiny.get_minimum_size()])
+		return
 	var unsized: Dictionary = await js("__godotSlider.layouts.unsized")
 	if unsized.height <= 0.0:
 		fail("a slider without a size has no theme height")

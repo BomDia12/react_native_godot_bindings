@@ -1,7 +1,7 @@
 import React from 'react';
 import {FlatList, Image, Pressable, StyleSheet, Text, View} from 'react-native';
-import {GodotAppRegistry} from 'react-native-godot/app-registry';
-import {call, useGodotScene} from 'react-native-godot/scene';
+import {GodotAppRegistry} from 'godot-react-native/app-registry';
+import {call, useGodotScene} from 'godot-react-native/scene';
 import './hud.entry';
 
 const icon = require('./assets/item.png');

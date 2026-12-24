@@ -1,0 +1,186 @@
+name: Windows extension
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Windows extension build
+    runs-on: ubuntu-24.04
+    env:
+      SCONS_CACHE: ${{ github.workspace }}/.scons-cache
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      # Hermes for Windows imports this variant's compilers.
+      - uses: ./.github/actions/prepare-linux-build
+        with:
+          hermes-variant: linux-x86_64-debugger
+
+      - name: Restore the toolchain
+        uses: actions/cache@v5
+        with:
+          path: artifacts/llvm-mingw
+          key: llvm-mingw-${{ hashFiles('scripts/fetch_llvm_mingw.sh', 'baseline.env') }}
+
+      - name: Restore Hermes library cache
+        id: hermes-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            extension/react_native_bindings/engines/build/windows-x86_64
+            extension/react_native_bindings/engines/build/windows-x86_64-debugger
+          key: hermes-windows-x86_64-${{ env.HERMES_COMMIT }}-${{ hashFiles('scripts/build_hermes.sh', 'baseline.env') }}
+
+      - name: Build Hermes
+        if: steps.hermes-cache.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          for variant in windows-x86_64 windows-x86_64-debugger; do
+            scripts/build_hermes.sh "$variant"
+          done 2>&1 | tee hermes-build.log
+
+      - name: Save Hermes library cache
+        if: steps.hermes-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            extension/react_native_bindings/engines/build/windows-x86_64
+            extension/react_native_bindings/engines/build/windows-x86_64-debugger
+          key: ${{ steps.hermes-cache.outputs.cache-primary-key }}
+
+      - name: Install JavaScript packages
+        run: npm --prefix packages/godot-react-native ci
+
+      - name: Restore SCons cache
+        id: scons-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .scons-cache
+          key: scons-extension-windows-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'extension/react_native_bindings/**', '!extension/react_native_bindings/engines/**', '!extension/react_native_bindings/thirdparty/**', '.github/workflows/_windows-extension.yml') }}
+          restore-keys: |
+            scons-extension-windows-
+
+      - name: Build the extension
+        id: build
+        run: |
+          set -o pipefail
+          for target in editor template_debug template_release; do
+            JOBS=$(nproc) scripts/build_extension.sh "$target" --windows
+          done 2>&1 | tee extension-build.log
+
+      # godot-cpp's cache has no size limit.
+      - name: Prune SCons cache
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
+        run: python3 scripts/prune_scons_cache.py .scons-cache 3
+
+      - name: Save SCons cache
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .scons-cache
+          key: ${{ steps.build.outcome == 'success' && steps.scons-cache.outputs.cache-primary-key || format('{0}-failed-{1}-{2}', steps.scons-cache.outputs.cache-primary-key, github.run_id, github.run_attempt) }}
+
+      - name: Build native libraries against the SDK
+        run: python3 -u scripts/run_extension_library_check.py --platform windows --build-only
+
+      - uses: ./.github/actions/upload-extension
+        with:
+          platform: windows
+
+      - name: Upload the native libraries
+        uses: actions/upload-artifact@v5
+        with:
+          name: windows-native-libraries
+          if-no-files-found: error
+          path: |
+            samples/libraries/*/godot/bin/
+            tests/native-libraries/**/godot/bin/
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: windows-extension-build-failure
+          if-no-files-found: ignore
+          path: |
+            hermes-build.log
+            extension-build.log
+            artifacts/extension-libraries-logs/**
+
+  check:
+    name: Windows extension checks
+    needs: build
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Bash sources baseline.env, and tests/game-ui/game is a symbolic link.
+      - name: Keep the repository's line endings and links
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.symlinks true
+          git config --global core.longpaths true
+
+      - uses: actions/checkout@v6
+
+      # The tests bundle RNTester's sources.
+      - name: Fetch React Native's sources
+        run: git submodule update --init --depth 1 extension/react_native_bindings/thirdparty/react-native
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install Python packages
+        run: python -m pip install --requirement requirements-ci.txt
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: extension-windows
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: windows-native-libraries
+
+      - name: Fetch the official Godot release
+        run: |
+          editor=$(scripts/fetch_godot_release.sh)
+          echo "GODOT_EDITOR=$editor" >> "$GITHUB_ENV"
+
+      - name: Install JavaScript packages
+        run: |
+          npm --prefix packages/godot-react-native ci
+          npm --prefix tests/view-text ci
+          npm --prefix tests/game-ui ci
+          (cd tests/game-ui && npx react-native autolink-godot --check)
+
+      - name: Check native library plugins
+        run: python -u scripts/run_extension_library_check.py --platform windows --prebuilt
+
+      - name: Run headless smoke tests
+        run: python -u scripts/run_smoke_tests.py
+
+      - name: Check the editor library
+        run: python -u scripts/run_extension_editor_check.py
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: windows-extension-failure
+          if-no-files-found: ignore
+          path: |
+            artifacts/smoke-logs/**
+            artifacts/extension-editor-logs/**
+            artifacts/extension-libraries-logs/**

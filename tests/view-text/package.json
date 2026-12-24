@@ -1,10 +1,10 @@
 {
-  "name": "react-native-godot-view-text",
+  "name": "godot-react-native-view-text",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "build:godot": "react-native build-godot --entry godot.entry.js --out dist/godot.bundle.js",
-    "start:godot": "react-native-godot-start",
+    "start:godot": "godot-react-native-start",
     "build:segments": "react-native build-godot --entry segments.entry.js --out dist/segments/index.bundle.js && react-native build-godot --segment startup_segment --out dist/segments/index.bundle.js && react-native build-godot --segment runtime_segment --out dist/segments/index.bundle.js && react-native build-godot --segment throwing_segment --out dist/segments/index.bundle.js"
   },
   "dependencies": {
@@ -12,8 +12,8 @@
     "@react-native-community/slider": "5.2.2",
     "react": "19.2.3",
     "react-native": "0.87.1",
-    "react-native-godot": "file:../../packages/react-native-godot",
-    "react-native-godot-example": "file:../../samples/libraries/react-native-godot-example"
+    "godot-react-native": "file:../../packages/godot-react-native",
+    "godot-react-native-example": "file:../../samples/libraries/godot-react-native-example"
   },
   "devDependencies": {
     "@react-native-community/cli": "20.2.0"

@@ -18,6 +18,46 @@ export async function runHTTPChecks(base, https) {
   const failureStatus = await fetch(base + '/status/404');
   check(failureStatus.status === 404 && !failureStatus.ok, 'HTTP status remains a response');
   check(await fetchText('/compressed') === 'compressed\0payload', 'engine gzip decompression');
+  check(await fetchText('/compressed/trailing') === 'compressed\0payload', 'bytes after a gzip stream are ignored');
+  const limit = 8 * 1024 * 1024;
+  check((await fetchText('/compressed/large?bytes=' + limit)).length === limit, 'gzip body of the largest size');
+  check((await fetchText('/compressed/deflate?bytes=300000')).length === 300000, 'deflate decompression');
+  const failure = path => new Promise(resolve => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', base + path);
+    xhr.onload = () => resolve('none');
+    xhr.onerror = () => resolve(xhr._response);
+    xhr.send();
+  });
+  for (const [path, expected] of [
+    ['/compressed/large?bytes=' + (limit + 1), 'HTTP body exceeds configured limit'],
+    ['/large?bytes=' + (limit + 1), 'HTTP body exceeds configured limit'],
+    ['/compressed/corrupt', 'The HTTP body could not be decompressed'],
+    ['/chunked?truncated', 'The HTTP connection closed before the response ended'],
+    ['/redirect-loop', 'HTTP redirect limit exceeded'],
+  ]) {
+    const message = await failure(path);
+    check(message === expected, `${path} fails: ${message}`);
+  }
+  check(await fetchText('/chunked') === 'first ' + 'x'.repeat(200000) + ' last', 'chunked body with a trailer');
+  check((await fetchText('/until-close')).length === 200000, 'body that ends with its connection');
+  check((await (await fetch(https + '/until-close')).text()).length === 200000, 'TLS body that ends with its connection');
+  for (const [path, method, expected] of [['/binary', 'HEAD', 200], ['/chunked', 'HEAD', 200], ['/status/204', 'GET', 204], ['/status/304', 'GET', 304], ['/status/302', 'GET', 302]]) {
+    const response = await fetch(base + path, {method});
+    check(response.status === expected && await response.text() === (expected === 302 ? 'status' : ''), `${method} ${path} body`);
+  }
+  check((await fetch(base + '/binary', {method: 'HEAD'})).headers.get('content-length') === '4', 'HEAD keeps the headers');
+  const sent = async headers => JSON.parse(await fetchText('/headers', {headers})).map(([name, value]) => [name.toLowerCase(), value]);
+  const values = (headers, name) => headers.filter(header => header[0] === name).map(header => header[1]).join('|');
+  const plain = await sent({});
+  check(values(plain, 'accept-encoding') === 'gzip, deflate' && values(plain, 'user-agent').startsWith('GodotEngine/'), 'default request headers');
+  const custom = await sent({'accept-encoding': 'identity', 'User-Agent': 'fixture'});
+  check(values(custom, 'accept-encoding') === 'identity' && values(custom, 'user-agent') === 'fixture', 'custom request headers replace the defaults');
+  const cookies = (await fetch(base + '/set-cookies')).headers.get('set-cookie');
+  check(cookies === 'a=one; Path=/, b=two; Path=/; Max-Age=60', 'repeated response headers keep their order');
+  check(await fetchText('/redirect-echo?status=307', {method: 'POST', body: 'kept'}) === 'kept', '307 repeats the request body');
+  check(await fetchText('/redirect-echo?status=302', {method: 'POST', body: 'dropped'}) === '', '302 turns POST into GET');
+  check(await fetchText('?x=1') === 'fixture', 'query without a path');
   const view = new Uint8Array([9, 65, 0, 66, 9]);
   const echoed = await fetchText('/echo', {method: 'POST', body: view.subarray(1, 4)});
   check(echoed === 'A\0B', 'ArrayBufferView byte offsets');
@@ -68,6 +108,30 @@ export async function runHTTPChecks(base, https) {
   const queryRedirect = await fetch(base + '/nested/query-redirect?old=1');
   check(queryRedirect.url === base + '/nested/query-redirect?page=2' && await queryRedirect.text() === 'query redirect passed', 'query-only redirect preserves current path');
   check(await fetchText('/relative-redirect') === 'A\0B\ufffd', 'root relative redirect has one leading slash');
+  for (const [location, expected] of [
+    ['?page=2', '/foo/bar?page=2'],
+    ['next', '/foo/next'],
+    ['next#section', '/foo/next#section'],
+    ['../next', '/next'],
+    ['./next?query=/../value', '/foo/next?query=/../value'],
+    ['/a/../b//c', '/b//c'],
+    ['/.', '/'],
+    ['/..', '/'],
+    ['%2e%2e/next', '/foo/%2e%2e/next'],
+    [base.replace('http:', '') + '/a', '/a'],
+    [base + '?x=1', '/?x=1'],
+  ]) {
+    const followed = await fetch(base + '/foo/bar?redirect-to=' + encodeURIComponent(location));
+    check(followed.url === base + expected && await followed.text() === 'fixture', `redirect to ${location} answered ${followed.url}`);
+  }
+  const rejects = async url => {
+    try {await fetch(url);} catch (error) {return true;}
+    return false;
+  };
+  check(await rejects(base + '/foo?redirect-to=mailto:other.test'), 'a redirect away from HTTP rejects fetch');
+  for (let i = 0; i < 20; i++) {
+    check(await rejects('http://localhost:invalid'), 'a request that cannot start rejects fetch');
+  }
   await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const states = [];
@@ -147,6 +211,30 @@ export async function runSocketChecks(url, applyUpdate) {
       else if (messages % 32 === 0) {flood.send('ack');}
     };
     flood.onclose = () => {if (messages === 300) {extra.push('bounded flood backpressure and message limit'); resolve();} else {reject(new Error('flood dropped messages'));}};
+  });
+  // A socket that fails reports one error and one close, whether it never
+  // connected, was refused, or received more than it accepts.
+  for (const [address, name] of [['ws://127.0.0.1:1', 'unreachable'], [url + '/refused', 'refused'], [url, 'oversized']]) {
+    const seen = await new Promise(resolve => {
+      const events = [];
+      const failing = new WebSocket(address, ['fixture']);
+      failing.onopen = () => failing.send('oversized');
+      failing.onmessage = () => events.push('message');
+      failing.onerror = () => events.push('error');
+      failing.onclose = () => {events.push('close'); setTimeout(() => resolve(events.join()), 100);};
+    });
+    if (seen !== 'error,close') {throw new Error(`the ${name} socket reported ${seen}`);}
+    extra.push(`${name} socket fails once`);
+  }
+  await new Promise((resolve, reject) => {
+    const greeted = new WebSocket(url + '/greeting', ['fixture']);
+    let opened = false;
+    greeted.onopen = () => {opened = true;};
+    greeted.onerror = reject;
+    greeted.onmessage = event => {
+      if (!opened || event.data !== 'hello') {reject(new Error('a message arrived before open')); return;}
+      extra.push('open precedes the first message'); greeted.close(1000); resolve();
+    };
   });
   await new Promise((resolve, reject) => {
     const broken = new WebSocket(url, ['fixture']);

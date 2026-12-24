@@ -2,11 +2,6 @@ name: Linux extension build
 
 on:
   workflow_call:
-    inputs:
-      upload-libraries:
-        description: Upload the editor, template_debug and template_release libraries as a workflow artifact
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -27,17 +22,45 @@ jobs:
       - uses: ./.github/actions/prepare-linux-build
         with:
           hermes-variant: linux-x86_64-debugger
-          extra-packages: xvfb xauth libgl1-mesa-dri
+          extra-packages: clang-format xvfb xauth libgl1-mesa-dri at-spi2-core dbus gir1.2-atspi-2.0 python3-gi
+          save-npm-cache: true
 
-      # template_release links the Hermes variant without the debugger, which
-      # the release build's template_release job caches under the same key.
+      - name: Fetch the official Godot release
+        run: |
+          editor=$(scripts/fetch_godot_release.sh)
+          echo "GODOT_EDITOR=$editor" >> "$GITHUB_ENV"
+
+      - name: Validate metadata and scripts
+        run: |
+          scripts/verify_provenance.py
+          scripts/check_format.sh
+          python3 -m unittest discover -s scripts/tests
+          python3 scripts/check_matrices.py
+
+      - name: Test Godot JavaScript platform
+        run: |
+          npm --prefix packages/godot-react-native ci
+          node packages/godot-react-native/scripts/codegen.cjs
+          git diff --exit-code extension/react_native_bindings/generated
+          node packages/godot-react-native/scripts/check-overrides.cjs
+          npm --prefix packages/godot-react-native test
+
+      - name: Install the test projects' packages
+        run: |
+          npm --prefix tests/view-text ci
+          npm --prefix tests/game-ui ci
+          npm --prefix tests/conformance ci
+          npm --prefix tests/ecosystem ci
+          (cd tests/game-ui && npx react-native autolink-godot --check)
+
+      # template_release links the Hermes variant without the debugger.
       - name: Restore release Hermes library cache
         id: hermes-release-cache
         uses: actions/cache/restore@v5
         with:
           path: |
-            modules/react_native_bindings/engines/build/linux-x86_64
-            modules/react_native_bindings/engines/build/icu-linux-x86_64
+            extension/react_native_bindings/engines/build/linux-x86_64
+            extension/react_native_bindings/engines/build/icu-linux-x86_64
           key: hermes-linux-x86_64-gcc13-${{ env.HERMES_COMMIT }}-${{ hashFiles('scripts/build_hermes.sh', 'baseline.env') }}
 
       - name: Build release Hermes
@@ -51,27 +74,16 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: |
-            modules/react_native_bindings/engines/build/linux-x86_64
-            modules/react_native_bindings/engines/build/icu-linux-x86_64
+            extension/react_native_bindings/engines/build/linux-x86_64
+            extension/react_native_bindings/engines/build/icu-linux-x86_64
           key: ${{ steps.hermes-release-cache.outputs.cache-primary-key }}
-
-      - name: Fetch the official Godot release
-        run: echo "GODOT_EDITOR=$(scripts/fetch_godot_release.sh | tail -n 1)" >> "$GITHUB_ENV"
-
-      - name: Install JavaScript packages
-        run: |
-          npm --prefix packages/react-native-godot ci
-          npm --prefix tests/view-text ci
-          npm --prefix tests/game-ui ci
-          (cd tests/view-text && npx react-native autolink-godot)
-          (cd tests/game-ui && npx react-native autolink-godot --check)
 
       - name: Restore SCons cache
         id: scons-cache
         uses: actions/cache/restore@v5
         with:
           path: .scons-cache
-          key: scons-extension-${{ runner.os }}-gcc13-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'modules/react_native_bindings/**', '!modules/react_native_bindings/engines/**', '!modules/react_native_bindings/thirdparty/**', '!modules/react_native_bindings/tests/**', '.github/workflows/_linux-extension-build.yml') }}
+          key: scons-extension-${{ runner.os }}-gcc13-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'extension/react_native_bindings/**', '!extension/react_native_bindings/engines/**', '!extension/react_native_bindings/thirdparty/**', '.github/workflows/_linux-extension-build.yml') }}
           restore-keys: |
             scons-extension-${{ runner.os }}-gcc13-
 
@@ -83,7 +95,7 @@ jobs:
             JOBS=$(nproc) scripts/build_extension.sh "$target"
           done 2>&1 | tee extension-build.log
 
-      # godot-cpp's cache has no size limit, unlike Godot's cache_limit.
+      # godot-cpp's cache has no size limit.
       - name: Prune SCons cache
         if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.scons-cache.outputs.cache-hit != 'true' }}
         run: python3 scripts/prune_scons_cache.py .scons-cache 6
@@ -105,40 +117,51 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload the libraries
-        if: inputs.upload-libraries
-        uses: actions/upload-artifact@v5
-        with:
-          name: react-native-extension-linux-x86_64
-          if-no-files-found: error
-          path: |
-            extension/bin/libreact_native.linux.editor.x86_64.so
-            extension/bin/libreact_native.linux.template_debug.x86_64.so
-            extension/bin/libreact_native.linux.template_release.x86_64.so
-
       - name: Check native library plugins
         run: python3 -u scripts/run_extension_library_check.py
 
       - name: Run headless smoke tests
-        run: python3 -u scripts/run_smoke_tests.py --extension extension/bin
+        run: python3 -u scripts/run_smoke_tests.py
 
+      # Quitting right after a reload leaked a font in about one run in ten.
       - name: Repeat the reload-quit smoke
-        run: python3 -u scripts/run_smoke_tests.py game-reload-quit --repeat 30 --extension extension/bin
+        run: python3 -u scripts/run_smoke_tests.py game-reload-quit --repeat 30
+
+      - name: Check generated component contracts
+        run: git diff --exit-code -- tests/*/godot tests/*/components
 
       - name: Run native component display checks
-        run: scripts/run_component_display.sh --extension extension/bin
+        run: scripts/run_component_display.sh
+
+      - name: Check what screen readers read
+        run: /usr/bin/python3 -u scripts/run_accessibility_check.py
 
       - name: Run visual regression checks
-        run: scripts/run_visual_regression.sh --extension extension/bin
+        run: scripts/run_visual_regression.sh
 
       - name: Run the staged game demo
-        run: scripts/run_staged_game.sh --extension extension/bin
+        run: scripts/run_staged_game.sh
 
       - name: Run a consumer project
-        run: scripts/run_consumer.sh --extension extension/bin
+        run: |
+          scripts/package_addon.py
+          scripts/package_npm.sh
+          scripts/run_consumer.sh
 
       - name: Check the editor library
         run: python3 -u scripts/run_extension_editor_check.py
+
+      # Hosted runners have no GPU, so the campaign runs on the reference machine.
+      # This checks parity and the harness end to end in Xvfb, with no verdicts.
+      - name: Rehearse the HUD comparison
+        if: github.event_name != 'pull_request'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          python3 scripts/hud_comparison/export.py --only A B C
+          python3 scripts/hud_comparison/run.py --output xvfb parity
+          python3 scripts/hud_comparison/run.py --output xvfb campaign rehearsal --lane unlimited --slots 1
+          python3 scripts/hud_comparison/analyze.py artifacts/hud-comparison/campaigns/rehearsal --rehearsal
 
       - name: Upload failure diagnostics
         if: failure()
@@ -154,3 +177,6 @@ jobs:
             artifacts/visual/**
             artifacts/extension-editor-logs/**
             artifacts/extension-libraries-logs/**
+            artifacts/hud-comparison/exports/*/export.log
+            artifacts/hud-comparison/parity/**
+            artifacts/hud-comparison/campaigns/rehearsal/**

@@ -39,7 +39,7 @@
         ui.setNativeProps(leaf, {opacity: 0.4});
         break;
       case 'clone':
-        leaf = ui.cloneNode(leaf);
+        leaf = ui.cloneNodeWithNewChildren(leaf);
         commit();
         break;
       case 'coalesce':

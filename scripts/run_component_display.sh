@@ -3,11 +3,7 @@ set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$SCRIPT_DIR")
 # shellcheck source=select_godot.sh
-source "$SCRIPT_DIR/select_godot.sh" "$@"
-if [[ -z "$GODOT_BINARY" ]]; then
-    echo "Build the pinned dev editor before running display checks." >&2
-    exit 1
-fi
+source "$SCRIPT_DIR/select_godot.sh"
 mkdir -p "$REPO_ROOT/artifacts/smoke-logs"
 trap 'uninstall_extension "$REPO_ROOT/tests/game-ui"; uninstall_extension "$REPO_ROOT/tests/view-text"' EXIT
 install_extension "$REPO_ROOT/tests/game-ui"
@@ -16,7 +12,7 @@ install_extension "$REPO_ROOT/tests/view-text"
 run_display() {
     local PROJECT=$1 SCENE=$2 TEST_ID=$3
     local DISPLAY_LOG="$REPO_ROOT/artifacts/smoke-logs/$TEST_ID-display.log"
-    local COMMAND=("$GODOT_BINARY" --path "$REPO_ROOT/tests/$PROJECT" --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy "$SCENE")
+    local COMMAND=("$GODOT_EDITOR" --path "$REPO_ROOT/tests/$PROJECT" --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy "$SCENE")
     set +e
     if [[ ${COMPONENT_DISPLAY_READY:-0} == 1 ]]; then
         timeout 90s "${COMMAND[@]}" > "$DISPLAY_LOG" 2>&1
@@ -42,3 +38,7 @@ run_display view-text res://smoke/tests/frame_wait/SmokeMain.tscn frame-wait
 run_display view-text res://smoke/tests/native_sizing/NativeSizing.tscn native-sizing
 # Text in several spans draws glyph by glyph, which only a display run draws.
 run_display view-text res://smoke/tests/glyph_offsets/GlyphOffsets.tscn glyph-offsets
+# Copied text leaves out the views inside it, which needs a clipboard.
+run_display view-text res://smoke/tests/text_layout/TextLayout.tscn text-layout
+# Only a display has a safe area.
+run_display view-text res://smoke/tests/safe_area/SafeArea.tscn safe-area

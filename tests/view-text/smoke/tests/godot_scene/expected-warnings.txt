@@ -1,0 +1,2 @@
+# The fixture emits signals whose payloads don't fit their schema.
+^ERROR: E_(VALIDATION|LIMIT|OBJECT_GONE) \[schema\] at .*$

@@ -1,6 +1,6 @@
 import React, {useLayoutEffect, useRef} from 'react';
 import {AppRegistry, View} from 'react-native';
-import {call, getBinding, useGodotScene} from 'react-native-godot/scene';
+import {call, getBinding, useGodotScene} from 'godot-react-native/scene';
 
 // Mounts a new view for every width the game sets, measures it synchronously
 // as soon as it mounts, and tells the game what the measure returned.

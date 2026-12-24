@@ -1,7 +1,6 @@
 {
   "exports": {
     "A": {
-      "export": "A-official",
       "arm": "A",
       "editor": {
         "sha256": "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e"
@@ -15,12 +14,11 @@
         "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
       },
       "pck": {
-        "bytes": 39912,
-        "sha256": "7cffdd9e9d838edadb5a1d3350bf925c7529909fddb3dfde015347f0de225dfb"
+        "bytes": 40280,
+        "sha256": "3b9f00e0f259ba4187bc1b60c4b8b268afdb996f162061b874ac50e8a667baf9"
       }
     },
     "B": {
-      "export": "B-official",
       "arm": "B",
       "editor": {
         "sha256": "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e"
@@ -34,12 +32,11 @@
         "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
       },
       "pck": {
-        "bytes": 39912,
-        "sha256": "2d9d93d5e7f11ed1b3595ac89fbaa5062390414338dd505eb197097f7ceba5d2"
+        "bytes": 40280,
+        "sha256": "79edae1d182ad27b521806157fd69935fdba82e46060366069f7d39448cdb8a3"
       }
     },
     "C": {
-      "export": "C-extension",
       "arm": "C",
       "editor": {
         "sha256": "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e"
@@ -53,12 +50,12 @@
         "sha256": "d9f79ab89b5ae369aeed11c6052d402e8218cd503bf85b4a235f9c30c46a7c63"
       },
       "pck": {
-        "bytes": 1014976,
-        "sha256": "b16ab704b18855348cdbbc510d986b5b0cc5e3f1c736d96771f97ee13526603c"
+        "bytes": 1016000,
+        "sha256": "4914a01813cebaf848d049f46734ceeb2bb9d7e448a5af5491ce8952056bdd9e"
       },
       "library": {
-        "bytes": 67307696,
-        "sha256": "eb6ddb464ced50e23faac0532ae67f0755a7072093553b092802529464ec2bf5"
+        "bytes": 67299536,
+        "sha256": "2b056930553d94d802bf31fef0c3f3cfb61a4e9129ae63dac69403e57ccc792a"
       }
     }
   }

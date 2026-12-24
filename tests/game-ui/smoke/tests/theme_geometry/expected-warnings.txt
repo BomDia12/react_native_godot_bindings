@@ -1,0 +1,1 @@
+^WARNING: E_UNKNOWN_THEME_COLOR: The theme has none of PlatformColor\('Hud/unknown'\).*

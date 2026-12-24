@@ -1,6 +1,6 @@
 extends "res://smoke/communication_case.gd"
 
-# The Scoreboard module of the autolinked react-native-godot-script-example
+# The Scoreboard module of the autolinked godot-react-native-script-example
 # library answers every root, survives a hard reload, and is gone once
 # unregistered. A module's node outside the tree becomes ready when it enters.
 

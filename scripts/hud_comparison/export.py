@@ -13,7 +13,6 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import godot_release  # noqa: E402
-import install_extension  # noqa: E402
 
 SAMPLE = REPO_ROOT / "samples/hud-comparison"
 GAME = REPO_ROOT / "samples/game-ui/game"
@@ -32,22 +31,17 @@ OFFICIAL_TEMPLATE = "official_template_release.x86_64"
 EXTENSION_LIBRARY = "libreact_native.linux.template_release.x86_64.so"
 # Each export: its arm, and the template it runs on.
 EXPORTS = {
-    "A": ("A", "module_template_release.x86_64"),
-    "B": ("B", "module_template_release.x86_64"),
-    "C": ("C", "module_template_release.x86_64"),
-    "A-control": ("A", "control_template_release.x86_64"),
-    "check": ("check", "module_template_release.x86_64"),
+    "A": ("A", OFFICIAL_TEMPLATE),
+    "B": ("B", OFFICIAL_TEMPLATE),
+    "C": ("C", OFFICIAL_TEMPLATE),
+    "check": ("check", OFFICIAL_TEMPLATE),
     "A-js": ("A", GODOTJS_TEMPLATE),
     "B-js": ("B", GODOTJS_TEMPLATE),
     "D": ("D", GODOTJS_TEMPLATE),
     "check-js": ("check", GODOTJS_TEMPLATE),
-    "A-official": ("A", OFFICIAL_TEMPLATE),
-    "B-official": ("B", OFFICIAL_TEMPLATE),
-    "C-extension": ("C", OFFICIAL_TEMPLATE),
 }
 # The godot-react-ui comparison's exports need the GodotJS engine, so only --only makes them.
-DEFAULT_EXPORTS = ["A", "B", "C", "A-control", "check"]
-EXTENSION_EXPORTS = ["A-official", "B-official", "C-extension"]
+DEFAULT_EXPORTS = ["A", "B", "C", "check"]
 PRESET = """[preset.0]
 
 name="Linux"
@@ -68,11 +62,11 @@ debug/export_console_wrapper=0
 """
 
 
-REGISTER_TYPES = REPO_ROOT / "modules/react_native_bindings/register_types.cpp"
+REGISTER_TYPES = REPO_ROOT / "extension/react_native_bindings/register_types.cpp"
 
 
-def module_identifiers() -> set[str]:
-    """The classes and singletons the module registers."""
+def library_identifiers() -> set[str]:
+    """The classes and singletons the library registers."""
     source = REGISTER_TYPES.read_text(encoding="utf-8")
     return set(re.findall(r"register_\w*class<(\w+)>", source)) | set(re.findall(r'Engine::Singleton\("(\w+)"', source))
 
@@ -85,9 +79,9 @@ def script_identifiers(script: Path) -> set[str]:
     return set(re.findall(r"[A-Za-z_]\w*", text))
 
 
-def module_dependencies(directory: Path) -> dict[str, set[str]]:
-    """The module classes each staged script names, by script."""
-    identifiers = module_identifiers()
+def library_dependencies(directory: Path) -> dict[str, set[str]]:
+    """The library classes each staged script names, by script."""
+    identifiers = library_identifiers()
     found = {}
     for script in sorted(directory.rglob("*.gd")):
         names = script_identifiers(script) & identifiers
@@ -96,33 +90,9 @@ def module_dependencies(directory: Path) -> dict[str, set[str]]:
     return found
 
 
-def find_editor() -> Path:
-    candidates = sorted((REPO_ROOT / "godot/bin").glob("godot.linuxbsd.editor.dev.x86_64.react_native"))
-    if not candidates:
-        raise SystemExit("Build the development editor first: scripts/build_godot.sh")
-    return candidates[0]
-
-
-def exports_to_make(only: list[str] | None, extension: bool) -> list[str]:
-    exports = only or (EXTENSION_EXPORTS if extension else DEFAULT_EXPORTS)
-    if "C-extension" in exports and not extension:
-        raise SystemExit("The C-extension export needs --extension <bin dir>.")
-    return exports
-
-
 def native_library(name: str) -> str | None:
     """The native library an export ships beside its binary, if any."""
-    if name == "C-extension":
-        return EXTENSION_LIBRARY
-    return REACT_UI_LIBRARY if EXPORTS[name][0] == "D" else None
-
-
-def editor_for(template_name: str, editor: Path | None) -> Path:
-    if template_name == GODOTJS_TEMPLATE:
-        return GODOTJS_EDITOR
-    if template_name == OFFICIAL_TEMPLATE:
-        return godot_release.release_editor()
-    return (editor or find_editor()).resolve()
+    return {"C": EXTENSION_LIBRARY, "D": REACT_UI_LIBRARY}.get(EXPORTS[name][0])
 
 
 def stage(arm: str, destination: Path) -> None:
@@ -145,8 +115,8 @@ def stage(arm: str, destination: Path) -> None:
         shutil.rmtree(destination / "react_ui")
         for name in REACT_UI_FILES:
             (destination / name).unlink()
-    if arm != "C" and (dependencies := module_dependencies(destination)):
-        raise SystemExit(f"The {arm} arm must run without the module, but names {dependencies}.")
+    if arm != "C" and (dependencies := library_dependencies(destination)):
+        raise SystemExit(f"The {arm} arm must run without the library, but names {dependencies}.")
     main_scene = "ProbeCheck.tscn" if arm == "check" else SCENES[arm]
     project = destination / "project.godot"
     project.write_text(
@@ -155,10 +125,10 @@ def stage(arm: str, destination: Path) -> None:
     )
     if arm == "C":
         # The sample links the package by a path relative to the sample.
-        package = os.path.relpath(REPO_ROOT / "packages/react-native-godot", destination)
+        package = os.path.relpath(REPO_ROOT / "packages/godot-react-native", destination)
         for name in ("package.json", "package-lock.json"):
             manifest = destination / name
-            manifest.write_text(manifest.read_text(encoding="utf-8").replace("../../packages/react-native-godot", package), encoding="utf-8")
+            manifest.write_text(manifest.read_text(encoding="utf-8").replace("../../packages/godot-react-native", package), encoding="utf-8")
         subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=destination, check=True, stdout=subprocess.DEVNULL)
     if arm == "D":
         stage_react_ui(destination / "react_ui")
@@ -203,31 +173,24 @@ def file_entry(path: Path) -> dict:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--editor", type=Path, default=None)
     parser.add_argument("--only", nargs="*", choices=sorted(EXPORTS),
-                        help=f"exports to make; {' '.join(DEFAULT_EXPORTS)} by default, or {' '.join(EXTENSION_EXPORTS)} with --extension")
-    parser.add_argument("--extension", type=Path, metavar="BIN_DIR", help="the libreact_native binaries C-extension installs")
+                        help=f"exports to make; {' '.join(DEFAULT_EXPORTS)} by default")
     arguments = parser.parse_args(argv)
-    exports = exports_to_make(arguments.only, arguments.extension is not None)
     manifest_file = OUTPUT / "exports.json"
     manifest = json.loads(manifest_file.read_text(encoding="utf-8")) if manifest_file.is_file() else {"exports": {}}
     manifest.pop("editor", None)
-    for name in exports:
+    for name in arguments.only or DEFAULT_EXPORTS:
         arm, template_name = EXPORTS[name]
-        editor = editor_for(template_name, arguments.editor)
+        editor = GODOTJS_EDITOR if template_name == GODOTJS_TEMPLATE else godot_release.release_editor()
         if not editor.is_file():
-            source = "fetch it with scripts/fetch_godot_release.sh" if template_name == OFFICIAL_TEMPLATE else "build it with scripts/hud_comparison/build_godotjs.sh"
-            raise SystemExit(f"Missing editor {editor}; {source}.")
+            raise SystemExit(f"Missing editor {editor}; build it with scripts/hud_comparison/build_godotjs.sh.")
         template = TEMPLATES / template_name
         if not template.is_file():
-            raise SystemExit(f"Missing template {template}; build it as documentation/performance/README.md describes.")
+            raise SystemExit(f"Missing template {template}; make it as documentation/performance/README.md describes.")
         staged = OUTPUT / "stage" / name
         stage(arm, staged)
-        if name == "C-extension":
-            try:
-                install_extension.install(staged, arguments.extension)
-            except ValueError as error:
-                raise SystemExit(str(error)) from error
+        if arm == "C":
+            subprocess.run(["node", str(REPO_ROOT / "scripts/install_extension.cjs"), str(staged)], check=True)
         binary = OUTPUT / "exports" / name / "game.x86_64"
         if binary.parent.exists():
             shutil.rmtree(binary.parent)

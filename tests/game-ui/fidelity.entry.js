@@ -1,11 +1,11 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Animated, AppRegistry, Easing, LayoutAnimation, ScrollView, Text, View} from 'react-native';
-import GodotProgressBar from 'react-native-godot/GodotProgressBar';
-import GodotRichText from 'react-native-godot/GodotRichText';
-import GodotTextureProgressBar from 'react-native-godot/GodotTextureProgressBar';
-import GodotViewportView from 'react-native-godot/GodotViewportView';
-import {fontFamily} from 'react-native-godot/fonts';
-import {color} from 'react-native-godot/values';
+import {Animated, AppRegistry, Easing, Image, LayoutAnimation, PlatformColor, ScrollView, Text, View} from 'react-native';
+import GodotProgressBar from 'godot-react-native/GodotProgressBar';
+import GodotRichText from 'godot-react-native/GodotRichText';
+import GodotTextureProgressBar from 'godot-react-native/GodotTextureProgressBar';
+import GodotViewportView from 'godot-react-native/GodotViewportView';
+import {fontFamily} from 'godot-react-native/fonts';
+import {color} from 'godot-react-native/values';
 
 const rendered = global.__fidelity = {};
 const arabic = fontFamily(require('./assets/NotoSansArabic.ttf'));
@@ -97,6 +97,13 @@ function EffectsGallery() {
       <View style={{margin: 8, width: 40, height: 40, backgroundColor: '#edae49', mixBlendMode: 'difference'}} />
     </View>
     <View style={{width: 40, height: 40, backgroundColor: '#00798c', filter: [{dropShadow: '4px 4px 0px #d1495b'}, {blur: 2}]}} />
+    <View style={{width: 80, height: 40, backgroundImage: 'linear-gradient(90deg, #d1495b, #00798c, #30638e 50%, #edae49 10%)'}} />
+    <View style={{...swatch, borderRadius: 20, borderWidth: 4, borderColor: 'rgba(0, 61, 91, 0.5)', backgroundImage: 'linear-gradient(90deg, #d1495b, #edae49)', experimental_backgroundSize: '12px 12px'}} />
+    <View style={{width: 72, height: 40, borderRadius: 20, overflow: 'hidden', backgroundColor: '#ffffff'}}>
+      <View style={{marginLeft: 36, width: 36, height: 20, overflow: 'hidden'}}>
+        <View style={{width: 72, height: 40, backgroundColor: '#d1495b'}} />
+      </View>
+    </View>
   </Screen>;
 }
 
@@ -146,10 +153,59 @@ function TextGallery() {
       <Text style={{...line, textAlign: 'right'}}>Right</Text>
       <Text style={{...line, textAlign: 'justify'}}>Justified text spreads its words over the whole width of the line.</Text>
       <Text style={{...line, fontFamily: arabic, writingDirection: 'rtl'}}>{greeting}</Text>
+      <Text style={{...line, fontSize: 24, fontFamily: 'res://smoke/visual/assets/fallback_font.tres'}}>שלום <Text style={{fontWeight: 'bold', fontStyle: 'italic'}}>مرحبا بالعالم</Text></Text>
     </View>
   </Screen>;
 }
 
+// Views between words, on every line shape.
+function InlineViewGallery() {
+  const chip = (width, color = '#d1495b') => <View style={{width, height: 14, borderRadius: 4, backgroundColor: color}} />;
+  return <Screen name="InlineViewGallery">
+    <View style={{width: 220, gap: 6}}>
+      <Text style={line}>One {chip(20)} chip</Text>
+      <Text style={line}>A tall <View style={{width: 24, height: 32, borderWidth: 2, borderColor: '#00798c'}} /> view</Text>
+      <Text style={line}>Text <View style={{padding: 2, backgroundColor: '#edae49'}}><Text style={{fontSize: 12, color: ink}}>inside</Text></View> a view</Text>
+      <Text style={{...line, textDecorationLine: 'underline'}}>Underlined {chip(20)} words</Text>
+      <Text style={line}>Words that wrap around {chip(40)} a chip and {chip(60, '#00798c')} go on</Text>
+      <Text style={{...line, textAlign: 'center'}}>Centered {chip(20)}</Text>
+      <Text style={{...line, textAlign: 'right'}}>Right {chip(20)}</Text>
+      <Text style={{...line, textAlign: 'justify'}}>Justified {chip(20)} text spreads its words {chip(20)} over the whole width.</Text>
+    </View>
+    <View style={{width: 220, gap: 6}}>
+      <Text numberOfLines={1} style={line}>{chip(20)} tail {chip(20, '#00798c')} {long}</Text>
+      <Text numberOfLines={1} ellipsizeMode="head" style={line}>{long} {chip(20)} head</Text>
+      <Text numberOfLines={1} ellipsizeMode="middle" style={line}>{chip(20)} {long} {chip(20, '#00798c')}</Text>
+      <Text numberOfLines={1} ellipsizeMode="clip" style={line}>{chip(20)} {long}</Text>
+      <Text numberOfLines={2} style={line}>{long} {chip(20)} {long}</Text>
+      <Text style={{...line, fontFamily: arabic, writingDirection: 'rtl'}}>مرحبا {chip(20)} بالعالم {chip(40, '#00798c')}</Text>
+    </View>
+  </Screen>;
+}
+
+// Draws in the scene's second theme, which replaces the first once mounted.
+function ThemeColorGallery() {
+  const main = PlatformColor('Gallery/main');
+  const accent = PlatformColor('Gallery/accent');
+  const box = {...tile, width: 64, height: 64};
+  return <Screen name="ThemeColorGallery">
+    <View style={{...box, backgroundColor: main}} />
+    <View style={{...box, borderWidth: 4, borderColor: main, borderTopColor: accent}} />
+    <View style={{...box, outlineWidth: 3, outlineColor: accent}} />
+    <View style={{...box, boxShadow: [{offsetX: 4, offsetY: 4, blurRadius: 4, color: accent}, {inset: true, offsetX: 4, offsetY: 4, color: main}]}} />
+    <View style={{...box, backgroundImage: [{type: 'linear-gradient', direction: '90deg', colorStops: [{color: main}, {color: accent}]}]}} />
+    <View style={{...box, backgroundColor: main, filter: [{dropShadow: {offsetX: 4, offsetY: 4, color: accent}}]}} />
+    <Image source={require('./assets/item.png')} tintColor={accent} style={{width: 32, height: 32}} />
+    <GodotTextureProgressBar value={0.6} maximumValue={1} step={0.01} fillMode="clockwise" underTexture={{uri: 'res://smoke/visual/assets/ring_bg.png'}} progressTexture={{uri: 'res://smoke/visual/assets/ring.png'}} underTint={main} progressTint={accent} style={{width: 32, height: 32}} />
+    <Text style={{...line, color: main}}>Themed <Text style={{color: accent}}>spans</Text></Text>
+    <Text style={{...line, textDecorationLine: 'underline', textDecorationColor: accent}}>Underline</Text>
+    <Text style={{...line, backgroundColor: accent}}>Highlight</Text>
+    <Text style={{...line, ...shadow, textShadowColor: accent}}>Shadow</Text>
+  </Screen>;
+}
+
+AppRegistry.registerComponent('InlineViewGallery', () => InlineViewGallery);
+AppRegistry.registerComponent('ThemeColorGallery', () => ThemeColorGallery);
 AppRegistry.registerComponent('TextGallery', () => TextGallery);
 // Every animation runs to its end; the golden records where each one stops.
 function AnimationGallery() {

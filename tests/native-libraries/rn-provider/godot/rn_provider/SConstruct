@@ -1,5 +1,3 @@
 #!/usr/bin/env python
 env = SConscript(ARGUMENTS["react_native_sdk"] + "/library.py")
-# rn_provider_node.h includes scene/main/timer.h, which the build maps to godot-cpp's
-# timer.hpp by its name, and rn-consumer's build needs that entry too.
 env.ReactNativeLibrary("rn_provider", Glob("*.cpp"))

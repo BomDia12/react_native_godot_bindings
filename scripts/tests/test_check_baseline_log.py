@@ -22,9 +22,9 @@ class CheckBaselineLogTests(unittest.TestCase):
         self.assertEqual(validate_log("RN_SMOKE_OK: case\n", self.allowlist, 0, "case"), [])
 
     def test_rejects_undefined_behavior_in_module_code_only(self):
-        module = "/src/modules/react_native_bindings/native_modules/rn_http_service.cpp:435:6: runtime error: member access"
-        engine = "scene/resources/style_box_flat.cpp:442:35: runtime error: division by zero"
-        vendored = "/src/modules/react_native_bindings/thirdparty/react-native/HermesInstance.cpp:58:40: runtime error: implicit conversion"
+        module = "react_native_bindings/native_modules/rn_http_service.cpp:435:6: runtime error: member access"
+        engine = "scene/resources/style_box_flat.cpp:442:35: runtime error: division by zero\n/src/react_native_bindings/extension/godot-cpp/src/godot.cpp:1:2: runtime error: division by zero"
+        vendored = "react_native_bindings/thirdparty/react-native/HermesInstance.cpp:58:40: runtime error: implicit conversion"
         failures = validate_log(f"RN_SMOKE_OK: case\n{module}\n", self.allowlist, 0, "case")
         self.assertTrue(any("undefined behavior in module code" in failure for failure in failures))
         report = "\n".join([
@@ -32,27 +32,40 @@ class CheckBaselineLogTests(unittest.TestCase):
             "0x7ba2faffc8b0: note: object has invalid vptr",
             "    #0 0x55840c20145f in facebook::react::HermesInstance::create() HermesInstance.cpp:58:40",
             "",
-            "SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior /src/modules/react_native_bindings/thirdparty/react-native/HermesInstance.cpp:58:40",
+            "SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior react_native_bindings/thirdparty/react-native/HermesInstance.cpp:58:40",
         ])
         self.assertEqual(validate_log(f"RN_SMOKE_OK: case\n{engine}\n{report}\n", self.allowlist, 0, "case"), [])
 
-    def test_rejects_data_races_that_involve_module_code_only(self):
-        def race(frame: str) -> str:
+    def test_rejects_leaks_allocated_by_module_code_only(self):
+        def leak(frame: str) -> str:
             return "\n".join([
-                "==================",
-                "WARNING: ThreadSanitizer: data race (pid=1)",
-                "  Write of size 8 at 0x1 by main thread:",
-                "    #0 Control::_size_changed() godot/scene/gui/control.cpp:2235:19 (godot+0x1)",
-                "  Previous read of size 8 at 0x1 by thread T3:",
-                f"    #0 {frame}",
-                "SUMMARY: ThreadSanitizer: data race godot/scene/gui/control.cpp:2235:19 in Control::_size_changed()",
-                "==================",
+                "RN_SMOKE_OK: case",
+                "==1==ERROR: LeakSanitizer: detected memory leaks",
+                "",
+                "Direct leak of 48 byte(s) in 1 object(s) allocated from:",
+                "    #0 0x7f00 in malloc (libclang_rt.asan-x86_64.so+0x1)",
+                f"    #1 0x7f01 in {frame}",
+                "",
+                "Indirect leak of 8 byte(s) in 1 object(s) allocated from:",
+                "    #0 0x7f00 in malloc (libclang_rt.asan-x86_64.so+0x1)",
+                "    #1 0x55d0  (godot.linux.editor.x86_64+0x2)",
+                "",
+                "SUMMARY: AddressSanitizer: 56 byte(s) leaked in 2 allocation(s).",
             ])
-        engine = race("RichTextLabel::_process_line_caches() godot/scene/gui/rich_text_label.cpp:4189:22 (godot+0x2)")
-        module = race("RNTextShaper::shape() /src/modules/react_native_bindings/components/rn_text_shaper.cpp:90:3 (godot+0x3)")
-        self.assertEqual(validate_log(f"RN_SMOKE_OK: case\n{engine}\n", self.allowlist, 0, "case"), [])
-        failures = validate_log(f"RN_SMOKE_OK: case\n{module}\n", self.allowlist, 0, "case")
-        self.assertTrue(any("data race involving module code" in failure for failure in failures))
+        engine = leak(" (godot.linux.editor.x86_64+0x3)")
+        module = leak("RNBlobStore::create() /src/extension/react_native_bindings/native_modules/rn_blob_store.cpp:20:3")
+        self.assertEqual(validate_log(engine, self.allowlist, 0, "case"), [])
+        failures = validate_log(module, self.allowlist, 0, "case")
+        self.assertIn("line 4: memory allocated by module code leaked", failures)
+
+    def test_rejects_objects_and_resources_left_at_exit(self):
+        for line in [
+            "WARNING: ObjectDB instances leaked at exit (run with --verbose for details).",
+            "ERROR: 2 resources still in use at exit (run with --verbose for details).",
+            'ERROR: 1 RID allocations of type "N10TextServer4FontE" were leaked at exit.',
+        ]:
+            failures = validate_log(f"RN_SMOKE_OK: case\n{line}\n", self.allowlist, 0, "case")
+            self.assertIn("line 2: unallowlisted diagnostic", failures)
 
     def test_rejects_missing_duplicate_and_wrong_markers(self):
         missing = validate_log("", self.allowlist, 0, "case")

@@ -1,7 +1,7 @@
 import React, {memo, useState} from 'react';
 import {AppRegistry, Pressable, Text, View} from 'react-native';
-import {useInputAction} from 'react-native-godot/input';
-import {call, getBinding, useGodotScene} from 'react-native-godot/scene';
+import {useInputAction} from 'godot-react-native/input';
+import {call, getBinding, useGodotScene} from 'godot-react-native/scene';
 
 const PRESS_RENDER_MS = 8;
 const ACTION_RENDER_MS = 16;

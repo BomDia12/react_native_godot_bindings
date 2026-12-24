@@ -1,0 +1,5 @@
+# The fixture refuses one handshake.
+^ERROR: Invalid status code\. Got: '403', expected '101'\.$
+^ERROR: Invalid response headers\.$
+# On macOS and iOS, Godot first takes a refused connection as an open one.
+^WARNING: Unable to set TCP no delay option\.$

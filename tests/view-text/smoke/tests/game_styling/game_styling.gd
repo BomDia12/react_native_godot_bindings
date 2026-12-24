@@ -2,6 +2,24 @@ extends Node
 
 const WAIT_MSEC := 20000
 const TEST_ID := "game-styling"
+const FRAME := "res://smoke/tests/game_styling/frame.tres"
+const ROUNDED := "{overflow: 'hidden', borderRadius: 20}"
+
+class SkewReports extends Logger:
+	var mutex := Mutex.new()
+	var count := 0
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if (code + rationale).contains("E_UNSUPPORTED_TRANSFORM"):
+			mutex.lock()
+			count += 1
+			mutex.unlock()
+
+	func reported() -> int:
+		mutex.lock()
+		var result := count
+		mutex.unlock()
+		return result
 
 var failed := false
 
@@ -24,6 +42,14 @@ func wait_until(condition: Callable, label: String) -> bool:
 		await get_tree().process_frame
 	fail("timed out waiting for %s" % label)
 	return false
+
+var skew_reports := SkewReports.new()
+
+func _init() -> void:
+	OS.add_logger(skew_reports)
+
+func _exit_tree() -> void:
+	OS.remove_logger(skew_reports)
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -96,6 +122,9 @@ func _run() -> void:
 	if child == null or not stage.is_ancestor_of(child):
 		fail("the shaded view's child is not inside the shader stage")
 		return
+	for check in [check_removed_styles, check_kept_props, check_transforms, check_input_styles, check_clips, check_rounded_press]:
+		if not await check.call():
+			return
 
 	print("RN_SMOKE_OK: %s" % TEST_ID)
 	get_tree().quit(0)
@@ -112,3 +141,128 @@ func shaded_stage(native_id: String) -> SubViewportContainer:
 func shader_material(native_id: String) -> ShaderMaterial:
 	var stage := shaded_stage(native_id)
 	return stage.material if stage else null
+
+# Renders two nested views with these JavaScript props, and waits for them to reach Godot.
+func nest(condition: Callable, label: String, outer: String, inner := "{}") -> bool:
+	await js("__godotStyling.setNested(%s, %s)" % [outer, inner])
+	return await wait_until(condition, label)
+
+func reject(message: String) -> bool:
+	fail(message)
+	return false
+
+func check_removed_styles() -> bool:
+	var outer: Control = root.get_native_node("outer")
+	var paint := panel_of("outer")
+	if not paint is RNStyleBox:
+		return reject("a view without a skin is painted by %s" % paint)
+	if not await nest(func(): return panel_of("outer") == load(FRAME), "the skin to replace the paint", "{godotStyleBox: '%s'}" % FRAME):
+		return false
+	for path in ["res://smoke/tests/../tests/game_styling/frame.tres", "res://smoke\\\\tests/game_styling/frame.tres", FRAME.trim_prefix("res://")]:
+		if not await nest(func(): return panel_of("outer") == paint, "the skin at %s to be refused" % path, "{godotStyleBox: '%s'}" % path):
+			return false
+		if not await nest(func(): return panel_of("outer") == load(FRAME), "a skin's path with a '.' segment", "{godotStyleBox: 'res://./%s'}" % FRAME.trim_prefix("res://")):
+			return false
+	if not await nest(func(): return panel_of("outer") == paint, "the paint to come back without the skin", "{}"):
+		return false
+	if not (paint as RNStyleBox).get_bg_color().is_equal_approx(Color.BLUE):
+		return reject("the paint lost its color under the skin: %s" % paint.get_bg_color())
+	if not await nest(func(): return shaded_stage("outer") != null, "the material's stage", "{godotMaterial: 'res://smoke/tests/game_styling/tint.tres'}"):
+		return false
+	if not await nest(func(): return shaded_stage("outer") == null, "the stage to go with its material", "{}"):
+		return false
+	return true
+
+# A commit applies only the props it changed, so it leaves what a game set over the others.
+func check_kept_props() -> bool:
+	var props := "{accessibilityLabel: '%s', tooltip: 'Party health', style: {opacity: %s}}"
+	var outer: Control = root.get_native_node("outer")
+	if not await nest(func(): return outer.accessibility_name == "Health", "the label", props % ["Health", 1]):
+		return false
+	outer.accessibility_name = "game"
+	outer.tooltip_text = "game"
+	if not await nest(func(): return is_equal_approx(outer.modulate.a, 0.5), "the opacity", props % ["Health", 0.5]):
+		return false
+	if outer.accessibility_name != "game" or outer.tooltip_text != "game":
+		return reject("an opacity change rewrote the label to %s and the tooltip to %s" % [outer.accessibility_name, outer.tooltip_text])
+	return await nest(func(): return outer.accessibility_name == "Mana", "the new label", props % ["Mana", 0.5])
+
+func check_transforms() -> bool:
+	var outer: Control = root.get_native_node("outer")
+	if not await nest(func(): return outer.offset_transform_enabled, "the transform", "{style: {transform: [{translateX: 10}, {translateY: 20}, {scaleX: 2}, {scaleY: 3}]}}"):
+		return false
+	# React Native transforms around the view's center.
+	var center := outer.get_global_transform() * (outer.size / 2)
+	if outer.position != Vector2(200, 100) or not outer.offset_transform_scale.is_equal_approx(Vector2(2, 3)) or not center.is_equal_approx(Vector2(230, 140)):
+		return reject("a transformed view is at %s with scale %s and center %s" % [outer.position, outer.offset_transform_scale, center])
+	for angle in [10, 20]:
+		if not await nest(func(): return await js("__godotStyling.skewed === %d" % angle), "a skew", "{style: {transform: [{skewX: '%ddeg'}]}, ref: () => { __godotStyling.skewed = %d; }}" % [angle, angle]):
+			return false
+	if not await nest(func(): return not outer.offset_transform_enabled, "the transform to go", "{}"):
+		return false
+	if skew_reports.reported() != 1:
+		return reject("two skews on one view reported %d warnings" % skew_reports.reported())
+	return true
+
+func check_input_styles() -> bool:
+	var inner: Control = root.get_native_node("inner")
+	if not await nest(func(): return inner.get_mouse_filter_with_override() == Control.MOUSE_FILTER_IGNORE, "pointerEvents none to reach the children", "{pointerEvents: 'none'}"):
+		return false
+	if not await nest(func(): return inner.get_mouse_filter_with_override() == Control.MOUSE_FILTER_PASS, "the children to take input again", "{}"):
+		return false
+	for shape in [["pointer", Control.CURSOR_POINTING_HAND], ["ns-resize", Control.CURSOR_VSIZE]]:
+		if not await nest(func(): return inner.mouse_default_cursor_shape == shape[1], "a child to inherit the %s cursor" % shape[0], "{style: {cursor: '%s'}}" % shape[0]):
+			return false
+	return await nest(func(): return inner.mouse_default_cursor_shape == Control.CURSOR_IBEAM, "a child's own cursor", "{style: {cursor: 'pointer'}}", "{style: {cursor: 'text'}}")
+
+func check_clips() -> bool:
+	var outer: Control = root.get_native_node("outer")
+	var inner: Control = root.get_native_node("inner")
+	var game_node := ColorRect.new()
+	game_node.material = ShaderMaterial.new()
+	game_node.use_parent_material = true
+	inner.add_child(game_node)
+	if not await nest(func(): return outer.material != null and inner.use_parent_material, "a rounded clip", "{style: %s}" % ROUNDED):
+		return false
+	if not await nest(func(): return inner.material != null and not inner.use_parent_material, "a rounded clip inside another to have its own material", "{style: %s}" % ROUNDED, "{style: %s}" % ROUNDED):
+		return false
+	if not await nest(func(): return inner.material == null and inner.use_parent_material, "the inner view to use the outer clip again", "{style: %s}" % ROUNDED):
+		return false
+	if not await nest(func(): return outer.clip_contents and outer.material == null and not inner.use_parent_material, "a square clip", "{style: {overflow: 'hidden'}}"):
+		return false
+	if not game_node.use_parent_material or game_node.material == null:
+		return reject("removing a rounded clip changed the material of a game node inside it")
+	# The view's own clip would cut its border, so a host inside it clips the children.
+	if not await nest(func(): return inner.get_parent() != outer, "a clip inside the border", "{style: {overflow: 'hidden', borderRadius: 20, borderWidth: 2}}"):
+		return false
+	if inner.get_parent().get_parent() != outer or inner.get_parent().material == null or outer.material != null or outer.clip_contents or not inner.use_parent_material:
+		return reject("a rounded view with a border clips itself instead of its children")
+	if not await nest(func(): return inner.get_parent() == outer, "the clip to go", "{}"):
+		return false
+	if outer.clip_contents or outer.material != null or inner.use_parent_material:
+		return reject("a view kept its clip after overflow became visible")
+	game_node.free()
+	return true
+
+func press(at: Vector2) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = at
+		event.global_position = at
+		get_viewport().push_input(event)
+
+func check_rounded_press() -> bool:
+	var outer: Control = root.get_native_node("outer")
+	if not await nest(func(): return outer.material != null, "a rounded clip", "{style: %s}" % ROUNDED):
+		return false
+	# The clip cuts the child out of the corner, and the view itself still takes the press.
+	press(outer.get_global_transform() * Vector2(1, 1))
+	press(outer.get_global_transform() * (outer.size / 2))
+	if not await wait_until(func(): return (await js("__godotStyling.presses.length")) >= 2, "the presses"):
+		return false
+	var presses: Array = await js("__godotStyling.presses")
+	if presses != ["outer", "inner"]:
+		return reject("a press on the corner and one on the center reached %s" % [presses])
+	return true

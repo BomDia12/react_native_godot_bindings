@@ -56,6 +56,9 @@ func fetch_json(url: String) -> Variant:
 func validate_smoke():
 	if not shows("Fast Refresh before 0"):
 		return "the Metro bundle did not render the app"
+	var failure = await validate_idle_frames()
+	if not String(failure).is_empty():
+		return failure
 	await js("__godotDevServerBump()")
 	if not await wait_for(shows.bind("Fast Refresh before 1")):
 		return "the app did not rerender after a state change"
@@ -70,13 +73,24 @@ func validate_smoke():
 		return "Fast Refresh did not apply the edit with the component state kept"
 	if get_root_tag() != tag or ReactNativeHost.get_generation() != generation:
 		return "Fast Refresh restarted the surface"
-	var failure = await validate_log_box()
+	failure = await validate_log_box()
 	if not String(failure).is_empty():
 		return failure
 	failure = await validate_inspector_reload()
 	if not String(failure).is_empty():
 		return failure
 	return await validate_metro_reload()
+
+# The runtime's sockets to Metro stay open, and must not keep idle frames waiting.
+func validate_idle_frames():
+	var expired := expired_frame_waits()
+	for frame in 60:
+		await get_tree().process_frame
+	expired = expired_frame_waits() - expired
+	return "" if expired < 30 else "%d of 60 idle frames waited until their limit" % expired
+
+func expired_frame_waits() -> int:
+	return ReactNativeHost.get_service_stats().telemetry.frame_waits_expired
 
 # Debug builds report Platform.isTesting, which turns LogBox notifications
 # off, so an uncaught error opens the inspector.
