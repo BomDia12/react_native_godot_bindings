@@ -41,7 +41,7 @@ class RunSmokeTestsTests(unittest.TestCase):
             log_dir.mkdir()
             run.return_value = mock.Mock(returncode=0, stdout="", stderr=report % "(godot.linux.editor.x86_64+0x2)")
             prepare_project_imports(root, Path("/godot"), [mock.Mock(project_dir=Path("sample"))], log_dir)
-            run.return_value.stderr = report % "in RNBlobStore::create() /src/modules/react_native_bindings/native_modules/rn_blob_store.cpp:20:3"
+            run.return_value.stderr = report % "in RNBlobStore::create() /src/extension/react_native_bindings/native_modules/rn_blob_store.cpp:20:3"
             with self.assertRaisesRegex(RuntimeError, "memory allocated by module code leaked"):
                 prepare_project_imports(root, Path("/godot"), [mock.Mock(project_dir=Path("sample"))], log_dir)
 

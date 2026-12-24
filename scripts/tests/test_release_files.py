@@ -148,13 +148,13 @@ class ReleaseFilesTests(unittest.TestCase):
 
     def test_collect_refuses_builds_that_disagree(self):
         self.write("builds/extension-linux/extension/bin/linux.so", "linux")
-        self.write("builds/extension-linux/extension/build/include/shared.h", "shared")
-        self.write("builds/extension-windows/extension/build/include/shared.h", "shared")
+        self.write("builds/extension-linux/extension/godot-cpp/gen/include/shared.h", "shared")
+        self.write("builds/extension-windows/extension/godot-cpp/gen/include/shared.h", "shared")
         release_files.collect(self.root / "builds")
         self.assertEqual((self.root / "extension/bin/linux.so").read_text(), "linux")
-        self.assertEqual((self.root / "extension/build/include/shared.h").read_text(), "shared")
-        self.write("builds/extension-windows/extension/build/include/shared.h", "other")
-        with self.assertRaisesRegex(SystemExit, "extension-windows and extension-linux built different versions of extension/build/include/shared.h"):
+        self.assertEqual((self.root / "extension/godot-cpp/gen/include/shared.h").read_text(), "shared")
+        self.write("builds/extension-windows/extension/godot-cpp/gen/include/shared.h", "other")
+        with self.assertRaisesRegex(SystemExit, "extension-windows and extension-linux built different versions of extension/godot-cpp/gen/include/shared.h"):
             release_files.collect(self.root / "builds")
 
     def test_check_accepts_complete_releases_and_previews(self):

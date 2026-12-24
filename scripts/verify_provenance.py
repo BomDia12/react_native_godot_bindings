@@ -62,8 +62,8 @@ def main() -> int:
     baseline = load_baseline()
     failures = []
     godot_cpp_dir = REPO_ROOT / "extension/godot-cpp"
-    hermes_dir = REPO_ROOT / "modules/react_native_bindings/engines/hermes"
-    thirdparty = REPO_ROOT / "modules/react_native_bindings/thirdparty"
+    hermes_dir = REPO_ROOT / "extension/react_native_bindings/engines/hermes"
+    thirdparty = REPO_ROOT / "extension/react_native_bindings/thirdparty"
 
     revisions = (
         ("godot-cpp", godot_cpp_dir, baseline["GODOT_CPP_COMMIT"]),
@@ -93,7 +93,7 @@ def main() -> int:
         failures.append(f"Godot {baseline['GODOT_RELEASE_VERSION']} release: missing or not the pinned one; run scripts/fetch_godot_release.sh")
 
     if not (thirdparty / "boost/boost/version.hpp").is_file():
-        failures.append("missing provenance file: modules/react_native_bindings/thirdparty/boost/boost/version.hpp")
+        failures.append("missing provenance file: extension/react_native_bindings/thirdparty/boost/boost/version.hpp")
     try:
         if third_party_notices.render() != third_party_notices.NOTICES.read_text(encoding="utf-8"):
             failures.append("THIRD_PARTY_NOTICES.txt is out of date; run scripts/third_party_notices.py")

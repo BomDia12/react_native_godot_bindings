@@ -33,8 +33,8 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: |
-            modules/react_native_bindings/engines/build/windows-x86_64
-            modules/react_native_bindings/engines/build/windows-x86_64-debugger
+            extension/react_native_bindings/engines/build/windows-x86_64
+            extension/react_native_bindings/engines/build/windows-x86_64-debugger
           key: hermes-windows-x86_64-${{ env.HERMES_COMMIT }}-${{ hashFiles('scripts/build_hermes.sh', 'baseline.env') }}
 
       - name: Build Hermes
@@ -50,8 +50,8 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: |
-            modules/react_native_bindings/engines/build/windows-x86_64
-            modules/react_native_bindings/engines/build/windows-x86_64-debugger
+            extension/react_native_bindings/engines/build/windows-x86_64
+            extension/react_native_bindings/engines/build/windows-x86_64-debugger
           key: ${{ steps.hermes-cache.outputs.cache-primary-key }}
 
       - name: Install JavaScript packages
@@ -62,7 +62,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .scons-cache
-          key: scons-extension-windows-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'modules/react_native_bindings/**', '!modules/react_native_bindings/engines/**', '!modules/react_native_bindings/thirdparty/**', '.github/workflows/_windows-extension.yml') }}
+          key: scons-extension-windows-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'extension/react_native_bindings/**', '!extension/react_native_bindings/engines/**', '!extension/react_native_bindings/thirdparty/**', '.github/workflows/_windows-extension.yml') }}
           restore-keys: |
             scons-extension-windows-
 
@@ -132,7 +132,7 @@ jobs:
 
       # The tests bundle RNTester's sources.
       - name: Fetch React Native's sources
-        run: git submodule update --init --depth 1 modules/react_native_bindings/thirdparty/react-native
+        run: git submodule update --init --depth 1 extension/react_native_bindings/thirdparty/react-native
 
       - uses: actions/setup-node@v6
         with:

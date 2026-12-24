@@ -1,8 +1,7 @@
 #pragma once
 
 #include "react_native_abi.h"
-
-#include "modules/register_module_types.h"
+#include "rn_godot.h"
 
 #include <vector>
 

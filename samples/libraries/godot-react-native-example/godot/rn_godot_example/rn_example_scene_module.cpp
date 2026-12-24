@@ -2,9 +2,8 @@
 
 #include "react_native_bindings/host/rn_main_thread_queue.h"
 #include "react_native_bindings/interop/rn_error.h"
+#include "react_native_bindings/rn_godot.h"
 #include "react_native_bindings/turbomodules/rn_js_promise.h"
-
-#include "core/object/class_db.h"
 
 #include <jsi/JSIDynamic.h>
 

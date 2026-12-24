@@ -72,13 +72,13 @@ runs:
     - name: Restore Boost headers
       uses: actions/cache@v5
       with:
-        path: modules/react_native_bindings/thirdparty/boost
+        path: extension/react_native_bindings/thirdparty/boost
         key: boost-${{ hashFiles('baseline.env') }}
 
     - name: Restore ICU source
       uses: actions/cache@v5
       with:
-        path: modules/react_native_bindings/thirdparty/icu
+        path: extension/react_native_bindings/thirdparty/icu
         key: icu-source-${{ hashFiles('baseline.env') }}
 
     - name: Bootstrap pinned sources
@@ -95,8 +95,8 @@ runs:
       uses: actions/cache/restore@v5
       with:
         path: |
-          modules/react_native_bindings/engines/build/${{ inputs.hermes-variant }}
-          modules/react_native_bindings/engines/build/icu-linux-x86_64
+          extension/react_native_bindings/engines/build/${{ inputs.hermes-variant }}
+          extension/react_native_bindings/engines/build/icu-linux-x86_64
         key: hermes-${{ inputs.hermes-variant }}-gcc13-${{ env.HERMES_COMMIT }}-${{ hashFiles('scripts/build_hermes.sh', 'baseline.env') }}
 
     - name: Check Hermes libraries
@@ -106,7 +106,7 @@ runs:
       env:
         VARIANT: ${{ inputs.hermes-variant }}
       run: |
-        BUILD_DIR=modules/react_native_bindings/engines/build
+        BUILD_DIR=extension/react_native_bindings/engines/build
         available=true
         for archive in "$VARIANT/lib/libhermesvm_a.a" "$VARIANT/jsi/libjsi.a" \
           icu-linux-x86_64/lib/libicui18n.a icu-linux-x86_64/lib/libicuuc.a icu-linux-x86_64/lib/libicudata.a; do
@@ -128,6 +128,6 @@ runs:
       uses: actions/cache/save@v5
       with:
         path: |
-          modules/react_native_bindings/engines/build/${{ inputs.hermes-variant }}
-          modules/react_native_bindings/engines/build/icu-linux-x86_64
+          extension/react_native_bindings/engines/build/${{ inputs.hermes-variant }}
+          extension/react_native_bindings/engines/build/icu-linux-x86_64
         key: ${{ steps.hermes-library-cache.outputs.cache-primary-key }}

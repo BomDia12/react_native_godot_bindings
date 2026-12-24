@@ -383,7 +383,7 @@ function nativeLibrary(root, name, binaries, {module = null, dependencies = [], 
     writeBinary(path.join(bin, file), abi);
     const binaryName = /lib(\w+)\.\w+\.(?:editor|template_)/.exec(file)?.[1];
     if (metadata && binaryName != null) {
-      fs.writeFileSync(path.join(bin, `${binaryName}.react_native.json`), JSON.stringify({dependencies, engine_headers: {}}));
+      fs.writeFileSync(path.join(bin, `${binaryName}.react_native.json`), JSON.stringify({dependencies}));
     }
   }
   return linked;

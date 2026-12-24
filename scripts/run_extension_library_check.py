@@ -5,8 +5,7 @@ Packages the SDK and builds the example library and the libraries in
 tests/native-libraries/ against it for each target extension/bin holds, after checking
 that the build refuses godot-cpp options the ABI id covers and codegen from another
 godot-react-native. It links the example library, rn-provider and rn-consumer, which derives
-from rn-provider's class, reads its codegen spec and includes a header of rn-provider's that
-includes an engine header rn-provider's build maps to godot-cpp by its name, into a copy of tests/view-text in
+from rn-provider's class and reads its codegen spec, into a copy of tests/view-text in
 artifacts/extension-libraries/ that has the extension installed, and copies in rn_wrong_abi,
 built with another ABI id, and rn_missing_entry, which lacks an entry point, past
 autolinking's checks. There, the editor opens the project and runs the component-registry and

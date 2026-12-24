@@ -6,7 +6,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HERMESC = REPO_ROOT / "packages/godot-react-native/node_modules/hermes-compiler/hermesc/linux64-bin/hermesc"
-BYTECODE_VERSION = REPO_ROOT / "modules/react_native_bindings/engines/hermes/include/hermes/BCGen/HBC/BytecodeVersion.h"
+BYTECODE_VERSION = REPO_ROOT / "extension/react_native_bindings/engines/hermes/include/hermes/BCGen/HBC/BytecodeVersion.h"
 
 
 class HermesBytecodeTests(unittest.TestCase):

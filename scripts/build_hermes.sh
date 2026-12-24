@@ -8,7 +8,7 @@ REPO_ROOT=$(dirname "$SCRIPT_DIR")
 source "$REPO_ROOT/baseline.env"
 
 VARIANT=${1:-linux-x86_64-debugger}
-MODULE_DIR="$REPO_ROOT/modules/react_native_bindings"
+MODULE_DIR="$REPO_ROOT/extension/react_native_bindings"
 HERMES_SOURCE_DIR="$MODULE_DIR/engines/hermes"
 HERMES_BUILD_DIR="$MODULE_DIR/engines/build/$VARIANT"
 HOST_VARIANT=linux-x86_64-debugger
@@ -118,7 +118,7 @@ case "$BASE_VARIANT" in
 			-DCMAKE_RC_COMPILER="$LLVM_MINGW/bin/x86_64-w64-mingw32-windres"
 			# What Hermes's build sets, and what the standard headers include, only for MSVC.
 			# MinGW names Windows.h in lowercase.
-			-DCMAKE_CXX_FLAGS="-D_WINDOWS -D_CRT_RAND_S -D_USE_MATH_DEFINES -include exception -include type_traits -I$HERMES_SOURCE_DIR/external/llvh/lib/Support -I$REPO_ROOT/modules/react_native_bindings/react_platform/windows"
+			-DCMAKE_CXX_FLAGS="-D_WINDOWS -D_CRT_RAND_S -D_USE_MATH_DEFINES -include exception -include type_traits -I$HERMES_SOURCE_DIR/external/llvh/lib/Support -I$REPO_ROOT/extension/react_native_bindings/react_platform/windows"
 			# Boost's Windows stacks throw, but Hermes compiles without exceptions.
 			-DHERMES_ALLOW_BOOST_CONTEXT=0
 			-DHERMES_UNICODE_LITE=ON

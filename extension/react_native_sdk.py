@@ -16,7 +16,7 @@ import sys
 
 import xcframework
 
-MODULE_DIR = "modules/react_native_bindings"
+MODULE_DIR = "extension/react_native_bindings"
 THIRD_PARTY_DIR = MODULE_DIR + "/thirdparty"
 HEADER_DIRS = [
     THIRD_PARTY_DIR + "/react-native/packages/react-native/ReactCommon",
@@ -34,8 +34,8 @@ HEADER_DIRS = [
     "extension/godot-cpp/include",
 ]
 HEADER_EXTENSIONS = (".h", ".hpp", ".ipp", ".inc", ".def")
-# The build scripts that decide the shims, defines and flags a library compiles with.
-BUILD_FILES = ["extension/engine_headers.py", "extension/godot_shims.py", "extension/godot_cpp_options.py", "extension/xcframework.py", MODULE_DIR + "/react_native_sources.py"]
+# The build scripts that decide the defines and flags a library compiles with.
+BUILD_FILES = ["extension/godot_cpp_options.py", "extension/xcframework.py", MODULE_DIR + "/react_native_sources.py"]
 # godot-cpp options that change the interface a library compiles against, how it links, or
 # which systems it runs on.
 ABI_OPTIONS = ("api_version", "build_profile", "use_hot_reload", "disable_exceptions", "use_static_cpp", "symbols_visibility", "macos_deployment_target", "ios_min_version")
@@ -51,7 +51,7 @@ def _files(root, directory, skipped=()):
 
 def headers(root):
     skipped = {MODULE_DIR + "/" + name for name in ("engines", "thirdparty")}
-    module = [path for path in _files(root, MODULE_DIR, skipped) if path.endswith(".h") and not path.endswith(".gen.h")]
+    module = [path for path in _files(root, MODULE_DIR, skipped) if path.endswith(".h")]
     return module + [path for directory in HEADER_DIRS for path in _files(root, directory) if path.endswith(HEADER_EXTENSIONS)]
 
 
@@ -153,17 +153,6 @@ def configure_asan(env):
         LINKFLAGS=["-fsanitize=address,undefined", "-shared-libasan"],
     )
     env.Replace(LINKFLAGS=[flag for flag in env["LINKFLAGS"] if flag != "-s"])
-
-
-def library_record(dependencies, engine_headers, dependency_records):
-    """What ReactNativeLibrary records beside a library's binaries: the packages it depends on,
-    and the engine header entries it compiles with. Those include its dependencies' entries,
-    as their headers may include those engine headers, and its own take precedence."""
-    merged = {}
-    for record in dependency_records:
-        merged.update(record["engine_headers"])
-    merged.update(engine_headers)
-    return {"dependencies": dependencies, "engine_headers": merged}
 
 
 def binaries_by_suffix(path):

@@ -33,9 +33,9 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: |
-            modules/react_native_bindings/engines/build/linux-x86_64
-            modules/react_native_bindings/engines/build/linux-x86_64-debugger
-            modules/react_native_bindings/engines/build/icu-linux-x86_64
+            extension/react_native_bindings/engines/build/linux-x86_64
+            extension/react_native_bindings/engines/build/linux-x86_64-debugger
+            extension/react_native_bindings/engines/build/icu-linux-x86_64
           key: hermes-portable-linux-${{ env.HERMES_COMMIT }}-${{ hashFiles('scripts/build_hermes.sh', 'scripts/build_portable_linux.sh', 'baseline.env') }}
 
       - name: Restore SCons cache
@@ -43,7 +43,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .scons-cache
-          key: scons-extension-portable-linux-${{ hashFiles('baseline.env', 'scripts/build_portable_linux.sh', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'modules/react_native_bindings/**', '!modules/react_native_bindings/engines/**', '!modules/react_native_bindings/thirdparty/**') }}
+          key: scons-extension-portable-linux-${{ hashFiles('baseline.env', 'scripts/build_portable_linux.sh', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'extension/react_native_bindings/**', '!extension/react_native_bindings/engines/**', '!extension/react_native_bindings/thirdparty/**') }}
           restore-keys: |
             scons-extension-portable-linux-
 
@@ -60,9 +60,9 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: |
-            modules/react_native_bindings/engines/build/linux-x86_64
-            modules/react_native_bindings/engines/build/linux-x86_64-debugger
-            modules/react_native_bindings/engines/build/icu-linux-x86_64
+            extension/react_native_bindings/engines/build/linux-x86_64
+            extension/react_native_bindings/engines/build/linux-x86_64-debugger
+            extension/react_native_bindings/engines/build/icu-linux-x86_64
           key: ${{ steps.hermes-cache.outputs.cache-primary-key }}
 
       # godot-cpp's cache has no size limit.
