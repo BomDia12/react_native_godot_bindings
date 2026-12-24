@@ -11,10 +11,6 @@ namespace facebook::react {
 
 namespace {
 
-String godot_string(const std::string &p_value) {
-	return String::utf8(p_value.c_str(), p_value.size());
-}
-
 class HttpRequestToken : public http::IRequestToken {
 	std::weak_ptr<RNHTTPService> service_;
 	std::weak_ptr<RNMainThreadQueue> mainThread_;
@@ -56,11 +52,11 @@ RNHttpClient::RNHttpClient(std::weak_ptr<RNHTTPService> service, std::weak_ptr<R
 std::unique_ptr<http::IRequestToken> RNHttpClient::sendRequest(http::NetworkCallbacks &&callbacks, const std::string &method, const std::string &url, const http::Headers &headers, const http::Body &body, uint32_t timeout, std::optional<std::string>) {
 	auto request = std::make_shared<uint64_t>(0);
 	RNHTTPRequest spec;
-	spec.url = godot_string(url);
-	spec.method = godot_string(method);
+	spec.url = rn_string(url);
+	spec.method = rn_string(method);
 	spec.timeout_ms = timeout;
 	for (const auto &[name, value] : headers) {
-		spec.headers.push_back(godot_string(name) + ": " + godot_string(value));
+		spec.headers.push_back(rn_string(name) + ": " + rn_string(value));
 	}
 	if (body.string) {
 		spec.body.resize(body.string->size());
@@ -184,7 +180,7 @@ void RNWebSocketClient::connect(const std::string &url, OnConnectCallback &&call
 	state_->post([url, callback = std::move(callback), self = state_](State &state) mutable {
 		state.peer = Ref<WebSocketPeer>(memnew(WebSocketPeer));
 		state.onConnect = std::move(callback);
-		if (state.peer->connect_to_url(godot_string(url)) != OK) {
+		if (state.peer->connect_to_url(rn_string(url)) != OK) {
 			state.peer.unref();
 			if (state.onConnect) {
 				std::exchange(state.onConnect, nullptr)(false, "Godot WebSocketPeer could not connect");
@@ -202,7 +198,7 @@ void RNWebSocketClient::connect(const std::string &url, OnConnectCallback &&call
 void RNWebSocketClient::close(const std::string &reason) {
 	state_->post([reason](State &state) {
 		if (state.peer.is_valid()) {
-			state.peer->close(1000, godot_string(reason));
+			state.peer->close(1000, rn_string(reason));
 		}
 	},
 			state_);
@@ -214,7 +210,7 @@ void RNWebSocketClient::close(const std::string &reason) {
 void RNWebSocketClient::send(const std::string &message) {
 	state_->post([message](State &state) {
 		if (state.peer.is_valid() && state.peer->get_ready_state() == WebSocketPeer::STATE_OPEN) {
-			state.peer->send_text(godot_string(message));
+			state.peer->send_text(rn_string(message));
 			state.peer->poll();
 		}
 	},

@@ -1,5 +1,6 @@
 #include "rn_image_component_view.h"
 
+#include "../godot_compat.h"
 #include "../host/rn_main_thread_queue.h"
 
 #include <react/renderer/components/image/ImageEventEmitter.h>
@@ -55,7 +56,7 @@ public:
 	}
 	void didReceiveFailure(const ImageLoadError &p_error) const override {
 		const auto message = std::static_pointer_cast<const std::string>(p_error.getError());
-		_deliver(nullptr, message ? String::utf8(message->c_str()) : String("Image failed to load"));
+		_deliver(nullptr, message ? rn_string(*message) : String("Image failed to load"));
 	}
 };
 

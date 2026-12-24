@@ -2,6 +2,8 @@
 
 #include "../interop/rn_error.h"
 
+#include <utility>
+
 using namespace facebook::react;
 
 const RNComponentViewFactory *RNComponentViewFactories::find(const std::string &p_component_name) const {
@@ -9,16 +11,8 @@ const RNComponentViewFactory *RNComponentViewFactories::find(const std::string &
 	return factory == factories.end() ? nullptr : &factory->second;
 }
 
-RNComponentViewRegistry::RNComponentViewRegistry(std::shared_ptr<const RNComponentViewFactories> p_factories) :
-		factories(std::move(p_factories)) {
-}
-
-void RNComponentViewRegistry::register_root(Tag p_tag, RNComponentView *p_root) {
-	roots[p_tag] = p_root;
-}
-
-void RNComponentViewRegistry::unregister_root(Tag p_tag) {
-	roots.erase(p_tag);
+RNComponentViewRegistry::RNComponentViewRegistry(std::shared_ptr<const RNComponentViewFactories> p_factories, std::unique_ptr<RNComponentView> p_root) :
+		factories(std::move(p_factories)), root(std::move(p_root)) {
 }
 
 RNComponentView *RNComponentViewRegistry::find_for_control(Control *p_control) const {
@@ -41,8 +35,8 @@ RNComponentView *RNComponentViewRegistry::find_by_native_id(const std::string &p
 }
 
 RNComponentView *RNComponentViewRegistry::find(Tag p_tag) const {
-	if (auto root = roots.find(p_tag); root != roots.end()) {
-		return root->second;
+	if (is_root(p_tag)) {
+		return root.get();
 	}
 	auto view = views.find(p_tag);
 	return view == views.end() ? nullptr : view->second.get();
@@ -142,30 +136,43 @@ void RNComponentViewRegistry::apply(const ShadowViewMutationList &p_mutations) {
 			deleting.insert(mutation.oldChildShadowView.tag);
 		}
 	}
-	for (Tag tag : mounting_observers) {
-		find(tag)->mounting_will_start();
-	}
-	for (const ShadowViewMutation &mutation : p_mutations) {
-		switch (mutation.type) {
-			case ShadowViewMutation::Create:
-				create(mutation.newChildShadowView);
-				break;
-			case ShadowViewMutation::Delete:
-				destroy(mutation.oldChildShadowView.tag);
-				break;
-			case ShadowViewMutation::Insert:
-				insert(mutation.parentTag, mutation.newChildShadowView.tag, mutation.index);
-				break;
-			case ShadowViewMutation::Remove:
-				remove(mutation.parentTag, mutation.oldChildShadowView.tag);
-				break;
-			case ShadowViewMutation::Update:
-				update(mutation.oldChildShadowView, mutation.newChildShadowView);
-				break;
-			default:
-				break;
+	change([&] {
+		for (Tag tag : mounting_observers) {
+			find(tag)->mounting_will_start();
 		}
+		for (const ShadowViewMutation &mutation : p_mutations) {
+			if (closed) {
+				return;
+			}
+			_mutate(mutation);
+		}
+		_finish_mutations();
+	});
+}
+
+void RNComponentViewRegistry::_mutate(const ShadowViewMutation &p_mutation) {
+	switch (p_mutation.type) {
+		case ShadowViewMutation::Create:
+			create(p_mutation.newChildShadowView);
+			break;
+		case ShadowViewMutation::Delete:
+			destroy(p_mutation.oldChildShadowView.tag);
+			break;
+		case ShadowViewMutation::Insert:
+			insert(p_mutation.parentTag, p_mutation.newChildShadowView.tag, p_mutation.index);
+			break;
+		case ShadowViewMutation::Remove:
+			remove(p_mutation.parentTag, p_mutation.oldChildShadowView.tag);
+			break;
+		case ShadowViewMutation::Update:
+			update(p_mutation.oldChildShadowView, p_mutation.newChildShadowView);
+			break;
+		default:
+			break;
 	}
+}
+
+void RNComponentViewRegistry::_finish_mutations() {
 	for (const auto &[parent, tag] : removed) {
 		if (RNComponentView *view = find(tag)) {
 			view->finish_removal();
@@ -211,9 +218,27 @@ void RNComponentViewRegistry::set_theme(std::shared_ptr<const RNThemeMetrics> p_
 	}
 }
 
-void RNComponentViewRegistry::clear() {
+void RNComponentViewRegistry::change(const std::function<void()> &p_work) {
+	const bool nested = std::exchange(changing, true);
+	p_work();
+	changing = nested;
+	if (closed && !nested) {
+		_destroy_views();
+	}
+}
+
+void RNComponentViewRegistry::close() {
+	closed = true;
+	change_listener = nullptr;
+	destroy_listener = nullptr;
+	if (!changing) {
+		_destroy_views();
+	}
+}
+
+void RNComponentViewRegistry::_destroy_views() {
 	focus_references.clear();
 	mounting_observers.clear();
 	views.clear();
-	roots.clear();
+	root.reset();
 }

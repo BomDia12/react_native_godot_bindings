@@ -32,13 +32,14 @@ class RNWebSocketHub {
 	std::map<int, Socket> sockets;
 	std::shared_ptr<RNBlobService> blobs;
 	RNServiceSettings settings;
+	Ref<TLSOptions> tls_options;
 	std::function<void(const std::string &, folly::dynamic)> emit_event;
 	void _emit(const char *p_name, int p_id, folly::dynamic p_payload);
 	int64_t _buffer_bytes() const;
 
 public:
-	RNWebSocketHub(std::shared_ptr<RNBlobService> p_blobs, RNServiceSettings p_settings) :
-			blobs(std::move(p_blobs)), settings(std::move(p_settings)) {}
+	RNWebSocketHub(std::shared_ptr<RNBlobService> p_blobs, RNServiceSettings p_settings, Ref<TLSOptions> p_tls_options) :
+			blobs(std::move(p_blobs)), settings(std::move(p_settings)), tls_options(std::move(p_tls_options)) {}
 	void set_event_emitter(std::function<void(const std::string &, folly::dynamic)> p_emit) { emit_event = std::move(p_emit); }
 	void connect(int p_id, const String &p_url, const PackedStringArray &p_protocols, const PackedStringArray &p_headers);
 	void send(int p_id, const PackedByteArray &p_bytes, bool p_text);

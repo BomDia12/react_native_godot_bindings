@@ -192,7 +192,7 @@ void RNViewportViewComponentView::update_props(const Props::Shared &p_old, const
 	view->set_stretch_mode(stretch_mode(next.resizeMode));
 	view->set_match_size(next.matchSize);
 	view->set_forward_input(next.forwardInput);
-	view->set_viewport_name(String::utf8(next.viewport.c_str()));
+	view->set_viewport_name(rn_string(next.viewport));
 }
 
 void RNViewportViewComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter) {

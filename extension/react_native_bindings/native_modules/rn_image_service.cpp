@@ -14,7 +14,17 @@
 #include <cstring>
 
 namespace {
-constexpr uint64_t WORKSPACE_BYTES = 32 * 1024 * 1024;
+// Images decode to RGBA8 at most.
+constexpr uint64_t TEXTURE_BYTES_PER_PIXEL = 4;
+// A decode peaks at its upload, which holds the decoded image, its conversion to
+// the texture's format and the texture.
+constexpr uint64_t DECODE_BYTES_PER_PIXEL = 3 * TEXTURE_BYTES_PER_PIXEL;
+// The part of the total that encoded images waiting for their decode can hold
+// before more are read or downloaded.
+constexpr uint64_t ENCODED_SHARE = 8;
+uint64_t pixels_of(const Size2i &p_size) {
+	return uint64_t(p_size.x) * uint64_t(p_size.y);
+}
 RNImageResult failure(const String &p_code, const String &p_message) {
 	RNImageResult result;
 	result.error = RNError::make(p_code, p_message, "image.load");
@@ -39,34 +49,8 @@ String imported_path(const String &p_path) {
 bool RNImageLimits::valid() const {
 	return encoded_bytes > 0 && encoded_bytes <= 16 * 1024 * 1024 && decoded_bytes > 0 && decoded_bytes <= INT32_MAX && total_bytes > 0 && total_bytes <= INT32_MAX && cache_bytes <= total_bytes && concurrent_decodes > 0 && concurrent_decodes <= 32;
 }
-bool RNImageBudget::reserve(uint64_t p_bytes) {
-	if (p_bytes > maximum - MIN(used, maximum)) {
-		return false;
-	}
-	used += p_bytes;
-	return true;
-}
-void RNImageBudget::release(uint64_t p_bytes) {
-	used -= MIN(used, p_bytes);
-}
-RNImageReservation::~RNImageReservation() {
-	if (budget) {
-		budget->release(bytes);
-	}
-}
-bool RNImageReservation::resize(uint64_t p_bytes) {
-	if (p_bytes > bytes && !budget->reserve(p_bytes - bytes)) {
-		return false;
-	}
-	if (p_bytes < bytes) {
-		budget->release(bytes - p_bytes);
-	}
-	bytes = p_bytes;
-	return true;
-}
 RNImageService::RNImageService(const RNImageLimits &p_limits) :
-		limits(p_limits), budget(std::make_shared<RNImageBudget>()) {
-	budget->maximum = limits.valid() ? limits.total_bytes : 0;
+		limits(p_limits) {
 }
 // No worker or threaded load outlives the service.
 RNImageService::~RNImageService() {
@@ -113,7 +97,7 @@ bool RNImageService::normalize(const Dictionary &p_source, RNImageSource &r_sour
 	}
 	r_source.uri = p_source["uri"];
 	r_source.scale = p_source.get("scale", 1.0);
-	if (r_source.uri.is_empty() || rn_has_char(r_source.uri, '\0') || r_source.uri.contains("\\") || !Math::is_finite(r_source.scale) || r_source.scale <= 0 || r_source.scale > 64) {
+	if (r_source.uri.is_empty() || r_source.uri.contains("\\") || !Math::is_finite(r_source.scale) || r_source.scale <= 0 || r_source.scale > 64) {
 		r_error = RNError::make(RNErrorCode::VALIDATION, "Invalid image URI or scale", "image.source");
 		return false;
 	}
@@ -189,29 +173,19 @@ bool RNImageService::normalize(const Dictionary &p_source, RNImageSource &r_sour
 	r_source.key = hashing->finish().hex_encode();
 	return true;
 }
-bool RNImageService::evict(uint64_t p_required) {
-	while (!cache.empty() && (p_required > budget->maximum - MIN(budget->used, budget->maximum) || cached_bytes > limits.cache_bytes)) {
-		auto oldest = cache.begin();
-		for (auto it = cache.begin(); it != cache.end(); ++it) {
-			if (it->second.accessed < oldest->second.accessed) {
-				oldest = it;
-			}
-		}
-		cached_bytes -= oldest->second.resource->reservation->bytes;
-		cache.erase(oldest);
-	}
-	return p_required <= budget->maximum - MIN(budget->used, budget->maximum);
+void RNImageService::evict_oldest() {
+	const auto oldest = std::min_element(cache.begin(), cache.end(), [](const auto &p_a, const auto &p_b) { return p_a.second.accessed < p_b.second.accessed; });
+	cached_bytes -= oldest->second.resource->charge->bytes;
+	cache.erase(oldest);
 }
-std::shared_ptr<RNImageReservation> RNImageService::reserve(uint64_t p_bytes) {
-	if (!evict(p_bytes)) {
-		return {};
+
+// Drops cached images until the bytes fit beside what is in use. Those that are
+// displayed stay in memory.
+bool RNImageService::make_room(uint64_t p_bytes) {
+	while (*memory + p_bytes > limits.total_bytes && !cache.empty()) {
+		evict_oldest();
 	}
-	auto reservation = std::make_shared<RNImageReservation>();
-	reservation->budget = budget;
-	if (!reservation->resize(p_bytes)) {
-		return {};
-	}
-	return reservation;
+	return *memory + p_bytes <= limits.total_bytes;
 }
 std::shared_ptr<const RNImageResource> RNImageService::cached(const RNImageSource &p_source) {
 	if (!p_source.shared) {
@@ -236,16 +210,18 @@ void RNImageService::remember(const RNImageSource &p_source, const RNImageResult
 	if (p_source.shared && p_cacheable && p_result.resource) {
 		live[p_source.key] = p_result.resource;
 	}
-	if (!p_source.shared || !p_cacheable || !p_result.resource || !limits.cache_bytes || p_result.resource->reservation->bytes > limits.cache_bytes) {
+	if (!p_source.shared || !p_cacheable || !p_result.resource || !limits.cache_bytes || p_result.resource->charge->bytes > limits.cache_bytes) {
 		return;
 	}
 	auto previous = cache.find(p_source.key);
 	if (previous != cache.end()) {
-		cached_bytes -= previous->second.resource->reservation->bytes;
+		cached_bytes -= previous->second.resource->charge->bytes;
 	}
 	cache[p_source.key] = { p_result.resource, ++sequence };
-	cached_bytes += p_result.resource->reservation->bytes;
-	evict(0);
+	cached_bytes += p_result.resource->charge->bytes;
+	while (cached_bytes > limits.cache_bytes) {
+		evict_oldest();
+	}
 }
 void RNImageService::decode_task(void *p_decode) {
 	Decode *decode = static_cast<Decode *>(p_decode);
@@ -263,14 +239,13 @@ void RNImageService::decode_task(void *p_decode) {
 	}
 }
 
-// Checks the encoded image against the limits and queues its decode. The
-// decode's working memory is reserved only when it starts.
-RNError RNImageService::queue_decode(uint64_t p_pending, PackedByteArray p_bytes, std::shared_ptr<RNImageReservation> p_reservation, bool p_cacheable) {
+// Checks the encoded image against the limits and queues its decode.
+RNError RNImageService::queue_decode(uint64_t p_pending, PackedByteArray p_bytes, bool p_cacheable) {
 	if (p_bytes.size() <= 0 || uint64_t(p_bytes.size()) > limits.encoded_bytes) {
 		return failure(RNErrorCode::LIMIT, "Image encoded limit exceeded").error;
 	}
 	RNImageHeader header;
-	if (!rn_probe_image(p_bytes.ptr(), p_bytes.size(), header) || uint64_t(header.size.x) * uint64_t(header.size.y) * 4 > limits.decoded_bytes) {
+	if (!rn_probe_image(p_bytes.ptr(), p_bytes.size(), header) || pixels_of(header.size) * TEXTURE_BYTES_PER_PIXEL > MIN(limits.decoded_bytes, limits.total_bytes)) {
 		return failure(RNErrorCode::LIMIT, "Unsupported, corrupt or oversized image header").error;
 	}
 	auto decode = std::make_shared<Decode>();
@@ -279,33 +254,37 @@ RNError RNImageService::queue_decode(uint64_t p_pending, PackedByteArray p_bytes
 	decode->bytes = std::move(p_bytes);
 	decode->dimensions = header.size;
 	decode->cacheable = p_cacheable;
-	decode->reservation = std::move(p_reservation);
 	queued_decodes.push_back(decode);
 	start_decodes();
 	return RNError();
 }
 
+uint64_t RNImageService::queued_decode_bytes() const {
+	uint64_t bytes = 0;
+	for (const std::shared_ptr<Decode> &decode : queued_decodes) {
+		bytes += decode->bytes.size();
+	}
+	return bytes;
+}
+
 // Starts queued decodes, oldest first, while fewer than the limit run and the
-// next one's working memory fits. One that can't fit even alone fails.
+// next one fits. With no other running, only its texture has to fit, so the
+// memory that decoding takes for a moment never keeps an image out.
 void RNImageService::start_decodes() {
 	while (!queued_decodes.empty() && int(running_decodes.size()) < limits.concurrent_decodes) {
 		const std::shared_ptr<Decode> decode = queued_decodes.front();
-		const uint64_t pixels = uint64_t(decode->dimensions.x) * uint64_t(decode->dimensions.y);
-		const uint64_t required = WORKSPACE_BYTES + uint64_t(decode->bytes.size()) * 3 + pixels * 64 + 1024;
-		const uint64_t reserved = decode->reservation ? decode->reservation->bytes : 0;
-		if (!decode->reservation) {
-			decode->reservation = std::make_shared<RNImageReservation>();
-			decode->reservation->budget = budget;
-		}
-		if (!evict(required > reserved ? required - reserved : 0) || !decode->reservation->resize(required)) {
-			if (!running_decodes.empty()) {
-				return;
+		const uint64_t pixels = pixels_of(decode->dimensions);
+		const uint64_t required = queued_decode_bytes() + pixels * DECODE_BYTES_PER_PIXEL;
+		if (!make_room(required) && (!running_decodes.empty() || !make_room(pixels * TEXTURE_BYTES_PER_PIXEL))) {
+			if (running_decodes.empty() && !reported_full) {
+				reported_full = true;
+				WARN_PRINT(vformat("Displayed images fill react_native/images/total_bytes, so %d more wait until some are removed.", int64_t(pending.size())));
 			}
-			queued_decodes.pop_front();
-			complete(decode->pending, failure(RNErrorCode::LIMIT, "Live images leave insufficient decode/upload memory"));
-			continue;
+			return;
 		}
+		reported_full = false;
 		queued_decodes.pop_front();
+		decode->charge = std::make_unique<RNImageCharge>(memory, decode->bytes.size() + pixels * DECODE_BYTES_PER_PIXEL);
 		decode->task = WorkerThreadPool::get_singleton()->add_native_task(&RNImageService::decode_task, decode.get(), false, "React Native image decode");
 		running_decodes.push_back(decode);
 		peak_decodes = MAX(peak_decodes, running_decodes.size());
@@ -313,7 +292,7 @@ void RNImageService::start_decodes() {
 }
 
 // Textures upload on the main thread, where the decoded image becomes one.
-RNImageResult RNImageService::finish_decode(const Decode &p_decode) {
+RNImageResult RNImageService::finish_decode(Decode &p_decode) {
 	if (p_decode.error != OK || p_decode.image.is_null() || p_decode.image->get_size() != p_decode.dimensions) {
 		return failure(RNErrorCode::NATIVE, "Native image decoding failed");
 	}
@@ -323,11 +302,8 @@ RNImageResult RNImageService::finish_decode(const Decode &p_decode) {
 	if (resource->texture.is_null()) {
 		return failure(RNErrorCode::NATIVE, "Texture upload failed");
 	}
-	const uint64_t pixels = uint64_t(p_decode.dimensions.x) * uint64_t(p_decode.dimensions.y);
-	resource->reservation = std::make_shared<RNImageReservation>();
-	resource->reservation->budget = budget;
-	resource->reservation->bytes = pixels * 32 + 1024;
-	p_decode.reservation->bytes -= MIN(p_decode.reservation->bytes, resource->reservation->bytes);
+	p_decode.charge.reset();
+	resource->charge = std::make_unique<RNImageCharge>(memory, pixels_of(p_decode.dimensions) * TEXTURE_BYTES_PER_PIXEL);
 	RNImageResult result;
 	result.resource = resource;
 	return result;
@@ -338,26 +314,21 @@ RNImageResult RNImageService::finish_imported(const String &p_path) {
 	if (texture.is_null()) {
 		return failure(RNErrorCode::NATIVE, "Native imported texture load failed");
 	}
-	// Imported textures may be VRAM-compressed; RGBA8 is the upper bound.
-	auto reservation = reserve(uint64_t(texture->get_width()) * uint64_t(texture->get_height()) * 4);
-	if (!reservation) {
-		return failure(RNErrorCode::LIMIT, "Image total memory limit exceeded");
-	}
 	auto resource = std::make_shared<RNImageResource>();
 	resource->texture = texture;
 	resource->pixels = texture->get_size();
-	resource->reservation = reservation;
+	// Imported textures may be VRAM-compressed; RGBA8 is the upper bound. They are
+	// in memory by now, so they count even when they don't fit.
+	const uint64_t bytes = pixels_of(resource->pixels) * TEXTURE_BYTES_PER_PIXEL;
+	make_room(bytes);
+	resource->charge = std::make_unique<RNImageCharge>(memory, bytes);
 	RNImageResult result;
 	result.resource = resource;
 	return result;
 }
 
 RNError RNImageService::load_local(uint64_t p_pending, const RNImageSource &p_source) {
-	if (!limits.valid()) {
-		return failure(RNErrorCode::VALIDATION, "Invalid react_native/images ProjectSettings").error;
-	}
 	PackedByteArray bytes;
-	std::shared_ptr<RNImageReservation> reservation;
 	if (p_source.uri.begins_with("data:")) {
 		const int comma = p_source.uri.find(",");
 		if (comma < 0 || !p_source.uri.substr(0, comma).ends_with(";base64")) {
@@ -367,10 +338,6 @@ RNError RNImageService::load_local(uint64_t p_pending, const RNImageSource &p_so
 		const uint64_t bound = ((characters + 3) / 4) * 3;
 		if (bound > limits.encoded_bytes) {
 			return failure(RNErrorCode::LIMIT, "Image data URL exceeds encoded limit").error;
-		}
-		reservation = reserve(bound * 3 + characters * 4);
-		if (!reservation) {
-			return failure(RNErrorCode::LIMIT, "Image data URL exceeds aggregate memory").error;
 		}
 		const CharString base64 = p_source.uri.substr(comma + 1).ascii();
 		if (!rn_base64_decode(base64.get_data(), base64.length(), bytes)) {
@@ -393,16 +360,12 @@ RNError RNImageService::load_local(uint64_t p_pending, const RNImageSource &p_so
 		if (!size || size > limits.encoded_bytes) {
 			return failure(RNErrorCode::LIMIT, "Image file exceeds encoded limit").error;
 		}
-		reservation = reserve(size * 3);
-		if (!reservation) {
-			return failure(RNErrorCode::LIMIT, "Insufficient image input memory").error;
-		}
 		bytes.resize(size);
 		if (file->get_buffer(bytes.ptrw(), size) != size) {
 			return failure(RNErrorCode::NATIVE, "Truncated image file").error;
 		}
 	}
-	return queue_decode(p_pending, std::move(bytes), std::move(reservation), true);
+	return queue_decode(p_pending, std::move(bytes), true);
 }
 
 // Cached images complete at once. Everything else completes from process(),
@@ -427,35 +390,47 @@ uint64_t RNImageService::request(const RNImageSource &p_source, std::function<vo
 		p_completion(failure(RNErrorCode::UNSUPPORTED, "Image HTTP transport is not installed"));
 		return 0;
 	}
-	std::shared_ptr<RNImageReservation> reservation;
-	if (p_source.remote) {
-		reservation = reserve(limits.encoded_bytes * 3 + WORKSPACE_BYTES);
-		if (!reservation) {
-			p_completion(failure(RNErrorCode::LIMIT, "Image request exceeds aggregate memory"));
-			return 0;
-		}
+	if (!limits.valid()) {
+		p_completion(failure(RNErrorCode::VALIDATION, "Invalid react_native/images ProjectSettings"));
+		return 0;
 	}
 	Pending work;
 	work.source = p_source;
-	work.reservation = reservation;
 	work.subscribers[subscription] = std::move(p_completion);
 	pending[subscription] = std::move(work);
-	if (!p_source.remote) {
-		const RNError error = load_local(subscription, p_source);
-		if (error.is_set()) {
-			complete(subscription, RNImageResult{ {}, error });
-			return 0;
-		}
-		return pending.contains(subscription) ? subscription : 0;
+	queued_loads.push_back(subscription);
+	start_loads();
+	return pending.contains(subscription) ? subscription : 0;
+}
+
+// Reads and downloads queued images, oldest first, while the encoded ones that
+// wait for their decode are few.
+void RNImageService::start_loads() {
+	while (!queued_loads.empty() && queued_decode_bytes() < limits.total_bytes / ENCODED_SHARE) {
+		const uint64_t id = queued_loads.front();
+		queued_loads.pop_front();
+		load(id);
 	}
-	std::weak_ptr<RNImageService> weak = shared_from_this();
-	const auto held_reservation = reservation;
-	uint64_t transport_id = transport->start(p_source, limits.encoded_bytes, [weak, subscription, held_reservation](RNImageTransportResponse response) { if (auto service = weak.lock()) { service->finish(subscription, std::move(response)); } });
-	auto found = pending.find(subscription);
+}
+
+void RNImageService::load(uint64_t p_pending) {
+	const RNImageSource source = pending.at(p_pending).source;
+	if (!source.remote) {
+		const RNError error = load_local(p_pending, source);
+		if (error.is_set()) {
+			complete(p_pending, RNImageResult{ {}, error });
+		}
+		return;
+	}
+	const uint64_t transport_id = transport->start(source, limits.encoded_bytes, [weak = weak_from_this(), p_pending](RNImageTransportResponse p_response) {
+		if (auto service = weak.lock()) {
+			service->finish(p_pending, std::move(p_response));
+		}
+	});
+	auto found = pending.find(p_pending);
 	if (found != pending.end()) {
 		found->second.transport_id = transport_id;
 	}
-	return subscription;
 }
 
 void RNImageService::finish(uint64_t p_id, RNImageTransportResponse p_response) {
@@ -463,19 +438,10 @@ void RNImageService::finish(uint64_t p_id, RNImageTransportResponse p_response) 
 	if (found == pending.end()) {
 		return;
 	}
-	if (found->second.subscribers.empty()) {
-		pending.erase(found);
-		return;
-	}
-	if (p_response.error.is_set()) {
-		complete(p_id, RNImageResult{ {}, p_response.error }, p_response.cacheable);
-		return;
-	}
-	std::shared_ptr<RNImageReservation> reservation = found->second.reservation;
-	found->second.reservation.reset();
-	const RNError error = queue_decode(p_id, std::move(p_response.bytes), std::move(reservation), p_response.cacheable);
+	found->second.transport_id = 0;
+	const RNError error = p_response.error.is_set() ? p_response.error : queue_decode(p_id, std::move(p_response.bytes), p_response.cacheable);
 	if (error.is_set()) {
-		complete(p_id, RNImageResult{ {}, error });
+		complete(p_id, RNImageResult{ {}, error }, p_response.cacheable);
 	}
 }
 
@@ -514,10 +480,11 @@ void RNImageService::process() {
 		complete(load.pending, status == ResourceLoader::THREAD_LOAD_LOADED ? finish_imported(load.path) : failure(RNErrorCode::NATIVE, "Native imported texture load failed"));
 	}
 	start_decodes();
+	start_loads();
 }
 
-// A cancelled image that is still queued stops; one that is decoding or loading
-// finishes into the cache with no one told.
+// A cancelled image that is queued or downloading stops; one that is decoding or
+// loading finishes into the cache with no one told.
 void RNImageService::cancel(uint64_t p_subscription) {
 	for (auto it = pending.begin(); it != pending.end(); ++it) {
 		if (!it->second.subscribers.erase(p_subscription)) {
@@ -527,7 +494,12 @@ void RNImageService::cancel(uint64_t p_subscription) {
 			return;
 		}
 		const uint64_t id = it->first;
-		if (it->second.source.remote && transport->cancel(it->second.transport_id)) {
+		if (it->second.transport_id) {
+			transport->cancel(it->second.transport_id);
+			pending.erase(it);
+			return;
+		}
+		if (std::erase(queued_loads, id)) {
 			pending.erase(it);
 			return;
 		}
@@ -549,12 +521,16 @@ void RNImageService::clear_cache() {
 	cached_bytes = 0;
 }
 bool rn_normalize_image_source(const facebook::react::ImageSource &p_source, RNImageSource &r_source, RNError &r_error) {
+	if (p_source.uri.find('\0') != std::string::npos) {
+		r_error = RNError::make(RNErrorCode::VALIDATION, "Image URIs cannot contain an embedded NUL", "image.source");
+		return false;
+	}
 	Dictionary source;
-	source["uri"] = String::utf8(p_source.uri.c_str());
+	source["uri"] = rn_string(p_source.uri);
 	source["scale"] = p_source.scale;
 	Dictionary headers;
 	for (const auto &[name, value] : p_source.headers) {
-		headers[String::utf8(name.c_str())] = String::utf8(value.c_str());
+		headers[rn_string(name)] = rn_string(value);
 	}
 	source["headers"] = headers;
 	return RNImageService::normalize(source, r_source, r_error);

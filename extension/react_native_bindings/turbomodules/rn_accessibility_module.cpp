@@ -1,6 +1,7 @@
 #include "rn_accessibility_module.h"
 
 #include "../components/rn_accessibility.h"
+#include "../godot_compat.h"
 #include "../host/rn_main_thread_queue.h"
 #include "../rn_godot.h"
 #include "rn_godot_application.h"
@@ -52,7 +53,7 @@ void RNAccessibilityManagerModule::setAccessibilityFocus(jsi::Runtime &, double 
 }
 
 void RNAccessibilityManagerModule::announceForAccessibility(jsi::Runtime &rt, jsi::String announcement) {
-	host.main_thread->post([text = String::utf8(announcement.utf8(rt).c_str())] {
+	host.main_thread->post([text = rn_string(announcement.utf8(rt))] {
 		if (SceneTree::get_singleton()) {
 			RNAnnouncer::announce(text);
 		}

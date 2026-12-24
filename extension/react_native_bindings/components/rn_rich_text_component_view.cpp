@@ -122,7 +122,7 @@ void RNRichTextComponentView::_load_effects(const std::vector<std::string> &p_pa
 	}
 	effects.resize(effects_pending);
 	for (size_t i = 0; i < p_paths.size(); ++i) {
-		const String path = String::utf8(p_paths[i].c_str());
+		const String path = rn_string(p_paths[i]);
 		const uint64_t request = RNResourceRequests::request(path, "RichTextEffect", [this, i, path](const Ref<Resource> &p_resource, const String &p_error) {
 			effects[int(i)] = p_resource;
 			if (Object::cast_to<RichTextEffect>(*p_resource) == nullptr) {
@@ -148,14 +148,14 @@ void RNRichTextComponentView::_apply_text() {
 		}
 	}
 	label->set_effects(installed);
-	label->set_text(String::utf8(static_cast<const GodotRichTextProps &>(*props).bbcode.c_str()));
+	label->set_text(rn_string(static_cast<const GodotRichTextProps &>(*props).bbcode));
 }
 
 void RNRichTextComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
 	RNComponentView::update_props(p_old, p_new);
 	const auto old = std::static_pointer_cast<const GodotRichTextProps>(p_old);
 	const auto &next = static_cast<const GodotRichTextProps &>(*p_new);
-	label->set_theme_type_variation(String::utf8(next.godotThemeType.c_str()));
+	label->set_theme_type_variation(rn_string(next.godotThemeType));
 	label->set_scroll_active(next.scrollActive);
 	label->set_selection_enabled(next.selectionEnabled);
 	label->set_visible_characters_behavior(TextServer::VisibleCharactersBehavior(int(next.visibleCharactersBehavior)));

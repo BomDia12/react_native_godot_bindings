@@ -31,11 +31,6 @@ public:
 	std::atomic<bool> tick_queued = false;
 };
 
-struct RNMountedSurface {
-	RNComponentViewRegistry *views = nullptr;
-	std::function<void()> after_mount;
-};
-
 // Receives upstream mounting transactions on the JS thread and applies them to
 // each surface's component views on the main thread, in commit order.
 class RNMountingManager : public facebook::react::IMountingManager {
@@ -51,7 +46,7 @@ class RNMountingManager : public facebook::react::IMountingManager {
 	std::function<void(std::function<void()>)> js_thread_runner;
 	std::shared_ptr<RNRuntimeTelemetry> telemetry;
 
-	std::map<facebook::react::SurfaceId, RNMountedSurface> surfaces;
+	std::map<facebook::react::SurfaceId, std::shared_ptr<RNComponentViewRegistry>> surfaces;
 
 	// The Scheduler builds the component registry through this manager's
 	// factory; LayoutAnimation needs that registry and context.
@@ -62,13 +57,14 @@ class RNMountingManager : public facebook::react::IMountingManager {
 	std::weak_ptr<facebook::react::UIManager> ui_manager;
 
 	void _flush();
-	RNComponentView *_find(facebook::react::Tag p_tag, facebook::react::SurfaceId &r_surface) const;
+	std::shared_ptr<RNComponentViewRegistry> _views(facebook::react::SurfaceId p_surface) const;
+	std::shared_ptr<RNComponentViewRegistry> _views_with(facebook::react::Tag p_tag, facebook::react::SurfaceId &r_surface) const;
 
 public:
 	RNMountingManager(std::shared_ptr<RNMainThreadQueue> p_main_thread, std::shared_ptr<const RNComponentViewFactories> p_factories, facebook::react::ComponentRegistryFactory p_registry_factory, std::shared_ptr<facebook::react::IImageLoader> p_image_loader);
 	~RNMountingManager() override;
 
-	void register_surface(facebook::react::SurfaceId p_surface, const RNMountedSurface &p_mounted);
+	void register_surface(facebook::react::SurfaceId p_surface, std::shared_ptr<RNComponentViewRegistry> p_views);
 	// Gives keyboard and screen-reader focus to a focusable mounted view.
 	void focus_view(facebook::react::Tag p_tag);
 	void unregister_surface(facebook::react::SurfaceId p_surface);

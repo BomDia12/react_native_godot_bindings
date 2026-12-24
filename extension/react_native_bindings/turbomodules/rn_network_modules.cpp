@@ -23,10 +23,6 @@ constexpr int SOCKET_QUEUED_PACKETS = 256;
 constexpr int SOCKET_PACKETS_PER_FRAME = 64;
 constexpr double SOCKET_CLOSE_TIMEOUT_MS = 2000;
 
-String godot_string(const std::string &p_value) {
-	return String::utf8(p_value.c_str(), p_value.size());
-}
-
 PackedByteArray utf8_bytes(const std::string &p_value) {
 	PackedByteArray bytes;
 	bytes.resize(p_value.size());
@@ -101,10 +97,10 @@ PackedByteArray base64_bytes(const std::string &p_value) {
 
 Dictionary blob_descriptor(const folly::dynamic &p_data) {
 	Dictionary descriptor;
-	descriptor["blobId"] = godot_string(p_data["blobId"].asString());
+	descriptor["blobId"] = rn_string(p_data["blobId"].asString());
 	descriptor["offset"] = p_data.getDefault("offset", 0).asInt();
 	descriptor["size"] = p_data.getDefault("size", 0).asInt();
-	descriptor["type"] = godot_string(p_data.getDefault("type", "").asString());
+	descriptor["type"] = rn_string(p_data.getDefault("type", "").asString());
 	return descriptor;
 }
 
@@ -153,13 +149,13 @@ folly::dynamic blob_part_data(const folly::dynamic &p_part) {
 // Converts XMLHttpRequest's query into the request record the Godot HTTP service builds from.
 Dictionary http_record(const folly::dynamic &p_query) {
 	Dictionary record;
-	record["url"] = godot_string(p_query["url"].asString());
-	record["method"] = godot_string(p_query.getDefault("method", "GET").asString());
+	record["url"] = rn_string(p_query["url"].asString());
+	record["method"] = rn_string(p_query.getDefault("method", "GET").asString());
 	record["timeout"] = p_query.getDefault("timeout", 0).asDouble();
 	Dictionary headers;
 	if (const folly::dynamic *values = p_query.get_ptr("headers"); values && values->isObject()) {
 		for (const auto &[name, value] : values->items()) {
-			headers[godot_string(name.asString())] = godot_string(value.isString() ? value.getString() : value.asString());
+			headers[rn_string(name.asString())] = rn_string(value.isString() ? value.getString() : value.asString());
 		}
 	}
 	record["headers"] = headers;
@@ -175,7 +171,7 @@ Dictionary http_record(const folly::dynamic &p_query) {
 		record["body"] = blob_descriptor(*blob);
 	} else if (const folly::dynamic *uri = data->get_ptr("uri")) {
 		Dictionary file;
-		file["uri"] = godot_string(uri->asString());
+		file["uri"] = rn_string(uri->asString());
 		record["body"] = file;
 	} else if (const folly::dynamic *form = data->get_ptr("formData"); form && form->isArray()) {
 		Array parts;
@@ -186,7 +182,7 @@ Dictionary http_record(const folly::dynamic &p_query) {
 			if (!blob_data.isNull()) {
 				converted["blob"] = blob_descriptor(blob_data);
 			} else if (const folly::dynamic *part_uri = part.get_ptr("uri")) {
-				converted["uri"] = godot_string(part_uri->asString());
+				converted["uri"] = rn_string(part_uri->asString());
 			} else {
 				converted["bytes"] = utf8_bytes(part.getDefault("string", "").asString());
 			}
@@ -243,7 +239,7 @@ void RNWebSocketHub::connect(int p_id, const String &p_url, const PackedStringAr
 	socket.peer->set_max_queued_packets(SOCKET_QUEUED_PACKETS);
 	socket.peer->set_supported_protocols(p_protocols);
 	socket.peer->set_handshake_headers(p_headers);
-	const ::Error error = socket.peer->connect_to_url(p_url, TLSOptions::client());
+	const ::Error error = socket.peer->connect_to_url(p_url, tls_options);
 	if (error != OK) {
 		socket.failure = vformat("WebSocket connect failed (%d)", int(error));
 		socket.peer->close(-1);
@@ -393,13 +389,13 @@ void RNBlobModule::createFromParts(jsi::Runtime &rt, jsi::Array parts, const std
 		}
 		bytes.append_array(chunk);
 	}
-	if (!context.blobs->create(godot_string(withId), bytes, error)) {
+	if (!context.blobs->create(rn_string(withId), bytes, error)) {
 		rn_throw_js_error(rt, error.code.utf8().get_data(), error.message.utf8().get_data());
 	}
 }
 
 void RNBlobModule::release(jsi::Runtime &, const std::string &blobId) {
-	context.blobs->release(godot_string(blobId));
+	context.blobs->release(rn_string(blobId));
 }
 
 RNFileReaderModule::RNFileReaderModule(std::shared_ptr<CallInvoker> jsInvoker, RNNetworkModuleContext p_context) :
@@ -409,7 +405,7 @@ RNFileReaderModule::RNFileReaderModule(std::shared_ptr<CallInvoker> jsInvoker, R
 jsi::Value RNFileReaderModule::_read(jsi::Runtime &rt, jsi::Object data, bool p_as_url, const std::string &p_encoding) {
 	const folly::dynamic blob = jsi::dynamicFromValue(rt, jsi::Value(rt, data));
 	return RNJSPromise::create(rt, jsInvoker_, [this, blob, p_as_url, p_encoding](std::shared_ptr<RNJSPromise> p_promise) {
-		const String encoding = godot_string(p_encoding).to_lower();
+		const String encoding = rn_string(p_encoding).to_lower();
 		if (!p_as_url && encoding != "utf-8" && encoding != "utf8") {
 			p_promise->reject("E_UNSUPPORTED", "Only UTF-8 Blob text decoding is supported.");
 			return;
@@ -472,7 +468,7 @@ void RNNetworkingModule::sendRequest(jsi::Runtime &rt, jsi::Object query, jsi::F
 				_emit("didCompleteNetworkResponse", folly::dynamic::array(id, storage_error.message.utf8().get_data(), false));
 				return;
 			}
-			blob["type"] = godot_string(content_type);
+			blob["type"] = rn_string(content_type);
 			data = rn_dynamic_from_variant(blob);
 		} else if (response_type == "base64") {
 			data = rn_base64_encode(p_response.body.ptr(), p_response.body.size()).utf8().get_data();
@@ -533,7 +529,7 @@ void RNWebSocketModule::connect(jsi::Runtime &rt, const std::string &url, std::o
 	PackedStringArray selected;
 	if (protocols) {
 		for (size_t i = 0; i < protocols->size(rt); ++i) {
-			const String protocol = godot_string(protocols->getValueAtIndex(rt, i).asString(rt).utf8(rt));
+			const String protocol = rn_string(protocols->getValueAtIndex(rt, i).asString(rt).utf8(rt));
 			if (protocol.is_empty() || protocol.contains(",") || protocol.contains("\r") || protocol.contains("\n") || selected.has(protocol)) {
 				rn_throw_js_error(rt, "E_VALIDATION", "Invalid socket subprotocol");
 			}
@@ -544,14 +540,14 @@ void RNWebSocketModule::connect(jsi::Runtime &rt, const std::string &url, std::o
 	const folly::dynamic settings = jsi::dynamicFromValue(rt, jsi::Value(rt, options));
 	if (const folly::dynamic *values = settings.get_ptr("headers"); values && values->isObject()) {
 		for (const auto &[name, value] : values->items()) {
-			const String header = godot_string(name.asString()) + ": " + godot_string(value.asString());
-			if (godot_string(name.asString()).contains(":") || header.contains("\r") || header.contains("\n")) {
+			const String header = rn_string(name.asString()) + ": " + rn_string(value.asString());
+			if (rn_string(name.asString()).contains(":") || header.contains("\r") || header.contains("\n")) {
 				rn_throw_js_error(rt, "E_VALIDATION", "Invalid handshake header");
 			}
 			headers.push_back(header);
 		}
 	}
-	String target = godot_string(url);
+	String target = rn_string(url);
 	// iOS and Android open http and https URLs as ws and wss, which React
 	// Native's Fast Refresh client relies on.
 	if (target.begins_with("http://") || target.begins_with("https://")) {
@@ -580,7 +576,7 @@ void RNWebSocketModule::close(jsi::Runtime &rt, double code, const std::string &
 	if ((close_code != 1000 && (close_code < 3000 || close_code > 4999)) || reason.size() > 123) {
 		rn_throw_js_error(rt, "E_VALIDATION", "Invalid WebSocket close code or reason");
 	}
-	context.main_thread->post([sockets = context.sockets, id = int(socketID), close_code, reason = godot_string(reason)]() { sockets->close(id, close_code, reason); });
+	context.main_thread->post([sockets = context.sockets, id = int(socketID), close_code, reason = rn_string(reason)]() { sockets->close(id, close_code, reason); });
 }
 
 } // namespace facebook::react

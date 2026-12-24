@@ -27,11 +27,6 @@ void GodotAlerts::add_presenter(RNAlertPresenter p_presenter) {
 	presenters.push_back(std::move(p_presenter));
 }
 
-void GodotAlerts::clear_presenters() {
-	std::lock_guard lock(presenter_mutex);
-	presenters.clear();
-}
-
 void GodotAlerts::_discard(const String &p_request, const RNError &p_error) {
 	Request *pending = requests.getptr(p_request);
 	if (!pending) {
@@ -232,6 +227,10 @@ void GodotAlerts::close_surface(int p_root_tag) {
 }
 
 void GodotAlerts::shutdown() {
+	{
+		std::lock_guard lock(presenter_mutex);
+		presenters.clear();
+	}
 	Vector<String> closed;
 	for (const KeyValue<String, Request> &entry : requests) {
 		closed.push_back(entry.key);

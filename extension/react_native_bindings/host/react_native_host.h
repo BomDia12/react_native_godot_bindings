@@ -105,7 +105,7 @@ class ReactNativeHost : public Object {
 	void _publish_theme(ReactNativeRootView *p_root, facebook::react::SurfaceId p_surface);
 	void _stop_surface(ReactNativeRootView *p_root, bool p_stop_react = true);
 	void _process_frame();
-	void _flush_roots();
+	void _for_each_root(const std::function<void(ReactNativeRootView *)> &p_visit);
 	void _measure_render_times();
 	void _record_render_time();
 	void _record_after_drain();

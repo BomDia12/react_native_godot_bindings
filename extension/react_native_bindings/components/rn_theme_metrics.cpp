@@ -120,7 +120,7 @@ void capture_colors(RNThemeMetrics &r_metrics, Control *p_owner) {
 // The keys a theme can have a color under: its type's, then those of the
 // type's native ancestors, as Control::get_theme_color() looks.
 std::vector<std::string> color_keys(const std::string &p_name) {
-	const String full = String::utf8(p_name.c_str());
+	const String full = rn_string(p_name);
 	const String name = full.get_slice("/", 1);
 	std::vector<std::string> keys;
 	for (StringName type = full.get_slice("/", 0); type != StringName(); type = ClassDB::class_exists(type) ? ClassDB::get_parent_class(type) : StringName()) {
@@ -165,7 +165,7 @@ void rn_report_missing_theme_color(uint32_t p_item) {
 	item.reported = true;
 	PackedStringArray names;
 	for (const std::string &name : item.names) {
-		names.push_back(String::utf8(name.c_str()));
+		names.push_back(rn_string(name));
 	}
 	WARN_PRINT(vformat("E_UNKNOWN_THEME_COLOR: The theme has none of PlatformColor('%s'), so it draws transparent. Name a Godot theme color as 'Type/name', such as 'Button/font_color'.", String("', '").join(names)));
 }

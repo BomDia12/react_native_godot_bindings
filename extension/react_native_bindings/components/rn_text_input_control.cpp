@@ -64,12 +64,6 @@ RNTextInputControl::RNTextInputControl() {
 	set_mouse_filter(MOUSE_FILTER_PASS);
 	editor = _create_editor(false);
 	add_child(editor);
-	set_process(true);
-}
-RNTextInputControl::~RNTextInputControl() {
-	if (subscribed_font.is_valid()) {
-		subscribed_font->disconnect("changed", callable_mp(this, &RNTextInputControl::_font_changed));
-	}
 }
 Control *RNTextInputControl::_create_editor(bool p_multiline) {
 	Control *result;
@@ -91,6 +85,8 @@ Control *RNTextInputControl::_create_editor(bool p_multiline) {
 	rn_fill_exactly(result, this);
 	result->connect("focus_entered", callable_mp(this, &RNTextInputControl::_focus_entered));
 	result->connect("focus_exited", callable_mp(this, &RNTextInputControl::_focus_exited));
+	// LineEdit has no signal for its caret, selection or composition, but redraws when they change.
+	result->connect("draw", callable_mp(this, &RNTextInputControl::_editor_redrawn), CONNECT_DEFERRED);
 	result->connect("gui_input", callable_mp(this, &RNTextInputControl::_editor_input));
 	return result;
 }
@@ -231,10 +227,6 @@ void RNTextInputControl::_configure_editor(Control *p_editor) {
 		edit->set_placeholder(config.placeholder);
 	}
 }
-void RNTextInputControl::set_callbacks(std::function<void(const StringName &, const Dictionary &)> p_event, std::function<void()> p_layout) {
-	event_callback = std::move(p_event);
-	layout_callback = std::move(p_layout);
-}
 void RNTextInputControl::_swap_editor() {
 	const bool was_focused = editor->has_focus();
 	const String text = get_text();
@@ -273,15 +265,6 @@ void RNTextInputControl::configure(const RNTextInputConfig &p_config) {
 	}
 	_configure_editor(editor);
 	changing = false;
-	if (subscribed_font != config.font) {
-		if (subscribed_font.is_valid()) {
-			subscribed_font->disconnect("changed", callable_mp(this, &RNTextInputControl::_font_changed));
-		}
-		subscribed_font = config.font;
-		if (subscribed_font.is_valid()) {
-			subscribed_font->connect("changed", callable_mp(this, &RNTextInputControl::_font_changed));
-		}
-	}
 	if (!published) {
 		published = true;
 		auto_focus_pending = config.auto_focus;
@@ -354,6 +337,14 @@ void RNTextInputControl::_selection_changed() {
 	event["selection"] = selection;
 	_emit("topSelectionChange", event);
 }
+void RNTextInputControl::_editor_redrawn() {
+	if (!is_composing() && !deferred_replacement.is_empty()) {
+		const Dictionary pending = deferred_replacement.duplicate();
+		deferred_replacement.clear();
+		reconcile(pending["ack"], pending["text"], pending["start"], pending["end"]);
+	}
+	_selection_changed();
+}
 void RNTextInputControl::_submitted(const String &) {
 	_emit("topSubmitEditing");
 	if (_submit_behavior() == "blurAndSubmit") {
@@ -390,11 +381,6 @@ void RNTextInputControl::focus() {
 void RNTextInputControl::blur() {
 	editor->release_focus();
 }
-void RNTextInputControl::_font_changed() {
-	if (layout_callback) {
-		layout_callback();
-	}
-}
 void RNTextInputControl::_notification(int p_what) {
 	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
 		rn_hide_inside_grouped_view(this);
@@ -408,13 +394,5 @@ void RNTextInputControl::_notification(int p_what) {
 	}
 	if (p_what == NOTIFICATION_ENTER_TREE && auto_focus_pending) {
 		callable_mp(this, &RNTextInputControl::_auto_focus).call_deferred();
-	}
-	if (p_what == NOTIFICATION_PROCESS) {
-		if (!is_composing() && !deferred_replacement.is_empty()) {
-			const Dictionary pending = deferred_replacement.duplicate();
-			deferred_replacement.clear();
-			reconcile(pending["ack"], pending["text"], pending["start"], pending["end"]);
-		}
-		_selection_changed();
 	}
 }

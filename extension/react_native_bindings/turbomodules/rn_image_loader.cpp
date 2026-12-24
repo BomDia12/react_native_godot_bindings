@@ -3,19 +3,17 @@
 #include "../host/rn_main_thread_queue.h"
 #include "../native_modules/rn_image_service.h"
 
+#include <react/renderer/imagemanager/primitives.h>
+
 namespace facebook::react {
 
 namespace {
 
 bool normalized_source(const std::string &p_uri, RNImageSource &r_source, RNError &r_error) {
-	// Godot strings end at NUL, so a URI hiding one would be read as a shorter path.
-	if (p_uri.find('\0') != std::string::npos) {
-		r_error = RNError::make(RNErrorCode::VALIDATION, "Invalid image URI or scale", "image.source");
-		return false;
-	}
-	Dictionary source;
-	source["uri"] = String::utf8(p_uri.data(), p_uri.size());
-	return RNImageService::normalize(source, r_source, r_error);
+	ImageSource source;
+	source.uri = p_uri;
+	source.scale = 1;
+	return rn_normalize_image_source(source, r_source, r_error);
 }
 
 } // namespace

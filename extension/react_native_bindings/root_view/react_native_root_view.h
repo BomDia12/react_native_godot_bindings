@@ -78,8 +78,7 @@ private:
 	bool contract_flush_pending = false;
 	facebook::react::SurfaceId surface_id = 0;
 	RNRootContainer *container = nullptr;
-	std::unique_ptr<RNRootComponentView> root_component;
-	std::unique_ptr<RNComponentViewRegistry> views;
+	std::shared_ptr<RNComponentViewRegistry> views;
 	RNInputRouter input_router;
 	uint64_t input_serial = 1;
 	uint64_t claimed_input_serial = 0;
@@ -162,7 +161,7 @@ public:
 	void detach_scene_binding();
 	std::shared_ptr<const RNSceneAttachment> get_scene_attachment() const { return scene_target_available ? scene_attachment : nullptr; }
 
-	RNMountedSurface _attach_surface(facebook::react::SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories, std::shared_ptr<const RNThemeMetrics> p_theme);
+	std::shared_ptr<RNComponentViewRegistry> _attach_surface(facebook::react::SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories, std::shared_ptr<const RNThemeMetrics> p_theme);
 	void _detach_surface();
 	void _begin_input(const Ref<InputEvent> &p_event, uint64_t p_viewport_id);
 	void _on_host_gui_input(const Ref<InputEvent> &p_event, uint64_t p_control_id);

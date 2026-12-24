@@ -206,12 +206,12 @@ void ReactNativeHost::_retire() {
 		return;
 	}
 	std::vector<SurfaceId> stopped;
-	for (const ObjectID &id : roots) {
-		if (ReactNativeRootView *root = Object::cast_to<ReactNativeRootView>(ObjectDB::get_instance(id)); root && root->get_root_tag() != 0) {
-			stopped.push_back(root->get_root_tag());
-			_stop_surface(root, false);
+	_for_each_root([&](ReactNativeRootView *p_root) {
+		if (p_root->get_root_tag() != 0) {
+			stopped.push_back(p_root->get_root_tag());
+			_stop_surface(p_root, false);
 		}
-	}
+	});
 	// A pending segment load fails with its runtime, and the next one loads
 	// only the segments that had loaded.
 	for (const KeyValue<uint64_t, Ref<RNEvaluation>> &entry : evaluations) {
@@ -527,11 +527,7 @@ void ReactNativeHost::reload() {
 	if (!_start()) {
 		return;
 	}
-	for (const ObjectID &id : roots) {
-		if (ReactNativeRootView *root = Object::cast_to<ReactNativeRootView>(ObjectDB::get_instance(id))) {
-			_start_surface(root);
-		}
-	}
+	_for_each_root([this](ReactNativeRootView *p_root) { _start_surface(p_root); });
 }
 
 void ReactNativeHost::open_debugger() {
@@ -573,7 +569,7 @@ void ReactNativeHost::_physics_frame() {
 // render: the redraws and resizes that mounting queued, and the game's timers,
 // tweens and deferred calls.
 void ReactNativeHost::drain_after_process() {
-	_flush_roots();
+	_for_each_root([](ReactNativeRootView *p_root) { p_root->flush_pending_updates(); });
 	if (instance) {
 		instance->induce_events();
 		instance->drain_after_process(frame_start.usec(), settings.max_frame_wait, render_times.longest_usec() + after_drain_times.longest_usec());
@@ -589,12 +585,14 @@ void ReactNativeHost::_record_after_drain() {
 	}
 }
 
-// A root's flush can run the game's signal handlers, which may remove roots.
-void ReactNativeHost::_flush_roots() {
+// Visits the roots registered now, as visiting one can remove others: it can run
+// the game's signal handlers or free a scene that holds nested roots.
+void ReactNativeHost::_for_each_root(const std::function<void(ReactNativeRootView *)> &p_visit) {
 	const ::Vector<ObjectID> current = roots;
 	for (const ObjectID &id : current) {
-		if (ReactNativeRootView *root = Object::cast_to<ReactNativeRootView>(ObjectDB::get_instance(id))) {
-			root->flush_pending_updates();
+		ReactNativeRootView *root = Object::cast_to<ReactNativeRootView>(ObjectDB::get_instance(id));
+		if (root && roots.has(id)) {
+			p_visit(root);
 		}
 	}
 }

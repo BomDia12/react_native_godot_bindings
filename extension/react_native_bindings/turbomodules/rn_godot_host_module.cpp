@@ -1,5 +1,6 @@
 #include "rn_godot_host_module.h"
 
+#include "../godot_compat.h"
 #include "../host/react_native_host.h"
 #include "../host/rn_main_thread_queue.h"
 #include "../interop/rn_value_codec.h"
@@ -98,7 +99,7 @@ void RNGodotHostModule::postMessage(jsi::Runtime &rt, std::optional<double> root
 	if (!decoded.ok()) {
 		rn_throw_js_error(rt, decoded.error.code.utf8().get_data(), decoded.error.message.utf8().get_data());
 	}
-	const String message = String::utf8(name.utf8(rt).c_str());
+	const String message = rn_string_from_js(rt, name);
 	const std::optional<int> root_tag = rootTag ? std::optional<int>(int(*rootTag)) : std::nullopt;
 	host.main_thread->post([find_root = host.find_root, root_tag, message, value = decoded.value] {
 		Object *target = root_tag ? find_root(*root_tag) : ReactNativeHost::get_singleton();

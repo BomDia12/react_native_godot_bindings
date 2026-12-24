@@ -26,10 +26,9 @@ public:
 			path(p_path) {}
 	// Both return an error message, which is empty on success.
 	String load();
-	String save();
-	// Starts empty without reading the file, so a corrupt database can be cleared.
-	String reset();
-	Dictionary &get_values() { return values; }
+	// Keeps the values it had when p_values can't be written.
+	String save(const Dictionary &p_values);
+	const Dictionary &get_values() const { return values; }
 };
 
 // Runs storage work in order away from the JS and main threads. Destroying it
@@ -44,7 +43,6 @@ class RNStorageThread {
 public:
 	~RNStorageThread();
 	void post(std::function<void()> p_task);
-	// Queued work holds JS promises, which must not outlive their runtime.
 	void wait_until_idle();
 };
 

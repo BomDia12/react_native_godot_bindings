@@ -113,7 +113,7 @@ RNAccessibility rn_view_accessibility(const facebook::react::ViewProps &p_props)
 	}
 	if (!role.empty()) {
 		String description;
-		result.role = rn_accessibility_role(String::utf8(role.c_str()), description);
+		result.role = rn_accessibility_role(rn_string(role), description);
 		result.role_description = description;
 	}
 	if (const std::optional<AccessibilityState> &state = p_props.accessibilityState) {
@@ -131,7 +131,7 @@ RNAccessibility rn_view_accessibility(const facebook::react::ViewProps &p_props)
 		result.range = Vector3(*value.min, *value.max, *value.now);
 	}
 	if (value.text) {
-		result.value_text = String::utf8(value.text->c_str());
+		result.value_text = rn_string(*value.text);
 	}
 	result.hidden = p_props.accessibilityElementsHidden || p_props.importantForAccessibility == ImportantForAccessibility::NoHideDescendants;
 	result.modal = p_props.accessibilityViewIsModal;
@@ -146,8 +146,8 @@ RNAccessibility rn_view_accessibility(const facebook::react::ViewProps &p_props)
 			}
 		}
 		if (!named) {
-			result.custom_names.push_back(String::utf8(action.name.c_str()));
-			result.custom_labels.push_back(String::utf8(action.label.value_or(action.name).c_str()));
+			result.custom_names.push_back(rn_string(action.name));
+			result.custom_labels.push_back(rn_string(action.label.value_or(action.name)));
 		}
 	}
 	return result;
@@ -254,7 +254,7 @@ void RNViewComponentView::_apply_style() {
 	const RNStyleBox::Paint paint = rn_view_paint(*props, layout_metrics, theme);
 	const ::Vector<RNFilterStage> stages = rn_filter_stages(props->filter, theme.get());
 	const bool needs_effect = !stages.is_empty() || props->mixBlendMode != BlendMode::Normal || props->isolation == Isolation::Isolate || material.is_valid();
-	const StringName theme_type = String::utf8(props->godotThemeType.c_str());
+	const StringName theme_type = rn_string(props->godotThemeType);
 	const bool skinned = skin.resource.is_valid() || theme_type != StringName();
 	// The painter clips its children itself unless that would cut its own
 	// paint or let them take input inside its hit slop.
@@ -330,27 +330,27 @@ void RNViewComponentView::update_props(const facebook::react::Props::Shared &p_o
 		view->set_accessibility(rn_view_accessibility(*props));
 	}
 	if (first || old->tooltip != props->tooltip) {
-		view->set_tooltip_text(String::utf8(props->tooltip.c_str()));
+		view->set_tooltip_text(rn_string(props->tooltip));
 	}
 	if (first || old->hitSlop != props->hitSlop) {
 		view->set_hit_slop(Vector4(props->hitSlop.left, props->hitSlop.top, props->hitSlop.right, props->hitSlop.bottom));
 	}
 	if (first || old->godotStyleBox != props->godotStyleBox) {
-		_load(skin, String::utf8(props->godotStyleBox.c_str()), "godotStyleBox", "StyleBox", [this]() {
+		_load(skin, rn_string(props->godotStyleBox), "godotStyleBox", "StyleBox", [this]() {
 			if (painted_layout) {
 				_apply_style();
 			}
 		});
 	}
 	if (first || old->godotMaterial != props->godotMaterial) {
-		_load(shared_material, String::utf8(props->godotMaterial.c_str()), "godotMaterial", "ShaderMaterial", [this]() { _apply_material(); });
+		_load(shared_material, rn_string(props->godotMaterial), "godotMaterial", "ShaderMaterial", [this]() { _apply_material(); });
 	}
 	if (first || old->godotShaderParameters != props->godotShaderParameters) {
 		_apply_shader_parameters();
 	}
 	if (first || old->godotDragPreview != props->godotDragPreview) {
 		const folly::dynamic *preview_uri = props->godotDragPreview.isObject() ? props->godotDragPreview.get_ptr("uri") : nullptr;
-		_load(drag_preview, preview_uri && preview_uri->isString() ? String::utf8(preview_uri->getString().c_str()) : String(), "godotDragPreview", "Texture2D", [this]() { _apply_drag(); });
+		_load(drag_preview, preview_uri && preview_uri->isString() ? rn_string(preview_uri->getString()) : String(), "godotDragPreview", "Texture2D", [this]() { _apply_drag(); });
 	}
 	preferred_focus_pending = props->hasTVPreferredFocus && (preferred_focus_pending || !(old && old->hasTVPreferredFocus));
 	// Neighbors that GDScript set through the native node stay until React

@@ -9,7 +9,6 @@
 #include <godot_cpp/classes/http_client.hpp>
 #include <godot_cpp/classes/stream_peer_gzip.hpp>
 #include <godot_cpp/classes/time.hpp>
-#include <godot_cpp/classes/x509_certificate.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -291,33 +290,11 @@ void RNHTTPService::run_worker() {
 double RNHTTPService::now() {
 	return double(Time::get_singleton()->get_ticks_usec()) / 1000;
 }
-RNHTTPService::RNHTTPService(const RNServiceSettings &p_settings) :
-		settings(p_settings) {
-	RNError error;
-	if (!set_trust_resource(settings.trusted_certificates, error)) {
-		ERR_PRINT(error.describe());
-		set_trust_resource(String(), error);
-	}
+RNHTTPService::RNHTTPService(const RNServiceSettings &p_settings, const Ref<TLSOptions> &p_tls_options) :
+		settings(p_settings), tls_options(p_tls_options) {
 }
 RNHTTPService::~RNHTTPService() {
 	shutdown();
-}
-bool RNHTTPService::set_trust_resource(const String &p_path, RNError &r_error) {
-	if (p_path.is_empty()) {
-		tls_options = TLSOptions::client();
-		return true;
-	}
-	String normalized;
-	if (!rn_normalize_local_resource_path(p_path, normalized, r_error)) {
-		return false;
-	}
-	Ref<X509Certificate> certificate = Ref<X509Certificate>(memnew(X509Certificate));
-	if (certificate.is_null() || certificate->load(normalized) != OK) {
-		r_error = http_error("TLS trust resource failed to load", RNErrorCode::VALIDATION);
-		return false;
-	}
-	tls_options = TLSOptions::client(certificate);
-	return true;
 }
 uint64_t RNHTTPService::submit(const RNHTTPRequest &p_request, std::function<void(RNHTTPResponse)> p_completion, RNError &r_error) {
 	RNParsedURL url;
@@ -551,9 +528,10 @@ public:
 		}
 		return id;
 	}
-	bool cancel(uint64_t p_request) override {
-		auto owner = service.lock();
-		return !owner || owner->cancel(p_request);
+	void cancel(uint64_t p_request) override {
+		if (auto owner = service.lock()) {
+			owner->cancel(p_request);
+		}
 	}
 };
 } //namespace

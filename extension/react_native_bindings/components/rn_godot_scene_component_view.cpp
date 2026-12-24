@@ -127,7 +127,7 @@ RNGodotSceneComponentView::~RNGodotSceneComponentView() {
 
 void RNGodotSceneComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
 	RNComponentView::update_props(p_old, p_new);
-	host->set_source(String::utf8(static_cast<const GodotSceneProps &>(*p_new).source.c_str()));
+	host->set_source(rn_string(static_cast<const GodotSceneProps &>(*p_new).source));
 }
 
 void RNGodotSceneComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter) {
@@ -139,7 +139,7 @@ void RNGodotSceneComponentView::update_event_emitter(const EventEmitter::Shared 
 void RNGodotSceneComponentView::_loaded(Node *p_instance) {
 	for (Node *node = host->get_parent(); node; node = node->get_parent()) {
 		if (ReactNativeRootView *root = Object::cast_to<ReactNativeRootView>(node)) {
-			root->emit_signal("scene_loaded", String::utf8(get_native_id().c_str()), p_instance);
+			root->emit_signal("scene_loaded", rn_string(get_native_id()), p_instance);
 			break;
 		}
 	}

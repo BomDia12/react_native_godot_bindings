@@ -1,5 +1,6 @@
 #include "rn_paragraph_component_view.h"
 
+#include "../godot_compat.h"
 #include "rn_text_shaper.h"
 #include "rn_view_component_view.h"
 
@@ -33,7 +34,7 @@ void RNParagraphComponentView::update_layout(const LayoutMetrics &p_metrics) {
 
 void RNParagraphComponentView::_set_content(std::shared_ptr<const RNParagraphLayout> p_prepared) {
 	const auto &paragraph = static_cast<const ParagraphProps &>(*props);
-	text->set_content(String::utf8(attributed.getString().c_str()), [shaper = shaper, attributed = attributed, attributes = paragraph_attributes](const Size2 &p_size, RNParagraphLayout &r_layout) { shaper->shape(attributed, attributes, p_size, RNTextShaper::surface_of(attributed), r_layout); }, paragraph.isSelectable, std::move(p_prepared));
+	text->set_content(rn_string(attributed.getString()), [shaper = shaper, attributed = attributed, attributes = paragraph_attributes](const Size2 &p_size, RNParagraphLayout &r_layout) { shaper->shape(attributed, attributes, p_size, RNTextShaper::surface_of(attributed), r_layout); }, paragraph.isSelectable, std::move(p_prepared));
 }
 
 // The drawn text comes from the state's attributed string, which only a Fabric
@@ -116,7 +117,7 @@ RNTouchTarget RNParagraphComponentView::touch_target_at(const Point2 &p_local) c
 	}
 	int offset = 0;
 	for (const AttributedString::Fragment &fragment : attributed.getFragments()) {
-		offset += String::utf8(fragment.string.c_str()).length();
+		offset += rn_string(fragment.string).length();
 		if (character < offset) {
 			auto emitter = std::dynamic_pointer_cast<const TouchEventEmitter>(fragment.parentShadowView.eventEmitter);
 			return emitter ? RNTouchTarget{ fragment.parentShadowView.tag, emitter } : RNComponentView::touch_target_at(p_local);

@@ -43,7 +43,7 @@ void RNLogBoxSurface::_open(const std::string &p_application_key) {
 	// LogBox stays usable, and keeps JavaScript running, while the game is paused.
 	canvas->set_process_mode(Node::PROCESS_MODE_ALWAYS);
 	ReactNativeRootView *root = memnew(ReactNativeRootView);
-	root->set_application_key(String::utf8(p_application_key.c_str()));
+	root->set_application_key(rn_string(p_application_key));
 	root->set_anchors_and_offsets_preset(Control::PRESET_FULL_RECT);
 	canvas->add_child(root);
 	tree->get_root()->add_child(canvas, false, Node::INTERNAL_MODE_BACK);

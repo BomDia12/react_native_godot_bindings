@@ -1,5 +1,6 @@
 #include "rn_godot_application.h"
 
+#include "../godot_compat.h"
 #include "../rn_godot.h"
 
 #include <godot_cpp/classes/config_file.hpp>
@@ -168,6 +169,6 @@ bool RNGodotApplication::set_direction_preference(const std::string &p_option, b
 	if (loaded != OK && loaded != ERR_FILE_NOT_FOUND) {
 		return false;
 	}
-	preferences->set_value("direction", String::utf8(p_option.c_str()), p_enabled);
+	preferences->set_value("direction", rn_string(p_option), p_enabled);
 	return preferences->save(DIRECTION_PREFERENCES) == OK;
 }

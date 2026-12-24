@@ -6,6 +6,7 @@
 #include <godot_cpp/classes/resource_loader.hpp>
 
 #include <algorithm>
+#include <string>
 #include <vector>
 
 #define SNAME(m_arg) ([]() -> const StringName & { static const StringName sname(m_arg, true); return sname; })()
@@ -37,6 +38,10 @@ bool rn_signal_info(const Object *p_object, const StringName &p_signal, MethodIn
 List<PropertyInfo> rn_script_property_list(const Ref<Script> &p_script);
 int rn_method_argument_count(const Object *p_object, const StringName &p_method, bool &r_valid);
 Ref<Font> rn_base_font_or_default(const Ref<FontVariation> &p_font);
+
+// Godot strings can't hold NUL characters, and decoding stops at one. Each becomes
+// U+FFFD, as in String.chr(0), which keeps the rest of a text that is only shown.
+String rn_string(const std::string &p_utf8);
 
 inline bool rn_has_char(const String &p_string, char32_t p_char) {
 	const char32_t *characters = p_string.ptr();

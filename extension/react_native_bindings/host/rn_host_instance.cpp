@@ -24,6 +24,7 @@
 #include "../native_modules/rn_http_service.h"
 #include "../native_modules/rn_image_manager.h"
 #include "../native_modules/rn_image_service.h"
+#include "../native_modules/rn_tls.h"
 #include "../root_view/react_native_root_view.h"
 #include "../turbomodules/rn_godot_alerts.h"
 #include "../turbomodules/rn_godot_host_module.h"
@@ -171,9 +172,9 @@ void send_error_to_editor(const JsErrorHandler::ProcessedError &p_error) {
 	}
 	Array frames;
 	for (const JsErrorHandler::ProcessedError::StackFrame &frame : p_error.stack) {
-		frames.push_back(Array({ String::utf8(frame.methodName.c_str()), String::utf8(frame.file.value_or("").c_str()), frame.lineNumber.value_or(0), frame.column.value_or(0) }));
+		frames.push_back(Array({ rn_string(frame.methodName), rn_string(frame.file.value_or("")), frame.lineNumber.value_or(0), frame.column.value_or(0) }));
 	}
-	EngineDebugger::get_singleton()->send_message("react_native:error", { String::utf8(p_error.message.c_str()), frames });
+	EngineDebugger::get_singleton()->send_message("react_native:error", { rn_string(p_error.message), frames });
 }
 
 // The value of the `//# <key>=` comment a build appends to bundles and segments.
@@ -208,7 +209,7 @@ String file_tail(const String &p_path) {
 }
 
 String js_error_text(const jsi::JSError &p_error) {
-	return String::utf8(p_error.getMessage().c_str()) + "\n" + String::utf8(p_error.getStack().c_str());
+	return rn_string(p_error.getMessage()) + "\n" + rn_string(p_error.getStack());
 }
 
 struct SegmentEvaluation {
@@ -263,11 +264,22 @@ String evaluate_segment(jsi::Runtime &p_runtime, const std::shared_ptr<const jsi
 }
 
 String processed_error(const JsErrorHandler::ProcessedError &p_error) {
-	String result = String::utf8(p_error.message.c_str());
+	String result = rn_string(p_error.message);
 	for (const JsErrorHandler::ProcessedError::StackFrame &frame : p_error.stack) {
-		result += vformat("\n    at %s (%s:%d:%d)", String::utf8(frame.methodName.c_str()), String::utf8(frame.file.value_or("").c_str()), frame.lineNumber.value_or(0), frame.column.value_or(0));
+		result += vformat("\n    at %s (%s:%d:%d)", rn_string(frame.methodName), rn_string(frame.file.value_or("")), frame.lineNumber.value_or(0), frame.column.value_or(0));
 	}
 	return result;
+}
+
+// Without its extra certificates the game still runs, and connections that need them fail.
+Ref<TLSOptions> trusted_tls_options(const RNServiceSettings &p_settings) {
+	Ref<TLSOptions> options;
+	RNError error;
+	if (!rn_trusted_tls_options(p_settings.trusted_certificates, options, error)) {
+		ERR_PRINT(error.describe());
+		options = TLSOptions::client();
+	}
+	return options;
 }
 
 } // namespace
@@ -286,10 +298,11 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	// JavaScript reads dimensions, appearance and locale while the bundle loads.
 	application->poll();
 	blobs = std::make_shared<RNBlobService>();
-	http = std::make_shared<RNHTTPService>(p_setup.settings);
+	const Ref<TLSOptions> tls_options = trusted_tls_options(p_setup.settings);
+	http = std::make_shared<RNHTTPService>(p_setup.settings, tls_options);
 	images = RNImageService::for_generation(p_setup.generation);
 	images->set_transport(rn_http_image_transport(http));
-	websockets = std::make_shared<RNWebSocketHub>(blobs, p_setup.settings);
+	websockets = std::make_shared<RNWebSocketHub>(blobs, p_setup.settings, tls_options);
 	theme = p_setup.theme;
 	shaper = std::make_shared<RNTextShaper>(theme);
 	shaper->set_telemetry(telemetry);
@@ -365,7 +378,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 		}
 	};
 	auto logger = [](const std::string &p_message, unsigned int p_level) {
-		const String message = String::utf8(p_message.c_str());
+		const String message = rn_string(p_message);
 		if (EngineDebugger::get_singleton()->is_active()) {
 			EngineDebugger::get_singleton()->send_message("react_native:log", { int(p_level), message });
 		}
@@ -728,7 +741,7 @@ void RNHostInstance::_request_reading() const {
 	runtime.react_host->runOnRuntimeScheduler([this](jsi::Runtime &p_runtime) {
 		Dictionary heap;
 		for (const auto &[key, value] : p_runtime.instrumentation().getHeapInfo(false)) {
-			heap[String::utf8(key.c_str())] = value;
+			heap[rn_string(key)] = value;
 		}
 		const int64_t timers = runtime.timers ? int64_t(runtime.timers->timerCount()) : 0;
 		std::lock_guard lock(reading_mutex);
@@ -804,7 +817,7 @@ void RNHostInstance::stop_js_profiler(const String &p_path, std::function<void(c
 		if (!vm) {
 			error = "The JavaScript runtime has not started, so it has no profile.";
 		} else if (file.open(path); !file) {
-			error = vformat("The JavaScript profile could not be written to '%s'.", String::utf8(path.c_str()));
+			error = vformat("The JavaScript profile could not be written to '%s'.", rn_string(path));
 		} else {
 			vm->sampledTraceToStreamInDevToolsFormat(file);
 		}
@@ -977,7 +990,7 @@ void RNHostInstance::retire(std::vector<SurfaceId> p_surfaces) {
 	websockets->shutdown();
 	http->shutdown();
 	if (GodotAlerts *alerts = GodotAlerts::get_singleton()) {
-		alerts->clear_presenters();
+		alerts->shutdown();
 	}
 	teardown = std::make_unique<RNHostTeardown>(runtime, std::move(p_surfaces), async_storage);
 }

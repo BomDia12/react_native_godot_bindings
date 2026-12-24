@@ -1,5 +1,6 @@
 #include "rn_dynamic.h"
 
+#include "../godot_compat.h"
 #include "../rn_godot.h"
 #include "rn_schema.h"
 
@@ -20,7 +21,7 @@ Variant rn_variant_from_dynamic(const folly::dynamic &p_value) {
 		case folly::dynamic::DOUBLE:
 			return p_value.getDouble();
 		case folly::dynamic::STRING:
-			return String::utf8(p_value.getString().c_str());
+			return rn_string(p_value.getString());
 		case folly::dynamic::ARRAY: {
 			Array array;
 			for (const folly::dynamic &item : p_value) {
@@ -31,7 +32,7 @@ Variant rn_variant_from_dynamic(const folly::dynamic &p_value) {
 		case folly::dynamic::OBJECT: {
 			Dictionary dictionary;
 			for (const auto &[key, value] : p_value.items()) {
-				dictionary[String::utf8(key.asString().c_str())] = rn_variant_from_dynamic(value);
+				dictionary[rn_string(key.asString())] = rn_variant_from_dynamic(value);
 			}
 			return dictionary;
 		}
@@ -55,7 +56,7 @@ Variant rn_typed_variant_from_dynamic(const folly::dynamic &p_value) {
 	if (wrapper == p_value.items().end() || !wrapper->second.isString()) {
 		Dictionary dictionary;
 		for (const auto &[key, value] : p_value.items()) {
-			dictionary[String::utf8(key.asString().c_str())] = rn_typed_variant_from_dynamic(value);
+			dictionary[rn_string(key.asString())] = rn_typed_variant_from_dynamic(value);
 		}
 		return dictionary;
 	}

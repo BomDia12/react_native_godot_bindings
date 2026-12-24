@@ -20,10 +20,6 @@ namespace {
 
 constexpr const char *SHUTTING_DOWN = "React Native is shutting down";
 
-String to_godot(jsi::Runtime &rt, const jsi::String &p_string) {
-	return String::utf8(p_string.utf8(rt).c_str());
-}
-
 jsi::String to_js(jsi::Runtime &rt, const String &p_string) {
 	return jsi::String::createFromUtf8(rt, p_string.utf8().get_data());
 }
@@ -147,7 +143,7 @@ void RNGodotInputModule::_require_action(jsi::Runtime &rt, const String &p_actio
 }
 
 void RNGodotInputModule::watchAction(jsi::Runtime &rt, jsi::String name) {
-	const String action = to_godot(rt, name);
+	const String action = rn_string_from_js(rt, name);
 	_require_action(rt, action);
 	host.main_thread->post([services = services, action] {
 		if (RNGameServices *node = services->get()) {
@@ -157,7 +153,7 @@ void RNGodotInputModule::watchAction(jsi::Runtime &rt, jsi::String name) {
 }
 
 void RNGodotInputModule::unwatchAction(jsi::Runtime &rt, jsi::String name) {
-	host.main_thread->post([services = services, action = to_godot(rt, name)] {
+	host.main_thread->post([services = services, action = rn_string_from_js(rt, name)] {
 		if (RNGameServices *node = services->get()) {
 			node->unwatch_action(action);
 		}
@@ -175,7 +171,7 @@ jsi::Value RNGodotInputModule::getActions(jsi::Runtime &rt) {
 }
 
 jsi::Value RNGodotInputModule::getActionEvents(jsi::Runtime &rt, jsi::String name) {
-	const String action = to_godot(rt, name);
+	const String action = rn_string_from_js(rt, name);
 	_require_action(rt, action);
 	Array events;
 	run_on_main(rt, *host.main_thread, [&](RNError &) {
@@ -190,7 +186,7 @@ jsi::Value RNGodotInputModule::getActionEvents(jsi::Runtime &rt, jsi::String nam
 }
 
 void RNGodotInputModule::setActionEvents(jsi::Runtime &rt, jsi::String name, jsi::Value events) {
-	const String action = to_godot(rt, name);
+	const String action = rn_string_from_js(rt, name);
 	const Variant values = value_from_js(rt, events, "GodotInput.setActionEvents");
 	_require_action(rt, action);
 	run_on_main(rt, *host.main_thread, [&](RNError &r_error) {
@@ -215,7 +211,7 @@ void RNGodotInputModule::setActionEvents(jsi::Runtime &rt, jsi::String name, jsi
 }
 
 void RNGodotInputModule::resetAction(jsi::Runtime &rt, jsi::String name) {
-	const String action = to_godot(rt, name);
+	const String action = rn_string_from_js(rt, name);
 	_require_action(rt, action);
 	run_on_main(rt, *host.main_thread, [&](RNError &) {
 		InputMap *map = InputMap::get_singleton();
@@ -320,7 +316,7 @@ void RNGodotAudioModule::_emit_buses() {
 // Fire and forget: a click sound never holds JavaScript up, and a failure can
 // only be logged.
 void RNGodotAudioModule::play(jsi::Runtime &rt, jsi::String source, jsi::String bus, double volumeDb, double pitchScale) {
-	host.main_thread->post([services = services, path = to_godot(rt, source), bus_name = to_godot(rt, bus), volumeDb, pitchScale] {
+	host.main_thread->post([services = services, path = rn_string_from_js(rt, source), bus_name = rn_string_from_js(rt, bus), volumeDb, pitchScale] {
 		RNResourceRequests::request(path, "AudioStream", [services, path, bus_name, volumeDb, pitchScale](const Ref<Resource> &p_resource, const String &p_error) {
 			const Ref<AudioStream> stream = p_resource;
 			if (stream.is_null()) {
@@ -362,7 +358,7 @@ jsi::Value RNGodotAudioModule::preload(jsi::Runtime &rt, jsi::Value sources) {
 }
 
 void RNGodotAudioModule::stopAll(jsi::Runtime &rt, std::optional<jsi::String> bus) {
-	host.main_thread->post([services = services, bus_name = bus ? to_godot(rt, *bus) : String()] {
+	host.main_thread->post([services = services, bus_name = bus ? rn_string_from_js(rt, *bus) : String()] {
 		if (RNGameServices *node = services->get()) {
 			node->stop_audio(bus_name.is_empty() ? StringName() : StringName(bus_name));
 		}
@@ -376,7 +372,7 @@ jsi::Value RNGodotAudioModule::getBuses(jsi::Runtime &rt) {
 }
 
 void RNGodotAudioModule::setBusVolume(jsi::Runtime &rt, jsi::String name, double linear) {
-	const String bus = to_godot(rt, name);
+	const String bus = rn_string_from_js(rt, name);
 	run_on_main(rt, *host.main_thread, [&](RNError &r_error) {
 		const int index = bus_index(bus, r_error);
 		if (index >= 0) {
@@ -389,7 +385,7 @@ void RNGodotAudioModule::setBusVolume(jsi::Runtime &rt, jsi::String name, double
 }
 
 void RNGodotAudioModule::setBusMute(jsi::Runtime &rt, jsi::String name, bool muted) {
-	const String bus = to_godot(rt, name);
+	const String bus = rn_string_from_js(rt, name);
 	run_on_main(rt, *host.main_thread, [&](RNError &r_error) {
 		const int index = bus_index(bus, r_error);
 		if (index >= 0) {
@@ -424,17 +420,17 @@ void RNGodotTranslationModule::_connect() {
 }
 
 jsi::String RNGodotTranslationModule::translate(jsi::Runtime &rt, jsi::String message, jsi::String context) {
-	const String source = to_godot(rt, message);
-	const String source_context = to_godot(rt, context);
+	const String source = rn_string_from_js(rt, message);
+	const String source_context = rn_string_from_js(rt, context);
 	String translated = source;
 	run_on_main(rt, *host.main_thread, [&](RNError &) { translated = TranslationServer::get_singleton()->translate(source, source_context); });
 	return to_js(rt, translated);
 }
 
 jsi::String RNGodotTranslationModule::translatePlural(jsi::Runtime &rt, jsi::String message, jsi::String plural, double n, jsi::String context) {
-	const String source = to_godot(rt, message);
-	const String source_plural = to_godot(rt, plural);
-	const String source_context = to_godot(rt, context);
+	const String source = rn_string_from_js(rt, message);
+	const String source_plural = rn_string_from_js(rt, plural);
+	const String source_context = rn_string_from_js(rt, context);
 	String translated = source;
 	run_on_main(rt, *host.main_thread, [&](RNError &) { translated = TranslationServer::get_singleton()->translate_plural(source, source_plural, int(n), source_context); });
 	return to_js(rt, translated);
@@ -447,7 +443,7 @@ jsi::String RNGodotTranslationModule::getLocale(jsi::Runtime &rt) {
 }
 
 void RNGodotTranslationModule::setLocale(jsi::Runtime &rt, jsi::String locale) {
-	const String next = to_godot(rt, locale);
+	const String next = rn_string_from_js(rt, locale);
 	run_on_main(rt, *host.main_thread, [&](RNError &) { TranslationServer::get_singleton()->set_locale(next); });
 }
 

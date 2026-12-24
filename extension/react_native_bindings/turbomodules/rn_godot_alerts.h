@@ -56,11 +56,11 @@ public:
 	// JS presenters live in GodotAlert module instances; each stays registered
 	// until it reports that its module is gone.
 	void add_presenter(RNAlertPresenter p_presenter);
-	void clear_presenters();
 	void request(Object *p_root, int p_root_tag, const Dictionary &p_payload, const String &p_mode, RNAlertCompletion p_completion);
 	bool complete_for(ObjectID p_owner, const String &p_request, const Dictionary &p_result, RNError &r_error);
 	bool reply(int p_root_tag, const String &p_request, const Dictionary &p_result, RNError &r_error);
 	bool decline(int p_root_tag, const String &p_request, RNError &r_error);
 	void close_surface(int p_root_tag);
+	// Cancels every alert of the runtime that is going away.
 	void shutdown();
 };

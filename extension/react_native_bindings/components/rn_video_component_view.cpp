@@ -72,9 +72,9 @@ void RNVideoComponentView::update_props(const Props::Shared &p_old, const Props:
 	video->set_autoplay(next.autoplay);
 	video->set_loop(next.loop);
 	video->set_volume(next.volume);
-	video->set_bus(String::utf8(next.bus.c_str()));
+	video->set_bus(rn_string(next.bus));
 	video->set_paused(next.paused);
-	_load(String::utf8(next.source.c_str()));
+	_load(rn_string(next.source));
 }
 
 void RNVideoComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter) {

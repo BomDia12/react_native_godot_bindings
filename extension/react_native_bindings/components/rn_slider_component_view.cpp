@@ -227,7 +227,7 @@ void RNSliderComponentView::update_props(const Props::Shared &p_old, const Props
 	slider->set_max(next.maximumValue);
 	slider->set_step(next.step);
 	slider->set_editable(!next.disabled);
-	slider->set_theme_type_variation(String::utf8(next.godotThemeType.c_str()));
+	slider->set_theme_type_variation(rn_string(next.godotThemeType));
 	slider->set_value_no_signal(_slider_value(_clamped(next.value)));
 	slider->queue_redraw();
 	sources.set_source(TEXTURE_THUMB, next.thumbImage);

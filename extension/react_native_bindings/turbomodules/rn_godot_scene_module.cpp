@@ -401,7 +401,7 @@ RNGodotSceneModule::RNGodotSceneModule(std::shared_ptr<CallInvoker> jsInvoker, R
 namespace {
 
 RNBindingScope module_scope(const std::string &p_name) {
-	return RNBindingScope::of_module(String::utf8(p_name.c_str()));
+	return RNBindingScope::of_module(rn_string(p_name));
 }
 
 } // namespace
@@ -429,8 +429,8 @@ jsi::Value RNGodotSceneModule::_invoke(jsi::Runtime &rt, const RNBindingScope &p
 	}
 	Variant result;
 	RNError error;
-	const String handle = String::utf8(p_handle.c_str());
-	const StringName command = p_command.empty() ? StringName() : StringName(String::utf8(p_command.c_str()));
+	const String handle = rn_string(p_handle);
+	const StringName command = p_command.empty() ? StringName() : StringName(rn_string(p_command));
 	if (!context.main_thread->run_sync([&] { context.scenes->invoke(p_scope, handle, command, arguments, p_async, result, error); })) {
 		rn_throw_js_error(rt, RNErrorCode::CANCELLED, "React Native is shutting down");
 	}
@@ -445,8 +445,8 @@ jsi::Value RNGodotSceneModule::_invoke_async(jsi::Runtime &rt, const RNBindingSc
 	if (!decoded.ok()) {
 		rn_throw_js_error(rt, decoded.error.code.utf8().get_data(), decoded.error.message.utf8().get_data());
 	}
-	const String handle = String::utf8(p_handle.c_str());
-	const StringName name(String::utf8(p_command.c_str()));
+	const String handle = rn_string(p_handle);
+	const StringName name(rn_string(p_command));
 	const Array arguments = decoded.value;
 	auto scenes = context.scenes;
 	auto main_thread = context.main_thread;

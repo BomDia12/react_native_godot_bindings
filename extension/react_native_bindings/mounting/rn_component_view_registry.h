@@ -29,8 +29,10 @@ public:
 // mutations in order.
 class RNComponentViewRegistry {
 	std::shared_ptr<const RNComponentViewFactories> factories;
+	std::unique_ptr<RNComponentView> root;
 	std::unordered_map<facebook::react::Tag, std::unique_ptr<RNComponentView>> views;
-	std::unordered_map<facebook::react::Tag, RNComponentView *> roots;
+	bool changing = false;
+	bool closed = false;
 	std::shared_ptr<const RNThemeMetrics> theme;
 	std::unordered_set<std::string> reported_unknown;
 	std::vector<std::pair<facebook::react::Tag, facebook::react::Tag>> removed;
@@ -42,15 +44,16 @@ class RNComponentViewRegistry {
 	std::function<void(RNComponentView *)> change_listener;
 	std::function<void(facebook::react::Tag)> destroy_listener;
 
+	void _mutate(const facebook::react::ShadowViewMutation &p_mutation);
+	void _finish_mutations();
+	void _destroy_views();
 	void _track(RNComponentView *p_view);
 	void _resolve_focus_references();
 
 public:
-	explicit RNComponentViewRegistry(std::shared_ptr<const RNComponentViewFactories> p_factories);
+	RNComponentViewRegistry(std::shared_ptr<const RNComponentViewFactories> p_factories, std::unique_ptr<RNComponentView> p_root);
 
-	void register_root(facebook::react::Tag p_tag, RNComponentView *p_root);
-	void unregister_root(facebook::react::Tag p_tag);
-	bool is_root(facebook::react::Tag p_tag) const { return roots.contains(p_tag); }
+	bool is_root(facebook::react::Tag p_tag) const { return root && root->get_tag() == p_tag; }
 	RNComponentView *find(facebook::react::Tag p_tag) const;
 	RNComponentView *find_for_control(Control *p_control) const;
 	RNComponentView *find_by_native_id(const std::string &p_native_id) const;
@@ -63,6 +66,9 @@ public:
 	void remove(facebook::react::Tag p_parent, facebook::react::Tag p_child);
 	void update(const facebook::react::ShadowView &p_old, const facebook::react::ShadowView &p_new);
 	void apply(const facebook::react::ShadowViewMutationList &p_mutations);
-	void clear();
+	// Runs work that changes the views. It can reach game code that closes this
+	// registry, which then keeps the views until the work ends.
+	void change(const std::function<void()> &p_work);
+	void close();
 	void set_theme(std::shared_ptr<const RNThemeMetrics> p_theme);
 };
