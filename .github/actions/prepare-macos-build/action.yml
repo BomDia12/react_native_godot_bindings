@@ -30,7 +30,7 @@ runs:
     - name: Restore Boost headers
       uses: actions/cache@v5
       with:
-        path: modules/react_native_bindings/thirdparty/boost
+        path: extension/react_native_bindings/thirdparty/boost
         key: boost-${{ hashFiles('baseline.env') }}
 
     - name: Bootstrap pinned sources
@@ -46,8 +46,8 @@ runs:
       uses: actions/cache/restore@v5
       with:
         path: |
-          modules/react_native_bindings/engines/build/macos-*
-          modules/react_native_bindings/engines/build/ios-*
+          extension/react_native_bindings/engines/build/macos-*
+          extension/react_native_bindings/engines/build/ios-*
         key: hermes-${{ inputs.hermes-variants }}-${{ env.HERMES_COMMIT }}-${{ hashFiles('scripts/build_hermes.sh', 'baseline.env', 'extension/godot_cpp_options.py') }}
 
     - name: Build Hermes
@@ -66,6 +66,6 @@ runs:
       uses: actions/cache/save@v5
       with:
         path: |
-          modules/react_native_bindings/engines/build/macos-*
-          modules/react_native_bindings/engines/build/ios-*
+          extension/react_native_bindings/engines/build/macos-*
+          extension/react_native_bindings/engines/build/ios-*
         key: ${{ steps.hermes-cache.outputs.cache-primary-key }}

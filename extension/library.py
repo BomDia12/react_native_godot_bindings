@@ -21,7 +21,7 @@ from SCons.Errors import UserError
 
 SDK_DIR = Dir(".").srcnode().abspath
 EXTENSION_DIR = os.path.join(SDK_DIR, "extension")
-MODULE_DIR = os.path.join(SDK_DIR, "modules", "react_native_bindings")
+MODULE_DIR = os.path.join(EXTENSION_DIR, "react_native_bindings")
 GODOT_CPP_DIR = os.path.join(EXTENSION_DIR, "godot-cpp")
 SHIM_DIR = os.path.join(EXTENSION_DIR, "build", "include")
 sys.path[:0] = [EXTENSION_DIR, MODULE_DIR, GODOT_CPP_DIR]

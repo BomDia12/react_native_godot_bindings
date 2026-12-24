@@ -7,9 +7,9 @@ REPO_ROOT=$(dirname "$SCRIPT_DIR")
 # shellcheck source=../baseline.env
 source "$REPO_ROOT/baseline.env"
 
-HERMES_DIR="$REPO_ROOT/modules/react_native_bindings/engines/hermes"
+HERMES_DIR="$REPO_ROOT/extension/react_native_bindings/engines/hermes"
 GODOT_CPP_DIR="$REPO_ROOT/extension/godot-cpp"
-THIRDPARTY_DIR="$REPO_ROOT/modules/react_native_bindings/thirdparty"
+THIRDPARTY_DIR="$REPO_ROOT/extension/react_native_bindings/thirdparty"
 
 # An empty repository has no files to report as modified, so a fresh checkout
 # passes the check below and fetches only the pinned commit.
@@ -33,7 +33,7 @@ if ! git -C "$GODOT_CPP_DIR" diff --quiet HEAD; then
 	exit 1
 fi
 
-git -C "$REPO_ROOT" submodule update --init --recursive modules/react_native_bindings/engines/hermes
+git -C "$REPO_ROOT" submodule update --init --recursive extension/react_native_bindings/engines/hermes
 git -C "$REPO_ROOT" submodule update --init --depth 1 \
 	"$THIRDPARTY_DIR/react-native" "$THIRDPARTY_DIR/folly" "$THIRDPARTY_DIR/glog" \
 	"$THIRDPARTY_DIR/fmt" "$THIRDPARTY_DIR/double-conversion" "$THIRDPARTY_DIR/fast_float" "$THIRDPARTY_DIR/nlohmann_json"

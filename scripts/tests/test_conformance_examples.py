@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-UPSTREAM_LIST = "modules/react_native_bindings/thirdparty/react-native/packages/rn-tester/js/utils/RNTesterList.android.js"
+UPSTREAM_LIST = "extension/react_native_bindings/thirdparty/react-native/packages/rn-tester/js/utils/RNTesterList.android.js"
 KEY = re.compile(r"^  (?:'([^']+)'|(\w+)):", re.MULTILINE)
 
 

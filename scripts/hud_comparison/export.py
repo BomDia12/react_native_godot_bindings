@@ -62,7 +62,7 @@ debug/export_console_wrapper=0
 """
 
 
-REGISTER_TYPES = REPO_ROOT / "modules/react_native_bindings/register_types.cpp"
+REGISTER_TYPES = REPO_ROOT / "extension/react_native_bindings/register_types.cpp"
 
 
 def library_identifiers() -> set[str]:

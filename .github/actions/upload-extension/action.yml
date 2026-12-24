@@ -23,4 +23,4 @@ runs:
           extension/build/abi.${{ inputs.platform }}.*/
           extension/build/include/
           extension/godot-cpp/gen/include/
-          modules/react_native_bindings/thirdparty/configured/
+          extension/react_native_bindings/thirdparty/configured/

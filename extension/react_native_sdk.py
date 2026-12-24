@@ -16,7 +16,7 @@ import sys
 
 import xcframework
 
-MODULE_DIR = "modules/react_native_bindings"
+MODULE_DIR = "extension/react_native_bindings"
 THIRD_PARTY_DIR = MODULE_DIR + "/thirdparty"
 HEADER_DIRS = [
     THIRD_PARTY_DIR + "/react-native/packages/react-native/ReactCommon",

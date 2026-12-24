@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$SCRIPT_DIR")
-MODULE_DIR="$REPO_ROOT/modules/react_native_bindings"
+MODULE_DIR="$REPO_ROOT/extension/react_native_bindings"
 
 command -v clang-format >/dev/null
 

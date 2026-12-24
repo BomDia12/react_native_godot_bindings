@@ -31,7 +31,7 @@ jobs:
         id: hermes-android-cache
         uses: actions/cache/restore@v5
         with:
-          path: modules/react_native_bindings/engines/build/android-*
+          path: extension/react_native_bindings/engines/build/android-*
           key: hermes-android-${{ env.HERMES_COMMIT }}-${{ env.ANDROID_NDK_VERSION }}-${{ hashFiles('scripts/build_hermes.sh', 'baseline.env') }}
 
       - name: Build Hermes for Android
@@ -46,7 +46,7 @@ jobs:
         if: steps.hermes-android-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
-          path: modules/react_native_bindings/engines/build/android-*
+          path: extension/react_native_bindings/engines/build/android-*
           key: ${{ steps.hermes-android-cache.outputs.cache-primary-key }}
 
       - name: Fetch the official Godot release
@@ -62,7 +62,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .scons-cache
-          key: scons-extension-android-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'modules/react_native_bindings/**', '!modules/react_native_bindings/engines/**', '!modules/react_native_bindings/thirdparty/**', '.github/workflows/_android-extension.yml') }}
+          key: scons-extension-android-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'extension/react_native_bindings/**', '!extension/react_native_bindings/engines/**', '!extension/react_native_bindings/thirdparty/**', '.github/workflows/_android-extension.yml') }}
           restore-keys: |
             scons-extension-android-
 

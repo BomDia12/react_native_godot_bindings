@@ -96,14 +96,14 @@ The test scripts run the official editor, or the one `GODOT_EDITOR` names, with 
 `extension/bin/`.
 
 `node packages/godot-react-native/scripts/codegen.cjs` regenerates the committed codegen
-output in `modules/react_native_bindings/generated/`, and `npm --prefix
+output in `extension/react_native_bindings/generated/`, and `npm --prefix
 packages/godot-react-native test` runs the package's tests. The package's TypeScript in `src/` compiles
 to `lib/`, which Metro reads and npm publishes, whenever npm installs the package or a project
 that links it. After an edit, run `npm --prefix packages/godot-react-native run prepare`. `SMOKE_JOBS` sets smoke
 concurrency and `RN_SMOKE_TIMEOUT_SCALE` scales timeouts.
 
 To update a pinned dependency, change its submodule or archive pin together with
-`baseline.env`, rebuild Hermes from an empty `modules/react_native_bindings/engines/build/`,
+`baseline.env`, rebuild Hermes from an empty `extension/react_native_bindings/engines/build/`,
 and rerun `scripts/third_party_notices.py`. A React Native update also needs the derived
 overrides re-derived when `node packages/godot-react-native/scripts/check-overrides.cjs`
 fails.

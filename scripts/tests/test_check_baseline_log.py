@@ -22,9 +22,9 @@ class CheckBaselineLogTests(unittest.TestCase):
         self.assertEqual(validate_log("RN_SMOKE_OK: case\n", self.allowlist, 0, "case"), [])
 
     def test_rejects_undefined_behavior_in_module_code_only(self):
-        module = "/src/modules/react_native_bindings/native_modules/rn_http_service.cpp:435:6: runtime error: member access"
+        module = "/src/extension/react_native_bindings/native_modules/rn_http_service.cpp:435:6: runtime error: member access"
         engine = "scene/resources/style_box_flat.cpp:442:35: runtime error: division by zero"
-        vendored = "/src/modules/react_native_bindings/thirdparty/react-native/HermesInstance.cpp:58:40: runtime error: implicit conversion"
+        vendored = "/src/extension/react_native_bindings/thirdparty/react-native/HermesInstance.cpp:58:40: runtime error: implicit conversion"
         failures = validate_log(f"RN_SMOKE_OK: case\n{module}\n", self.allowlist, 0, "case")
         self.assertTrue(any("undefined behavior in module code" in failure for failure in failures))
         report = "\n".join([
@@ -32,7 +32,7 @@ class CheckBaselineLogTests(unittest.TestCase):
             "0x7ba2faffc8b0: note: object has invalid vptr",
             "    #0 0x55840c20145f in facebook::react::HermesInstance::create() HermesInstance.cpp:58:40",
             "",
-            "SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior /src/modules/react_native_bindings/thirdparty/react-native/HermesInstance.cpp:58:40",
+            "SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior /src/extension/react_native_bindings/thirdparty/react-native/HermesInstance.cpp:58:40",
         ])
         self.assertEqual(validate_log(f"RN_SMOKE_OK: case\n{engine}\n{report}\n", self.allowlist, 0, "case"), [])
 
@@ -53,7 +53,7 @@ class CheckBaselineLogTests(unittest.TestCase):
                 "SUMMARY: AddressSanitizer: 56 byte(s) leaked in 2 allocation(s).",
             ])
         engine = leak(" (godot.linux.editor.x86_64+0x3)")
-        module = leak("RNBlobStore::create() /src/modules/react_native_bindings/native_modules/rn_blob_store.cpp:20:3")
+        module = leak("RNBlobStore::create() /src/extension/react_native_bindings/native_modules/rn_blob_store.cpp:20:3")
         self.assertEqual(validate_log(engine, self.allowlist, 0, "case"), [])
         failures = validate_log(module, self.allowlist, 0, "case")
         self.assertIn("line 4: memory allocated by module code leaked", failures)

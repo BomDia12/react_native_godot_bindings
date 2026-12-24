@@ -12,7 +12,7 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$SCRIPT_DIR")
 SDK=${1:-$REPO_ROOT/extension/sdk}
 PLATFORM=${2:-}
-MODULE=modules/react_native_bindings
+MODULE=extension/react_native_bindings
 GODOT_CPP=extension/godot-cpp
 
 cd "$REPO_ROOT"

@@ -4,7 +4,7 @@ __pycache__/
 /.scons-cache/
 /.phase6a/
 /artifacts/
-/modules/react_native_bindings/engines/build*/
+/extension/react_native_bindings/engines/build*/
 /extension/godot-cpp/
 /extension/build/
 /extension/bin/
@@ -31,9 +31,9 @@ __pycache__/
 
 /packages/godot-react-native/node_modules/
 /packages/godot-react-native/lib/
-/modules/react_native_bindings/thirdparty/boost/
-/modules/react_native_bindings/thirdparty/icu/
-/modules/react_native_bindings/thirdparty/configured/
+/extension/react_native_bindings/thirdparty/boost/
+/extension/react_native_bindings/thirdparty/icu/
+/extension/react_native_bindings/thirdparty/configured/
 
 /samples/hud-comparison/game/
 /samples/hud-comparison/react_ui/node_modules/

@@ -16,11 +16,11 @@ class ReactNativeSdkTests(unittest.TestCase):
         self.temporary_directory = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary_directory.name)
         for path in [
-            "modules/react_native_bindings/host/rn_host.h",
-            "modules/react_native_bindings/host/rn_host.cpp",
-            "modules/react_native_bindings/rn_api_enum_names.gen.h",
-            "modules/react_native_bindings/thirdparty/folly/folly/Format.h",
-            "modules/react_native_bindings/thirdparty/folly/folly/Format.cpp",
+            "extension/react_native_bindings/host/rn_host.h",
+            "extension/react_native_bindings/host/rn_host.cpp",
+            "extension/react_native_bindings/rn_api_enum_names.gen.h",
+            "extension/react_native_bindings/thirdparty/folly/folly/Format.h",
+            "extension/react_native_bindings/thirdparty/folly/folly/Format.cpp",
             "extension/godot-cpp/include/godot_cpp/core/object.hpp",
             *react_native_sdk.BUILD_FILES,
         ]:
@@ -40,22 +40,22 @@ class ReactNativeSdkTests(unittest.TestCase):
         self.assertEqual(
             react_native_sdk.headers(str(self.root)),
             [
-                "modules/react_native_bindings/host/rn_host.h",
-                "modules/react_native_bindings/thirdparty/folly/folly/Format.h",
+                "extension/react_native_bindings/host/rn_host.h",
+                "extension/react_native_bindings/thirdparty/folly/folly/Format.h",
                 "extension/godot-cpp/include/godot_cpp/core/object.hpp",
             ],
         )
 
     def test_the_abi_id_changes_with_a_shipped_header_or_build_file(self):
         original = self.abi_id()
-        self.write("modules/react_native_bindings/thirdparty/folly/folly/Format.h", "struct Format;\n")
+        self.write("extension/react_native_bindings/thirdparty/folly/folly/Format.h", "struct Format;\n")
         changed_header = self.abi_id()
         self.write("extension/engine_headers.py", "ENGINE_HEADERS = {}\n")
         self.assertEqual(len({original, changed_header, self.abi_id()}), 3)
 
     def test_the_abi_id_ignores_what_the_sdk_does_not_ship(self):
         original = self.abi_id()
-        self.write("modules/react_native_bindings/host/rn_host.cpp", "int host;\n")
+        self.write("extension/react_native_bindings/host/rn_host.cpp", "int host;\n")
         self.assertEqual(self.abi_id(), original)
 
     def test_the_abi_id_changes_with_the_godot_cpp_options_that_change_the_interface(self):
@@ -99,7 +99,7 @@ class ReactNativeSdkTests(unittest.TestCase):
 
     def test_packaging_refuses_headers_changed_after_the_build(self):
         self.packaging_problems("e1", "e1")
-        self.write("modules/react_native_bindings/host/rn_host.h", "struct Host;\n")
+        self.write("extension/react_native_bindings/host/rn_host.h", "struct Host;\n")
         binary = self.root / "extension/bin/libreact_native.linux.editor.x86_64.so"
         self.assertRegex(react_native_sdk.stale_binaries(str(self.root), [str(binary)])[0], "other headers or build files")
 

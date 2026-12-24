@@ -9,8 +9,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 NOTICES = REPO_ROOT / "THIRD_PARTY_NOTICES.txt"
-THIRDPARTY = "modules/react_native_bindings/thirdparty"
-HERMES = "modules/react_native_bindings/engines/hermes"
+THIRDPARTY = "extension/react_native_bindings/thirdparty"
+HERMES = "extension/react_native_bindings/engines/hermes"
 LLVH_SUPPORT = f"{HERMES}/external/llvh/lib/Support"
 # Copies, since only Windows builds download the toolchain. scripts/fetch_llvm_mingw.sh compares them.
 LLVM_MINGW = "extension/licenses/llvm-mingw"

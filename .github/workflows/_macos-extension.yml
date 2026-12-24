@@ -29,7 +29,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .scons-cache
-          key: scons-extension-macos-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'modules/react_native_bindings/**', '!modules/react_native_bindings/engines/**', '!modules/react_native_bindings/thirdparty/**', '.github/workflows/_macos-extension.yml') }}
+          key: scons-extension-macos-${{ hashFiles('baseline.env', 'requirements-ci.txt', 'scripts/build_extension.sh', 'extension/SConstruct', 'extension/*.py', 'extension/src/**', 'extension/react_native_bindings/**', '!extension/react_native_bindings/engines/**', '!extension/react_native_bindings/thirdparty/**', '.github/workflows/_macos-extension.yml') }}
           restore-keys: |
             scons-extension-macos-
 
@@ -89,7 +89,7 @@ jobs:
 
       # The tests bundle RNTester's sources.
       - name: Fetch React Native's sources
-        run: git submodule update --init --depth 1 modules/react_native_bindings/thirdparty/react-native
+        run: git submodule update --init --depth 1 extension/react_native_bindings/thirdparty/react-native
 
       - uses: actions/setup-node@v6
         with:
