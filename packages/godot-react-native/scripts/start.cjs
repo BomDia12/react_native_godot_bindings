@@ -6,6 +6,7 @@
 // project's Godot config, React Native's dev middleware for DevTools, and the
 // /message socket that Metro's reload key and the runtime's packager
 // connection share.
+const fs = require('fs');
 const path = require('path');
 const {createRequire} = require('module');
 const {parseArgs} = require('util');
@@ -41,11 +42,12 @@ function createMessageSocket() {
 }
 
 // Answers the status probe that React Native tools use to find a running
-// server, and lets tools without a terminal, such as the Godot editor, reload
+// server and the project it serves, and lets tools without a terminal, such as the Godot editor, reload
 // every runtime the way the r key does.
 function toolMiddleware(messages) {
   return (request, response, next) => {
     if (request.method === 'GET' && request.url === '/status') {
+      response.setHeader('X-React-Native-Project-Root', encodeURI(fs.realpathSync(projectRoot)));
       response.end('packager-status:running');
     } else if (request.method === 'POST' && request.url === '/reload') {
       messages.broadcast('reload');

@@ -20,6 +20,13 @@ function installedExtension(godotRoot) {
   return usesExtension(godotRoot) ? fs.readFileSync(path.join(godotRoot, EXTENSION), 'utf8') : null;
 }
 
+// Without the addon, Godot only reports that it doesn't know React Native's classes.
+function requireAddon(godotRoot) {
+  if (!usesExtension(godotRoot)) {
+    throw new Error(`${godotRoot} has no res://addons/react_native. Run npx godot-react-native to install it.`);
+  }
+}
+
 // Refuses an addon whose C++ is from another release than this package's JavaScript.
 function requireMatchingAddon(godotRoot) {
   const extension = installedExtension(godotRoot);
@@ -112,4 +119,4 @@ async function installReleasedAddons(godotRoot, {targets = [], archives} = {}) {
   });
 }
 
-module.exports = {EXTENSION_FILE, PACKAGE_VERSION, installAddons, installReleasedAddons, requireMatchingAddon, uninstallAddon};
+module.exports = {EXTENSION_FILE, PACKAGE_VERSION, installAddons, installReleasedAddons, requireAddon, requireMatchingAddon, uninstallAddon};

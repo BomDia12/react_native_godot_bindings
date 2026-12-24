@@ -13,9 +13,11 @@ const {buildBundle, findEntry, segmentConfig, segmentPath} = require('../cli/bui
 const editorModule = require('../cli/editor.cjs');
 const {downloadEditor, hostPlatform, resolveEditor} = editorModule;
 const {PACKAGE_VERSION, installAddons, installReleasedAddons, requireMatchingAddon} = require('../cli/addon.cjs');
-const {addMainScene, packageName, writeTemplate} = require('../cli/init.cjs');
+const {addMainScene, main: init, packageName, writeTemplate} = require('../cli/init.cjs');
 const {addProjectSettings, ignoreNodeModules, loadGodotProject, readProjectSettings} = require('../cli/project.cjs');
-const {importProject, runEditor} = require('../cli/run.cjs');
+const {commands} = require('../cli/index.cjs');
+const {importProject, isMetroRunning, runEditor} = require('../cli/run.cjs');
+const {download} = require('../cli/download.cjs');
 const {installTemplates} = require('../cli/templates.cjs');
 
 function godotProject(settings) {
@@ -58,6 +60,19 @@ test('project settings are read and added in a project.godot with Windows line e
   assert.equal(project.jsRoot, path.join(root, 'ui'));
   assert.equal(project.devServer.port, 9000);
   assert.equal(fs.readFileSync(path.join(root, 'project.godot'), 'utf8'), 'config_version=5\n\n[react_native]\n\nproject/root="res://ui"\ndev_server/port=9000\n');
+});
+
+test('strings in project.godot can hold any character and span lines', () => {
+  const root = godotProject('; "\n[application]\n\nconfig/description="A\ttab, a \\"quote\\", a \\\\ and\n[display]\nname=\"not a setting\\"\n"\nconfig/name="\\u00e9\\t"\n\n[react_native]\n\nbundle/segments=PackedStringArray("a\tb", "c")\n'.replace('name="not', 'name=\\"not'));
+  addProjectSettings(root, {'application/run/main_scene': 'res://Main.tscn', 'display/x': 1});
+  assert.deepEqual(readProjectSettings(root), {
+    'application/config/description': 'A\ttab, a "quote", a \\ and\n[display]\nname="not a setting"\n',
+    'application/config/name': 'é\t',
+    'application/run/main_scene': 'res://Main.tscn',
+    'react_native/bundle/segments': 'PackedStringArray("a\tb", "c")',
+    'display/x': 1,
+  });
+  assert.deepEqual(loadGodotProject(root).segments, ['a\tb', 'c']);
 });
 
 test('entries resolve with or without their extension', () => {
@@ -255,6 +270,44 @@ test("targets are added beside the project's installed targets and native librar
   await installReleasedAddons(root);
 });
 
+// Fails as Windows does for files that a running program loaded: they can be
+// renamed, but not replaced or deleted.
+function loadBinaries(t, loaded) {
+  const refuse = file => {
+    if (loaded.has(file)) {
+      throw Object.assign(new Error(`EPERM: operation not permitted, '${file}'`), {code: 'EPERM'});
+    }
+  };
+  const {renameSync, rmSync} = fs;
+  t.mock.method(fs, 'renameSync', (source, destination) => {
+    refuse(destination);
+    renameSync(source, destination);
+    if (loaded.delete(source)) {
+      loaded.add(destination);
+    }
+  });
+  t.mock.method(fs, 'rmSync', (file, options) => {
+    refuse(file);
+    rmSync(file, options);
+  });
+}
+
+test('an addon is updated while an editor on Windows has it loaded', {skip: process.platform !== 'linux'}, async t => {
+  const root = godotProject('config_version=5\n');
+  await installReleasedAddons(root, {archives: releasedAddons(t, ['linux'])});
+  const bin = path.join(root, 'addons', 'react_native', 'bin');
+  const binary = path.join(bin, 'libreact_native.linux.so');
+  fs.writeFileSync(binary, 'the loaded one');
+  const loaded = new Set([binary]);
+  loadBinaries(t, loaded);
+  await installReleasedAddons(root, {archives: releasedAddons(t, ['linux'])});
+  assert.equal(fs.readFileSync(binary, 'utf8'), `linux ${PACKAGE_VERSION}`);
+  assert.equal(fs.readFileSync(binary + '.old', 'utf8'), 'the loaded one');
+  loaded.clear();
+  await installReleasedAddons(root, {archives: releasedAddons(t, ['linux'])});
+  assert.deepEqual(fs.readdirSync(bin), ['libreact_native.linux.so']);
+});
+
 test('an addon and a godot-react-native of different versions are refused', {skip: process.platform !== 'linux'}, async t => {
   const root = godotProject('config_version=5\n');
   await assert.rejects(installReleasedAddons(root, {archives: releasedAddons(t, ['linux'], '0.0.1')}), new RegExp(`addon to install is version 0\\.0\\.1, but godot-react-native is ${PACKAGE_VERSION}`));
@@ -273,6 +326,93 @@ test('an addon and a godot-react-native of different versions are refused', {ski
   assert.equal(fs.readFileSync(path.join(root, 'addons', 'react_native', 'bin', 'libreact_native.android.so'), 'utf8'), `android ${PACKAGE_VERSION}`);
 });
 
+// Puts an npm in PATH that fails until the returned function is called, and
+// then installs this package.
+function fakeNpm(t) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-npm-'));
+  const working = path.join(directory, 'working');
+  const installed = 'node_modules/godot-react-native';
+  fs.writeFileSync(path.join(directory, 'npm'), `#!/bin/sh\n[ -e ${working} ] && mkdir -p ${installed} && echo '{"version": "${PACKAGE_VERSION}"}' > ${installed}/package.json\n`, {mode: 0o755});
+  const previous = process.env.PATH;
+  process.env.PATH = directory + path.delimiter + previous;
+  t.after(() => (process.env.PATH = previous));
+  return () => fs.writeFileSync(working, '');
+}
+
+test('a project whose npm install failed is finished by running again', {skip: process.platform !== 'linux'}, async t => {
+  const root = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-resume-')), 'game');
+  const editor = path.join(path.dirname(root), 'godot');
+  fs.writeFileSync(editor, '');
+  const args = ['--path', root, '--addon', releasedAddons(t, ['linux']), '--godot', editor];
+  t.mock.method(console, 'info', () => {});
+  const repair = fakeNpm(t);
+  await assert.rejects(init(args), /npm install/);
+  repair();
+  await init(args);
+  const project = loadGodotProject(root);
+  assert.equal(project.bundlePath, path.join(root, 'react_native', 'dist', 'index.bundle.js'));
+  assert.equal(project.devServer.enabled, true);
+  assert.equal(readProjectSettings(root)['application/run/main_scene'], 'res://Main.tscn');
+  assert.ok(fs.existsSync(path.join(root, 'Main.tscn')));
+  assert.ok(fs.existsSync(path.join(root, 'react_native', 'node_modules', '.gdignore')));
+  assert.ok(fs.existsSync(path.join(root, 'addons', 'react_native', 'react_native.gdextension')));
+});
+
+test('a new project leaves everything alone when its files would replace others', {skip: process.platform !== 'linux'}, async t => {
+  const settings = 'config_version=5\n';
+  const root = godotProject(settings);
+  fs.mkdirSync(path.join(root, 'react_native'));
+  fs.writeFileSync(path.join(root, 'react_native', 'App.tsx'), 'mine');
+  await assert.rejects(init(['--path', root, '--addon', releasedAddons(t, ['linux'])]), /already exist.*\n.*App\.tsx/);
+  assert.equal(fs.readFileSync(path.join(root, 'project.godot'), 'utf8'), settings);
+  assert.deepEqual(fs.readdirSync(path.join(root, 'react_native')), ['App.tsx']);
+});
+
+test('a failed download says why', async t => {
+  t.mock.method(console, 'info', () => {});
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-download-')), 'file');
+  await assert.rejects(download({url: 'http://127.0.0.1:1/file', sha512: ''}, file), /Downloading http:\/\/127\.0\.0\.1:1\/file failed: (?!fetch failed)./);
+  const server = http.createServer((_request, response) => {
+    response.writeHead(200, {'Content-Length': 10});
+    response.write('part');
+    setTimeout(() => response.destroy(), 50);
+  });
+  t.after(() => server.close());
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  await assert.rejects(download({url: `http://127.0.0.1:${server.address().port}/file`, sha512: ''}, file), /failed: other side closed/);
+});
+
+test('Metro is reused only for the project it serves', async t => {
+  const jsRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-métro ')));
+  const link = jsRoot + '-link';
+  fs.symlinkSync(jsRoot, link, 'junction');
+  const server = http.createServer((_request, response) => {
+    if (server.served != null) {
+      response.setHeader('X-React-Native-Project-Root', encodeURI(server.served));
+    }
+    response.end('packager-status:running');
+  });
+  t.after(() => server.close());
+  t.after(() => server.closeAllConnections());
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const {port} = server.address();
+  const project = root => ({jsRoot: root, devServer: {host: '127.0.0.1', port}});
+  server.served = jsRoot;
+  assert.equal(await isMetroRunning(project(jsRoot)), true);
+  assert.equal(await isMetroRunning(project(link)), true);
+  server.served = '/other/game';
+  await assert.rejects(isMetroRunning(project(jsRoot)), new RegExp(`Port ${port} is taken by Metro for /other/game\\. Stop it`));
+  server.served = null;
+  await assert.rejects(isMetroRunning(project(jsRoot)), /Metro for another project/);
+  assert.equal(await isMetroRunning({jsRoot, devServer: {host: '127.0.0.1', port: 1}}), false);
+});
+
+test('running a project without the addon says how to install it', async () => {
+  const root = godotProject('config_version=5\n');
+  const run = commands.find(command => command.name.startsWith('run-godot'));
+  await assert.rejects(run.func([[]], {root}, {godot: process.execPath}), /has no res:\/\/addons\/react_native\. Run npx godot-react-native to install it/);
+});
+
 test('an editor that cannot start or import fails with a clear error', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-broken-editor-'));
   const notExecutable = path.join(root, 'godot');
@@ -281,6 +421,25 @@ test('an editor that cannot start or import fails with a clear error', async () 
   const failing = path.join(root, 'failing-godot');
   fs.writeFileSync(failing, '#!/bin/sh\nexit 3\n', {mode: 0o755});
   assert.throws(() => importProject(failing, root), /Godot could not import .*: exit code 3/);
+});
+
+test('a build removes the assets no bundle in its directory uses anymore', {timeout: 120000}, async t => {
+  const root = fs.mkdtempSync(path.join(__dirname, 'fixtures', 'assets-'));
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  const write = (file, contents) => fs.writeFileSync(path.join(root, file), contents);
+  const pixel = shade => Buffer.concat([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'), Buffer.from(shade)]);
+  write('package.json', '{}');
+  write('metro.config.js', `module.exports = require('../../../metro.cjs').createGodotMetroConfig(__dirname);`);
+  write('one.png', pixel('one'));
+  write('other.png', pixel('other'));
+  write('index.js', `require('./one.png');`);
+  write('other.js', `require('./other.png');`);
+  const assets = () => fs.readdirSync(path.join(root, 'dist', 'assets'), {recursive: true}).filter(file => file.endsWith('.png')).map(file => String(fs.readFileSync(path.join(root, 'dist', 'assets', file)).subarray(-5))).sort();
+  await buildBundle({projectRoot: root, entry: 'index', out: 'dist/index.bundle.js', dev: true});
+  await buildBundle({projectRoot: root, entry: 'other', out: 'dist/other.bundle.js', dev: true});
+  write('one.png', pixel('newer'));
+  await buildBundle({projectRoot: root, entry: 'index', out: 'dist/index.bundle.js', dev: true});
+  assert.deepEqual(assets(), ['newer', 'other']);
 });
 
 test('a bundle cannot share its directory with the JavaScript project', async () => {

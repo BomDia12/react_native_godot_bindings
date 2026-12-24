@@ -22,6 +22,20 @@ function findEntry(projectRoot, entry) {
   return entry + extension;
 }
 
+// Removes the assets that no bundle in the directory lists anymore.
+function removeStaleAssets(directory) {
+  const assets = path.join(directory, 'assets');
+  const manifests = fs.readdirSync(directory).filter(file => file.endsWith('.assets-manifest.json'));
+  const listed = new Set(
+    manifests.flatMap(file => JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8')).map(asset => asset.hash)),
+  );
+  for (const hash of fs.existsSync(assets) ? fs.readdirSync(assets) : []) {
+    if (!listed.has(hash)) {
+      fs.rmSync(path.join(assets, hash), {recursive: true, force: true});
+    }
+  }
+}
+
 // Swaps the output directory in one step, so Godot never sees half a build.
 function replaceDirectory(source, destination) {
   const backup = destination + '.backup-' + process.pid;
@@ -96,7 +110,7 @@ function compilesToBytecode({dev, bytecode}) {
 
 // Builds the bundle with its source map, the list of files it was built from,
 // and its assets staged beside it. Other files in the output directory, such
-// as other bundles, are kept. With a base bundle, it builds a segment of it.
+// as other bundles and their assets, are kept. With a base bundle, it builds a segment of it.
 async function buildBundle({projectRoot, entry, out, dev = false, minify = false, base, bytecode}) {
   if (dev && bytecode) {
     console.warn('Development bundles stay JavaScript for Metro and Fast Refresh, so --bytecode is ignored.');
@@ -162,6 +176,7 @@ async function buildBundle({projectRoot, entry, out, dev = false, minify = false
     fs.writeFileSync(path.join(stagedOutput, bundleName + '.dependencies.json'), JSON.stringify(projectDependencies, null, 2) + '\n');
     const manifest = stageAssets(result.assets ?? [], stagedOutput);
     fs.writeFileSync(path.join(stagedOutput, bundleName + '.assets-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+    removeStaleAssets(stagedOutput);
     replaceDirectory(stagedOutput, outputDirectory);
   } finally {
     fs.rmSync(temporaryRoot, {recursive: true, force: true});

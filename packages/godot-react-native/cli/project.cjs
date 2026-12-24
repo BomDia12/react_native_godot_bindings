@@ -24,11 +24,20 @@ function findGodotRoot(start) {
   }
 }
 
+const ESCAPES = {b: '\b', f: '\f', n: '\n', r: '\r', t: '\t'};
+
+// Godot strings hold any character but \ and ", which it escapes.
+function unescapeString(text) {
+  return text.replace(/\\(?:u([\da-f]{4})|U([\da-f]{6})|(.))/gis, (_match, short, long, character) =>
+    character == null ? String.fromCodePoint(parseInt(short ?? long, 16)) : (ESCAPES[character] ?? character),
+  );
+}
+
 // Reads the plain values this platform uses from Godot's ConfigFile syntax.
 function parseValue(text) {
   const value = text.trim();
-  if (value.startsWith('"') && value.endsWith('"')) {
-    return JSON.parse(value);
+  if (/^".*"$/s.test(value)) {
+    return unescapeString(value.slice(1, -1));
   }
   if (value === 'true' || value === 'false') {
     return value === 'true';
@@ -41,9 +50,20 @@ function formatValue(value) {
   return typeof value === 'string' ? JSON.stringify(value) : String(value);
 }
 
-// Git for Windows checks files out with CRLF line endings by default.
+function endsInsideString(line) {
+  return !line.startsWith(';') && line.replace(/"(?:[^"\\]|\\.)*"/gs, '').includes('"');
+}
+
+// The lines of project.godot, with a string's lines kept in one. Git for
+// Windows checks files out with CRLF line endings by default.
 function readLines(godotRoot) {
-  return fs.readFileSync(path.join(godotRoot, 'project.godot'), 'utf8').replace(/[\r\n]*$/, '').split(/\r?\n/);
+  const lines = [];
+  let insideString = false;
+  for (const line of fs.readFileSync(path.join(godotRoot, 'project.godot'), 'utf8').replace(/[\r\n]*$/, '').split(/\r?\n/)) {
+    lines.push(insideString ? `${lines.pop()}\n${line}` : line);
+    insideString = endsInsideString(lines.at(-1));
+  }
+  return lines;
 }
 
 function readProjectSettings(godotRoot) {
@@ -51,7 +71,7 @@ function readProjectSettings(godotRoot) {
   let section = '';
   for (const line of readLines(godotRoot)) {
     const header = /^\[([^\]]+)\]\s*$/.exec(line);
-    const entry = /^([^=;#\s][^=]*)=(.*)$/.exec(line);
+    const entry = /^([^=;#\s][^=]*)=(.*)$/s.exec(line);
     if (header) {
       section = header[1];
     } else if (entry) {
@@ -132,7 +152,7 @@ function resPath(godotRoot, resourcePath) {
 }
 
 function parseStringArray(value) {
-  return [...String(value).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(match => JSON.parse(`"${match[1]}"`));
+  return [...String(value).matchAll(/"((?:[^"\\]|\\.)*)"/gs)].map(match => unescapeString(match[1]));
 }
 
 function loadGodotProject(start) {

@@ -7,10 +7,17 @@ const {spawnSync} = require('child_process');
 const {Readable} = require('stream');
 const {pipeline} = require('stream/promises');
 
+// fetch says only that it failed, and keeps why in the cause.
+function downloadError(url, error) {
+  return new Error(`Downloading ${url} failed: ${error.cause?.message || error.cause?.code || error.message}.`, {cause: error});
+}
+
 // Downloads a file that godot-platform.json names and checks its SHA-512.
 async function download({url, sha512}, file) {
   console.info('Downloading ' + url);
-  const response = await fetch(url);
+  const response = await fetch(url).catch(error => {
+    throw downloadError(url, error);
+  });
   if (!response.ok) {
     const hint = response.status === 404 ? ' Preview builds expire, so use a newer godot-react-native.' : '';
     throw new Error(`Downloading ${url} failed: HTTP ${response.status}.${hint}`);
@@ -22,7 +29,9 @@ async function download({url, sha512}, file) {
       yield chunk;
     }
   };
-  await pipeline(Readable.fromWeb(response.body), hashed, fs.createWriteStream(file));
+  await pipeline(Readable.fromWeb(response.body), hashed, fs.createWriteStream(file)).catch(error => {
+    throw downloadError(url, error);
+  });
   const digest = hash.digest('hex');
   if (digest !== sha512) {
     throw new Error(`${url} isn't the file this godot-react-native was released with: its SHA-512 is ${digest}.`);
