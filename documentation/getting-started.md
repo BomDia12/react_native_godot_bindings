@@ -28,6 +28,8 @@ creates one there, and:
 7. downloads the official Godot editor once to `~/.cache/godot-react-native/`
    (`%LOCALAPPDATA%\godot-react-native` on Windows).
 
+If it is interrupted, or `npm install` fails, run it again: it continues where it stopped.
+
 | Option | Meaning |
 |---|---|
 | `--path <directory>` | Godot project directory |
