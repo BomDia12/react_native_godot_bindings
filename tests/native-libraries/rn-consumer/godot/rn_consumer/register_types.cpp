@@ -20,7 +20,7 @@ void initialize_rn_consumer_module(ModuleInitializationLevel p_level) {
 	ClassDB::register_class<RNConsumerNode>();
 	RNConsumerNode *node = memnew(RNConsumerNode);
 	print_line(vformat("rn_consumer made an RNConsumerNode that is an RNProviderNode: %s, and provides %d", node->is_class("RNProviderNode") ? "yes" : "no", static_cast<int>(node->get("value"))));
-	Timer *timer = node->make_timer();
+	godot::Timer *timer = node->make_timer();
 	print_line(vformat("rn_consumer made a %s through rn_provider", timer->get_class()));
 	memdelete(timer);
 	memdelete(node);
