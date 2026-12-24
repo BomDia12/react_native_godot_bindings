@@ -141,8 +141,11 @@ void RNImageComponentView::_loaded(const std::shared_ptr<const RNImageResource> 
 			loaded.size = { .width = p_resource->texture->get_width() / scale, .height = p_resource->texture->get_height() / scale };
 			emitter->onLoad(loaded);
 		}
-	} else if (emitter) {
-		emitter->onError(ImageErrorInfo{ .error = p_error.utf8().get_data() });
+	} else {
+		image->set_resource(nullptr);
+		if (emitter) {
+			emitter->onError(ImageErrorInfo{ .error = p_error.utf8().get_data() });
+		}
 	}
 	if (emitter) {
 		emitter->onLoadEnd();

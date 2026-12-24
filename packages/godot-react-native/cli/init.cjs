@@ -94,13 +94,17 @@ function createProject(godotRoot, jsRoot, dependency) {
   });
 }
 
-// What package managers write once every package is in place.
-const INSTALL_RECORDS = ['node_modules/.package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock'];
+const OTHER_LOCK_FILES = {'yarn.lock': 'yarn', 'pnpm-lock.yaml': 'pnpm', 'bun.lock': 'bun'};
 
+// Finishes an install that npm didn't. npm writes its record of node_modules
+// once every package is in place.
 function installPackages(jsRoot) {
   const manifest = path.join(jsRoot, 'node_modules', 'godot-react-native', 'package.json');
-  if (!fs.existsSync(manifest) || !INSTALL_RECORDS.some(file => fs.existsSync(path.join(jsRoot, file)))) {
+  const otherLockFile = Object.keys(OTHER_LOCK_FILES).find(file => fs.existsSync(path.join(jsRoot, file)));
+  if (otherLockFile == null && !(fs.existsSync(manifest) && fs.existsSync(path.join(jsRoot, 'node_modules', '.package-lock.json')))) {
     execSync('npm install', {cwd: jsRoot, stdio: 'inherit'});
+  } else if (!fs.existsSync(manifest)) {
+    throw new Error(`Run ${OTHER_LOCK_FILES[otherLockFile]} install in ${jsRoot} first.`);
   }
   ignoreNodeModules(jsRoot);
   const {version} = JSON.parse(fs.readFileSync(manifest, 'utf8'));

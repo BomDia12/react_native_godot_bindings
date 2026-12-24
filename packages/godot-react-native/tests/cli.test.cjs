@@ -359,6 +359,16 @@ test('a project whose npm install failed is finished by running again', {skip: p
   assert.ok(fs.existsSync(path.join(root, 'addons', 'react_native', 'react_native.gdextension')));
 });
 
+test("a project of another package manager is installed with it, not with npm", {skip: process.platform !== 'linux'}, async t => {
+  const root = godotProject('config_version=5\n');
+  const jsRoot = path.join(root, 'react_native');
+  fs.mkdirSync(jsRoot);
+  fs.writeFileSync(path.join(jsRoot, 'package.json'), '{"dependencies": {"godot-react-native": "1.0.0"}}');
+  fs.writeFileSync(path.join(jsRoot, 'pnpm-lock.yaml'), '');
+  await assert.rejects(init(['--path', root, '--addon', releasedAddons(t, ['linux'])]), /Run pnpm install in .*react_native first/);
+  assert.ok(!fs.existsSync(path.join(jsRoot, 'node_modules')));
+});
+
 test('a new project leaves everything alone when its files would replace others', {skip: process.platform !== 'linux'}, async t => {
   const settings = 'config_version=5\n';
   const root = godotProject(settings);

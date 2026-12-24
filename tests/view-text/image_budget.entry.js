@@ -8,7 +8,7 @@ function ImageBudgetApp() {
   const [uris, setUris] = useState([]);
   const [replacements, setReplacements] = useState({});
   global.__godotImageBudget.show = setUris;
-  global.__godotImageBudget.replace = (uri, replacement) => setReplacements({[uri]: replacement});
+  global.__godotImageBudget.replace = (uri, replacement) => setReplacements(uri ? {[uri]: replacement} : {});
   return (
     <View style={{flex: 1, flexDirection: 'row', flexWrap: 'wrap', backgroundColor: '#202020'}}>
       {uris.map(uri => (

@@ -162,6 +162,7 @@ bool RNImageService::normalize(const Dictionary &p_source, RNImageSource &r_sour
 		}
 	}
 	const String imported = r_source.remote || r_source.uri.begins_with("data:") ? String() : imported_path(r_source.uri);
+	r_source.imported = !imported.is_empty() && imported != r_source.uri;
 	if (!imported.is_empty() && FileAccess::file_exists(imported)) {
 		hash_part(String::num_uint64(FileAccess::get_modified_time(imported)));
 		hash_part(String::num_uint64(FileAccess::get_size(imported)));
@@ -333,7 +334,7 @@ RNImageResult RNImageService::finish_imported(const String &p_path) {
 	return result;
 }
 
-RNError RNImageService::load_local(uint64_t p_pending, const RNImageSource &p_source) {
+RNError RNImageService::load_file(uint64_t p_pending, const RNImageSource &p_source) {
 	PackedByteArray bytes;
 	if (p_source.uri.begins_with("data:")) {
 		const int comma = p_source.uri.find(",");
@@ -350,15 +351,7 @@ RNError RNImageService::load_local(uint64_t p_pending, const RNImageSource &p_so
 			return failure(RNErrorCode::VALIDATION, "Invalid image base64").error;
 		}
 	} else {
-		const String path = imported_path(p_source.uri);
-		if (path != p_source.uri) {
-			if (ResourceLoader::get_singleton()->load_threaded_request(p_source.uri, "Texture2D", false, ResourceLoader::CACHE_MODE_IGNORE) != OK) {
-				return failure(RNErrorCode::NATIVE, "Native imported texture load failed").error;
-			}
-			imported_loads.push_back({ p_pending, p_source.uri });
-			return RNError();
-		}
-		Ref<FileAccess> file = FileAccess::open(path, FileAccess::READ);
+		Ref<FileAccess> file = FileAccess::open(p_source.uri, FileAccess::READ);
 		if (file.is_null()) {
 			return failure(RNErrorCode::NATIVE, "Image file cannot be opened").error;
 		}
@@ -404,31 +397,45 @@ uint64_t RNImageService::request(const RNImageSource &p_source, std::function<vo
 	work.source = p_source;
 	work.subscribers[subscription] = std::move(p_completion);
 	pending[subscription] = std::move(work);
-	queued_loads.push_back(subscription);
-	start_loads();
+	if (p_source.imported) {
+		load_imported(subscription);
+	} else {
+		(p_source.remote ? queued_downloads : queued_files).push_back(subscription);
+		start_loads();
+	}
 	return pending.contains(subscription) ? subscription : 0;
 }
 
-// Reads and downloads queued images, oldest first, while the encoded ones that
-// download or wait for their decode are few.
+void RNImageService::load_imported(uint64_t p_pending) {
+	const String path = pending.at(p_pending).source.uri;
+	if (ResourceLoader::get_singleton()->load_threaded_request(path, "Texture2D", false, ResourceLoader::CACHE_MODE_IGNORE) != OK) {
+		complete(p_pending, failure(RNErrorCode::NATIVE, "Native imported texture load failed"));
+		return;
+	}
+	imported_loads.push_back({ p_pending, path });
+}
+
+// Reads and downloads queued images, oldest first, while the encoded ones in
+// memory are few. A slow server only holds back other downloads.
 void RNImageService::start_loads() {
-	while (!queued_loads.empty() && encoded_bytes() < limits.total_bytes / ENCODED_SHARE) {
-		const uint64_t id = queued_loads.front();
-		queued_loads.pop_front();
-		load(id);
+	const uint64_t maximum = limits.total_bytes / ENCODED_SHARE;
+	while (!queued_files.empty() && queued_decode_bytes() < maximum) {
+		const uint64_t id = queued_files.front();
+		queued_files.pop_front();
+		const RNError error = load_file(id, pending.at(id).source);
+		if (error.is_set()) {
+			complete(id, RNImageResult{ {}, error });
+		}
+	}
+	while (!queued_downloads.empty() && encoded_bytes() < maximum) {
+		const uint64_t id = queued_downloads.front();
+		queued_downloads.pop_front();
+		download(id);
 	}
 }
 
-void RNImageService::load(uint64_t p_pending) {
-	const RNImageSource source = pending.at(p_pending).source;
-	if (!source.remote) {
-		const RNError error = load_local(p_pending, source);
-		if (error.is_set()) {
-			complete(p_pending, RNImageResult{ {}, error });
-		}
-		return;
-	}
-	const uint64_t transport_id = transport->start(source, limits.encoded_bytes, [weak = weak_from_this(), p_pending](RNImageTransportResponse p_response) {
+void RNImageService::download(uint64_t p_pending) {
+	const uint64_t transport_id = transport->start(pending.at(p_pending).source, limits.encoded_bytes, [weak = weak_from_this(), p_pending](RNImageTransportResponse p_response) {
 		if (auto service = weak.lock()) {
 			service->finish(p_pending, std::move(p_response));
 		}
@@ -505,7 +512,7 @@ void RNImageService::cancel(uint64_t p_subscription) {
 			pending.erase(it);
 			return;
 		}
-		if (std::erase(queued_loads, id)) {
+		if (std::erase(queued_files, id) || std::erase(queued_downloads, id)) {
 			pending.erase(it);
 			return;
 		}

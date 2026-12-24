@@ -5,6 +5,7 @@ extends "res://smoke/support/smoke_case.gd"
 # Without a cache, only the displayed images fill the budget.
 const SMALL_BUDGET := {"react_native/images/total_bytes": 2 * 512 * 512 * 4 + 64 * 1024, "react_native/images/cache_bytes": 0}
 const MANY := 24
+const IMPORTED := "res://assets/primary/badge.png"
 
 func smoke_id() -> String:
 	return "image-budget"
@@ -88,7 +89,7 @@ func check_full_budget(network: Dictionary) -> String:
 	if failure.is_empty():
 		failure = await check_replaced_image(uris)
 	if failure.is_empty():
-		failure = await check_download_limit(network)
+		failure = await check_download_limit(network, uris[0])
 	if failure.is_empty():
 		await show_images([too_large])
 		failure = await wait_until(func(): return (await failed_images()).has(too_large), "the image larger than the budget to fail")
@@ -117,14 +118,26 @@ func check_replaced_image(uris: Array) -> String:
 		return failure
 	var shown := texture_of(uris[0])
 	await js("__godotImageBudget.replace('%s', '%s')" % [uris[0], uris[2]])
-	return await wait_until(func(): return texture_of(uris[0]) != shown, "the image that changed its source")
+	failure = await wait_until(func(): return texture_of(uris[0]) != shown, "the image that changed its source")
+	if not failure.is_empty():
+		return failure
+	await js("__godotImageBudget.replace('%s', 'user://missing.png')" % uris[0])
+	failure = await wait_until(func(): return not (await failed_images()).is_empty(), "the missing source to fail")
+	if failure.is_empty() and texture_of(uris[0]) != null:
+		failure = "a source that failed left the previous image on screen"
+	await js("__godotImageBudget.replace(); __godotImageBudget.failed = {}; undefined;")
+	return failure
 
-# The budget holds one encoded image, so the others don't download yet.
-func check_download_limit(network: Dictionary) -> String:
+# The budget holds one encoded image, so the other downloads wait. They don't
+# hold back images from files.
+func check_download_limit(network: Dictionary, file: String) -> String:
 	var started := func(): return FileAccess.get_file_as_string(network.records).count('"stalled": "started"')
 	var before: int = started.call()
-	await show_images(range(3).map(func(i): return "%s/stalled?image=%d" % [network.http, i]))
-	var failure := await wait_until(func(): return started.call() > before, "the first download")
+	await show_images(range(3).map(func(i): return "%s/stalled?image=%d" % [network.http, i]) + [file, IMPORTED])
+	var failure := await wait_for_images([file, IMPORTED], "images from files beside slow downloads")
+	if not failure.is_empty():
+		return failure
+	failure = await wait_until(func(): return started.call() > before, "the first download")
 	if not failure.is_empty():
 		return failure
 	for i in SETTLE_FRAMES:
