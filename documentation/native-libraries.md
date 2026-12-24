@@ -91,7 +91,7 @@ scons react_native_sdk=<sdk> target=template_debug platform=linux arch=x86_64
 
 `ReactNativeLibrary` runs codegen with the `godot-react-native` of the SDK's version that the library
 installs, adds the entry points React Native calls, links against `libreact_native` (which holds
-the only godot-cpp) and writes `godot/bin/lib<name>.<platform>.<target>.<arch>.<so|dll>` with a
+the only godot-cpp) and writes `godot/bin/lib<name>.<platform>.<target>.<arch>.<so|dll|dylib>` with a
 `<name>.react_native.json` record. Publish both. `dependencies=["<package>"]` builds against another
 library and loads after it.
 
@@ -102,9 +102,14 @@ Each target has a build image, whose versions `baseline.env` pins:
 | Linux x86_64 | `manylinux_2_28` with GCC 13, as `scripts/build_portable_linux.sh` sets up, for games that run on every system the addon does. A library built elsewhere needs the build machine's glibc and `libstdc++` | `platform=linux arch=x86_64` | `editor`, `template_debug`, `template_release` |
 | Windows x86_64 | Linux with the llvm-mingw toolchain that `scripts/fetch_llvm_mingw.sh` downloads | `platform=windows arch=x86_64 use_mingw=yes use_llvm=yes mingw_prefix=<toolchain>` | `editor`, `template_debug`, `template_release` |
 | Android arm64 and x86_64 | Linux with the Android NDK, and `ANDROID_HOME` set | `platform=android arch=<arm64\|x86_64> ndk_version=<ANDROID_NDK_VERSION>` | `template_debug`, `template_release` |
+| macOS, universal | A Mac with Xcode | `platform=macos arch=universal` | `editor`, `template_debug`, `template_release` |
+| iOS devices, arm64 | A Mac with Xcode | `platform=ios arch=arm64` | `template_debug`, `template_release` |
+| iOS simulator, x86_64 | A Mac with Xcode | `platform=ios arch=x86_64 ios_simulator=yes` | `template_debug`, `template_release` |
 
 A Windows library gets an import library too, `<library>.dll.a`, that only libraries depending on
-it need.
+it need. The two iOS builds write the slices of one
+`godot/bin/lib<name>.ios.<target>.xcframework`, and autolinking accepts it when it has the slices
+of the addon's.
 
 ## The ABI lock
 

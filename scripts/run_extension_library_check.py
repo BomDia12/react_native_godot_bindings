@@ -24,9 +24,9 @@ that scripts/build_extension.sh editor --asan writes into extension/bin/asan/, w
 clang, and only the editor runs them: no official template carries a sanitizer runtime.
 GODOT_EDITOR must then name an editor that loads that library, with clang's ASan runtime.
 
-With --platform windows, it checks the Windows binaries. Linux builds the libraries for them
-with --build-only, and Windows, where the pinned toolchain doesn't run, checks those with
---prebuilt.
+With --platform macos, it checks the macOS binaries, and with --platform windows the Windows
+binaries. Linux builds the libraries for those with --build-only, and Windows, where the pinned
+toolchain doesn't run, checks them with --prebuilt.
 """
 import argparse
 import json
@@ -39,6 +39,9 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "extension"))
+
+import xcframework
 from check_baseline_log import validate_log
 from godot_release import release_editor
 from smoke_manifest import SmokeManifest, load_manifest
@@ -67,14 +70,34 @@ CONSUMER_LINES = [
     "rn_consumer read the default size 7 from rn_provider's spec",
     "rn_consumer made a Timer through rn_provider",
 ]
-SUFFIXES = {"linux": ".so", "android": ".so", "windows": ".dll"}
-EXPORT_PRESETS = {"linux": "Linux", "windows": "Windows Desktop"}
-EXPORT_TEMPLATES = {"linux": "linux_debug.x86_64", "windows": "windows_debug_x86_64.exe"}
-EXPORTED_GAMES = {"linux": "game.x86_64", "windows": "game.exe"}
+SUFFIXES = {"linux": ".so", "android": ".so", "macos": ".dylib", "windows": ".dll"}
 TARGETS = ("editor", "template_debug", "template_release")
 SMOKES = [SAMPLE / "smoke/tests" / name / "smoke_test.json" for name in ("component_registry", "native_module_interop")]
 ENTRY = "godot.entry"
+# Exports to macOS need the textures of its arm64 graphics cards.
+ETC2_ASTC = "\n[rendering]\n\ntextures/vram_compression/import_etc2_astc=true\n"
 IMPORT_ATTEMPTS = 3
+
+
+@dataclass(frozen=True)
+class DesktopExport:
+    preset: str
+    template: str
+    game: str
+    executable: str
+    libraries: str
+    # The environment variable that moves Godot's data folder, and the folder inside it.
+    data_variable: str
+    data_folder: str
+
+
+DESKTOP_EXPORTS = {
+    "linux": DesktopExport("Linux", "linux_debug.x86_64", "game.x86_64", "game.x86_64", "", "XDG_DATA_HOME", "godot"),
+    "macos": DesktopExport(
+        "macOS", "macos.zip", "game.app", "game.app/Contents/MacOS/React Native View Text", "game.app/Contents/Frameworks", "HOME", "Library/Application Support/Godot"
+    ),
+    "windows": DesktopExport("Windows Desktop", "windows_debug_x86_64.exe", "game.exe", "game.exe", "", "APPDATA", "Godot"),
+}
 
 
 def baseline_pin(name: str) -> str:
@@ -85,16 +108,28 @@ def baseline_pin(name: str) -> str:
 class Build:
     asan: bool = False
     platform: str = "linux"
+    # What the build's name ends with: on iOS, arm64 or x86_64.simulator, which are slices of one library.
     arch: str = "x86_64"
+
+    @property
+    def logged_levels(self) -> list[str]:
+        """The first levels whose output a check sees: an iOS game's is in Godot's log file, which opens after CORE."""
+        return ["1", "2"] if self.platform == "ios" else ["0", "1", "2"]
 
     @property
     def extension_bin(self) -> Path:
         return REPO_ROOT / "extension/bin" / ("asan" if self.asan else "")
 
     def react_native_binary(self, target: str) -> Path:
-        return self.extension_bin / self.binary_name("react_native", target)
+        return self.binary(self.extension_bin, "react_native", target)
+
+    def binary(self, directory: Path, library: str, target: str) -> Path:
+        path = directory / self.binary_name(library, target)
+        return Path(xcframework.built_slices(str(path)).get(f".ios.{target}.{self.arch}", path / "missing")) if self.platform == "ios" else path
 
     def binary_name(self, library: str, target: str) -> str:
+        if self.platform == "ios":
+            return f"lib{library}.ios.{target}.xcframework"
         return f"lib{library}.{self.platform}.{target}.{self.arch}{SUFFIXES[self.platform]}"
 
     @property
@@ -109,12 +144,14 @@ class Build:
     @property
     def extension_files(self) -> list[Path]:
         runtime = [file for file in self.extension_bin.glob("*.dll") if not file.name.startswith("libreact_native.")] if self.platform == "windows" else []
-        return [self.react_native_binary(target) for target in self.targets] + runtime
+        return [self.extension_bin / self.binary_name("react_native", target) for target in self.targets] + runtime
 
     def scons(self, target: str, *arguments: str) -> list[str]:
-        command = ["scons", f"-j{os.environ.get('JOBS', '8')}", f"react_native_sdk={SDK}", f"target={target}", f"platform={self.platform}", f"arch={self.arch}"]
+        command = ["scons", f"-j{os.environ.get('JOBS', '8')}", f"react_native_sdk={SDK}", f"target={target}", f"platform={self.platform}", f"arch={self.arch.removesuffix('.simulator')}"]
         if self.asan:
             command.append("asan=yes")
+        if self.arch.endswith(".simulator"):
+            command.append("ios_simulator=yes")
         if self.platform == "android":
             command.append("ndk_version=" + baseline_pin("ANDROID_NDK_VERSION"))
         if self.platform == "windows":
@@ -136,7 +173,7 @@ class Build:
     def library_binary(self, name: str, target: str) -> Path:
         directory = NATIVE / name / "godot/bin"
         candidates = [directory / "asan", directory] if self.asan else [directory]
-        return next(path for path in (candidate / self.binary_name(name, target) for candidate in candidates) if path.is_file())
+        return next(path for path in (candidate / self.binary_name(name, target) for candidate in candidates) if path.exists())
 
 
 def attempt(name: str, command: list[str], cwd: Path = PROJECT, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -171,7 +208,7 @@ def build_libraries(*builds: Build) -> None:
     for name, directory in LIBRARIES.items():
         for build in builds:
             for target in build.targets:
-                run(f"build-{name}-{build.platform}-{target}", build.scons(target), cwd=directory, env=environment)
+                run(f"build-{name}-{build.platform}-{target}-{build.arch}", build.scons(target), cwd=directory, env=environment)
 
 
 def copy_sample(*builds: Build) -> None:
@@ -190,17 +227,17 @@ def copy_sample(*builds: Build) -> None:
     package.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     shutil.copy2(REPO_ROOT / "scripts/consumer_export_presets.cfg", PROJECT / "export_presets.cfg")
     settings = PROJECT / "project.godot"
-    settings.write_text(settings.read_text(encoding="utf-8").replace("[react_native]\n", f'[react_native]\n\ndev_server/entry="{ENTRY}"\n'), encoding="utf-8")
+    settings.write_text(settings.read_text(encoding="utf-8").replace("[react_native]\n", f'[react_native]\n\ndev_server/entry="{ENTRY}"\n') + ETC2_ASTC, encoding="utf-8")
     # Autolinking needs a library binary for each libreact_native binary the project holds.
     with tempfile.TemporaryDirectory() as binaries:
-        for binary in (file for build in builds for file in build.extension_files):
+        for binary in {file for build in builds for file in build.extension_files}:
             (Path(binaries) / binary.name).symlink_to(binary)
         subprocess.run(["node", str(REPO_ROOT / "scripts/install_extension.cjs"), str(PROJECT), "--bin", binaries], check=True)
 
 
 def feature_tag(binary: Path) -> str:
-    _, platform, target, arch, _ = binary.name.split(".")
-    return ".".join([platform, target.removeprefix("template_"), arch])
+    _, platform, target, *arch, _ = binary.name.split(".")
+    return ".".join([platform, target.removeprefix("template_"), *(tag for tag in arch if tag != "universal")])
 
 
 # Autolinking refuses these libraries, which React Native must also skip as it loads them.
@@ -208,8 +245,9 @@ def copy_unlinked_libraries(*builds: Build) -> None:
     extension = PROJECT / "addons/react_native/react_native.gdextension"
     text = extension.read_text(encoding="utf-8")
     for name in UNLINKED_LIBRARIES:
-        for binary in (build.library_binary(name, target) for build in builds for target in build.targets):
-            shutil.copy2(binary, PROJECT / "addons/react_native/bin" / binary.name)
+        for binary in {build.library_binary(name, target) for build in builds for target in build.targets}:
+            copy = shutil.copytree if binary.is_dir() else shutil.copy2
+            copy(binary, PROJECT / "addons/react_native/bin" / binary.name)
             text = re.sub(rf"^({re.escape(feature_tag(binary))} = \{{.*)\}}$", rf'\1, "bin/{binary.name}": ""}}', text, flags=re.MULTILINE)
     extension.write_text(text, encoding="utf-8")
     settings = PROJECT / "project.godot"
@@ -245,6 +283,8 @@ MISSING_ENTRY_ERROR = "ERROR: React Native skipped the native library rn_missing
 
 
 def skipped_library_errors(build: Build, target: str) -> list[str]:
+    if "0" not in build.logged_levels:
+        return []
     return [wrong_abi_error(build, target), MISSING_ENTRY_ERROR]
 
 
@@ -252,12 +292,12 @@ def level_failures(build: Build, lines: list[str]) -> list[str]:
     events = [match.groups() for match in map(LEVEL_LINE.match, lines) if match]
     levels = [level for library, event, level in events if library == "rn_provider" and event == "initialized"]
     expected = [(library, "initialized", level) for level in levels for library in ("rn_provider", "rn_consumer")]
-    # Godot prints to stdout while it quits, which Android discards.
-    if build.platform != "android":
+    # Godot prints to stdout while it quits, which Android discards, and iOS games don't quit.
+    if build.platform not in ("android", "ios"):
         expected += [(library, "uninitialized", level) for level in reversed(levels) for library in ("rn_consumer", "rn_provider")]
     failures = []
-    if levels[:3] != ["0", "1", "2"]:
-        failures.append(f"rn_provider initialized at levels {', '.join(levels)}, not at CORE, SERVERS and SCENE first")
+    if levels[: len(build.logged_levels)] != build.logged_levels:
+        failures.append(f"rn_provider initialized at levels {', '.join(levels)}, not at {', '.join(build.logged_levels)} first")
     if events != expected:
         failures.append("rn_provider and rn_consumer didn't initialize in that order and uninitialize in reverse:\n  " + "\n  ".join(" ".join(event) for event in events))
     return failures
@@ -299,36 +339,38 @@ def check_smoke_output(build: Build, name: str, output: str, exit_code: int, smo
 def install_default_template(build: Build) -> dict[str, str]:
     data = LOGS / "data"
     version = (TEMPLATES / "version.txt").read_text(encoding="utf-8").strip()
-    installed = data / ("Godot" if build.platform == "windows" else "godot") / "export_templates" / version
+    export = DESKTOP_EXPORTS[build.platform]
+    installed = data / export.data_folder / "export_templates" / version
     installed.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(TEMPLATES / EXPORT_TEMPLATES[build.platform], installed)
-    return os.environ | {"APPDATA" if build.platform == "windows" else "XDG_DATA_HOME": str(data)}
+    shutil.copy2(TEMPLATES / export.template, installed)
+    return os.environ | {export.data_variable: str(data)}
 
 
 # Official templates take no scene on the command line, so each smoke exports as the main scene.
 def check_export(build: Build, editor: str, smoke: SmokeManifest, environment: dict[str, str]) -> None:
     settings = PROJECT / "project.godot"
     settings.write_text(re.sub(r'run/main_scene=".*"', f'run/main_scene="{smoke.scene}"', settings.read_text(encoding="utf-8")), encoding="utf-8")
-    game = LOGS / f"export-{smoke.id}" / EXPORTED_GAMES[build.platform]
+    export = DESKTOP_EXPORTS[build.platform]
+    game = LOGS / f"export-{smoke.id}" / export.game
     shutil.rmtree(game.parent, ignore_errors=True)
     game.parent.mkdir()
-    run(f"export-{smoke.id}-build", [editor, "--headless", "--path", ".", "--export-debug", EXPORT_PRESETS[build.platform], str(game)], env=environment)
+    run(f"export-{smoke.id}-build", [editor, "--headless", "--path", ".", "--export-debug", export.preset, str(game)], env=environment)
     for name in ("react_native", "rn_godot_example", "rn_provider", "rn_consumer", "rn_wrong_abi", "rn_missing_entry"):
         library = build.binary_name(name, "template_debug")
-        if not (game.parent / library).is_file():
+        if not (game.parent / export.libraries / library).is_file():
             sys.exit(f"The export doesn't hold {library}")
-    check_smoke(build, f"export-{smoke.id}", [str(game), "--headless"], smoke, "template_debug", game.parent)
+    check_smoke(build, f"export-{smoke.id}", [str(game.parent / export.executable), "--headless"], smoke, "template_debug", game.parent)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--asan", action="store_true", help="check libraries built against the AddressSanitizer editor library, in the editor only")
-    parser.add_argument("--platform", choices=EXPORT_PRESETS, default="linux", help="the platform whose binaries to check")
+    parser.add_argument("--platform", choices=DESKTOP_EXPORTS, default="linux", help="the platform whose binaries to check")
     stage = parser.add_mutually_exclusive_group()
     stage.add_argument("--build-only", action="store_true", help="only build the libraries")
     stage.add_argument("--prebuilt", action="store_true", help="check libraries that --build-only built")
     arguments = parser.parse_args()
-    build = Build(arguments.asan, arguments.platform)
+    build = Build(arguments.asan, arguments.platform, "universal" if arguments.platform == "macos" else "x86_64")
     missing = [target for target in build.required_targets if target not in build.targets]
     if missing:
         sys.exit(f"{build.extension_bin} has no libreact_native binary for {', '.join(missing)}. Build it with scripts/build_extension.sh.")

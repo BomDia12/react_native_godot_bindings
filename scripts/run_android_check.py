@@ -40,17 +40,12 @@ from pathlib import Path
 import run_extension_library_check as library_check
 from check_baseline_log import validate_log
 from godot_release import release_editor
-from smoke_manifest import SmokeManifest, load_manifest
-from stage_game_demo import stage
+from mobile_export import TEMPLATES, Export, Workspace, main_scene
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-WORK = REPO_ROOT / "artifacts/android"
-LOGS = REPO_ROOT / "artifacts/android-logs"
-TEMPLATES = REPO_ROOT / "artifacts/godot-release/templates"
 EXTENSION_BIN = REPO_ROOT / "extension/bin"
 CHECKS = ("game", "consumer", "libraries", "phone")
 ANDROID_ABIS = {"arm64": "arm64-v8a", "x86_64": "x86_64"}
-NATIVE_LIBRARIES = ("rn_godot_example", "rn_provider", "rn_consumer", "rn_wrong_abi", "rn_missing_entry")
 KEYSTORE_PASSWORD = "android"
 RUN_TIMEOUT_SECONDS = 180
 SUSPENSION_SECONDS = 5
@@ -78,105 +73,34 @@ package/unique_name="{package}"
 
 
 @dataclass(frozen=True)
-class Export:
-    check: str
-    test_id: str
-    project: Path
-    bundle: str
-    template: str
-    settings: str
+class AndroidExport(Export):
     permissions: tuple[str, ...] = ("internet",)
-    libraries: tuple[str, ...] = ()
-    include: str = ""
-    allowlist: Path | None = None
-    smoke: SmokeManifest | None = None
-
-    @property
-    def name(self) -> str:
-        return f"{self.test_id}-{self.template}"
 
     @property
     def package(self) -> str:
         return f"org.godotreactnative.{self.test_id.replace('-', '_')}"
 
 
-def attempt(name: str, command: list[str], **options) -> subprocess.CompletedProcess[str]:
-    with (LOGS / f"{name}.log").open("w", encoding="utf-8") as log:
-        return subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=1800, **options)
-
-
-def run(name: str, command: list[str], **options) -> None:
-    if attempt(name, command, **options).returncode != 0:
-        sys.exit(f"{name} failed; see {LOGS / name}.log")
-
-
-def import_project(name: str, editor: str, project: Path) -> None:
-    # Godot's documentation thread can crash an --import run as it quits.
-    for _ in range(library_check.IMPORT_ATTEMPTS):
-        if attempt(name, [editor, "--headless", "--editor", "--import", "--path", str(project)]).returncode == 0:
-            return
-    sys.exit(f"{name} failed; see {LOGS / name}.log")
-
-
-def prepare_game(editor: str) -> Path:
-    project = WORK / "game"
-    shutil.rmtree(project, ignore_errors=True)
-    sample = REPO_ROOT / "samples/game-ui"
-    run("game-install", ["npm", "--prefix", str(sample), "ci"])
-    run("game-bundle", ["npm", "--prefix", str(sample), "run", "build:godot"], env=os.environ | {"GODOT_EDITOR": editor})
-    stage(project)
-    shutil.copy2(REPO_ROOT / "scripts/staged_game_check.gd", project)
-    run("game-extension", ["node", str(REPO_ROOT / "scripts/install_extension.cjs"), str(project)])
-    import_project("game-import", editor, project)
-    return project
-
-
-def prepare_consumer(editor: str, release: Path | None) -> Path:
-    project = WORK / "consumer"
-    shutil.rmtree(project, ignore_errors=True)
-    project.mkdir()
-    if release is None:
-        release = REPO_ROOT / "artifacts/release"
-        run("consumer-addon", [sys.executable, str(REPO_ROOT / "scripts/package_addon.py")])
-        run("consumer-package", [str(REPO_ROOT / "scripts/package_npm.sh")])
-    run("consumer-create", [str(REPO_ROOT / "scripts/run_consumer.sh"), str(release)], env=os.environ | {"GODOT_EDITOR": editor, "RN_CONSUMER_PROJECT": str(project)})
-    return project
-
-
-def main_loop(name: str) -> str:
-    return f'[application]\n\nrun/main_loop_type.template="{name}"\n'
-
-
-def main_scene(scene: str) -> str:
-    return f'[application]\n\nrun/main_scene="{scene}"\n'
-
-
-def prepare(checks: list[str], editor: str, arch: str, by_hand: bool, release: Path | None) -> list[Export]:
+def prepare(checks: list[str], workspace: Workspace, by_hand: bool, release: Path | None) -> list[AndroidExport]:
     exports = []
     if "game" in checks:
-        # The game names its bundle in a script, where the export doesn't see it.
-        exports.append(Export("game", "game-staged", prepare_game(editor), "dist/game.bundle.js", "release", "" if by_hand else main_loop("StagedGameCheck"), include="dist/game.bundle.js"))
+        exports += workspace.prepare_game(by_hand)
     if "consumer" in checks:
-        project = prepare_consumer(editor, release)
-        for template, allowlist in (("debug", REPO_ROOT / "scripts/consumer_expected_warnings.txt"), ("release", None)):
-            exports.append(Export("consumer", "consumer", project, "react_native/dist/index.bundle.js", template, main_loop("ConsumerCheck"), allowlist=allowlist))
+        exports += workspace.prepare_consumer(release)
     if "libraries" in checks or "phone" in checks:
-        builds = (library_check.Build(), library_check.Build(platform="android", arch=arch))
-        library_check.build_libraries(*builds)
-        library_check.prepare_project(editor, *builds)
-        bundled = {"project": library_check.PROJECT, "bundle": "dist/godot.bundle.js", "template": "debug", "libraries": NATIVE_LIBRARIES}
+        shared = workspace.prepare_library_project()
         if "libraries" in checks:
-            for smoke in (load_manifest(REPO_ROOT, path) for path in library_check.SMOKES):
-                exports.append(Export("libraries", smoke.id, settings=main_scene(smoke.scene), smoke=smoke, **bundled))
-        if "phone" in checks:
-            settings = main_scene("res://android/Phone.tscn" if by_hand else "res://android/PhoneCheck.tscn") + "\n[display]\n\nwindow/handheld/orientation=6\n"
-            exports.append(Export("phone", "android-phone", settings=settings, permissions=("internet", "vibrate"), **bundled))
+            exports += workspace.library_exports(shared)
+    exports = [AndroidExport(**vars(export)) for export in exports]
+    if "phone" in checks:
+        settings = main_scene("res://android/Phone.tscn" if by_hand else "res://android/PhoneCheck.tscn") + "\n[display]\n\nwindow/handheld/orientation=6\n"
+        exports.append(AndroidExport("phone", "android-phone", settings=settings, permissions=("internet", "vibrate"), **shared))
     return exports
 
 
-def export_environment(editor: str) -> dict[str, str]:
+def export_environment(workspace: Workspace) -> dict[str, str]:
     """The official templates, a signing key and fresh editor settings, which take the SDKs' paths from the environment."""
-    home = WORK / "home"
+    home = workspace.work / "home"
     shutil.rmtree(home, ignore_errors=True)
     templates = home / "data/godot/export_templates" / (TEMPLATES / "version.txt").read_text(encoding="utf-8").strip()
     templates.parent.mkdir(parents=True)
@@ -186,26 +110,21 @@ def export_environment(editor: str) -> dict[str, str]:
         sys.exit("Install a JDK or set JAVA_HOME.")
     java_home = os.environ.get("JAVA_HOME") or str(Path(java).resolve().parents[1])
     keystore = home / "check.keystore"
-    run("keystore", [f"{java_home}/bin/keytool", "-genkeypair", "-keyalg", "RSA", "-alias", "check", "-dname", "CN=check", "-storepass", KEYSTORE_PASSWORD, "-keystore", str(keystore)])
+    workspace.run("keystore", [f"{java_home}/bin/keytool", "-genkeypair", "-keyalg", "RSA", "-alias", "check", "-dname", "CN=check", "-storepass", KEYSTORE_PASSWORD, "-keystore", str(keystore)])
     signing = {f"GODOT_ANDROID_KEYSTORE_{template}_{name}": value for template in ("DEBUG", "RELEASE") for name, value in (("PATH", str(keystore)), ("USER", "check"), ("PASSWORD", KEYSTORE_PASSWORD))}
-    return os.environ | signing | {"GODOT_EDITOR": editor, "JAVA_HOME": java_home, "XDG_DATA_HOME": str(home / "data"), "XDG_CONFIG_HOME": str(home / "config")}
+    return os.environ | signing | {"GODOT_EDITOR": workspace.editor, "JAVA_HOME": java_home, "XDG_DATA_HOME": str(home / "data"), "XDG_CONFIG_HOME": str(home / "config")}
 
 
-def build_apk(export: Export, editor: str, arch: str, environment: dict[str, str], renderer: str) -> Path:
-    settings = export.project / "project.godot"
-    original = settings.read_text(encoding="utf-8")
-    settings.write_text(f"{original}\n{export.settings}\n[rendering]\n\nrenderer/rendering_method.mobile=\"{renderer}\"\ntextures/vram_compression/import_etc2_astc=true\n", encoding="utf-8")
+def build_apk(export: AndroidExport, workspace: Workspace, arch: str, environment: dict[str, str], renderer: str) -> Path:
     architectures = "\n".join(f"architectures/{abi}={'true' if abi == ANDROID_ABIS[arch] else 'false'}" for abi in ("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
     permissions = "\n".join(f"permissions/{permission}=true" for permission in export.permissions)
-    (export.project / "export_presets.cfg").write_text(PRESET.format(include=export.include, architectures=architectures, package=export.package, permissions=permissions), encoding="utf-8")
-    apk = WORK / f"{export.name}.{arch}.apk"
+    preset = PRESET.format(include=export.include, architectures=architectures, package=export.package, permissions=permissions)
+    apk = workspace.work / f"{export.name}.{arch}.apk"
     apk.unlink(missing_ok=True)
-    try:
-        run(f"{export.name}-export", [editor, "--headless", "--path", str(export.project), f"--export-{export.template}", "Android", str(apk)], env=environment)
-    finally:
-        settings.write_text(original, encoding="utf-8")
+    settings = f'[rendering]\n\nrenderer/rendering_method.mobile="{renderer}"\n'
+    workspace.export(export, "Android", preset, apk, environment, settings)
     if not apk.is_file():
-        sys.exit(f"{export.name} wrote no APK; see {LOGS}/{export.name}-export.log")
+        sys.exit(f"{export.name} wrote no APK; see {workspace.logs}/{export.name}-export.log")
     return apk
 
 
@@ -216,7 +135,7 @@ def build_tool(name: str) -> str:
     return str(found[-1])
 
 
-def check_apk(export: Export, apk: Path, arch: str) -> None:
+def check_apk(export: AndroidExport, apk: Path, arch: str) -> None:
     binaries = [f"lib{library}.android.template_{export.template}.{arch}.so" for library in ("react_native", *export.libraries)]
     expected = {f"lib/{ANDROID_ABIS[arch]}/{library}" for library in ("libgodot_android.so", "libc++_shared.so", *binaries)}
     with zipfile.ZipFile(apk) as archive:
@@ -289,7 +208,7 @@ class PhoneSettings:
             shell("cmd", "overlay", "disable", CUTOUT_OVERLAY)
 
 
-def play(export: Export) -> tuple[str, int]:
+def play(export: AndroidExport) -> tuple[str, int]:
     """Runs an installed game until it quits. Returns its log and an exit code, which Android doesn't report."""
     lines = []
     logcat = subprocess.Popen(["adb", "logcat", "-b", "main,crash", "-T", shell("date", "+%s.000"), "-v", "raw", "-s", *LOG_TAGS], stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
@@ -320,7 +239,7 @@ def install(package: str, apk: Path) -> None:
     adb("install", str(apk))
 
 
-def check_run(export: Export, apk: Path, arch: str, emulator: bool) -> None:
+def check_run(export: AndroidExport, workspace: Workspace, apk: Path, arch: str, emulator: bool) -> None:
     install(export.package, apk)
     try:
         if export.check == "phone":
@@ -330,13 +249,13 @@ def check_run(export: Export, apk: Path, arch: str, emulator: bool) -> None:
             output, exit_code = play(export)
     finally:
         adb("uninstall", export.package)
-    (LOGS / f"{export.name}.log").write_text(output, encoding="utf-8")
+    (workspace.logs / f"{export.name}.log").write_text(output, encoding="utf-8")
     if export.smoke:
         library_check.check_smoke_output(library_check.Build(platform="android", arch=arch), f"android-{export.name}", output, exit_code, export.smoke, f"template_{export.template}")
         return
     allowlist = export.allowlist
     if export.libraries:
-        allowlist = LOGS / f"{export.name}.allowlist"
+        allowlist = workspace.logs / f"{export.name}.allowlist"
         errors = library_check.skipped_library_errors(library_check.Build(platform="android", arch=arch), f"template_{export.template}")
         allowlist.write_text("".join(re.escape(error) + "\n" for error in errors), encoding="utf-8")
     failures = validate_log(output, allowlist, exit_code, export.test_id)
@@ -345,7 +264,7 @@ def check_run(export: Export, apk: Path, arch: str, emulator: bool) -> None:
         if not any(any(edges.values()) for edges in insets):
             failures.append("the emulated cutout left the safe area without insets")
     if failures:
-        sys.exit(f"{export.name} failed; see {LOGS}/{export.name}.log\n" + "\n".join(failures))
+        sys.exit(f"{export.name} failed; see {workspace.logs}/{export.name}.log\n" + "\n".join(failures))
 
 
 def device_arch() -> str:
@@ -380,18 +299,17 @@ def main() -> int:
     missing = [binary for binary in binaries if not (EXTENSION_BIN / f"libreact_native.{binary}.so").is_file()]
     if missing and not arguments.release:
         sys.exit(f"{EXTENSION_BIN} has no libreact_native binary for {', '.join(missing)}. Build it with scripts/build_extension.sh.")
-    WORK.mkdir(parents=True, exist_ok=True)
-    LOGS.mkdir(parents=True, exist_ok=True)
 
     emulator = not arguments.export_only and "1" in (shell("getprop", "ro.boot.qemu"), shell("getprop", "ro.kernel.qemu"))
     renderer = "gl_compatibility" if emulator else "mobile"
-    editor = str(release_editor())
+    builds = (library_check.Build(), library_check.Build(platform="android", arch=arch))
+    workspace = Workspace("android", str(release_editor()), builds)
     checks = ["game", "phone"] if arguments.by_hand else ["consumer"] if arguments.release else arguments.checks or list(CHECKS)
-    exports = prepare(checks, editor, arch, arguments.by_hand, arguments.release)
-    environment = export_environment(editor)
+    exports = prepare(checks, workspace, arguments.by_hand, arguments.release)
+    environment = export_environment(workspace)
     apks = []
     for export in exports:
-        apk = build_apk(export, editor, arch, environment, renderer)
+        apk = build_apk(export, workspace, arch, environment, renderer)
         check_apk(export, apk, arch)
         apks.append(apk)
         print(f"Exported {apk.relative_to(REPO_ROOT)}", flush=True)
@@ -406,7 +324,7 @@ def main() -> int:
     shell("input", "keyevent", "KEYCODE_WAKEUP")
     shell("wm", "dismiss-keyguard")
     for export, apk in zip(exports, apks):
-        check_run(export, apk, arch, emulator)
+        check_run(export, workspace, apk, arch, emulator)
         print(f"{export.name} passed on the device", flush=True)
     return 0
 

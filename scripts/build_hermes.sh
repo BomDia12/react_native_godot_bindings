@@ -11,7 +11,11 @@ VARIANT=${1:-linux-x86_64-debugger}
 MODULE_DIR="$REPO_ROOT/modules/react_native_bindings"
 HERMES_SOURCE_DIR="$MODULE_DIR/engines/hermes"
 HERMES_BUILD_DIR="$MODULE_DIR/engines/build/$VARIANT"
-HOST_COMPILERS="$MODULE_DIR/engines/build/linux-x86_64-debugger/ImportHostCompilers.cmake"
+HOST_VARIANT=linux-x86_64-debugger
+if [[ $OSTYPE == darwin* ]]; then
+	HOST_VARIANT=macos-universal-debugger
+fi
+HOST_COMPILERS="$MODULE_DIR/engines/build/$HOST_VARIANT/ImportHostCompilers.cmake"
 JSI_DIR="$MODULE_DIR/thirdparty/react-native/packages/react-native/ReactCommon/jsi"
 ICU_SOURCE_DIR="$MODULE_DIR/thirdparty/icu"
 ICU_PREFIX="$MODULE_DIR/engines/build/icu-linux-x86_64"
@@ -29,6 +33,11 @@ fi
 
 icu_version() {
 	sed -n 's/^#define U_ICU_VERSION "\(.*\)"$/\1/p' "$1/unicode/uvernum.h" 2>/dev/null
+}
+
+# The oldest system that the extension's godot-cpp options build for.
+apple_minimum() {
+	sed -n "s/^$1 = \"\(.*\)\"$/\1/p" "$REPO_ROOT/extension/godot_cpp_options.py"
 }
 
 build_icu() {
@@ -116,8 +125,31 @@ case "$BASE_VARIANT" in
 			-DIMPORT_HOST_COMPILERS="$HOST_COMPILERS"
 		)
 		;;
+	macos-universal-debugger | macos-universal)
+		PLATFORM_ARGS=(
+			-DHERMES_APPLE_TARGET_PLATFORM=macosx
+			"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+			-DCMAKE_OSX_DEPLOYMENT_TARGET="$(apple_minimum macos_deployment_target)"
+		)
+		;;
+	ios-arm64-debugger | ios-arm64 | ios-simulator-debugger | ios-simulator)
+		if [[ ! -f "$HOST_COMPILERS" ]]; then
+			echo "Build macos-universal-debugger first: iOS imports its host compilers." >&2
+			exit 1
+		fi
+		IOS_SDK=iphoneos IOS_ARCH=arm64
+		if [[ $BASE_VARIANT == ios-simulator* ]]; then
+			IOS_SDK=iphonesimulator IOS_ARCH=x86_64
+		fi
+		PLATFORM_ARGS=(
+			-DHERMES_APPLE_TARGET_PLATFORM="$IOS_SDK"
+			-DCMAKE_OSX_ARCHITECTURES="$IOS_ARCH"
+			-DCMAKE_OSX_DEPLOYMENT_TARGET="$(apple_minimum ios_min_version)"
+			-DIMPORT_HOST_COMPILERS="$HOST_COMPILERS"
+		)
+		;;
 	*)
-		echo "Unknown Hermes variant: $VARIANT. Use linux-x86_64, windows-x86_64, android-arm64 or android-x86_64, each also with -debugger, or linux-x86_64-debugger-asan." >&2
+		echo "Unknown Hermes variant: $VARIANT. Use linux-x86_64, macos-universal, ios-arm64, ios-simulator, windows-x86_64, android-arm64 or android-x86_64, each also with -debugger, or linux-x86_64-debugger-asan." >&2
 		exit 1
 		;;
 esac

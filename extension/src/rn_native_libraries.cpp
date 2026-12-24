@@ -112,8 +112,11 @@ void RNNativeLibraries::open() {
 	const String suffix = own_path.get_file().trim_prefix("libreact_native");
 	for (const String &name : names) {
 		const String file = "lib" + name + suffix;
-#ifdef __ANDROID__
+#if defined(__ANDROID__)
 		const String path = file;
+#elif defined(IOS_ENABLED)
+		// Each library is the binary of a framework of its own.
+		const String path = own_path.get_base_dir().get_base_dir().path_join(file + ".framework").path_join(file);
 #else
 		const String path = own_path.get_base_dir().path_join(file);
 #endif

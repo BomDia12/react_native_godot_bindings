@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds React Native for Godot as a GDExtension into extension/bin/, or extension/bin/asan/ with --asan.
-# Usage: scripts/build_extension.sh <editor|template_debug|template_release> [--android-arm64|--android-x86_64|--windows] [--asan] [scons args]
+# Usage: scripts/build_extension.sh <editor|template_debug|template_release> [--android-arm64|--android-x86_64|--ios-arm64|--ios-simulator|--macos|--windows] [--asan] [scons args]
 # JOBS sets how many compiles run at once (8 by default).
 set -euo pipefail
 
@@ -10,7 +10,7 @@ REPO_ROOT=$(dirname "$SCRIPT_DIR")
 # shellcheck source=../baseline.env
 source "$REPO_ROOT/baseline.env"
 
-TARGET=${1:?Usage: scripts/build_extension.sh <editor|template_debug|template_release> [--android-arm64|--android-x86_64|--windows] [--asan] [scons args]}
+TARGET=${1:?Usage: scripts/build_extension.sh <editor|template_debug|template_release> [--android-arm64|--android-x86_64|--ios-arm64|--ios-simulator|--macos|--windows] [--asan] [scons args]}
 shift
 case "$TARGET" in
 	editor | template_debug | template_release) ;;
@@ -28,6 +28,9 @@ SCONS_ARGS=()
 for arg in "$@"; do
 	case "$arg" in
 		--android-arm64 | --android-x86_64) PLATFORM=android ARCH=${arg#--android-} ;;
+		--ios-arm64) PLATFORM=ios ARCH=arm64 ;;
+		--ios-simulator) PLATFORM=ios SCONS_ARGS+=(ios_simulator=yes) ;;
+		--macos) PLATFORM=macos ARCH=universal LIBRARY_SUFFIX=dylib ;;
 		--windows) PLATFORM=windows LIBRARY_SUFFIX=dll ;;
 		--asan) ASAN=true ;;
 		*) SCONS_ARGS+=("$arg") ;;
@@ -77,11 +80,17 @@ fi
 scons -C "$REPO_ROOT/extension" -j"${JOBS:-8}" "${BUILD_ARGS[@]}" "${SCONS_ARGS[@]}"
 
 OUTPUT="$OUTPUT_DIR/libreact_native.$PLATFORM.$TARGET.$ARCH.$LIBRARY_SUFFIX"
-if [[ ! -f "$OUTPUT" ]]; then
+if [[ $PLATFORM == ios ]]; then
+	OUTPUT="$OUTPUT_DIR/libreact_native.ios.$TARGET.xcframework"
+fi
+if [[ ! -e "$OUTPUT" ]]; then
 	echo "The extension build did not produce $OUTPUT" >&2
 	exit 1
 fi
 if [[ $PLATFORM == windows ]]; then
 	cp "$LLVM_MINGW"/x86_64-w64-mingw32/bin/{libc++,libunwind,libwinpthread-1}.dll "$OUTPUT_DIR"
+fi
+if [[ $PLATFORM == macos ]]; then
+	codesign --force --sign - "$OUTPUT"
 fi
 echo "Built $OUTPUT"

@@ -7,10 +7,12 @@ func run(t) -> void:
 		return func(at: Vector2):
 			t.mouse(at, true)
 			await t.wait_for_text("pressIn")
+			# A press shorter than 130 ms delays onPressOut until after onPress.
+			await t.get_tree().create_timer(0.15).timeout
 			await t.drag(at, at + Vector2(offset, 0))
 			t.mouse(at + Vector2(offset, 0), false)
 	var half_width: float = t.target("pressable_feedback_events_button").size.x / 2
-	await check_events(t, "pressable_feedback_events", release_outside.call(half_width + 15), ["pressOut", "press", "pressIn"])
+	await check_events(t, "pressable_feedback_events", release_outside.call(half_width + 15), ["press", "pressOut", "pressIn"])
 
 	await t.show("Pressable delay for events")
 	await check_events(t, "pressable_delay_events", release_outside.call(half_width + 100), ["pressOut", "pressIn"])

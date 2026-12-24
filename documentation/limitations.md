@@ -58,6 +58,12 @@ after 30 seconds, where other systems report it at once. `fetch` and WebSockets 
 `localhost` first tries IPv6. `network/limits/tcp/connect_timeout_seconds` in the project settings
 shortens it.
 
+## Refused connections on macOS and iOS
+
+Godot on macOS and iOS takes a refused connection as an open one, so an address nothing listens on
+fails only when it is used, and `localhost`, which tries IPv6 first, never reaches a server that
+listens only on IPv4. Use `127.0.0.1` for such a server.
+
 ## Intl
 
 Hermes is built without its internationalization APIs, so `Intl` is not defined.

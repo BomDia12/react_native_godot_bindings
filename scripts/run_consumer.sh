@@ -8,7 +8,8 @@
 # --published downloads the addon from the release that the package names, as its users do,
 # and a preview's package too. The release directory then only says what to expect.
 # GODOT_EDITOR picks the editor, which defaults to the official one the CLI downloads.
-# RN_CONSUMER_PROJECT names a directory to only create the project in, for the host and Android.
+# RN_CONSUMER_PROJECT names a directory to only create the project in, for the host and Android,
+# or iOS on macOS.
 # Usage: scripts/run_consumer.sh [--published] [release dir]
 set -euo pipefail
 
@@ -73,7 +74,11 @@ exported_game() {
 
 LOG_DIR="$REPO_ROOT/artifacts/smoke-logs"
 PROJECT_DIR=$(native_path "${RN_CONSUMER_PROJECT:-$(mktemp -d)}")
-TARGETS=("$HOST" ${RN_CONSUMER_PROJECT:+android})
+MOBILE=android
+if [[ $HOST == macos ]]; then
+	MOBILE=ios
+fi
+TARGETS=("$HOST" ${RN_CONSUMER_PROJECT:+$MOBILE})
 PACKAGE_DIR=$(native_path "$(mktemp -d)")
 trap 'rm -rf "$PACKAGE_DIR" || true; [[ -n ${RN_CONSUMER_PROJECT:-} ]] || rm -rf "$PROJECT_DIR" || true' EXIT
 mkdir -p "$LOG_DIR"
@@ -175,6 +180,9 @@ RN_CONSUMER_EXPECT_METRO=1 check consumer-metro "$REPO_ROOT/tests/view-text/smok
 
 # An export builds the release bundle into a pack that runs without the
 # JavaScript project.
+if [[ $HOST == macos ]]; then
+	printf '\n[rendering]\n\ntextures/vram_compression/import_etc2_astc=true\n' >> "$PROJECT_DIR/project.godot"
+fi
 cp "$SCRIPT_DIR/consumer_export_presets.cfg" "$PROJECT_DIR/export_presets.cfg"
 "$GODOT_BINARY" --headless --path "$PROJECT_DIR" --export-pack "$PRESET" "$PACKAGE_DIR/game.pck" > "$LOG_DIR/consumer-export.log" 2>&1
 if grep -q "BUG: File queued for import" "$LOG_DIR/consumer-export.log"; then

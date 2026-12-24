@@ -18,6 +18,8 @@ covers creating one, [releases](releases.md) the versions that work together, an
 - [Bundles, segments and assets](#bundles-segments-and-assets)
 - [Native libraries](#native-libraries)
 - [Android](#android)
+- [macOS](#macos)
+- [iOS](#ios)
 - [Licenses](#licenses)
 
 ## Project and settings
@@ -661,6 +663,40 @@ python3 scripts/run_android_check.py --by-hand
 | Phone scene | Close the keyboard with the back gesture | The field returns to the bottom, and the scene stays open |
 | Phone scene | Turn the phone so that its cutout is on each side | The buttons and the field stay clear of the cutout |
 | Staged game | Play it with touches, turn the phone, then lock and unlock it | The HUD follows the screen, and the game resumes where it was |
+
+## macOS
+
+Games run on macOS 11 or newer, on Apple silicon and Intel, from one universal library per
+target. Set up [Godot's macOS export](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_macos.html),
+and in the project turn on `rendering/textures/vram_compression/import_etc2_astc`, which
+universal exports need.
+
+The addon's libraries are signed ad hoc. The game's export signs them again with its own identity
+and, for a game people download, notarizes the whole app; the addon isn't notarized by itself.
+Signing with a Developer ID and notarization are untested, and so are Intel Macs.
+
+`localhost` doesn't reach a server that listens only on IPv4, see
+[limitations](limitations.md#refused-connections-on-macos-and-ios).
+
+## iOS
+
+Games run on iOS 15 or newer, on arm64 devices and on the simulator. Godot's simulator templates only
+have x86_64 code, so Xcode builds for the simulator need `ARCHS=x86_64`, and an Apple silicon Mac
+needs Rosetta and a simulator runtime that runs such apps.
+Exporting takes a Mac with Xcode 26, whose SDK Godot's templates need. Set up [Godot's iOS export](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_ios.html),
+turn on `import_etc2_astc` as for macOS, and set a project icon or the preset's 1024x1024 one,
+without which the export fails. The export embeds the addon's and the native libraries'
+frameworks in the Xcode project.
+
+The checks run games only on a simulator. Builds for a device compile and link without signing, so
+signing, running on an iPhone or iPad and submitting to the App Store are untested. To repeat the
+checks on a Mac:
+
+```sh
+python3 scripts/run_ios_check.py
+```
+
+It uses the newest iPhone simulator that runs x86_64 apps, or the one whose identifier `IOS_SIMULATOR` holds.
 
 ## Licenses
 

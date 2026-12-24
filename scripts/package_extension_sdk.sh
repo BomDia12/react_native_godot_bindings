@@ -41,7 +41,7 @@ mkdir -p "$SDK"
 python3 extension/react_native_sdk.py headers "$REPO_ROOT" | tar --null --dereference -cf - -T - | tar -xf - -C "$SDK"
 copy baseline.env "$MODULE/react_native_sources.py"
 
-copy extension/engine_headers.py extension/godot_shims.py extension/godot_cpp_options.py extension/react_native_sdk.py
+copy extension/engine_headers.py extension/godot_shims.py extension/godot_cpp_options.py extension/react_native_sdk.py extension/xcframework.py
 copy extension/build/include extension/build/abi."${PLATFORM:-}"*
 copy "${packaged[@]}"
 copy "$GODOT_CPP/gen/include" "$GODOT_CPP"/*.py

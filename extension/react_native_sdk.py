@@ -14,6 +14,8 @@ import os
 import re
 import sys
 
+import xcframework
+
 MODULE_DIR = "modules/react_native_bindings"
 THIRD_PARTY_DIR = MODULE_DIR + "/thirdparty"
 HEADER_DIRS = [
@@ -33,9 +35,10 @@ HEADER_DIRS = [
 ]
 HEADER_EXTENSIONS = (".h", ".hpp", ".ipp", ".inc", ".def")
 # The build scripts that decide the shims, defines and flags a library compiles with.
-BUILD_FILES = ["extension/engine_headers.py", "extension/godot_shims.py", "extension/godot_cpp_options.py", MODULE_DIR + "/react_native_sources.py"]
-# godot-cpp options that change the interface a library compiles against, or how it links.
-ABI_OPTIONS = ("api_version", "build_profile", "use_hot_reload", "disable_exceptions", "use_static_cpp", "symbols_visibility")
+BUILD_FILES = ["extension/engine_headers.py", "extension/godot_shims.py", "extension/godot_cpp_options.py", "extension/xcframework.py", MODULE_DIR + "/react_native_sources.py"]
+# godot-cpp options that change the interface a library compiles against, how it links, or
+# which systems it runs on.
+ABI_OPTIONS = ("api_version", "build_profile", "use_hot_reload", "disable_exceptions", "use_static_cpp", "symbols_visibility", "macos_deployment_target", "ios_min_version")
 ABI_TAG_PREFIX = "RN_ABI_ID="
 
 
@@ -163,9 +166,15 @@ def library_record(dependencies, engine_headers, dependency_records):
     return {"dependencies": dependencies, "engine_headers": merged}
 
 
-def binary_record(root, binary):
+def binaries_by_suffix(path):
+    """The binaries of a libreact_native library, which is one unless it is an xcframework."""
+    if path.endswith(".xcframework"):
+        return xcframework.built_slices(path)
+    return {os.path.splitext(os.path.basename(path))[0][len("libreact_native") :]: path}
+
+
+def binary_record(root, binary, suffix):
     """The react_native_abi.json the build of a libreact_native binary wrote."""
-    suffix = os.path.splitext(os.path.basename(binary))[0][len("libreact_native") :]
     asan = ".asan" if os.path.basename(os.path.dirname(binary)) == "asan" else ""
     return os.path.join(root, "extension", "build", "abi" + suffix + asan, "react_native_abi.json")
 
@@ -174,10 +183,10 @@ def stale_binaries(root, binaries):
     """Why each libreact_native binary can't ship with its build's record, if it can't."""
     current = shipped_files_digest(root)
     problems = []
-    for binary in binaries:
-        if binary.endswith(".dll.a"):  # A DLL's import library, which holds no ABI id.
-            continue
-        record_path = binary_record(root, binary)
+    # A DLL's import library holds no ABI id.
+    libraries = [path for path in binaries if not path.endswith(".dll.a")]
+    for suffix, binary in [entry for path in libraries for entry in binaries_by_suffix(path).items()]:
+        record_path = binary_record(root, binary, suffix)
         if not os.path.isfile(record_path):
             problems.append("%s has no %s, so rebuild it with scripts/build_extension.sh." % (binary, record_path))
             continue
