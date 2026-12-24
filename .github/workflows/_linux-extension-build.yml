@@ -35,6 +35,7 @@ jobs:
           scripts/verify_provenance.py
           scripts/check_format.sh
           python3 -m unittest discover -s scripts/tests
+          python3 scripts/check_matrices.py
 
       - name: Test Godot JavaScript platform
         run: |

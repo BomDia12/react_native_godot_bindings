@@ -32,12 +32,12 @@ React Native and one of Godot:
 | Node.js | 22.13.0 or newer |
 | Toolchain | GCC 13 (C++20), Clang 18 for sanitizers, llvm-mingw 20261215 for Windows, Python 3.12, SCons 4.8.1, CMake 3.28 |
 
-Linux x86_64 is the tested platform. The Windows x86_64 libraries build on Linux and have only
-run under Wine. The macOS and iOS libraries build and run on GitHub's Apple silicon runners and
-their simulators; no physical Mac or iPhone has run them. The [platform
-matrix](compatibility/platforms.md) tracks each platform. Linux release libraries need
-glibc 2.28 and GCC 8's `libstdc++`, which RHEL 8, Debian 10, Ubuntu 20.04 and newer have.
-Libraries built with `scripts/build_extension.sh` need the build machine's.
+Linux x86_64 is the tested platform. The Windows x86_64 libraries build on Linux and run headless on
+GitHub's Windows Server runners. The macOS and iOS libraries build and run on GitHub's Apple silicon
+runners and their simulators; no physical Mac or iPhone has run them. The [platform
+matrix](compatibility/platforms.md) tracks each platform. Linux release libraries need glibc 2.28
+and GCC 8's `libstdc++`, which RHEL 8, Debian 10, Ubuntu 20.04 and newer have. Libraries built with
+`scripts/build_extension.sh` need the build machine's.
 
 ## Release policy
 
