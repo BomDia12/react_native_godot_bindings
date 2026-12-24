@@ -94,12 +94,15 @@ function createProject(godotRoot, jsRoot, dependency) {
   });
 }
 
+// What package managers write once every package is in place.
+const INSTALL_RECORDS = ['node_modules/.package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock'];
+
 function installPackages(jsRoot) {
   const manifest = path.join(jsRoot, 'node_modules', 'godot-react-native', 'package.json');
-  if (!fs.existsSync(manifest)) {
+  if (!fs.existsSync(manifest) || !INSTALL_RECORDS.some(file => fs.existsSync(path.join(jsRoot, file)))) {
     execSync('npm install', {cwd: jsRoot, stdio: 'inherit'});
-    ignoreNodeModules(jsRoot);
   }
+  ignoreNodeModules(jsRoot);
   const {version} = JSON.parse(fs.readFileSync(manifest, 'utf8'));
   if (version !== PACKAGE_VERSION) {
     throw new Error(`${jsRoot} uses godot-react-native ${version}, but this is ${PACKAGE_VERSION}. Run npx godot-react-native from ${jsRoot}.`);

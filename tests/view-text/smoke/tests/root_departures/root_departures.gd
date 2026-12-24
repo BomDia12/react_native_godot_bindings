@@ -52,7 +52,7 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	for check: Callable in [check_nested_reload, check_evicting_reload, check_departure_while_mounting]:
+	for check: Callable in [check_nested_reload, check_evicting_reload, check_departure_while_reloading, check_departure_while_mounting]:
 		if not failed:
 			await check.call()
 	if not failed:
@@ -100,6 +100,16 @@ func check_evicting_reload() -> void:
 			return
 	for root: ReactNativeRootView in [outer] + later:
 		root.free()
+
+# A scene freed by the reload takes its own root away.
+func check_departure_while_reloading() -> void:
+	var root := add_root("GodotSceneApp")
+	if not await wait_until(func(): return mounted(root), "the scene root to mount") or not await show_scene(root, LEAVER) or not await reload():
+		return
+	if root.is_inside_tree() or root.get_root_tag() != 0:
+		fail("the root is still there after the reload")
+		return
+	root.free()
 
 func check_departure_while_mounting() -> void:
 	for i in 3:

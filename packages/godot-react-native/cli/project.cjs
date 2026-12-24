@@ -28,7 +28,7 @@ const ESCAPES = {b: '\b', f: '\f', n: '\n', r: '\r', t: '\t'};
 
 // Godot strings hold any character but \ and ", which it escapes.
 function unescapeString(text) {
-  return text.replace(/\\(?:u([\da-f]{4})|U([\da-f]{6})|(.))/gis, (_match, short, long, character) =>
+  return text.replace(/\\(?:u([\da-fA-F]{4})|U([\da-fA-F]{6})|(.))/gs, (_match, short, long, character) =>
     character == null ? String.fromCodePoint(parseInt(short ?? long, 16)) : (ESCAPES[character] ?? character),
   );
 }

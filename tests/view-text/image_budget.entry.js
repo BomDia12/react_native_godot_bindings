@@ -6,14 +6,16 @@ global.__godotImageBudget = {failed: {}};
 // Shows the images the smoke asks for, each keyed by its URI.
 function ImageBudgetApp() {
   const [uris, setUris] = useState([]);
+  const [replacements, setReplacements] = useState({});
   global.__godotImageBudget.show = setUris;
+  global.__godotImageBudget.replace = (uri, replacement) => setReplacements({[uri]: replacement});
   return (
     <View style={{flex: 1, flexDirection: 'row', flexWrap: 'wrap', backgroundColor: '#202020'}}>
       {uris.map(uri => (
         <Image
           key={uri}
           nativeID={uri}
-          source={{uri}}
+          source={{uri: replacements[uri] ?? uri}}
           onError={event => {
             global.__godotImageBudget.failed[uri] = event.nativeEvent.error;
           }}

@@ -95,6 +95,8 @@ void RNImageComponentView::update_state(const State::Shared &p_state) {
 		image->set_resource(nullptr);
 		return;
 	}
+	// The image shown until this one loads mustn't keep it waiting for memory.
+	image->release_resource();
 	_observe(request);
 }
 

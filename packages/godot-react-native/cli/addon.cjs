@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const {download, extractZip, withStaging} = require('./download.cjs');
 const editor = require('./editor.cjs');
-const {ADDON, EXTENSION, libraryLines, mergeExtensions, replaceFile, usesExtension} = require('./native-libraries.cjs');
+const {ADDON, EXTENSION, libraryLines, mergeExtensions, removeAsides, replaceFile, usesExtension} = require('./native-libraries.cjs');
 
 const {version: PACKAGE_VERSION} = require('../package.json');
 const EXTENSION_FILE = path.basename(EXTENSION);
@@ -53,6 +53,7 @@ function installAddons(godotRoot, addons) {
   if (mismatched != null) {
     throw new Error(`The addon to install is version ${mismatched}, but godot-react-native is ${PACKAGE_VERSION}.`);
   }
+  removeAsides(godotRoot);
   for (const {files} of addons) {
     for (const [file, source] of Object.entries(files)) {
       replaceFile(source, path.join(godotRoot, ADDON, file));

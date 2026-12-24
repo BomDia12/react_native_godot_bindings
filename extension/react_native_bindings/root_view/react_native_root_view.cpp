@@ -636,9 +636,11 @@ void ReactNativeRootView::_detach_surface() {
 		return;
 	}
 	input_router.cancel_all();
-	views->close();
-	views.reset();
 	surface_id = 0;
+	// A scene that leaves with its view can take this root out of the tree, which
+	// detaches it again.
+	const std::shared_ptr<RNComponentViewRegistry> closing = std::move(views);
+	closing->close();
 }
 
 void ReactNativeRootView::_connect_control(Control *p_control) {

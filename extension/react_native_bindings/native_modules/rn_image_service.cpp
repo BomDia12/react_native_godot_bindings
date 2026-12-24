@@ -19,9 +19,9 @@ constexpr uint64_t TEXTURE_BYTES_PER_PIXEL = 4;
 // A decode peaks at its upload, which holds the decoded image, its conversion to
 // the texture's format and the texture.
 constexpr uint64_t DECODE_BYTES_PER_PIXEL = 3 * TEXTURE_BYTES_PER_PIXEL;
-// The part of the total that encoded images waiting for their decode can hold
-// before more are read or downloaded.
-constexpr uint64_t ENCODED_SHARE = 8;
+// The part of the total that encoded images can hold before more are read or
+// downloaded.
+constexpr uint64_t ENCODED_SHARE = 4;
 uint64_t pixels_of(const Size2i &p_size) {
 	return uint64_t(p_size.x) * uint64_t(p_size.y);
 }
@@ -259,6 +259,12 @@ RNError RNImageService::queue_decode(uint64_t p_pending, PackedByteArray p_bytes
 	return RNError();
 }
 
+// A download counts as the largest encoded image until its size is known.
+uint64_t RNImageService::encoded_bytes() const {
+	const auto downloading = std::count_if(pending.begin(), pending.end(), [](const auto &p_entry) { return p_entry.second.transport_id != 0; });
+	return queued_decode_bytes() + uint64_t(downloading) * limits.encoded_bytes;
+}
+
 uint64_t RNImageService::queued_decode_bytes() const {
 	uint64_t bytes = 0;
 	for (const std::shared_ptr<Decode> &decode : queued_decodes) {
@@ -404,9 +410,9 @@ uint64_t RNImageService::request(const RNImageSource &p_source, std::function<vo
 }
 
 // Reads and downloads queued images, oldest first, while the encoded ones that
-// wait for their decode are few.
+// download or wait for their decode are few.
 void RNImageService::start_loads() {
-	while (!queued_loads.empty() && queued_decode_bytes() < limits.total_bytes / ENCODED_SHARE) {
+	while (!queued_loads.empty() && encoded_bytes() < limits.total_bytes / ENCODED_SHARE) {
 		const uint64_t id = queued_loads.front();
 		queued_loads.pop_front();
 		load(id);

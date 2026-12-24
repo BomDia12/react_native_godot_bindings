@@ -305,7 +305,8 @@ void ReactNativeHost::restart_root(ReactNativeRootView *p_root) {
 		return;
 	}
 	_stop_surface(p_root);
-	if (_start()) {
+	// Stopping can run game code that takes the root out of the tree.
+	if (roots.has(id) && _start()) {
 		_start_surface(p_root);
 	}
 }

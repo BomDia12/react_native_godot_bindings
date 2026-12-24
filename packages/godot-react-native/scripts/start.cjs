@@ -41,9 +41,9 @@ function createMessageSocket() {
   return {server, broadcast: method => send(JSON.stringify({version: 2, method}))};
 }
 
-// Answers the status probe that React Native tools use to find a running
-// server and the project it serves, and lets tools without a terminal, such as the Godot editor, reload
-// every runtime the way the r key does.
+// Answers the status probe that React Native tools use to find a running server
+// and the project it serves, and lets tools without a terminal, such as the Godot
+// editor, reload every runtime the way the r key does.
 function toolMiddleware(messages) {
   return (request, response, next) => {
     if (request.method === 'GET' && request.url === '/status') {

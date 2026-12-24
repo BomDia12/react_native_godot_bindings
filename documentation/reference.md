@@ -556,10 +556,14 @@ Memory: HTTP buffers are bounded by `max_active_requests × max_body_bytes` (64 
 default), WebSocket buffers by 4 × `max_message_bytes`.
 
 A decoded image counts 4 bytes per pixel towards `images/total_bytes` while it is displayed or
-cached. Images that don't fit wait, in order, for others to go: the cache gives up its images first,
+cached; one that its `Image` is replacing no longer counts. Images that don't fit wait, in order, for others to go: the cache gives up its images first,
 and a warning says when displayed ones fill the total. Only an image that could never fit fails with
 `E_LIMIT`: one over `max_encoded_bytes`, or over `max_decoded_bytes` or the total once decoded.
 Textures that Godot imported load whatever the total.
+
+HTTPS and WebSockets trust the certificates Godot does. On iOS, which lists none, Godot's bundled ones
+can't be read, so with `trusted_certificates` set only that file is trusted, with a warning; a
+`network/tls/certificate_bundle_override` file adds others.
 
 Pending: `BackHandler.exitApp`, RefreshControl, and the Android-only components.
 

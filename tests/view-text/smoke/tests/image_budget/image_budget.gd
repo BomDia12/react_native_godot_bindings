@@ -32,7 +32,7 @@ func save_image(name: String, size: Vector2i) -> String:
 
 func validate_smoke():
 	var network: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("GODOT_SMOKE_NETWORK_FIXTURE")))
-	for check: Callable in [check_remount_while_cancelling.bind(network), check_many_downloads.bind(network.http), check_large_image, check_full_budget]:
+	for check: Callable in [check_remount_while_cancelling.bind(network), check_many_downloads.bind(network.http), check_large_image, check_full_budget.bind(network)]:
 		var failure: String = await check.call()
 		if not failure.is_empty():
 			return failure
@@ -71,7 +71,7 @@ func check_large_image() -> String:
 
 # Two of the three images fill the budget, so the third shows once one leaves.
 # An image that couldn't fit alone fails.
-func check_full_budget() -> String:
+func check_full_budget(network: Dictionary) -> String:
 	var uris := ["one.png", "two.png", "three.png"].map(func(name): return save_image(name, Vector2i(512, 512)))
 	var too_large := save_image("too_large.png", Vector2i(1024, 1024))
 	var defaults := {}
@@ -85,6 +85,10 @@ func check_full_budget() -> String:
 		ProjectSettings.set_setting(setting, defaults[setting])
 	if failure.is_empty():
 		failure = await check_waiting_image(uris)
+	if failure.is_empty():
+		failure = await check_replaced_image(uris)
+	if failure.is_empty():
+		failure = await check_download_limit(network)
 	if failure.is_empty():
 		await show_images([too_large])
 		failure = await wait_until(func(): return (await failed_images()).has(too_large), "the image larger than the budget to fail")
@@ -104,3 +108,27 @@ func check_waiting_image(uris: Array) -> String:
 		return "the image over the budget did not wait: %s" % [await failed_images()]
 	await show_images(uris.slice(1))
 	return await wait_for_images([uris[2]], "the waiting image once another left")
+
+# An image that changes its source doesn't wait for the one it still shows.
+func check_replaced_image(uris: Array) -> String:
+	await show_images([uris[0], uris[1]])
+	var failure := await wait_for_images([uris[0], uris[1]], "the images before the change")
+	if not failure.is_empty():
+		return failure
+	var shown := texture_of(uris[0])
+	await js("__godotImageBudget.replace('%s', '%s')" % [uris[0], uris[2]])
+	return await wait_until(func(): return texture_of(uris[0]) != shown, "the image that changed its source")
+
+# The budget holds one encoded image, so the others don't download yet.
+func check_download_limit(network: Dictionary) -> String:
+	var started := func(): return FileAccess.get_file_as_string(network.records).count('"stalled": "started"')
+	var before: int = started.call()
+	await show_images(range(3).map(func(i): return "%s/stalled?image=%d" % [network.http, i]))
+	var failure := await wait_until(func(): return started.call() > before, "the first download")
+	if not failure.is_empty():
+		return failure
+	for i in SETTLE_FRAMES:
+		await next_frame()
+	var downloads: int = started.call() - before
+	await show_images([])
+	return "" if downloads == 1 else "%d images downloaded at once" % downloads

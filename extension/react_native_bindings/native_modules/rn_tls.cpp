@@ -12,7 +12,14 @@ namespace {
 // A trust chain given to TLSOptions replaces Godot's own, so it has to repeat it.
 String godot_certificates() {
 	const String override_file = rn_global_get("network/tls/certificate_bundle_override");
-	return override_file.is_empty() ? OS::get_singleton()->get_system_ca_certificates() : FileAccess::get_file_as_string(override_file);
+	if (!override_file.is_empty()) {
+		return FileAccess::get_file_as_string(override_file);
+	}
+	const String system = OS::get_singleton()->get_system_ca_certificates();
+	if (system.is_empty()) {
+		WARN_PRINT("This system lists no certificates, and Godot's bundled ones can't be read, so only react_native/network/tls/trusted_certificates is trusted. Set network/tls/certificate_bundle_override to trust others.");
+	}
+	return system;
 }
 
 } // namespace

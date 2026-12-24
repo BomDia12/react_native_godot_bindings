@@ -76,7 +76,7 @@ public:
 // threaded resource loads; process() finishes both each frame.
 //
 // Images that don't fit in the limits wait in order for others to go. Encoded
-// images are read or downloaded only while few of them wait for their decode,
+// images are read or downloaded only while few of them are held,
 // and decodes start only while they fit in what the cache and the displayed
 // images leave.
 class RNImageService : public std::enable_shared_from_this<RNImageService> {
@@ -123,6 +123,7 @@ class RNImageService : public std::enable_shared_from_this<RNImageService> {
 	bool reported_full = false;
 	void evict_oldest();
 	bool make_room(uint64_t p_bytes);
+	uint64_t encoded_bytes() const;
 	uint64_t queued_decode_bytes() const;
 	void start_loads();
 	void load(uint64_t p_pending);

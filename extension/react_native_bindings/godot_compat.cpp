@@ -277,7 +277,6 @@ int rn_method_argument_count(const Object *p_object, const StringName &p_method,
 	return p_object->get_method_argument_count(p_method);
 }
 
-// The themes FontVariation looks in outside the editor: the project's, then the default.
 String rn_string(const std::string &p_utf8) {
 	if (p_utf8.find('\0') == std::string::npos) {
 		return String::utf8(p_utf8.data(), p_utf8.size());
@@ -289,6 +288,7 @@ String rn_string(const std::string &p_utf8) {
 	return String::utf8(replaced.data(), replaced.size());
 }
 
+// The themes FontVariation looks in outside the editor: the project's, then the default.
 Ref<Font> rn_base_font_or_default(const Ref<FontVariation> &p_font) {
 	if (p_font->get_base_font().is_valid()) {
 		return p_font->get_base_font();

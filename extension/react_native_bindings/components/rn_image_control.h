@@ -23,6 +23,8 @@ public:
 	RNImageControl();
 	// Shows p_resource, keeping its texture and memory reservation alive.
 	void set_resource(std::shared_ptr<const RNImageResource> p_resource);
+	// Keeps showing the texture without counting it in the memory for images.
+	void release_resource() { resource.reset(); }
 	// Rounds the image to p_corners, in local coordinates.
 	void set_corners(const RNRoundedRect &p_corners);
 	// Fills what the corners cut off.

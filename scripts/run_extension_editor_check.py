@@ -105,13 +105,15 @@ def pack_files(pack: Path) -> list[str]:
         return files
 
 
-# Answers Metro's status probe for a project.
-def start_metro(project: Path) -> ThreadingHTTPServer:
+# Answers Metro's first status probe for one project and the others for the next.
+def start_metro(first: Path, then: Path) -> ThreadingHTTPServer:
+    projects = [first]
+
     class Status(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             body = b"packager-status:running"
             self.send_response(200)
-            self.send_header("X-React-Native-Project-Root", quote(str(project)))
+            self.send_header("X-React-Native-Project-Root", quote(str(projects.pop() if projects else then)))
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -125,14 +127,13 @@ def start_metro(project: Path) -> ThreadingHTTPServer:
 
 
 def check_panel(editor: str) -> None:
-    servers = [start_metro(REPO_ROOT / "tests/view-text"), start_metro(PROJECT)]
+    server = start_metro(REPO_ROOT / "tests/view-text", PROJECT)
     display = [] if os.environ.get("COMPONENT_DISPLAY_READY") == "1" else ["xvfb-run", "-a", "-s", "-screen 0 1280x960x24 -nolisten tcp"]
-    environment = os.environ | {"EDITOR_PANEL_METRO_PORTS": ",".join(str(server.server_port) for server in servers)}
+    environment = os.environ | {"EDITOR_PANEL_METRO_PORT": str(server.server_port)}
     if display:
         environment["LIBGL_ALWAYS_SOFTWARE"] = "1"
     output = run("editor-panel", [*display, editor, "--rendering-method", "gl_compatibility", "--rendering-driver", "opengl3", "--audio-driver", "Dummy", "--editor", "--path", ".", "--", "--editor-smoke=res://editor_panel_check.gd"], env=environment)
-    for server in servers:
-        server.shutdown()
+    server.shutdown()
     if "RN_SMOKE_OK: editor-panel" not in output:
         sys.exit(f"The editor panel check didn't pass; see {LOGS}/editor-panel.log")
 

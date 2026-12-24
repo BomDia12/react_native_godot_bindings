@@ -63,11 +63,11 @@ test('project settings are read and added in a project.godot with Windows line e
 });
 
 test('strings in project.godot can hold any character and span lines', () => {
-  const root = godotProject('; "\n[application]\n\nconfig/description="A\ttab, a \\"quote\\", a \\\\ and\n[display]\nname=\"not a setting\\"\n"\nconfig/name="\\u00e9\\t"\n\n[react_native]\n\nbundle/segments=PackedStringArray("a\tb", "c")\n'.replace('name="not', 'name=\\"not'));
+  const root = godotProject('; "\n[application]\n\nconfig/description="A\ttab, a \\"quote\\", a \\\\ and\n[display]\nname=\"not a setting\\"\n"\nconfig/name="\\u00e9\\t\\U01F600"\n\n[react_native]\n\nbundle/segments=PackedStringArray("a\tb", "c")\n'.replace('name="not', 'name=\\"not'));
   addProjectSettings(root, {'application/run/main_scene': 'res://Main.tscn', 'display/x': 1});
   assert.deepEqual(readProjectSettings(root), {
     'application/config/description': 'A\ttab, a "quote", a \\ and\n[display]\nname="not a setting"\n',
-    'application/config/name': 'é\t',
+    'application/config/name': 'é\t😀',
     'application/run/main_scene': 'res://Main.tscn',
     'react_native/bundle/segments': 'PackedStringArray("a\tb", "c")',
     'display/x': 1,
@@ -326,13 +326,13 @@ test('an addon and a godot-react-native of different versions are refused', {ski
   assert.equal(fs.readFileSync(path.join(root, 'addons', 'react_native', 'bin', 'libreact_native.android.so'), 'utf8'), `android ${PACKAGE_VERSION}`);
 });
 
-// Puts an npm in PATH that fails until the returned function is called, and
-// then installs this package.
+// Puts an npm in PATH that dies once this package is in place, until the
+// returned function is called.
 function fakeNpm(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-npm-'));
   const working = path.join(directory, 'working');
   const installed = 'node_modules/godot-react-native';
-  fs.writeFileSync(path.join(directory, 'npm'), `#!/bin/sh\n[ -e ${working} ] && mkdir -p ${installed} && echo '{"version": "${PACKAGE_VERSION}"}' > ${installed}/package.json\n`, {mode: 0o755});
+  fs.writeFileSync(path.join(directory, 'npm'), `#!/bin/sh\nmkdir -p ${installed} && echo '{"version": "${PACKAGE_VERSION}"}' > ${installed}/package.json\n[ -e ${working} ] && echo '{}' > node_modules/.package-lock.json\n`, {mode: 0o755});
   const previous = process.env.PATH;
   process.env.PATH = directory + path.delimiter + previous;
   t.after(() => (process.env.PATH = previous));
@@ -354,6 +354,7 @@ test('a project whose npm install failed is finished by running again', {skip: p
   assert.equal(project.devServer.enabled, true);
   assert.equal(readProjectSettings(root)['application/run/main_scene'], 'res://Main.tscn');
   assert.ok(fs.existsSync(path.join(root, 'Main.tscn')));
+  assert.ok(fs.existsSync(path.join(root, 'react_native', 'node_modules', '.package-lock.json')));
   assert.ok(fs.existsSync(path.join(root, 'react_native', 'node_modules', '.gdignore')));
   assert.ok(fs.existsSync(path.join(root, 'addons', 'react_native', 'react_native.gdextension')));
 });

@@ -284,18 +284,18 @@ function sameFile(a, b) {
   return files.join('\n') === filesIn(b).join('\n') && files.every(file => sameFile(path.join(a, file), path.join(b, file)));
 }
 
-const asidePath = file => file + '.old';
+const ASIDE = '.old';
 
 // Windows can't replace or delete a binary that a running editor loaded, but it
-// can rename it. It stays aside until an update finds it unused.
+// can rename it. It stays aside until an install or a link finds it unused.
 function moveAside(file) {
-  fs.renameSync(file, asidePath(file));
-  removeAside(file);
+  fs.renameSync(file, file + ASIDE);
+  removeUnused(file + ASIDE);
 }
 
-function removeAside(file) {
+function removeUnused(file) {
   try {
-    fs.rmSync(asidePath(file), {recursive: true, force: true});
+    fs.rmSync(file, {recursive: true, force: true});
   } catch (error) {
     if (error.code !== 'EPERM') {
       throw error;
@@ -303,9 +303,14 @@ function removeAside(file) {
   }
 }
 
+function removeAsides(godotRoot) {
+  const bin = path.join(godotRoot, ADDON, 'bin');
+  const files = fs.existsSync(bin) ? fs.readdirSync(bin) : [];
+  files.filter(file => file.endsWith(ASIDE)).forEach(file => removeUnused(path.join(bin, file)));
+}
+
 // A running editor maps the old binary, which a rename leaves intact.
 function replaceFile(source, destination) {
-  removeAside(destination);
   if (!sameFile(source, destination)) {
     fs.mkdirSync(path.dirname(destination), {recursive: true});
     fs.rmSync(destination + '.tmp', {recursive: true, force: true});
@@ -368,6 +373,7 @@ function linkNativeLibraries(godotRoot, libraries, locked) {
   if (errors.length > 0) {
     throw new Error(errors.join('\n'));
   }
+  removeAsides(godotRoot);
   const current = binaryOwners(binaries);
   const bin = path.join(godotRoot, ADDON, 'bin');
   for (const file of Object.keys(locked).filter(file => !(file in current) && fs.existsSync(path.join(bin, file)))) {
@@ -383,4 +389,4 @@ function linkNativeLibraries(godotRoot, libraries, locked) {
   return current;
 }
 
-module.exports = {ADDON, EXTENSION, libraryLines, linkNativeLibraries, mergeExtensions, replaceFile, staleNativeLibraries, usesExtension};
+module.exports = {ADDON, EXTENSION, libraryLines, linkNativeLibraries, mergeExtensions, removeAsides, replaceFile, staleNativeLibraries, usesExtension};
