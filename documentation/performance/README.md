@@ -24,7 +24,7 @@ input and saves it at a quarter of its size; a pixel differs when a channel diff
 16 of 255, and each HUD's frame may differ from B's in at most 1% of its pixels. A frame without
 the HUD differs from B's in about a quarter of its pixels, and C's from B's in under 0.4%, where Godot's scroll bar beside the list is wider than React
 Native's scroll indicator.
-`artifacts/hud-comparison/parity/` keeps the frames as PNGs beside `parity.json`, which records
+`artifacts/hud-comparison/parity/<protocol>/` keeps the frames as PNGs beside `parity.json`, which records
 each frame's share of differing pixels.
 
 Campaigns write their runs into `artifacts/hud-comparison/campaigns/<name>/`, which isn't

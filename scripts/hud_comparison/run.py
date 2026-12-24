@@ -130,8 +130,11 @@ def frame_failures(directory: Path, exports: list[str], frames: list[int]) -> tu
     return shares, failures
 
 
-def parity(output: str, exports: list[str], arguments: list[str]) -> int:
-    directory = OUTPUT / "parity"
+def parity_directory(protocol: Path) -> Path:
+    return OUTPUT / "parity" / protocol.stem
+
+
+def parity(directory: Path, output: str, exports: list[str], arguments: list[str]) -> int:
     runs = {}
     for export in exports:
         result = run_game(export, "presented", directory / export, output, arguments, parity=True)
@@ -177,22 +180,21 @@ def self_check(output: str, export: str) -> int:
     return 1 if failures else 0
 
 
-def reference_hash() -> str:
-    parity_file = OUTPUT / "parity/parity.json"
+def reference_hash(protocol: Path) -> str:
+    parity_file = parity_directory(protocol) / "parity.json"
     if not parity_file.is_file():
-        raise SystemExit("Run parity first.")
+        raise SystemExit("Run parity with this protocol first.")
     result = json.loads(parity_file.read_text(encoding="utf-8"))
     if result["failures"]:
         raise SystemExit("Parity failed; arms that fail parity are not measured.")
     return result["stateHash"]
 
 
-def run_slots(campaign: Path, lanes: tuple[str, ...], slots: list[int], protocol: dict, output: str, resume: bool) -> list[dict]:
+def run_slots(campaign: Path, lanes: tuple[str, ...], slots: list[int], protocol: dict, expected_hash: str, output: str, resume: bool) -> list[dict]:
     """Runs the slots, redoing invalid runs in place, and records every attempt."""
     attempts_file = campaign / "attempts.json"
     attempts = json.loads(attempts_file.read_text(encoding="utf-8")) if resume and attempts_file.is_file() else []
     done = {(attempt["lane"], attempt["slot"], attempt["export"]) for attempt in attempts if attempt["valid"] or attempt["attempt"] > protocol["redoPerRun"]}
-    expected_hash = reference_hash()
     exports = protocol.get("exports", BASELINE_EXPORTS)
     arguments = protocol.get("arguments", [])
     record_exports(campaign, exports, resume)
@@ -223,7 +225,7 @@ def campaign_command(arguments: argparse.Namespace, protocol: dict) -> int:
     campaign.mkdir(parents=True, exist_ok=True)
     lanes = LANES if arguments.lane == "both" else (arguments.lane,)
     slots = list(range(arguments.slots if arguments.slots else len(protocol["slots"])))
-    run_slots(campaign, lanes, slots, protocol, arguments.output, arguments.resume)
+    run_slots(campaign, lanes, slots, protocol, reference_hash(arguments.protocol), arguments.output, arguments.resume)
     return 0
 
 
@@ -233,12 +235,13 @@ def check_budgets(arguments: argparse.Namespace, protocol: dict) -> int:
         raise SystemExit(f"Missing {budgets}; analyze.py --write-budgets writes it from a campaign.")
     budget = json.loads(budgets.read_text(encoding="utf-8"))
     slots_per_check = budget["slotsPerCheck"]
+    expected_hash = reference_hash(arguments.protocol)
     failing: set[str] | None = None
     for round_index in range(2):
         check = OUTPUT / "checks" / f"{time.strftime('%Y%m%d-%H%M%S')}-{round_index + 1}"
         check.mkdir(parents=True)
         slots = list(range(round_index * slots_per_check, (round_index + 1) * slots_per_check))
-        run_slots(check, LANES, slots, protocol, arguments.output, False)
+        run_slots(check, LANES, slots, protocol, expected_hash, arguments.output, False)
         campaign = analyze.load_campaign(check, protocol)
         quantities = analyze.budget_quantities(campaign["measures"]["unlimited"], campaign["measures"]["presented"])
         exceeded = analyze.check_against(quantities, budget)
@@ -272,7 +275,7 @@ def main(argv: list[str]) -> int:
     arguments = parser.parse_args(argv)
     protocol = json.loads(arguments.protocol.read_text(encoding="utf-8"))
     if arguments.command == "parity":
-        return parity(arguments.output, protocol.get("exports", BASELINE_EXPORTS), protocol.get("arguments", []))
+        return parity(parity_directory(arguments.protocol), arguments.output, protocol.get("exports", BASELINE_EXPORTS), protocol.get("arguments", []))
     if arguments.command == "self-check":
         return self_check(arguments.output, arguments.export)
     if arguments.command == "campaign":
