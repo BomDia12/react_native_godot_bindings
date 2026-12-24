@@ -1,5 +1,5 @@
-import React, {type ComponentType} from 'react';
-import type {NativeSyntheticEvent, ViewProps} from 'react-native';
+import React, {type ComponentType, type RefAttributes} from 'react';
+import type {HostInstance, NativeSyntheticEvent, ViewProps} from 'react-native';
 import NativeGodotWindow from '../specs/GodotWindowNativeComponent';
 import './godot';
 
@@ -14,7 +14,7 @@ export type GodotWindowProps = ViewProps & {
   onResize?: (event: NativeSyntheticEvent<{width: number; height: number}>) => void;
 };
 
-const GodotWindow: ComponentType<GodotWindowProps> = React.forwardRef<any, GodotWindowProps>(function GodotWindow(
+const GodotWindow: ComponentType<GodotWindowProps & RefAttributes<HostInstance>> = React.forwardRef<HostInstance, GodotWindowProps>(function GodotWindow(
   {width = 640, height = 480, ...props},
   ref,
 ) {

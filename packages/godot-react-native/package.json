@@ -117,12 +117,12 @@
     "asset-scale.cjs",
     "assets.cjs",
     "babel.cjs",
-    "color.cjs",
     "metro.cjs",
     "resolver.cjs",
     "overrides.json",
     "react-native.config.js",
     "tsconfig.json",
+    "types",
     "godot-platform.json",
     "THIRD_PARTY_NOTICES.txt"
   ],

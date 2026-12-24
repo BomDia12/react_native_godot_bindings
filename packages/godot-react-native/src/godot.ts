@@ -1,6 +1,7 @@
-import type {ImageSourcePropType, NativeSyntheticEvent} from 'react-native';
+import type {ImageSourcePropType, NativeColorValue, NativeSyntheticEvent} from 'react-native';
 
-export type GodotColor = {
+/** A color from Godot, which styles take too. color() from godot-react-native/values makes one. */
+export type GodotColor = NativeColorValue & {
   $godot: 'Color';
   r: number;
   g: number;
@@ -56,9 +57,6 @@ declare module 'react-native' {
   interface TextProps {
     /** A Theme type variation of RichTextLabel, which sets the font, size and color that the style doesn't. */
     godotThemeType?: string;
-  }
-  interface PlatformStatic {
-    OS: 'godot' | string;
   }
 }
 

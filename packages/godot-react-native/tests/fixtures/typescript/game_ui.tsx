@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {useRef} from 'react';
-import {PlatformColor, Text, View} from 'react-native';
+import {type HostInstance, PlatformColor, Text, View} from 'react-native';
 import GodotProgressBar from 'godot-react-native/GodotProgressBar';
 import GodotRichText, {GodotRichTextCommands} from 'godot-react-native/GodotRichText';
 import GodotTextureProgressBar from 'godot-react-native/GodotTextureProgressBar';
@@ -15,6 +15,9 @@ import {color} from 'godot-react-native/values';
 export function GameUI() {
   const rich = useRef<any>(null);
   const video = useRef<any>(null);
+  const health = useRef<HostInstance>(null);
+  const cooldown = useRef<HostInstance>(null);
+  const map = useRef<HostInstance>(null);
   const {tr: translate, locale} = useTranslation();
   const device: 'keyboard' | 'mouse' | 'joypad' | 'touch' = useLastInputDevice();
   const master = useAudioBus('Master');
@@ -41,10 +44,10 @@ export function GameUI() {
       onGodotDragEnd={event => event.nativeEvent.successful}
       tooltip={device}>
       <Text godotThemeType="Title">{translate('T')}{String(dragged?.type)}</Text>
-      <GodotProgressBar value={1} fillMode="endToBegin" />
-      <GodotTextureProgressBar fillMode="clockwise" radialCenterOffset={{x: 1, y: 2}} stretchMargins={{left: 1}} />
+      <GodotProgressBar ref={health} value={1} fillMode="endToBegin" />
+      <GodotTextureProgressBar ref={cooldown} fillMode="clockwise" radialCenterOffset={{x: 1, y: 2}} stretchMargins={{left: 1}} />
       <GodotRichText ref={rich} bbcode="[b]x[/b]" customEffects={['res://e.tres']} onMetaClick={event => event.nativeEvent.meta} />
-      <GodotViewportView viewport="map" resizeMode="contain" matchSize forwardInput />
+      <GodotViewportView ref={map} viewport="map" resizeMode="contain" matchSize forwardInput />
       <GodotVideo ref={video} source="res://a.ogv" autoplay onEnd={() => {}} />
     </View>
   );

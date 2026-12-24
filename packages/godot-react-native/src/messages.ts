@@ -2,14 +2,13 @@ import {useCallback, useEffect, useRef} from 'react';
 import NativeGodotHost from '../specs/NativeGodotHost';
 import {useRootTag} from './root-tag';
 
-function carriesObject(value: unknown): boolean {
-  if (Array.isArray(value)) {
-    return value.some(carriesObject);
+// Skips what it has seen, so a cyclic value ends here and fails in its conversion.
+function carriesObject(value: unknown, seen = new Set<unknown>()): boolean {
+  if (value == null || typeof value !== 'object' || ArrayBuffer.isView(value) || seen.has(value)) {
+    return false;
   }
-  if (value != null && typeof value === 'object' && !ArrayBuffer.isView(value)) {
-    return (value as {$godot?: unknown}).$godot === 'Object' || Object.values(value).some(carriesObject);
-  }
-  return false;
+  seen.add(value);
+  return (value as {$godot?: unknown}).$godot === 'Object' || Object.values(value).some(field => carriesObject(field, seen));
 }
 
 // Without a root tag, messages go to and come from ReactNativeHost instead of

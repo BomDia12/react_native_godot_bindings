@@ -9,6 +9,10 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": []
+    "types": [],
+    "paths": {
+      "react-native": ["./types/react-native.d.ts"],
+      "react-native-types": ["../react-native/types_generated/index.d.ts", "./node_modules/react-native/types_generated/index.d.ts"]
+    }
   }
 }
