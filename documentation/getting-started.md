@@ -14,8 +14,8 @@ npx --yes --package="https://github.com/BomDia12/react_native_godot_bindings/rel
 ```
 
 The address of the latest build never changes, and npx reuses what it downloaded from an address
-before, so the random number makes it download again. In PowerShell, write `$(Get-Random)` instead of
-`$RANDOM`.
+before, so the random number makes it download again. Bash and zsh fill in `$RANDOM`; write
+`$(Get-Random)` in PowerShell, `%RANDOM%` in the Command Prompt, and any new number elsewhere.
 
 This is a preview of `main`, until a version is on npm; [releases](releases.md) describes how long
 previews last. The command works on the Godot project that contains the current directory, or

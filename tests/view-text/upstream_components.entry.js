@@ -233,6 +233,7 @@ function Scrolling() {
 
 function Modals() {
   const {lower, upper, late} = useCaseState({lower: false, upper: false, late: false});
+  const [last, setLast] = useState(null);
   return (
     <View style={styles.column}>
       <TextInput nativeID="background_input" style={styles.input} />
@@ -241,10 +242,12 @@ function Modals() {
       </Modal>
       <Modal visible={upper} transparent>
         <TextInput nativeID="upper_input" style={styles.input} />
-        {late && <View nativeID="upper_late" focusable style={styles.input} />}
+        {late && <View nativeID="upper_late" focusable nextFocusForward={last ? findNodeHandle(last) : undefined} style={styles.input} />}
         <View style={styles.clipping}>
           <View nativeID="upper_clipped" focusable style={styles.input} />
         </View>
+        {late && <View nativeID="upper_skipped" focusable style={styles.input} />}
+        {late && <View ref={setLast} nativeID="upper_last" focusable style={styles.input} />}
       </Modal>
     </View>
   );

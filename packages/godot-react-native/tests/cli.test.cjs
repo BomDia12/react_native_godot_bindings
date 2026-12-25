@@ -372,6 +372,23 @@ function fakeNpm(t) {
   return () => fs.writeFileSync(working, '');
 }
 
+test("another build than the project's leaves the project's addon alone", {skip: process.platform !== 'linux'}, async t => {
+  const root = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-rerun-')), 'game');
+  const editor = path.join(path.dirname(root), 'godot');
+  fs.writeFileSync(editor, '');
+  t.mock.method(console, 'info', () => {});
+  fakeNpm(t)();
+  const run = async build => {
+    const archives = releasedAddons(t, ['linux'], PACKAGE_VERSION, build);
+    const {addon} = editorModule.readPlatform();
+    t.mock.method(editorModule, 'readPlatform', packageRoot => ({addon, build: packageRoot ? 'aaaaaaaaaaaa' : build}));
+    await init(['--path', root, '--addon', archives, '--godot', editor]);
+  };
+  await run('aaaaaaaaaaaa');
+  await assert.rejects(run('bbbbbbbbbbbb'), /uses godot-react-native version \S+ \(build aaaaaaaaaaaa\), but this is version \S+ \(build bbbbbbbbbbbb\)\. Run npx godot-react-native from/);
+  assert.equal(fs.readFileSync(path.join(root, 'addons', 'react_native', 'bin', 'libreact_native.linux.so'), 'utf8'), 'linux aaaaaaaaaaaa');
+});
+
 test('a project whose npm install failed is finished by running again', {skip: process.platform !== 'linux'}, async t => {
   const root = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-resume-')), 'game');
   const editor = path.join(path.dirname(root), 'godot');

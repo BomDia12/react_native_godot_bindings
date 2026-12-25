@@ -134,4 +134,4 @@ async function installReleasedAddons(godotRoot, {targets = [], archives} = {}) {
   });
 }
 
-module.exports = {EXTENSION_FILE, PACKAGE_VERSION, installAddons, installReleasedAddons, requireAddon, requireMatchingAddon, uninstallAddon};
+module.exports = {EXTENSION_FILE, PACKAGE_VERSION, installAddons, installReleasedAddons, packageRelease, releaseName, requireAddon, requireMatchingAddon, uninstallAddon};

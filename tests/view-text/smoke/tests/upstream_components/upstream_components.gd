@@ -496,6 +496,15 @@ func check_modal_focus() -> bool:
 	press_action(&"ui_focus_next")
 	if not node("upper_late").has_focus():
 		return fail("Tab did not reach the view added to the open Modal")
+	# nextFocusForward names the last view.
+	if not await wait_until(func(): return not node("upper_late").focus_next.is_empty(), "nextFocusForward to resolve"):
+		return false
+	press_action(&"ui_focus_next")
+	if not node("upper_last").has_focus():
+		return fail("Tab did not follow nextFocusForward inside the Modal")
+	press_action(&"ui_focus_prev")
+	if not node("upper_skipped").has_focus():
+		return fail("Shift+Tab did not go back one view inside the Modal")
 	editor("upper_input").grab_focus()
 	await update("{upper: false}")
 	if not await wait_until(func(): return focused() == "lower_input", "the upper Modal to give the focus back to the lower one"):

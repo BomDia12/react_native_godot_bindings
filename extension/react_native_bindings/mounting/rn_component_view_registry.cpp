@@ -239,6 +239,14 @@ void RNComponentViewRegistry::close() {
 void RNComponentViewRegistry::_destroy_views() {
 	focus_references.clear();
 	mounting_observers.clear();
+	// Freeing a control frees those inside it, and a view may have to keep its own a
+	// while longer, as a scene that is still loading does.
+	for (const auto &entry : views) {
+		const RNComponentView &view = *entry.second;
+		if (Node *parent = view.has_control() ? view.get_control()->get_parent() : nullptr) {
+			parent->remove_child(view.get_control());
+		}
+	}
 	views.clear();
 	root.reset();
 }

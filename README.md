@@ -20,8 +20,8 @@ npx react-native run-godot --editor
 ```
 
 The address of the latest build never changes, and npx reuses what it downloaded from an address
-before, so the random number makes it download again. In PowerShell, write `$(Get-Random)` instead of
-`$RANDOM`.
+before, so the random number makes it download again. Bash and zsh fill in `$RANDOM`; write
+`$(Get-Random)` in PowerShell, `%RANDOM%` in the Command Prompt, and any new number elsewhere.
 
 - [Getting started](documentation/getting-started.md): what this creates, and how to build,
   run, export and debug.
