@@ -28,6 +28,7 @@ Engine.get_copyright_info().
 # gives the comment that holds its copyright notice.
 DEPENDENCIES = (
     ("godot-cpp", "GODOT_CPP_COMMIT", "MIT", "extension/godot-cpp/LICENSE.md"),
+    ("godot-cpp: ok_color by Björn Ottosson", "GODOT_CPP_COMMIT", "MIT", "extension/godot-cpp/include/godot_cpp/thirdparty/misc/ok_color.h"),
     ("Hermes", "HERMES_VERSION", "MIT", f"{HERMES}/LICENSE"),
     ("Hermes: dtoa and g_fmt by David M. Gay", "HERMES_VERSION", "dtoa", (f"{HERMES}/external/dtoa/dtoa.c", f"{HERMES}/external/dtoa/g_fmt.c")),
     ("Hermes: regular expressions derived from libc++", "HERMES_VERSION", "NCSA or MIT", f"{HERMES}/include/hermes/Regex/LICENSE.TXT"),
@@ -64,16 +65,16 @@ def load_baseline() -> dict[str, str]:
 
 
 def source_notice(path: Path) -> str:
-    for comment in re.findall(r"/\*(.*?)\*/", path.read_text(encoding="utf-8"), re.S):
+    for comment in re.findall(r"/\*.*?\*/|(?:^//[^\n]*\n)+", path.read_text(encoding="utf-8"), re.S | re.M):
         if "Copyright" in comment:
-            lines = (re.sub(r"^\s*\*? ?", "", line).rstrip() for line in comment.splitlines())
+            lines = (re.sub(r"^\s*(?://|/?\*)? ?", "", line).rstrip() for line in comment.removesuffix("*/").splitlines())
             return "\n".join(lines).strip("*-\n ")
     raise ValueError(f"{path} has no copyright notice")
 
 
 def license_text(relative: str) -> str:
     path = REPO_ROOT / relative
-    if path.suffix in (".c", ".cpp"):
+    if path.suffix in (".c", ".cpp", ".h"):
         return source_notice(path)
     return path.read_text(encoding="utf-8").strip()
 

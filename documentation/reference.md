@@ -90,7 +90,7 @@ setting that is out of range.
 ## GDExtension limits
 
 React Native for Godot is the addon that `godot-react-native` installs into
-`addons/react_native/`, a GDExtension for the official Godot 4.7.2 editor and templates. Some
+`addons/react_native/`, a GDExtension for the official Godot 4.8 editor and templates. Some
 behavior comes from where the extension API ends:
 
 - The editor lists React files as scripts of a "JavaScript" language, disabled in **Attach
@@ -636,7 +636,7 @@ describes how to link the ones with a Godot part and how to write one, and
 ## Android
 
 Games run on Android 7.0 (API 24) or newer, on `arm64-v8a` and `x86_64`, from the GDExtension and the
-official Godot templates. Set up [Godot's Android export](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html),
+official Godot templates. Set up [Godot's Android export](https://docs.godotengine.org/en/4.8/tutorials/export/exporting_for_android.html),
 then in the project and its preset:
 
 - turn on `rendering/textures/vram_compression/import_etc2_astc`, which Godot's Android exports
@@ -684,8 +684,8 @@ python3 scripts/run_android_check.py --by-hand
 
 ## macOS
 
-Games run on macOS 11 or newer, on Apple silicon and Intel, from one universal library per
-target. Set up [Godot's macOS export](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_macos.html),
+Games run on Apple silicon with macOS 13 or newer and on Intel with macOS 11 or newer, as Godot's
+templates do, from one universal library per target. Set up [Godot's macOS export](https://docs.godotengine.org/en/4.8/tutorials/export/exporting_for_macos.html),
 and in the project turn on `rendering/textures/vram_compression/import_etc2_astc`, which
 universal exports need.
 
@@ -700,8 +700,17 @@ Signing with a Developer ID and notarization are untested, and so are Intel Macs
 
 Games run on iOS 15 or newer, on arm64 devices and on the simulator. Godot's simulator templates only
 have x86_64 code, so Xcode builds for the simulator need `ARCHS=x86_64`, and an Apple silicon Mac
-needs Rosetta and a simulator runtime that runs such apps.
-Exporting takes a Mac with Xcode 26, whose SDK Godot's templates need. Set up [Godot's iOS export](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_ios.html),
+needs Rosetta and a simulator runtime that runs such apps. Godot 4.8's templates also
+[don't link for the simulator](https://github.com/godotengine/godot/issues/118161) as they are: their
+AccessKit only has arm64 code there. Until Godot fixes that, change the exported
+`AccessKit.xcframework` before building, as `scripts/run_ios_check.py` does. Device builds aren't
+affected.
+
+1. Replace the library in its simulator folder with `lib/ios-simulator/x86_64/static/libaccesskit.a`
+   from [AccessKit's 0.23.1 release](https://github.com/AccessKit/accesskit-c/releases/tag/0.23.1).
+2. In its `Info.plist`, change the simulator's `SupportedArchitectures` from `arm64` to `x86_64`.
+
+Exporting takes a Mac with Xcode 26, whose SDK Godot's templates need. Set up [Godot's iOS export](https://docs.godotengine.org/en/4.8/tutorials/export/exporting_for_ios.html),
 turn on `import_etc2_astc` as for macOS, and set a project icon or the preset's 1024x1024 one,
 without which the export fails. The export embeds the addon's and the native libraries'
 frameworks in the Xcode project.

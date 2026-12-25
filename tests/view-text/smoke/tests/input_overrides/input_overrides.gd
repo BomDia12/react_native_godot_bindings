@@ -37,17 +37,14 @@ func _ready() -> void:
 func _run() -> void:
 	if not await wait_until(func(): return get_native_node("snapping") != null and get_native_node("inside_input") != null, "the views to mount"):
 		return
-	# ScrollContainer drags only with a touchscreen, which emulating touch from the mouse provides.
-	Input.emulate_touch_from_mouse = true
 	if not await _check_snapping_release():
 		return
 	if not await _check_momentum_release():
 		return
-	if not await _check_lost_release():
+	if not await _check_hidden_release():
 		return
 	if not await _check_drag_during_momentum():
 		return
-	Input.emulate_touch_from_mouse = false
 	if not await _check_filtered_click():
 		return
 	if not await _check_filtered_keys():
@@ -65,11 +62,15 @@ func button(position: Vector2, pressed: bool) -> void:
 	event.global_position = position
 	get_viewport().push_input(event)
 
-func motion(position: Vector2, relative: Vector2) -> void:
-	var event := InputEventMouseMotion.new()
-	event.button_mask = MOUSE_BUTTON_MASK_LEFT if Input.emulate_touch_from_mouse else 0
+func touch(position: Vector2, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.pressed = pressed
 	event.position = position
-	event.global_position = position
+	get_viewport().push_input(event)
+
+func drag(position: Vector2, relative: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.position = position
 	event.relative = relative
 	get_viewport().push_input(event)
 
@@ -84,11 +85,11 @@ func is_snapped(offset: float) -> bool:
 func _check_snapping_release() -> bool:
 	var scroll: ScrollContainer = get_native_node("snapping")
 	var start := scroll.get_global_rect().get_center()
-	button(start, true)
-	motion(start + Vector2(0, -30), Vector2(0, -30))
-	motion(start + Vector2(0, -70), Vector2(0, -40))
-	button(start + Vector2(0, -70), false)
-	motion(start + Vector2(0, -60), Vector2(0, 10))
+	touch(start, true)
+	drag(start + Vector2(0, -30), Vector2(0, -30))
+	drag(start + Vector2(0, -70), Vector2(0, -40))
+	touch(start + Vector2(0, -70), false)
+	drag(start + Vector2(0, -60), Vector2(0, 10))
 	if not await wait_until(func(): return (await phases("snapping")).size() >= 2, "the snapping drag's phases"):
 		return false
 	if not await wait_until(func(): return scroll.scroll_vertical > 0 and is_snapped(scroll.scroll_vertical), "the release to snap"):
@@ -106,13 +107,13 @@ func _check_snapping_release() -> bool:
 func _check_momentum_release() -> bool:
 	var scroll: ScrollContainer = get_native_node("momentum")
 	var start := scroll.get_global_rect().get_center()
-	button(start, true)
-	motion(start + Vector2(0, -20), Vector2(0, -20))
+	touch(start, true)
+	drag(start + Vector2(0, -20), Vector2(0, -20))
 	await get_tree().process_frame
-	motion(start + Vector2(0, -40), Vector2(0, -20))
+	drag(start + Vector2(0, -40), Vector2(0, -20))
 	await get_tree().process_frame
-	button(start + Vector2(0, -40), false)
-	motion(start + Vector2(0, -30), Vector2(0, 10))
+	touch(start + Vector2(0, -40), false)
+	drag(start + Vector2(0, -30), Vector2(0, 10))
 	if not await wait_until(func(): return (await phases("momentum")).size() >= 4, "the momentum drag's phases"):
 		return false
 	var seen: Array = await phases("momentum")
@@ -126,11 +127,11 @@ func _check_momentum_release() -> bool:
 # Drags with speed left at the release, so ScrollContainer keeps scrolling.
 func fling(scroll: ScrollContainer) -> void:
 	var start := scroll.get_global_rect().get_center()
-	button(start, true)
+	touch(start, true)
 	for i in range(1, 3):
-		motion(start + Vector2(0, -20 * i), Vector2(0, -20))
+		drag(start + Vector2(0, -20 * i), Vector2(0, -20))
 		await get_tree().process_frame
-	button(start + Vector2(0, -40), false)
+	touch(start + Vector2(0, -40), false)
 	await get_tree().process_frame
 
 func expect_phases(scroller: String, expected: Array, label: String) -> bool:
@@ -144,22 +145,17 @@ func expect_phases(scroller: String, expected: Array, label: String) -> bool:
 		return false
 	return true
 
-# Hiding a control makes Godot send its release elsewhere, so the drag goes on
-# until the next press ends it.
-func _check_lost_release() -> bool:
+# A hidden ScrollView still gets the release of the touch it was pressed with.
+func _check_hidden_release() -> bool:
 	await js("__inputOverrides.clearPhases()")
 	var scroll: ScrollContainer = get_native_node("snapping")
 	var at := scroll.get_global_rect().get_center()
-	button(at, true)
-	motion(at + Vector2(0, -40), Vector2(0, -40))
+	touch(at, true)
+	drag(at + Vector2(0, -40), Vector2(0, -40))
 	scroll.hide()
 	scroll.show()
-	button(at + Vector2(0, -40), false)
-	if not await expect_phases("snapping", ["beginDrag"], "a drag whose release went elsewhere"):
-		return false
-	button(at, true)
-	button(at, false)
-	return await expect_phases("snapping", ["beginDrag", "endDrag"], "the press after a lost release")
+	touch(at + Vector2(0, -40), false)
+	return await expect_phases("snapping", ["beginDrag", "endDrag"], "a drag of a view hidden before the release")
 
 func _check_drag_during_momentum() -> bool:
 	await js("__inputOverrides.clearPhases()")
@@ -167,8 +163,8 @@ func _check_drag_during_momentum() -> bool:
 	scroll.scroll_vertical = 0
 	await fling(scroll)
 	await fling(scroll)
-	var drag := ["beginDrag", "endDrag", "momentumBegin", "momentumEnd"]
-	return await expect_phases("momentum", drag + drag, "a drag that starts during another's momentum")
+	var one := ["beginDrag", "endDrag", "momentumBegin", "momentumEnd"]
+	return await expect_phases("momentum", one + one, "a drag that starts during another's momentum")
 
 func _check_filtered_click() -> bool:
 	var pressable: Control = get_native_node("inside_press")

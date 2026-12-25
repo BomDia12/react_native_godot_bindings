@@ -253,8 +253,8 @@
      "name": "Volume",
      "description": "Adjusts the music",
      "states": [
+      "busy",
       "checkable",
-      "read-only",
       "selected",
       "disabled"
      ],
@@ -684,8 +684,8 @@
      "name": "Volume",
      "description": "Adjusts the music",
      "states": [
+      "busy",
       "checkable",
-      "read-only",
       "selected",
       "disabled"
      ],

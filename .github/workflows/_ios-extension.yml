@@ -9,7 +9,8 @@ permissions:
 jobs:
   build:
     name: iOS extension build and simulator check
-    runs-on: macos-15
+    # Its default Xcode has the SDK that Godot's templates are built with.
+    runs-on: macos-26
     env:
       SCONS_CACHE: ${{ github.workspace }}/.scons-cache
     steps:
@@ -71,9 +72,6 @@ jobs:
       # _release-files.yml checks the consumer project with the packaged release.
       - name: Check games
         run: python3 -u scripts/run_ios_check.py game libraries
-        env:
-          # Godot's templates use iOS 26 symbols, which the default Xcode's SDK lacks.
-          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 
       - name: Upload failure diagnostics
         if: failure()

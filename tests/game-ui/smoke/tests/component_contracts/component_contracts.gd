@@ -19,6 +19,11 @@ var cached_fixture := {}
 var polling := false
 var polled_frame := -1
 
+# Buttons ignore touches outside the window, which starts at 64 by 64 without a display.
+func _ready() -> void:
+	get_window().size = Vector2i(1024, 768)
+	super()
+
 # Godot never waits on the JS thread, so the latest JS state is fetched in the
 # background; a stage only runs once a fetch started after the stage began.
 func poll_fixture() -> void:
