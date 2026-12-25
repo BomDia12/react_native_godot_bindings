@@ -2,6 +2,7 @@
 
 #include "../godot_compat.h"
 #include "rn_accessibility.h"
+#include "rn_paint_atlas.h"
 #include "rn_view_control.h"
 
 #include <godot_cpp/classes/display_server.hpp>
@@ -37,15 +38,21 @@ Color RNTextControl::get_text_color() const {
 }
 
 RNTextControl::RNTextControl() {
-	set_clip_contents(true);
 	set_focus_mode(FOCUS_ACCESSIBILITY);
 }
 
 void RNTextControl::_notification(int p_what) {
 	switch (p_what) {
+		case RN_NOTIFICATION_ROTATION_CHANGED: {
+			box->set_rotated(rn_is_rotated(this));
+			queue_redraw();
+		} break;
 		// Fabric sizes new views before inserting them, and Godot only reports resizes inside the tree.
 		case NOTIFICATION_ENTER_TREE:
 		case NOTIFICATION_RESIZED: {
+			if (p_what == NOTIFICATION_ENTER_TREE) {
+				box->set_rotated(rn_is_rotated(this));
+			}
 			_shape();
 		} break;
 		case NOTIFICATION_DRAW: {
@@ -75,10 +82,10 @@ void RNTextControl::_draw_paragraph() {
 	if (selection_to > selection_from) {
 		const Color color = has_selection_color ? selection_color : get_theme_color(SNAME("selection_color"), SNAME("RichTextLabel"));
 		for (const Rect2 &rect : layout->get_range_rects(selection_from, selection_to)) {
-			draw_rect(Rect2(rect.position + content_origin, rect.size), color);
+			RNPaintAtlas::draw_fill(get_canvas_item(), Rect2(rect.position + content_origin, rect.size), color);
 		}
 	}
-	layout->draw(get_canvas_item(), content_origin);
+	layout->draw(get_canvas_item(), content_origin, get_viewport()->get_oversampling());
 }
 
 void RNTextControl::_update_accessibility() {
@@ -236,8 +243,23 @@ void RNTextControl::_shape() {
 		shape_function((get_size() - content_inset).maxf(0), *shaped);
 		layout = shaped;
 	}
+	_update_clip();
 	queue_redraw();
 	queue_accessibility_update();
+}
+
+void RNTextControl::_update_clip() {
+	set_clip_contents(overflow_hidden && (box_reaches_outside || !layout->draws_inside(content_origin, get_size())));
+}
+
+void RNTextControl::set_overflow_hidden(bool p_hidden) {
+	overflow_hidden = p_hidden;
+	_update_clip();
+}
+
+void RNTextControl::set_box_reaches_outside(bool p_reaches) {
+	box_reaches_outside = p_reaches;
+	_update_clip();
 }
 
 bool RNTextControl::is_selectable() const {
@@ -270,7 +292,7 @@ void RNTextControl::set_content(const String &p_text, RNTextShapeFunction p_shap
 	_shape();
 }
 
-void RNTextControl::set_box(const Ref<StyleBox> &p_box) {
+void RNTextControl::set_box(const Ref<RNStyleBox> &p_box) {
 	box = p_box;
 	queue_redraw();
 }

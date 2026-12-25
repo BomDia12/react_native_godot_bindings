@@ -2,13 +2,16 @@
 
 #include "../components/rn_clip.h"
 #include "../components/rn_exact_rect.h"
+#include "../components/rn_style_box.h"
 #include "../godot_compat.h"
 #include "../interop/rn_dynamic.h"
 #include "../rn_godot.h"
 
 #include <godot_cpp/classes/accessibility_server.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
 
 #include <algorithm>
+#include <utility>
 
 using namespace facebook::react;
 
@@ -124,6 +127,12 @@ RNComponentView::RNComponentView(Tag p_tag, Control *p_control) :
 }
 
 RNComponentView::~RNComponentView() {
+	if (parent) {
+		std::erase(parent->react_children, this);
+	}
+	for (RNComponentView *child : react_children) {
+		child->parent = nullptr;
+	}
 	react_cursors().erase(control_id);
 	if (!owns_control) {
 		if (ObjectDB::get_instance(control_id)) {
@@ -150,6 +159,10 @@ void RNComponentView::update_props(const Props::Shared &, const Props::Shared &p
 void RNComponentView::synchronously_update_props(const ComponentDescriptor &p_descriptor, const PropsParserContext &p_context, const folly::dynamic &p_props) {
 	const Props::Shared old_props = props;
 	update_props(old_props, p_descriptor.cloneProps(p_context, old_props, RawProps(p_props)));
+	// The bounds that Fabric laid out around this view don't follow the animation.
+	if (transformed && parent) {
+		parent->raise_draw_reach(INFINITY);
+	}
 }
 
 void RNComponentView::apply_view_props(const ViewProps *p_previous, const ViewProps &p_props) {
@@ -188,9 +201,13 @@ void RNComponentView::apply_transform() {
 	}
 	const Transform transform = props->resolveTransform(layout_metrics);
 	const Transform2D matrix(transform.matrix[0], transform.matrix[1], transform.matrix[4], transform.matrix[5], transform.matrix[12], transform.matrix[13]);
-	const bool transformed = matrix != Transform2D();
-	if (!transformed && !control->is_offset_transform_enabled()) {
+	const bool was_transformed = std::exchange(transformed, matrix != Transform2D());
+	if (!transformed && !was_transformed) {
 		return;
+	}
+	if (!was_transformed) {
+		_set_culled(false);
+		cull_children(EVERYWHERE);
 	}
 	control->set_offset_transform_enabled(transformed);
 	control->set_offset_transform_visual_only(false);
@@ -200,6 +217,15 @@ void RNComponentView::apply_transform() {
 	control->set_offset_transform_position(matrix.get_origin());
 	control->set_offset_transform_rotation(matrix.get_rotation());
 	control->set_offset_transform_scale(matrix.get_scale());
+	if (parent) {
+		parent->raise_draw_reach(_reach_in_parent());
+	}
+	if (const bool rotates = !Math::is_zero_approx(matrix.get_rotation()); rotates != rotated) {
+		rotated = rotates;
+		if (control->is_inside_tree()) {
+			control->propagate_notification(RN_NOTIFICATION_ROTATION_CHANGED);
+		}
+	}
 	if (!Math::is_zero_approx(matrix.get_skew()) && !reported_skew) {
 		reported_skew = true;
 		WARN_PRINT(vformat("E_UNSUPPORTED_TRANSFORM: React tag %d uses skew, which Godot controls do not support; only translation, rotation and scale apply.", tag));
@@ -223,7 +249,10 @@ void RNComponentView::update_state(const State::Shared &p_state) {
 // text editors, pass the direction to them.
 void RNComponentView::update_layout(const LayoutMetrics &p_metrics) {
 	layout_metrics = p_metrics;
-	control->set_visible(p_metrics.displayType != DisplayType::None);
+	if (const bool visible = p_metrics.displayType != DisplayType::None; visible != control->is_visible()) {
+		control->set_visible(visible);
+		forget_culling();
+	}
 	if (control->get_layout_direction() != Control::LAYOUT_DIRECTION_LTR) {
 		control->set_layout_direction(Control::LAYOUT_DIRECTION_LTR);
 	}
@@ -248,14 +277,17 @@ void RNComponentView::insert_child(RNComponentView *p_child, int p_index) {
 	Control *container = get_child_container();
 	Control *child = p_child->get_control();
 	p_child->detaching = false;
+	p_child->parent = this;
+	raise_draw_reach(p_child->_reach_in_parent());
 	const size_t index = MIN(size_t(MAX(p_index, 0)), react_children.size());
-	react_children.insert(react_children.begin() + index, child);
-	Control *anchor = index + 1 < react_children.size() ? react_children[index + 1] : nullptr;
+	react_children.insert(react_children.begin() + index, p_child);
+	Control *anchor = index + 1 < react_children.size() ? react_children[index + 1]->get_control() : nullptr;
 	if (child->get_parent() != container) {
 		if (child->get_parent()) {
 			child->get_parent()->remove_child(child);
 		}
 		container->add_child(child);
+		p_child->forget_culling();
 	}
 	if (anchor && anchor->get_parent() == container) {
 		container->move_child(child, anchor->get_index() - (child->get_index() < anchor->get_index() ? 1 : 0));
@@ -269,9 +301,9 @@ void RNComponentView::insert_child(RNComponentView *p_child, int p_index) {
 // Fabric moves a view as Remove then Insert. Detaching right away would drop
 // Godot focus and state, so the control stays until the transaction ends.
 void RNComponentView::remove_child(RNComponentView *p_child) {
-	Control *child = p_child->get_control();
-	react_children.erase(std::remove(react_children.begin(), react_children.end(), child), react_children.end());
-	if (child->get_parent() == get_child_container()) {
+	std::erase(react_children, p_child);
+	p_child->parent = nullptr;
+	if (p_child->get_control()->get_parent() == get_child_container()) {
 		p_child->detaching = true;
 	}
 }
@@ -281,6 +313,61 @@ void RNComponentView::finish_removal() {
 		detaching = false;
 		if (control->get_parent()) {
 			control->get_parent()->remove_child(control);
+		}
+	}
+}
+
+void RNComponentView::_set_culled(bool p_culled) {
+	if (culled != p_culled) {
+		culled = p_culled;
+		RenderingServer::get_singleton()->canvas_item_set_visible(control->get_canvas_item(), !culled && control->is_visible());
+	}
+}
+
+real_t RNComponentView::_reach_in_parent() const {
+	const Vector2 scale = transformed ? control->get_offset_transform_scale().abs() : Vector2(1, 1);
+	return draw_reach * MAX(1, MAX(scale.x, scale.y));
+}
+
+void RNComponentView::raise_draw_reach(real_t p_reach) {
+	real_t reach = p_reach;
+	for (RNComponentView *view = this; view && view->draw_reach < reach; view = view->parent) {
+		view->draw_reach = reach;
+		if (reach == INFINITY) {
+			view->_set_culled(false);
+		}
+		reach = view->_reach_in_parent();
+	}
+}
+
+void RNComponentView::cull_children(const Rect2 &p_area) {
+	const Rect2 area = area_of_children(p_area);
+	culls_children = false;
+	for (RNComponentView *child : react_children) {
+		const Rect &frame = child->layout_metrics.frame;
+		const Point2 origin(frame.origin.x, frame.origin.y);
+		const bool placed = !child->transformed;
+		if (placed && child->draw_reach < INFINITY) {
+			const EdgeInsets &overflow = child->layout_metrics.overflowInset;
+			const Rect2 drawn = Rect2(origin, Size2(frame.size.width, frame.size.height)).grow_individual(-overflow.left, -overflow.top, -overflow.right, -overflow.bottom);
+			child->_set_culled(!area.intersects(drawn.grow(child->draw_reach)));
+		}
+		if (!child->culled) {
+			child->cull_children(placed ? Rect2(area.position - origin, area.size) : EVERYWHERE);
+		}
+		culls_children = culls_children || child->culled || child->culls_children;
+	}
+}
+
+void RNComponentView::forget_culling() {
+	culled = false;
+	forget_children_culling();
+}
+
+void RNComponentView::forget_children_culling() {
+	if (std::exchange(culls_children, false)) {
+		for (RNComponentView *child : react_children) {
+			child->forget_culling();
 		}
 	}
 }

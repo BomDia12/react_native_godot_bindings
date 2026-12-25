@@ -2,6 +2,7 @@
 
 #include "../godot_compat.h"
 #include "../mounting/rn_component_view.h"
+#include "rn_paint_atlas.h"
 
 #include <godot_cpp/classes/gradient.hpp>
 #include <godot_cpp/classes/gradient_texture1_d.hpp>
@@ -330,6 +331,11 @@ void background_image(RNStyleBox::Batch &r_batch, const RNStyleBox::Paint &p_pai
 
 } // namespace
 
+bool rn_is_rotated(const CanvasItem *p_item) {
+	const Transform2D transform = p_item->get_global_transform_with_canvas();
+	return !Math::is_zero_approx(transform.columns[0].y) || !Math::is_zero_approx(transform.columns[1].x);
+}
+
 void rn_resolve_color_stops(const std::vector<ColorStop> &p_stops, real_t p_length, const RNThemeMetrics *p_theme, PackedFloat32Array &r_offsets, PackedColorArray &r_colors) {
 	std::vector<std::pair<::Color, std::optional<real_t>>> stops;
 	for (const ColorStop &stop : p_stops) {
@@ -458,11 +464,24 @@ void RNStyleBox::set_paint(const Paint &p_paint) {
 	emit_changed();
 }
 
+void RNStyleBox::set_rotated(bool p_rotated) {
+	if (rotated == p_rotated) {
+		return;
+	}
+	rotated = p_rotated;
+	if (!paint.border_box.has_radius()) {
+		_build();
+		emit_changed();
+	}
+}
+
 void RNStyleBox::_build() {
 	batches.clear();
-	Batch shapes;
-	fill(shapes, paint.border_box, paint.background);
-	batches.push_back(shapes);
+	if (!_fills_rect()) {
+		Batch shapes;
+		fill(shapes, paint.border_box, paint.background);
+		batches.push_back(shapes);
+	}
 
 	const ::Vector<Point2> clip = paint.images.empty() ? ::Vector<Point2>() : paint.border_box.contour();
 	for (size_t i = paint.images.size(); i-- > 0;) {
@@ -498,6 +517,9 @@ void RNStyleBox::_build() {
 }
 
 void RNStyleBox::_draw(const RID &p_canvas_item, const Rect2 &p_rect) const {
+	if (_fills_rect() && paint.background.a > 0 && paint.border_box.rect.has_area()) {
+		RNPaintAtlas::draw_fill(p_canvas_item, Rect2(p_rect.position + paint.border_box.rect.position, paint.border_box.rect.size), paint.background);
+	}
 	const bool offset = p_rect.position != Point2();
 	for (const Batch &batch : batches) {
 		if (batch.indices.is_empty()) {

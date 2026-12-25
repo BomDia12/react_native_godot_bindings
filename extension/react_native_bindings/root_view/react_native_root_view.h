@@ -91,6 +91,8 @@ private:
 	bool layout_pending = false;
 	bool theme_pending = false;
 	Transform2D laid_out_transform;
+	// Whether the canvas showed the root rotated then.
+	bool rotated = false;
 
 	void _connect_input(RNComponentView *p_view);
 	void _connect_control(Control *p_control);

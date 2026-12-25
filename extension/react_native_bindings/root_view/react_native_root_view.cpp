@@ -1,6 +1,7 @@
 #include "react_native_root_view.h"
 
 #include "../components/rn_clip.h"
+#include "../components/rn_style_box.h"
 #include "../editor/rn_contract_codegen.h"
 #include "../godot_compat.h"
 #include "../host/react_native_host.h"
@@ -250,6 +251,10 @@ void ReactNativeRootView::_update_layout() {
 	if (surface_id != 0 && ReactNativeHost::get_singleton()) {
 		ReactNativeHost::get_singleton()->update_root_layout(this, theme_pending);
 		laid_out_transform = get_screen_transform();
+		if (const bool now_rotated = rn_is_rotated(this); now_rotated != rotated) {
+			rotated = now_rotated;
+			propagate_notification(RN_NOTIFICATION_ROTATION_CHANGED);
+		}
 	}
 	theme_pending = false;
 }

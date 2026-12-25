@@ -34,13 +34,24 @@ struct RNTouchTarget {
 class RNComponentView {
 	Control *control = nullptr;
 	ObjectID control_id;
-	// The React children's controls in React order. A child leaves as soon as
-	// it is removed, though its control stays in place until finish_removal.
-	std::vector<Control *> react_children;
+	RNComponentView *parent = nullptr;
+	// The React children in React order. A child leaves as soon as it is
+	// removed, though its control stays in place until finish_removal.
+	std::vector<RNComponentView *> react_children;
 	// Removed from its React parent, with its control still in place.
 	bool detaching = false;
 	bool reported_cursor = false;
 	bool reported_skew = false;
+	bool transformed = false;
+	// Whether the view's own transform rotates it.
+	bool rotated = false;
+	// The farthest this view or one inside it has drawn outside the bounds that
+	// Fabric laid out for it. Only views that raise it from 0 know how far they draw.
+	real_t draw_reach = INFINITY;
+	bool culled = false;
+	bool culls_children = false;
+	void _set_culled(bool p_culled);
+	real_t _reach_in_parent() const;
 
 protected:
 	facebook::react::Tag tag = 0;
@@ -62,6 +73,22 @@ protected:
 	void apply_view_props(const facebook::react::ViewProps *p_previous, const facebook::react::ViewProps &p_props);
 	void apply_transform();
 	virtual Control *get_child_container() { return get_control(); }
+	// For the constructors of views that call raise_draw_reach() with all they draw outside their frame.
+	void bound_draw_reach() { draw_reach = 0; }
+	void raise_draw_reach(real_t p_reach);
+	static inline const Rect2 EVERYWHERE = Rect2(-1e9, -1e9, 2e9, 2e9);
+	// Stops rendering the views under this one that can't draw inside p_area, in
+	// this view's coordinates, and renders the others again. Only the renderer
+	// skips them: Godot still sees visible controls, which keep their focus,
+	// input and accessibility.
+	void cull_children(const Rect2 &p_area);
+	// The part of p_area, in this view's coordinates, that shows its children, in
+	// theirs. Nothing is known of children in another container, as in a window.
+	virtual Rect2 area_of_children(const Rect2 &p_area) { return get_child_container() == control ? p_area : EVERYWHERE; }
+	// Godot renders every view under this one again after it shows this one, or
+	// after it puts the children in another container.
+	void forget_culling();
+	void forget_children_culling();
 	// overflow: hidden as rectangle clipping of the control.
 	virtual void apply_overflow(bool p_clips) { control->set_clip_contents(p_clips); }
 	// The surface's theme metrics changed. Views that resolve fonts or colors

@@ -470,6 +470,18 @@ dotted included), outline and box shadows.
 - Transforms pivot at the view's center; skew is ignored with a one-time warning. `cursor`
   sets the Godot cursor shape, inherited where descendants use `auto`.
 - Views that only lay out are flattened away, as upstream does.
+- Godot starts a new draw call when the texture, the material or the clip changes. Solid
+  backgrounds without rounded corners, text and images of up to 64 × 64 pixels that Godot
+  imported draw from textures React Native shares between them, so they draw together. Rounded
+  corners, borders, gradients, shadows, distance-field, bitmap and LCD-antialiased fonts, color
+  emoji and other images take draw calls of their own. A shader that a game sets on the Godot
+  control of a Text or an Image sees the shared texture as `TEXTURE`.
+- A Text or Image clips only when it could draw outside its box.
+- A ScrollView leaves the views it doesn't show out of rendering, along with any nodes the game
+  added inside them. They stay visible to Godot, so they keep focus, input and accessibility. A
+  view stays rendered when React Native can't bound where it draws: one with a transform, and
+  those around a native animation of one, a Godot scene, a Godot skin or material, or a component
+  other than View, Text and Image.
 
 ### Godot resources on views
 

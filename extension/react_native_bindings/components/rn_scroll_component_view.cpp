@@ -56,6 +56,18 @@ void RNScrollComponentView::update_state(const State::Shared &p_state) {
 	scroll->set_content_extent(Size2(content.width, content.height));
 }
 
+void RNScrollComponentView::mounting_did_finish() {
+	scroll->restore_visible_anchor();
+	cull_children(EVERYWHERE);
+}
+
+// Godot visits every item in the tree at each frame and draws those that the
+// ScrollContainer's clip cuts away, so the rows out of view leave the renderer.
+Rect2 RNScrollComponentView::area_of_children(const Rect2 &p_area) {
+	const Rect2 area = scroll->is_clipping_contents() ? p_area.intersection(Rect2(Point2(), scroll->get_size())) : p_area;
+	return Rect2(area.position - scroll->usable_viewport().position + Point2(scroll->get_h_scroll(), scroll->get_v_scroll()), area.size);
+}
+
 void RNScrollComponentView::_emit(const StringName &p_event) {
 	auto emitter = std::static_pointer_cast<const ScrollViewEventEmitter>(event_emitter);
 	if (!emitter) {
@@ -95,7 +107,16 @@ RNScrollComponentView::~RNScrollComponentView() {
 void RNScrollComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter) {
 	RNComponentView::update_event_emitter(p_emitter);
 	RNScrollCallbacks callbacks;
-	callbacks.event = [this](const StringName &p_event) { _emit(p_event); };
+	callbacks.event = [this](const StringName &p_event) {
+		if (p_event == StringName("topScroll")) {
+			cull_children(EVERYWHERE);
+		}
+		_emit(p_event);
+	};
+	callbacks.shown = [this] {
+		forget_culling();
+		cull_children(EVERYWHERE);
+	};
 	scroll->set_callbacks(callbacks);
 }
 

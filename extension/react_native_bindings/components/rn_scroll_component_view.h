@@ -12,6 +12,7 @@ class RNScrollComponentView : public RNComponentView {
 
 protected:
 	Control *get_child_container() override { return scroll->get_content(); }
+	Rect2 area_of_children(const Rect2 &p_area) override;
 
 public:
 	bool has_native_minimum() const override { return true; }
@@ -19,9 +20,9 @@ public:
 	~RNScrollComponentView() override;
 	void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) override;
 	void update_state(const facebook::react::State::Shared &p_state) override;
-	bool observes_mounting() const override { return scroll->maintains_visible_position(); }
+	bool observes_mounting() const override { return true; }
 	void mounting_will_start() override { scroll->prepare_anchor(); }
-	void mounting_did_finish() override { scroll->restore_visible_anchor(); }
+	void mounting_did_finish() override;
 	void update_event_emitter(const facebook::react::EventEmitter::Shared &p_emitter) override;
 	void handle_command(const std::string &p_name, const folly::dynamic &p_args) override;
 	Vector<Control *> get_input_controls() const override { return { scroll->get_h_scroll_bar(), scroll->get_v_scroll_bar() }; }

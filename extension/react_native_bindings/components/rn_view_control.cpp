@@ -249,7 +249,9 @@ void RNViewControl::_notification(int p_what) {
 		} break;
 		case NOTIFICATION_ENTER_TREE:
 		case NOTIFICATION_TRANSFORM_CHANGED:
-		case RN_NOTIFICATION_CLIP_CHANGED: {
+		case RN_NOTIFICATION_CLIP_CHANGED:
+		case RN_NOTIFICATION_ROTATION_CHANGED: {
+			style->set_rotated(rn_is_rotated(this));
 			child_clip.update(this);
 			_update_shadow_clip();
 		} break;

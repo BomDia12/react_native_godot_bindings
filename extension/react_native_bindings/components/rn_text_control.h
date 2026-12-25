@@ -2,11 +2,11 @@
 
 #include "../godot_compat.h"
 #include "rn_paragraph_layout.h"
+#include "rn_style_box.h"
 
 #include <godot_cpp/classes/accessibility_server.hpp>
 #include <godot_cpp/classes/control.hpp>
 #include <godot_cpp/classes/input_event.hpp>
-#include <godot_cpp/classes/style_box.hpp>
 
 #include <functional>
 #include <memory>
@@ -26,7 +26,7 @@ class RNTextControl : public Control {
 	// Laid out for this control's content box when React measured it, so it
 	// is drawn without shaping again.
 	std::shared_ptr<const RNParagraphLayout> prepared;
-	Ref<StyleBox> box;
+	Ref<RNStyleBox> box;
 	AccessibilityServer::AccessibilityRole accessibility_role = AccessibilityServer::ROLE_STATIC_TEXT;
 	String accessibility_role_description;
 	// One text run per shaped line, for screen-reader selection.
@@ -36,6 +36,9 @@ class RNTextControl : public Control {
 	// Padding and border; the paragraph lays out in the content box inside them.
 	Point2 content_origin;
 	Size2 content_inset;
+	bool overflow_hidden = true;
+	bool box_reaches_outside = false;
+	void _update_clip();
 	int selection_from = -1;
 	int selection_to = -1;
 	int selection_anchor = -1;
@@ -61,7 +64,12 @@ public:
 	void set_content(const String &p_text, RNTextShapeFunction p_shape_function, bool p_selectable, std::shared_ptr<const RNParagraphLayout> p_prepared = nullptr);
 	void set_selection_color(const Color &p_color);
 	// The Text view's own background, borders and outline, drawn under the text.
-	void set_box(const Ref<StyleBox> &p_box);
+	void set_box(const Ref<RNStyleBox> &p_box);
+	// Whether the box's outline or shadows draw outside the control.
+	void set_box_reaches_outside(bool p_reaches);
+	// Clips the text to the control where it doesn't fit. A clip breaks Godot's
+	// draw batches, so text that fits goes without one.
+	void set_overflow_hidden(bool p_hidden);
 	void set_accessibility_role(AccessibilityServer::AccessibilityRole p_role, const String &p_description = String());
 	void set_content_insets(real_t p_left, real_t p_top, real_t p_right, real_t p_bottom);
 	// A point in this control's coordinates, in the paragraph's.

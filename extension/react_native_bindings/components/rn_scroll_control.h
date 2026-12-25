@@ -25,6 +25,7 @@ struct RNScrollCallbacks {
 	std::function<void()> geometry_changed;
 	std::function<void()> theme_changed;
 	std::function<void()> drag_started;
+	std::function<void()> shown;
 };
 class RNScrollControl;
 
@@ -67,6 +68,7 @@ class RNScrollControl : public ScrollContainer {
 	void _scroll_started();
 	void _scroll_ended();
 	void _begin_momentum();
+	void _shown();
 	void _emit_scroll(const StringName &p_event);
 
 protected:

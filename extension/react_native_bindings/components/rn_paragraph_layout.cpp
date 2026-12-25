@@ -1,8 +1,7 @@
 #include "rn_paragraph_layout.h"
 
 #include "../godot_compat.h"
-
-#include <godot_cpp/classes/rendering_server.hpp>
+#include "rn_paint_atlas.h"
 
 #include <functional>
 
@@ -96,6 +95,8 @@ void RNParagraphLayout::_clear() {
 	fragments.clear();
 	fragment_ranges.clear();
 	size = Size2();
+	ink_top = 0;
+	ink_bottom = 0;
 	truncated = false;
 	elided = Vector2i(-1, -1);
 }
@@ -238,6 +239,8 @@ void RNParagraphLayout::_add_line(const Vector2i &p_range, RID p_line, float p_l
 	record.bounds = Rect2(0, size.y, rn_text_server()->shaped_text_get_width(p_line), height);
 	record.baseline = size.y + p_ascent + (height - p_ascent - p_descent) / 2;
 	lines.push_back(record);
+	ink_top = MIN(ink_top, record.baseline - p_ascent);
+	ink_bottom = MAX(ink_bottom, record.baseline + p_descent);
 	size = Size2(MAX(size.x, record.bounds.size.x), size.y + height);
 }
 
@@ -312,6 +315,19 @@ void RNParagraphLayout::align(float p_width) {
 			line.bounds.position.x = 0;
 		}
 	}
+}
+
+bool RNParagraphLayout::draws_inside(const Point2 &p_offset, const Size2 &p_box) const {
+	for (const Fragment &fragment : fragments) {
+		if (fragment.shadow_color.a > 0 || fragment.decorations != 0 || fragment.object >= 0) {
+			return false;
+		}
+	}
+	Rect2 ink(p_offset + Point2(0, ink_top), Size2(0, MAX(size.y, ink_bottom) - ink_top));
+	for (const Line &line : lines) {
+		ink = ink.merge(Rect2(p_offset + line.bounds.position, line.bounds.size));
+	}
+	return Rect2(Point2(), p_box).grow(0.01f).encloses(ink);
 }
 
 int RNParagraphLayout::hit_test(const Point2 &p_point) const {
@@ -397,10 +413,13 @@ const RNParagraphLayout::LineGlyphs &RNParagraphLayout::_copied_glyphs(int p_lin
 
 // Both ways of drawing a line follow TextServer::shaped_text_draw() and
 // shaped_text_draw_outline(), so a line looks the same whichever it takes.
-void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2 &p_origin, GlyphPass p_pass) const {
+void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2 &p_origin, float p_oversampling, GlyphPass p_pass) const {
 	const RID line = line_rids[p_line];
-	if (line_glyphs[p_line].fragment >= 0) {
-		const Fragment &fragment = fragments[line_glyphs[p_line].fragment];
+	const LineGlyphs &copy = _copied_glyphs(p_line);
+	// The atlas only has a font's plain glyphs.
+	const bool from_atlas = p_pass != PASS_SHADOW_OUTLINE && !copy.glyphs.is_empty() && RNPaintAtlas::find_strike(copy.glyphs[0].font_rid, copy.glyphs[0].font_size, p_oversampling);
+	if (copy.fragment >= 0 && !from_atlas) {
+		const Fragment &fragment = fragments[copy.fragment];
 		switch (p_pass) {
 			case PASS_SHADOW_OUTLINE: {
 				if (fragment.shadow_radius > 0) {
@@ -417,7 +436,6 @@ void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2
 		return;
 	}
 
-	const LineGlyphs &copy = _copied_glyphs(p_line);
 	const bool outline = p_pass == PASS_SHADOW_OUTLINE;
 	const bool rtl = rn_text_server()->shaped_text_get_inferred_direction(line) == TextServer::DIRECTION_RTL;
 	const bool hex_codes = !outline && (rn_text_server()->shaped_text_get_preserve_control(line) || rn_text_server()->shaped_text_get_preserve_invalid(line));
@@ -425,6 +443,9 @@ void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2
 	const int ellipsis_position = rn_text_server()->shaped_text_get_ellipsis_pos(line);
 	const Fragment *ellipsis_fragment = fragments.is_empty() ? nullptr : &fragments[fragments.size() - 1];
 	Vector2 offset = p_origin;
+	RID strike_font;
+	int strike_size = 0;
+	RNPaintAtlas::Strike *strike = nullptr;
 
 	auto draw_glyph = [&](const Glyph &p_glyph, const Fragment &p_fragment) {
 		Vector2 position = offset + Vector2(p_glyph.x_off, p_glyph.y_off);
@@ -439,7 +460,14 @@ void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2
 		if (p_glyph.font_rid.is_valid()) {
 			if (outline) {
 				rn_text_server()->font_draw_glyph_outline(p_glyph.font_rid, p_canvas_item, p_glyph.font_size, int(Math::ceil(p_fragment.shadow_radius)), position, p_glyph.index, color);
-			} else {
+				return;
+			}
+			if (p_glyph.font_rid != strike_font || p_glyph.font_size != strike_size) {
+				strike_font = p_glyph.font_rid;
+				strike_size = p_glyph.font_size;
+				strike = RNPaintAtlas::find_strike(strike_font, strike_size, p_oversampling);
+			}
+			if (!strike || !RNPaintAtlas::draw_glyph(strike, p_canvas_item, position, p_glyph.index, color)) {
 				rn_text_server()->font_draw_glyph(p_glyph.font_rid, p_canvas_item, p_glyph.font_size, position, p_glyph.index, color);
 			}
 		} else if (hex_codes && !(p_glyph.flags & TextServer::GRAPHEME_IS_VIRTUAL) && !(p_glyph.flags & TextServer::GRAPHEME_IS_EMBEDDED_OBJECT)) {
@@ -478,30 +506,28 @@ void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2
 }
 
 void RNParagraphLayout::_draw_decoration(RID p_canvas_item, const Fragment &p_fragment, float p_x, float p_y, float p_width, float p_thickness) const {
-	RenderingServer *rendering = RenderingServer::get_singleton();
 	const Color color = p_fragment.decoration_color;
 	switch (p_fragment.decoration_style) {
 		case DECORATION_DOUBLE: {
-			rendering->canvas_item_add_rect(p_canvas_item, Rect2(p_x, p_y - p_thickness, p_width, p_thickness), color);
-			rendering->canvas_item_add_rect(p_canvas_item, Rect2(p_x, p_y + p_thickness, p_width, p_thickness), color);
+			RNPaintAtlas::draw_fill(p_canvas_item, Rect2(p_x, p_y - p_thickness, p_width, p_thickness), color);
+			RNPaintAtlas::draw_fill(p_canvas_item, Rect2(p_x, p_y + p_thickness, p_width, p_thickness), color);
 		} break;
 		case DECORATION_DOTTED:
 		case DECORATION_DASHED: {
 			const float segment = p_fragment.decoration_style == DECORATION_DOTTED ? p_thickness : p_thickness * 3;
 			for (float x = 0; x < p_width; x += segment * 2) {
-				rendering->canvas_item_add_rect(p_canvas_item, Rect2(p_x + x, p_y - p_thickness / 2, MIN(segment, p_width - x), p_thickness), color);
+				RNPaintAtlas::draw_fill(p_canvas_item, Rect2(p_x + x, p_y - p_thickness / 2, MIN(segment, p_width - x), p_thickness), color);
 			}
 		} break;
 		default: {
-			rendering->canvas_item_add_rect(p_canvas_item, Rect2(p_x, p_y - p_thickness / 2, p_width, p_thickness), color);
+			RNPaintAtlas::draw_fill(p_canvas_item, Rect2(p_x, p_y - p_thickness / 2, p_width, p_thickness), color);
 		} break;
 	}
 }
 
 // Each line draws backgrounds, then shadows, decorations and glyphs, so
 // decorations sit over shadows and under glyphs.
-void RNParagraphLayout::draw(RID p_canvas_item, const Point2 &p_offset) const {
-	RenderingServer *rendering = RenderingServer::get_singleton();
+void RNParagraphLayout::draw(RID p_canvas_item, const Point2 &p_offset, float p_oversampling) const {
 	for (int i = 0; i < lines.size(); ++i) {
 		const Line &line = lines[i];
 		const RID line_rid = line_rids[i];
@@ -524,12 +550,12 @@ void RNParagraphLayout::draw(RID p_canvas_item, const Point2 &p_offset) const {
 		};
 		for_each_segment([&](const Fragment &p_fragment, float p_x, float p_width) {
 			if (p_fragment.background.a > 0) {
-				rendering->canvas_item_add_rect(p_canvas_item, Rect2(p_x, p_offset.y + line.bounds.position.y, p_width, line.bounds.size.y), p_fragment.background);
+				RNPaintAtlas::draw_fill(p_canvas_item, Rect2(p_x, p_offset.y + line.bounds.position.y, p_width, line.bounds.size.y), p_fragment.background);
 			}
 		});
 		if (line_glyphs[i].shadowed) {
-			_draw_glyphs(p_canvas_item, i, origin, PASS_SHADOW_OUTLINE);
-			_draw_glyphs(p_canvas_item, i, origin, PASS_SHADOW);
+			_draw_glyphs(p_canvas_item, i, origin, p_oversampling, PASS_SHADOW_OUTLINE);
+			_draw_glyphs(p_canvas_item, i, origin, p_oversampling, PASS_SHADOW);
 		}
 		for_each_segment([&](const Fragment &p_fragment, float p_x, float p_width) {
 			if (p_fragment.decorations & DECORATION_UNDERLINE) {
@@ -539,6 +565,6 @@ void RNParagraphLayout::draw(RID p_canvas_item, const Point2 &p_offset) const {
 				_draw_decoration(p_canvas_item, p_fragment, p_x, origin.y + (descent - ascent) / 2, p_width, thickness);
 			}
 		});
-		_draw_glyphs(p_canvas_item, i, origin, PASS_TEXT);
+		_draw_glyphs(p_canvas_item, i, origin, p_oversampling, PASS_TEXT);
 	}
 }

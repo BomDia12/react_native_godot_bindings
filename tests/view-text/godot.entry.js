@@ -24,6 +24,7 @@ import './root_script.entry';
 import './frame_drain.entry';
 import './native_sizing.entry';
 import './glyph_offsets.entry';
+import './draw_batches.entry';
 import './phone.entry';
 import './accessibility.entry';
 
