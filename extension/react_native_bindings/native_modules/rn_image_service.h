@@ -85,11 +85,15 @@ class RNImageService : public std::enable_shared_from_this<RNImageService> {
 		std::shared_ptr<const RNImageResource> resource;
 		uint64_t accessed = 0;
 	};
+	struct Subscriber {
+		std::function<void(RNImageResult)> completion;
+		bool displayed = true;
+	};
 	struct Pending {
 		RNImageSource source;
 		// Set while the image downloads.
 		uint64_t transport_id = 0;
-		std::map<uint64_t, std::function<void(RNImageResult)>> subscribers;
+		std::map<uint64_t, Subscriber> subscribers;
 	};
 	// One image's decode. A worker writes only image and error, and the main
 	// thread reads them once the task completes.
@@ -124,7 +128,9 @@ class RNImageService : public std::enable_shared_from_this<RNImageService> {
 	uint64_t cached_bytes = 0;
 	bool reported_full = false;
 	void evict_oldest();
-	bool make_room(uint64_t p_bytes);
+	bool can_make_room(uint64_t p_bytes) const;
+	void make_room(uint64_t p_bytes);
+	void refuse_undisplayed();
 	uint64_t encoded_bytes() const;
 	uint64_t queued_decode_bytes() const;
 	void start_loads();
@@ -146,7 +152,8 @@ public:
 	static std::shared_ptr<RNImageService> for_generation(uint64_t p_generation);
 	static bool normalize(const Dictionary &p_source, RNImageSource &r_source, RNError &r_error);
 	void set_transport(std::shared_ptr<RNImageTransport> p_transport) { transport = std::move(p_transport); }
-	uint64_t request(const RNImageSource &p_source, std::function<void(RNImageResult)> p_completion);
+	// An image that isn't loaded to be displayed fails, instead of waiting, when displayed ones fill the memory.
+	uint64_t request(const RNImageSource &p_source, std::function<void(RNImageResult)> p_completion, bool p_displayed = true);
 	void cancel(uint64_t p_subscription);
 	std::shared_ptr<const RNImageResource> cached(const RNImageSource &p_source);
 	// Finishes the decodes and imported loads that completed, then starts the

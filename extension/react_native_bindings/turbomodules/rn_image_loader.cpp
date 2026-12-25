@@ -31,14 +31,15 @@ void RNImageLoader::loadImage(const std::string &uri, const IImageLoaderOnLoadCa
 			onLoad(0, 0, error.message.utf8().get_data());
 			return;
 		}
-		images->request(source, [onLoad, scale = source.scale](RNImageResult p_result) {
+		const auto completion = [onLoad, scale = source.scale](RNImageResult p_result) {
 			if (p_result.error.is_set()) {
 				onLoad(0, 0, p_result.error.message.utf8().get_data());
 				return;
 			}
 			const Size2i pixels = p_result.resource->pixels;
 			onLoad(pixels.x / scale, pixels.y / scale, nullptr);
-		});
+		};
+		images->request(source, completion, false);
 	});
 }
 

@@ -14,10 +14,14 @@ rolling prerelease. Node.js 22.13.0 or newer is required:
 
 ```sh
 cd my-godot-game
-npx --yes --package=https://github.com/BomDia12/react_native_godot_bindings/releases/download/baseline-linux-latest/godot-react-native.tgz godot-react-native
+npx --yes --package="https://github.com/BomDia12/react_native_godot_bindings/releases/download/baseline-linux-latest/godot-react-native.tgz?$RANDOM" godot-react-native
 cd react_native
 npx react-native run-godot --editor
 ```
+
+The address of the latest build never changes, and npx reuses what it downloaded from an address
+before, so the random number makes it download again. In PowerShell, write `$(Get-Random)` instead of
+`$RANDOM`.
 
 - [Getting started](documentation/getting-started.md): what this creates, and how to build,
   run, export and debug.

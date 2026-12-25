@@ -177,6 +177,8 @@ def run_test(
             fixture = FIXTURES[manifest.fixture.kind](repo_root, manifest.fixture.config, log_dir / (manifest.id + "-fixture")) if manifest.fixture else nullcontext()
             with fixture as server:
                 environment = os.environ.copy()
+                # glibc fills freed memory with it, so code that still reads it fails each time.
+                environment.setdefault("MALLOC_PERTURB_", "165")
                 if server:
                     environment["GODOT_SMOKE_NETWORK_FIXTURE"] = str(server.readiness_path)
                 completed = run_captured(command, manifest.timeout_seconds * timeout_scale(), environment)

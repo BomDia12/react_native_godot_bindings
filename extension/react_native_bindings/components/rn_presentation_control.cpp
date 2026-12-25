@@ -225,6 +225,11 @@ void RNModalControl::request_close() {
 	}
 }
 void RNModalControl::_input(const Ref<InputEvent> &p_event) {
+	// Its contents change while it is open, so the cycle is built again before
+	// Godot follows it.
+	if (is_top() && (p_event->is_action_pressed("ui_focus_next", true) || p_event->is_action_pressed("ui_focus_prev", true))) {
+		_update_focus_cycle();
+	}
 	Ref<InputEventKey> key = p_event;
 	if (key.is_valid() && key->is_pressed() && !key->is_echo() && key->get_keycode() == KEY_ESCAPE && is_top()) {
 		Control *focus_owner = get_viewport()->gui_get_focus_owner();

@@ -48,15 +48,19 @@ int flat_offset(TextEdit *p_editor, int p_line, int p_column) {
 	}
 	return index;
 }
-String key_press_name(const Ref<InputEventKey> &p_key) {
+String key_press_name(const Ref<InputEventKey> &p_key, bool p_types_tab) {
 	switch (p_key->get_keycode()) {
 		case KEY_BACKSPACE:
 			return "Backspace";
 		case KEY_ENTER:
 		case KEY_KP_ENTER:
 			return "Enter";
+		case KEY_TAB:
+			// Godot moves the focus with it, except where a TextEdit types it.
+			return p_types_tab && p_key->is_action("ui_text_indent", true) ? "Tab" : String();
 		default:
-			return p_key->get_unicode() ? String::chr(p_key->get_unicode()) : p_key->as_text_keycode();
+			// The keys that Godot's editors type a character for.
+			return p_key->get_unicode() >= 32 && !p_key->is_ctrl_pressed() && !p_key->is_alt_pressed() && !p_key->is_meta_pressed() ? String::chr(p_key->get_unicode()) : String();
 	}
 }
 } //namespace
@@ -291,24 +295,52 @@ void RNTextInputControl::_emit(const StringName &p_event, Dictionary p_payload) 
 void RNTextInputControl::_line_changed(const String &) {
 	_native_changed();
 }
+// As on iOS, new text that doesn't fit in maxLength is cut from its end, and the
+// text around it stays.
+void RNTextInputControl::_refuse_excess() {
+	const String text = get_text();
+	const int excess = utf16_offset(text, text.length()) - config.max_length;
+	if (config.max_length <= 0 || excess <= 0) {
+		return;
+	}
+	const String &previous = observed_text;
+	const int shortest = MIN(text.length(), previous.length());
+	int before = 0;
+	int after = 0;
+	const auto grow_after = [&](int p_limit) {
+		while (after < p_limit && text[text.length() - 1 - after] == previous[previous.length() - 1 - after]) {
+			++after;
+		}
+	};
+	// The caret says where new text ends between characters that repeat, unless it
+	// has moved on since.
+	grow_after(MIN(shortest, text.length() - native_offset(text, get_selection().y)));
+	while (before < shortest - after && text[before] == previous[before]) {
+		++before;
+	}
+	grow_after(shortest - before);
+	const int end = text.length() - after;
+	const int cut = MAX(before, native_offset(text, utf16_offset(text, end) - excess));
+	changing = true;
+	if (auto *line = Object::cast_to<LineEdit>(editor)) {
+		line->delete_text(cut, end);
+	} else {
+		const Point2i from = line_column(text, cut);
+		const Point2i to = line_column(text, end);
+		Object::cast_to<TextEdit>(editor)->remove_text(from.y, from.x, to.y, to.x);
+	}
+	changing = false;
+}
 void RNTextInputControl::_native_changed() {
 	if (is_composing() || get_text() == observed_text) {
 		return;
 	}
-	const int maximum = config.max_length;
-	const String text = get_text();
-	if (maximum > 0 && utf16_offset(text, text.length()) > maximum) {
-		changing = true;
-		const int end = native_offset(text, maximum);
-		if (auto *line = Object::cast_to<LineEdit>(editor)) {
-			line->delete_text(end, text.length());
-		} else {
-			auto *edit = Object::cast_to<TextEdit>(editor);
-			Point2i from = line_column(text, end);
-			Point2i to = line_column(text, text.length());
-			edit->remove_text(from.y, from.x, to.y, to.x);
+	if (!changing) {
+		_refuse_excess();
+		if (get_text() == observed_text) {
+			_selection_changed();
+			return;
 		}
-		changing = false;
 	}
 	observed_text = get_text();
 	++event_count;
@@ -364,10 +396,14 @@ void RNTextInputControl::_editor_input(const Ref<InputEvent> &p_event) {
 	if (key.is_null() || !key->is_pressed()) {
 		return;
 	}
-	Dictionary event;
-	event["key"] = key_press_name(key);
-	_emit("topKeyPress", event);
-	if (Object::cast_to<TextEdit>(editor) && (key->get_keycode() == KEY_ENTER || key->get_keycode() == KEY_KP_ENTER) && _submit_behavior() != "newline" && !is_composing()) {
+	auto *edit = Object::cast_to<TextEdit>(editor);
+	const String name = key_press_name(key, edit && edit->get_tab_input_mode());
+	if (!name.is_empty()) {
+		Dictionary event;
+		event["key"] = name;
+		_emit("topKeyPress", event);
+	}
+	if (edit && (key->get_keycode() == KEY_ENTER || key->get_keycode() == KEY_KP_ENTER) && _submit_behavior() != "newline" && !is_composing()) {
 		_submitted(get_text());
 		editor->accept_event();
 	}

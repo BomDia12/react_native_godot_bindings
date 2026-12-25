@@ -149,15 +149,15 @@ func settled_reading() -> Dictionary:
 		# only dev builds force when a surface stops.
 		if int(stats.get("blob_count", 0)) > 0:
 			ReactNativeHost.collect_garbage()
-		var settled := int(stats.get("runtimes", 0)) == 1 and int(stats.http.active) == 0 and int(stats.get("timers", 0)) == idle_timers and ZERO_COUNTS.all(func(key): return int(stats.get(key, 0)) == 0)
+		var settled := int(stats.get("runtimes", 0)) == 1 and int(stats.http.active) == 0 and int(stats.image_http.active) == 0 and int(stats.get("timers", 0)) == idle_timers and ZERO_COUNTS.all(func(key): return int(stats.get(key, 0)) == 0)
 		steady = steady + 1 if settled else 0
 		if steady == STEADY_FRAMES:
 			break
 	if int(stats.get("runtimes", 0)) != 1:
 		fail("%d runtimes were still alive" % int(stats.get("runtimes", 0)))
 		return {}
-	for key in ZERO_COUNTS + ["http"]:
-		var value = stats.http.active if key == "http" else stats.get(key, 0)
+	for key in ZERO_COUNTS + ["http", "image_http"]:
+		var value = stats[key].active if key in ["http", "image_http"] else stats.get(key, 0)
 		if int(value) != 0:
 			fail("%s stayed at %s after a cycle" % [key, value])
 			return {}

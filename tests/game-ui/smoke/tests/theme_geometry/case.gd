@@ -91,7 +91,10 @@ func run() -> void:
 	var original_scheme := await color_scheme()
 	var original_window_size := get_window().size
 	var metrics := await dimensions()
-	check((await js_settled("nativeModuleProxy.LinkingManager.openURL('missing-scheme')")).get("error") == "E_VALIDATION", "Linking accepted an invalid URL")
+	# The system would run the programs that paths and file URLs name.
+	for url in ["missing-scheme", "C:\\\\Windows\\\\notepad.exe", "file:///usr/bin/true", "FILE:///usr/bin/true", "/usr/bin/true:", "-a:b"]:
+		var opened = await js_settled("nativeModuleProxy.LinkingManager.openURL('%s')" % url)
+		check(opened is Dictionary and opened.get("error") == "E_VALIDATION", "Linking opened %s: %s" % [url, opened])
 	if DisplayServer.get_name() == "headless":
 		var rejected := 0
 		for expression in ["nativeModuleProxy.Clipboard.getString()", "nativeModuleProxy.Vibration.vibrate(400)", "nativeModuleProxy.LinkingManager.openURL('https://localhost')"]:

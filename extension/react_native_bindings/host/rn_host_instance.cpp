@@ -301,7 +301,9 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	const Ref<TLSOptions> tls_options = trusted_tls_options(p_setup.settings);
 	http = std::make_shared<RNHTTPService>(p_setup.settings, tls_options);
 	images = RNImageService::for_generation(p_setup.generation);
-	images->set_transport(rn_http_image_transport(http));
+	// With connections of their own, images from a slow server never keep a fetch waiting.
+	image_http = std::make_shared<RNHTTPService>(p_setup.settings, tls_options);
+	images->set_transport(rn_http_image_transport(image_http));
 	websockets = std::make_shared<RNWebSocketHub>(blobs, p_setup.settings, tls_options);
 	theme = p_setup.theme;
 	shaper = std::make_shared<RNTextShaper>(theme);
@@ -701,6 +703,7 @@ void RNHostInstance::evaluate(const String &p_code, std::function<void(const Var
 Dictionary RNHostInstance::stats() const {
 	Dictionary stats;
 	stats["http"] = http->stats();
+	stats["image_http"] = image_http->stats();
 	stats["websocket_peers"] = int64_t(websockets->get_socket_count());
 	stats["blob_count"] = int64_t(blobs->count());
 	stats["blob_bytes"] = int64_t(blobs->used_bytes());
@@ -899,6 +902,7 @@ void RNHostInstance::process_frame() {
 	application->poll();
 	websockets->process_frame();
 	http->process_requests();
+	image_http->process_requests();
 	images->process();
 	blobs->drain_releases();
 	scenes->process_frame();
@@ -989,6 +993,7 @@ void RNHostInstance::retire(std::vector<SurfaceId> p_surfaces) {
 	scenes->shutdown();
 	websockets->shutdown();
 	http->shutdown();
+	image_http->shutdown();
 	if (GodotAlerts *alerts = GodotAlerts::get_singleton()) {
 		alerts->shutdown();
 	}

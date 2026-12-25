@@ -224,27 +224,27 @@ test('the official export templates are downloaded once and checked against the 
   assert.equal(server.requests, 2);
 });
 
-function addonExtension(target, version) {
-  return `[configuration]\nversion = "${version}"\nentry_symbol = "react_native_library_init"\n\n[libraries]\n\n${target}.debug = "bin/libreact_native.${target}.so"\n\n[dependencies]\n\n${target}.debug = {"bin/libruntime.${target}.so": ""}\n`;
+function addonExtension(target, version, build) {
+  return `[configuration]\nversion = "${version}"\n${build == null ? '' : `build = "${build}"\n`}entry_symbol = "react_native_library_init"\n\n[libraries]\n\n${target}.debug = "bin/libreact_native.${target}.so"\n\n[dependencies]\n\n${target}.debug = {"bin/libruntime.${target}.so": ""}\n`;
 }
 
 // Writes the archives of a release and returns their directory.
-function releasedAddons(t, targets, version = PACKAGE_VERSION) {
+function releasedAddons(t, targets, version = PACKAGE_VERSION, build) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-release-'));
   const addon = {};
   for (const target of targets) {
     const name = `react_native-${target}.zip`;
     fs.renameSync(
       zipArchive({
-        'addons/react_native/react_native.gdextension': addonExtension(target, version),
-        [`addons/react_native/bin/libreact_native.${target}.so`]: `${target} ${version}`,
+        'addons/react_native/react_native.gdextension': addonExtension(target, version, build),
+        [`addons/react_native/bin/libreact_native.${target}.so`]: `${target} ${build ?? version}`,
         'addons/react_native/LICENSE': 'MIT',
       }),
       path.join(directory, name),
     );
     addon[target] = {url: `http://127.0.0.1:1/${name}`, sha512: ''};
   }
-  t.mock.method(editorModule, 'readPlatform', () => ({addon}));
+  t.mock.method(editorModule, 'readPlatform', () => ({addon, build}));
   return directory;
 }
 
@@ -303,6 +303,12 @@ test('an addon is updated while an editor on Windows has it loaded', {skip: proc
   await installReleasedAddons(root, {archives: releasedAddons(t, ['linux'])});
   assert.equal(fs.readFileSync(binary, 'utf8'), `linux ${PACKAGE_VERSION}`);
   assert.equal(fs.readFileSync(binary + '.old', 'utf8'), 'the loaded one');
+  // The editor still has the first one loaded when the next update comes.
+  loaded.add(binary);
+  fs.writeFileSync(binary, 'the second one');
+  await installReleasedAddons(root, {archives: releasedAddons(t, ['linux'])});
+  assert.equal(fs.readFileSync(binary, 'utf8'), `linux ${PACKAGE_VERSION}`);
+  assert.deepEqual(fs.readdirSync(bin).map(file => fs.readFileSync(path.join(bin, file), 'utf8')).sort(), [`linux ${PACKAGE_VERSION}`, 'the loaded one', 'the second one']);
   loaded.clear();
   await installReleasedAddons(root, {archives: releasedAddons(t, ['linux'])});
   assert.deepEqual(fs.readdirSync(bin), ['libreact_native.linux.so']);
@@ -310,7 +316,7 @@ test('an addon is updated while an editor on Windows has it loaded', {skip: proc
 
 test('an addon and a godot-react-native of different versions are refused', {skip: process.platform !== 'linux'}, async t => {
   const root = godotProject('config_version=5\n');
-  await assert.rejects(installReleasedAddons(root, {archives: releasedAddons(t, ['linux'], '0.0.1')}), new RegExp(`addon to install is version 0\\.0\\.1, but godot-react-native is ${PACKAGE_VERSION}`));
+  await assert.rejects(installReleasedAddons(root, {archives: releasedAddons(t, ['linux'], '0.0.1')}), new RegExp(`addon to install is version 0\\.0\\.1, but godot-react-native is version ${PACKAGE_VERSION}`));
   assert.ok(!fs.existsSync(path.join(root, 'addons')));
 
   const archives = releasedAddons(t, ['linux', 'android']);
@@ -324,6 +330,33 @@ test('an addon and a godot-react-native of different versions are refused', {ski
   await installReleasedAddons(root, {archives});
   requireMatchingAddon(root);
   assert.equal(fs.readFileSync(path.join(root, 'addons', 'react_native', 'bin', 'libreact_native.android.so'), 'utf8'), `android ${PACKAGE_VERSION}`);
+});
+
+// main publishes builds of one version until it is released.
+test("another build of a version replaces an earlier one's addon", {skip: process.platform !== 'linux'}, async t => {
+  const library = root => fs.readFileSync(path.join(root, 'addons', 'react_native', 'bin', 'libreact_native.linux.so'), 'utf8');
+  for (const earlier of [undefined, 'aaaaaaaaaaaa']) {
+    const root = godotProject('config_version=5\n');
+    await installReleasedAddons(root, {targets: ['android'], archives: releasedAddons(t, ['linux', 'android'], PACKAGE_VERSION, earlier)});
+    requireMatchingAddon(root);
+
+    const release = releasedAddons(t, ['linux', 'android'], PACKAGE_VERSION, 'bbbbbbbbbbbb');
+    assert.throws(() => requireMatchingAddon(root), new RegExp(`but godot-react-native is version ${PACKAGE_VERSION} \\(build bbbbbbbbbbbb\\)`));
+    const {addon} = editorModule.readPlatform();
+    for (const target of Object.keys(addon)) {
+      const archive = fs.readFileSync(path.join(release, `react_native-${target}.zip`));
+      const server = await serve(t, archive);
+      addon[target] = {url: `http://127.0.0.1:${server.address().port}/react_native-${target}.zip`, sha512: sha512(archive)};
+    }
+    t.mock.method(editorModule, 'readPlatform', () => ({addon, build: 'bbbbbbbbbbbb'}));
+    await installReleasedAddons(root);
+    requireMatchingAddon(root);
+    assert.equal(library(root), 'linux bbbbbbbbbbbb');
+    assert.equal(fs.readFileSync(path.join(root, 'addons', 'react_native', 'bin', 'libreact_native.android.so'), 'utf8'), 'android bbbbbbbbbbbb');
+    const archives = releasedAddons(t, ['linux', 'android'], PACKAGE_VERSION, 'aaaaaaaaaaaa');
+    t.mock.method(editorModule, 'readPlatform', () => ({addon, build: 'bbbbbbbbbbbb'}));
+    await assert.rejects(installReleasedAddons(root, {archives}), /addon to install is version \S+ \(build aaaaaaaaaaaa\), but/);
+  }
 });
 
 // Puts an npm in PATH that dies once this package is in place, until the
@@ -451,6 +484,31 @@ test('a build removes the assets no bundle in its directory uses anymore', {time
   write('one.png', pixel('newer'));
   await buildBundle({projectRoot: root, entry: 'index', out: 'dist/index.bundle.js', dev: true});
   assert.deepEqual(assets(), ['newer', 'other']);
+});
+
+test('a build into a folder of the game keeps the files it did not write', {timeout: 120000}, async t => {
+  const root = fs.mkdtempSync(path.join(__dirname, 'fixtures', 'shared-'));
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  const write = (file, contents) => {
+    fs.mkdirSync(path.dirname(path.join(root, file)), {recursive: true});
+    fs.writeFileSync(path.join(root, file), contents);
+  };
+  write('app/package.json', '{}');
+  write('app/metro.config.js', `module.exports = require('../../../../metro.cjs').createGodotMetroConfig(__dirname);`);
+  write('app/one.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+  write('app/index.js', `require('./one.png');`);
+  write('ui/assets/sprites/hero.png', 'hero');
+  write('ui/assets/theme.tres', 'theme');
+  const build = () => buildBundle({projectRoot: path.join(root, 'app'), entry: 'index', out: '../ui/index.bundle.js', dev: true});
+  await build();
+  const [asset] = JSON.parse(fs.readFileSync(path.join(root, 'ui', 'index.bundle.js.assets-manifest.json'), 'utf8'));
+  const folder = path.dirname(asset.variants[0].path);
+  write(`ui/${asset.variants[0].path}.import`, 'settings');
+  write('app/index.js', '');
+  await build();
+  assert.ok(!fs.existsSync(path.join(root, 'ui', folder)));
+  assert.equal(fs.readFileSync(path.join(root, 'ui', 'assets', 'sprites', 'hero.png'), 'utf8'), 'hero');
+  assert.equal(fs.readFileSync(path.join(root, 'ui', 'assets', 'theme.tres'), 'utf8'), 'theme');
 });
 
 test('a bundle cannot share its directory with the JavaScript project', async () => {

@@ -15,8 +15,21 @@ namespace {
 constexpr const char *STORAGE_DIRECTORY = "user://react_native/async_storage";
 constexpr const char *STORAGE_ERROR = "AsyncStorageError";
 
+// Windows and macOS ignore the case of file names, so a capital letter is written as
+// ^ and its small one. No database name holds a ^.
 String database_path(const String &p_name) {
-	return vformat("%s/%s.json", STORAGE_DIRECTORY, p_name);
+	String file;
+	for (int i = 0; i < p_name.length(); ++i) {
+		const String letter = String::chr(p_name[i]);
+		file += letter == letter.to_lower() ? letter : "^" + letter.to_lower();
+	}
+	const String path = vformat("%s/%s.json", STORAGE_DIRECTORY, file);
+	// Earlier previews named the file as the database.
+	const String earlier = p_name + ".json";
+	if (file != p_name && !FileAccess::file_exists(path) && DirAccess::dir_exists_absolute(STORAGE_DIRECTORY) && DirAccess::get_files_at(STORAGE_DIRECTORY).has(earlier)) {
+		DirAccess::rename_absolute(vformat("%s/%s", STORAGE_DIRECTORY, earlier), path);
+	}
+	return path;
 }
 
 // In a directory of its own, so no database name can reach it.

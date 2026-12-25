@@ -52,6 +52,9 @@ func run() -> void:
 func http_active() -> int:
 	return int(ReactNativeHost.get_service_stats().http.active)
 
+func images_active() -> int:
+	return int(ReactNativeHost.get_service_stats().image_http.active)
+
 func stalled(state: String) -> int:
 	return FileAccess.get_file_as_string(network.records).count('"stalled": "%s"' % state)
 
@@ -100,7 +103,7 @@ func requested_loads() -> Array:
 # the HTTP pool before the fixture answers.
 func check_image_requests() -> bool:
 	await action("requestImage", [network.http + "/slow?seconds=1"])
-	if not await wait_until(func(): return http_active() > 0, "the slow image request"):
+	if not await wait_until(func(): return images_active() > 0, "the slow image request"):
 		return false
 	await action("requestImage", [network.http + "/icon.png"])
 	if not await wait_until(func(): return (await requested_loads()).size() == 1, "the replacing image"):
@@ -110,15 +113,15 @@ func check_image_requests() -> bool:
 	check(loads.size() == 1 and String(loads[0]).ends_with("/icon.png"), "A replaced image request reported onLoad: %s" % [loads])
 
 	await action("requestImage", [network.http + "/slow?seconds=2"])
-	if not await wait_until(func(): return http_active() > 0, "the unmounted image's request"):
+	if not await wait_until(func(): return images_active() > 0, "the unmounted image's request"):
 		return false
 	await get_tree().create_timer(0.1).timeout
 	var unmounted := Time.get_ticks_msec()
 	await action("requestImage", [null])
-	if not await wait_until(func(): return http_active() == 0, "the unmounted image's request to leave the pool"):
+	if not await wait_until(func(): return images_active() == 0, "the unmounted image's request to leave the pool"):
 		return false
 	check(Time.get_ticks_msec() - unmounted < 500, "Cancelling an image's HTTP request stalled the game for %d ms" % (Time.get_ticks_msec() - unmounted))
-	check(int(ReactNativeHost.get_service_stats().http.bufferedBytes) == 0, "A cancelled request still holds the buffer budget")
+	check(int(ReactNativeHost.get_service_stats().image_http.bufferedBytes) == 0, "A cancelled request still holds the buffer budget")
 	# The server still works on the cancelled request, which leaves the whole pool to others.
 	var capacity := int(ProjectSettings.get_setting("react_native/network/http/max_active_requests"))
 	await action("parallelFetch", [network.http, capacity])

@@ -102,10 +102,10 @@ def missing_binaries(files: dict[str, bytes | None], root: str, binaries: list[s
     return [binary for binary in binaries if not any(file == f"{root}/{binary}" or file.startswith(f"{root}/{binary}/") for file in files)]
 
 
-def addon_problems(files: dict[str, bytes | None], version: str, extension: str, lines: list[str]) -> list[str]:
+def addon_problems(files: dict[str, bytes | None], version: str, build: str, extension: str, lines: list[str]) -> list[str]:
     problems = [f"lacks {binary}" for binary in missing_binaries(files, package_addon.ADDON, sorted({file for line in lines for file in package_addon.FILE.findall(line)}))]
-    if files.get(f"{package_addon.ADDON}/react_native.gdextension") != package_addon.addon_extension(extension, version, lines).encode():
-        problems.append(f"has a react_native.gdextension that isn't version {version}'s")
+    if files.get(f"{package_addon.ADDON}/react_native.gdextension") != package_addon.addon_extension(extension, version, build, lines).encode():
+        problems.append(f"has a react_native.gdextension that isn't version {version}'s, of build {build}")
     return problems
 
 
@@ -133,6 +133,10 @@ def package_problems(files: dict[str, bytes | None], version: str, sums: dict[st
     return problems
 
 
+def package_platform(package: Path) -> dict:
+    return json.loads(read_archive(package).get("package/godot-platform.json") or "{}")
+
+
 def release_problems(release: Path, version: str) -> list[str]:
     extension = (REPO_ROOT / "extension/react_native.gdextension").read_text(encoding="utf-8")
     targets = named_lines(extension)
@@ -146,12 +150,13 @@ def release_problems(release: Path, version: str) -> list[str]:
         return lacking + [f"{release} holds {name}, which version {version} doesn't have" for name in sorted(held - expected - {SUMS})]
     sums = {name: sha512 for sha512, name in (line.split("  ") for line in (release / SUMS).read_text(encoding="utf-8").splitlines())}
     problems = [] if sums == {name: sha512_of(release / name) for name in expected} else [f"{SUMS} doesn't hold the sums of the release's files"]
+    build = package_platform(release / package).get("build")
     for name in sorted(expected):
         files = read_archive(release / name)
         root = package_addon.ADDON if name in addons else "react_native_sdk" if name in sdks else "package"
         found = [f"lacks this checkout's {notice}" for notice in package_addon.NOTICES if files.get(f"{root}/{notice}") != (REPO_ROOT / notice).read_bytes()]
         if name in addons:
-            found += addon_problems(files, version, extension, addons[name])
+            found += addon_problems(files, version, build, extension, addons[name])
         elif name in sdks:
             found += sdk_problems(files, version, sdks[name])
         else:
@@ -196,7 +201,7 @@ def write_rolling(release: Path, output: Path, commit: str) -> None:
     version = package.name.removeprefix("godot-react-native-").removesuffix(".tgz")
     candidate = RELEASE_VERSION.fullmatch(version)
     label = f"{version}-candidate.g{commit[:12]}" if candidate else version
-    if not ROLLING_FILE.fullmatch(package.name.replace(version, label)) or not label.endswith(commit[:12]):
+    if not ROLLING_FILE.fullmatch(package.name.replace(version, label)) or not label.endswith(commit[:12]) or package_platform(package).get("build") != commit[:12]:
         sys.exit(f"{package.name} isn't a build of {commit}.")
     output.mkdir(parents=True)
     for file in release.glob("*.zip"):

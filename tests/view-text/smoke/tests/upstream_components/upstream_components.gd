@@ -371,6 +371,57 @@ func check_text_input_editors() -> bool:
 		click(corner("input"))
 		if not editor("input").has_focus():
 			return fail("a click did not focus the %s" % kind)
+		if not await check_max_length(multiline) or not await check_key_press(multiline):
+			return false
+		await update("{inputProps: {multiline: %s}}" % multiline)
+		await js("__godotUpstream.replaceInput(__godotUpstream.eventCount, 'accepted', 0, 0)")
+		if not await wait_until(func(): return editor("input").text == "accepted", "the text before the next editor"):
+			return false
+	return true
+
+# Text that doesn't fit in maxLength is refused, and the text around it stays.
+func check_max_length(multiline: bool) -> bool:
+	await update("{inputProps: {multiline: %s, maxLength: 5}}" % multiline)
+	for edit in [["abcde", 2, 2, "x", "abcde"], ["abcd", 2, 2, "xy", "abxcd"], ["abcde", 1, 3, "xyz", "axyde"], ["aaaa", 2, 2, "ab", "aaaaa"], ["abc", 3, 3, "xyz", "abcxy"], ["a😀b", 1, 1, "xy", "ax😀b"]]:
+		await js("__godotUpstream.replaceInput(__godotUpstream.eventCount, '%s', %d, %d)" % edit.slice(0, 3))
+		# Godot counts the emoji as one character.
+		if not await wait_until(func(): return editor("input").text == edit[0], "the text %s" % edit[0]):
+			return false
+		await clear_events()
+		type(edit[3])
+		await pause(0.1)
+		if editor("input").text != edit[4]:
+			return fail("typing %s at %d to %d of %s with maxLength 5 gave %s" % [edit[3], edit[1], edit[2], edit[0], editor("input").text])
+		var fired: Array = await events()
+		if edit[0] == edit[4] and not fired.is_empty() or edit[0] != edit[4] and fired.back() != edit[4]:
+			return fail("typing %s into %s with maxLength 5 reported %s" % [edit[3], edit[0], fired])
+	return true
+
+func press_key(keycode: Key, unicode := 0, ctrl := false) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = keycode
+		event.unicode = unicode
+		event.ctrl_pressed = ctrl
+		event.pressed = pressed
+		get_viewport().push_input(event)
+
+# keyPress reports what edits the text, as on iOS and Android.
+func check_key_press(multiline: bool) -> bool:
+	await update("{inputProps: {multiline: %s}}" % multiline)
+	await js("__godotUpstream.keys.length = 0")
+	for key in [KEY_LEFT, KEY_HOME, KEY_SHIFT, KEY_CTRL, KEY_F5]:
+		press_key(key)
+	press_key(KEY_A, "a".unicode_at(0), true)
+	press_key(KEY_Q, "q".unicode_at(0))
+	press_key(KEY_BACKSPACE)
+	press_key(KEY_TAB)
+	await pause(0.1)
+	var keys: Array = await js("__godotUpstream.keys")
+	# Tab moves the focus from a LineEdit, and a TextEdit types it.
+	var expected := ["q", "Backspace", "Tab"] if multiline else ["q", "Backspace"]
+	if keys != expected:
+		return fail("the %s reported the keys %s" % [editor("input").get_class(), keys])
 	return true
 
 func check_switch() -> bool:
@@ -438,6 +489,14 @@ func check_modal_focus() -> bool:
 	press_action(&"ui_focus_next")
 	if focused() != "upper_input":
 		return fail("Tab from the end of the Modal went to %s" % focused())
+	# Tab also reaches what the open Modal adds.
+	await update("{late: true}")
+	if not await wait_until(func(): return node("upper_late") != null, "the view added to the Modal"):
+		return false
+	press_action(&"ui_focus_next")
+	if not node("upper_late").has_focus():
+		return fail("Tab did not reach the view added to the open Modal")
+	editor("upper_input").grab_focus()
 	await update("{upper: false}")
 	if not await wait_until(func(): return focused() == "lower_input", "the upper Modal to give the focus back to the lower one"):
 		return false

@@ -109,7 +109,8 @@ void RNAlertManagerModule::alertWithArgs(jsi::Runtime &rt, jsi::Object args, Asy
 				return;
 			}
 			const int index = int(button);
-			callback(double(std::stoi(keys[index])), keys[index]);
+			// Without a text field, iOS passes the button's key and no value.
+			callback.call([key = std::stoi(keys[index])](jsi::Runtime &p_runtime, jsi::Function &p_function) { p_function.call(p_runtime, key); });
 		});
 	});
 }

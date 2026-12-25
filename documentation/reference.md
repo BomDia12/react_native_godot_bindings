@@ -77,7 +77,7 @@ All live under `react_native/`:
 | `audio/max_polyphony` | 8 | Voices per audio bus |
 | `images/cache_bytes`, `max_encoded_bytes`, `max_decoded_bytes`, `total_bytes` | 64 MiB, 8 MiB, 64 MiB, 256 MiB | [Image memory](#services); a cache of 0 disables caching |
 | `images/max_concurrent_decodes` | 2 | Image decodes at once |
-| `network/http/max_active_requests` | 8 | HTTP requests at once; more wait their turn |
+| `network/http/max_active_requests` | 8 | HTTP requests at once, and as many image downloads; more wait their turn |
 | `network/http/max_body_bytes` | 8 MiB | Largest response body |
 | `network/websocket/max_message_bytes` | 1 MiB | Largest WebSocket message |
 | `network/tls/trusted_certificates` | empty | PEM file of certificates that HTTPS and WebSockets trust besides those Godot does |
@@ -283,8 +283,8 @@ mounting each frame. `requestAnimationFrame` runs once per display frame; a busy
 skips frames instead of bursting.
 
 `get_service_stats()` reports `frame_wait_budget_usec`, `frame_render_usec`,
-`frame_after_drain_usec` and `frame_answer_usec` for the wait, with HTTP, WebSocket, Blob and
-display counters.
+`frame_after_drain_usec` and `frame_answer_usec` for the wait, with HTTP (`http` for JavaScript,
+`image_http` for images), WebSocket, Blob and display counters.
 
 ### Performance and memory
 
@@ -541,27 +541,28 @@ map to Godot's. An `accessible` View is one element. `AccessibilityInfo` announc
 
 | Service | Notes |
 |---|---|
-| fetch, XHR | Godot's `HTTPClient` on a thread of its own, at most `max_active_requests` at once: TLS, redirects, timeouts, cancellation, decompression, multipart, Blob and binary bodies. Responses arrive complete, not streamed. The game never waits for a server, not even to reload or quit |
+| fetch, XHR | Godot's `HTTPClient` on a thread of its own, at most `max_active_requests` at once: TLS, redirects, timeouts, cancellation, decompression, multipart, Blob and binary bodies. Images download on as many connections of their own, so a slow image server never keeps a fetch waiting. Responses arrive complete, not streamed. The game never waits for a server, not even to reload or quit |
 | Cookies | None automatically, as in Godot: requests send only the `Cookie` headers JavaScript sets, and `clearCookies` reports `false` |
 | WebSocket | `WebSocketPeer`, text and binary, subprotocols, graceful close; no reconnect |
 | Blob, FileReader | Native Blob storage released when the last wrapper closes |
 | Audio | `godot-react-native/audio`: `GodotAudio.play(source, {bus, volumeDb, pitchScale})`, bus volume and mute |
 | Translations | `godot-react-native/i18n`: `tr`, `trN`, `useTranslation()` over Godot's catalogs |
-| AsyncStorage | `@react-native-async-storage/async-storage`, stored in `user://react_native/async_storage/` |
+| AsyncStorage | `@react-native-async-storage/async-storage`, stored in `user://react_native/async_storage/`, a file for each database |
 | Alerts | `Alert.alert` and per-root presenters, see [alerts](#alerts) |
 | AppState, Appearance, Dimensions, PixelRatio | The application window and screen; Appearance follows `appearance/*` |
-| Clipboard, Linking.openURL, Vibration, Keyboard | Godot's `DisplayServer` and `OS` where the platform provides them |
+| Clipboard, Linking.openURL, Vibration, Keyboard | Godot's `DisplayServer` and `OS` where the platform provides them. `openURL` rejects paths and `file:` URLs, which could run a program |
 
-Memory: HTTP buffers are bounded by `max_active_requests × max_body_bytes` (64 MiB by
-default), WebSocket buffers by 4 × `max_message_bytes`.
+Memory: HTTP buffers are bounded by `max_active_requests × max_body_bytes` (64 MiB by default), once
+for JavaScript's requests and once for images, WebSocket buffers by 4 × `max_message_bytes`.
 
 A decoded image counts 4 bytes per pixel towards `images/total_bytes` while it is displayed or
 cached; one that its `Image` is replacing no longer counts. Images that don't fit wait, in order,
 for others to go: the cache gives up its images first, and a warning says when displayed ones fill
-the total. Only an image that could never fit fails with `E_LIMIT`: one over `max_encoded_bytes`, or
-over `max_decoded_bytes` or the total once decoded. Images downloading or waiting for their decode
-hold at most about a quarter of the total, each download counting as `max_encoded_bytes`. Textures
-that Godot imported load whatever the total.
+the total. `Image.prefetch` and `Image.getSize` fail with `E_LIMIT` then, since no `Image` going
+away might ever make room for them. Of the others, only an image that could never fit fails with
+`E_LIMIT`: one over `max_encoded_bytes`, or over `max_decoded_bytes` or the total once decoded.
+Images downloading or waiting for their decode hold at most about a quarter of the total, each
+download counting as `max_encoded_bytes`. Textures that Godot imported load whatever the total.
 
 HTTPS and WebSockets trust the certificates Godot does. On iOS, which lists none, Godot's bundled ones
 can't be read, so with `trusted_certificates` set only that file is trusted, with a warning; a

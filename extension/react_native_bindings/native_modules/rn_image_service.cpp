@@ -180,13 +180,21 @@ void RNImageService::evict_oldest() {
 	cache.erase(oldest);
 }
 
+// Whether the bytes fit once the cache has given up the images that only it holds.
+bool RNImageService::can_make_room(uint64_t p_bytes) const {
+	uint64_t reclaimable = 0;
+	for (const auto &entry : cache) {
+		reclaimable += entry.second.resource.use_count() == 1 ? entry.second.resource->charge->bytes : 0;
+	}
+	return *memory + p_bytes <= limits.total_bytes + reclaimable;
+}
+
 // Drops cached images until the bytes fit beside what is in use. Those that are
 // displayed stay in memory.
-bool RNImageService::make_room(uint64_t p_bytes) {
+void RNImageService::make_room(uint64_t p_bytes) {
 	while (*memory + p_bytes > limits.total_bytes && !cache.empty()) {
 		evict_oldest();
 	}
-	return *memory + p_bytes <= limits.total_bytes;
 }
 std::shared_ptr<const RNImageResource> RNImageService::cached(const RNImageSource &p_source) {
 	if (!p_source.shared) {
@@ -281,20 +289,44 @@ void RNImageService::start_decodes() {
 	while (!queued_decodes.empty() && int(running_decodes.size()) < limits.concurrent_decodes) {
 		const std::shared_ptr<Decode> decode = queued_decodes.front();
 		const uint64_t pixels = pixels_of(decode->dimensions);
-		const uint64_t required = queued_decode_bytes() + pixels * DECODE_BYTES_PER_PIXEL;
-		if (!make_room(required) && (!running_decodes.empty() || !make_room(pixels * TEXTURE_BYTES_PER_PIXEL))) {
-			if (running_decodes.empty() && !reported_full) {
+		uint64_t required = queued_decode_bytes() + pixels * DECODE_BYTES_PER_PIXEL;
+		if (running_decodes.empty() && !can_make_room(required)) {
+			required = pixels * TEXTURE_BYTES_PER_PIXEL;
+		}
+		if (!can_make_room(required)) {
+			if (running_decodes.empty()) {
+				refuse_undisplayed();
+			}
+			if (running_decodes.empty() && !pending.empty() && !reported_full) {
 				reported_full = true;
 				WARN_PRINT(vformat("Displayed images fill react_native/images/total_bytes, so %d more wait until some are removed.", int64_t(pending.size())));
 			}
 			return;
 		}
+		make_room(required);
 		reported_full = false;
 		queued_decodes.pop_front();
 		decode->charge = std::make_unique<RNImageCharge>(memory, decode->bytes.size() + pixels * DECODE_BYTES_PER_PIXEL);
 		decode->task = WorkerThreadPool::get_singleton()->add_native_task(&RNImageService::decode_task, decode.get(), false, "React Native image decode");
 		running_decodes.push_back(decode);
 		peak_decodes = MAX(peak_decodes, running_decodes.size());
+	}
+}
+
+// No Image shows what a prefetch or a size waits for, so they fail instead of
+// waiting for displayed images to go, which may never happen.
+void RNImageService::refuse_undisplayed() {
+	std::map<uint64_t, std::function<void(RNImageResult)>> refused;
+	for (const auto &[id, work] : pending) {
+		for (const auto &[subscription, subscriber] : work.subscribers) {
+			if (!work.source.imported && !subscriber.displayed) {
+				refused[subscription] = subscriber.completion;
+			}
+		}
+	}
+	for (const auto &[subscription, completion] : refused) {
+		cancel(subscription);
+		completion(failure(RNErrorCode::LIMIT, "Displayed images fill react_native/images/total_bytes"));
 	}
 }
 
@@ -369,7 +401,7 @@ RNError RNImageService::load_file(uint64_t p_pending, const RNImageSource &p_sou
 
 // Cached images complete at once. Everything else completes from process(),
 // and requests for one shared image join while it loads.
-uint64_t RNImageService::request(const RNImageSource &p_source, std::function<void(RNImageResult)> p_completion) {
+uint64_t RNImageService::request(const RNImageSource &p_source, std::function<void(RNImageResult)> p_completion, bool p_displayed) {
 	if (auto resource = cached(p_source)) {
 		RNImageResult result;
 		result.resource = resource;
@@ -380,7 +412,7 @@ uint64_t RNImageService::request(const RNImageSource &p_source, std::function<vo
 	if (p_source.shared) {
 		for (auto &entry : pending) {
 			if (entry.second.source.shared && entry.second.source.key == p_source.key) {
-				entry.second.subscribers[subscription] = std::move(p_completion);
+				entry.second.subscribers[subscription] = { std::move(p_completion), p_displayed };
 				return subscription;
 			}
 		}
@@ -395,7 +427,7 @@ uint64_t RNImageService::request(const RNImageSource &p_source, std::function<vo
 	}
 	Pending work;
 	work.source = p_source;
-	work.subscribers[subscription] = std::move(p_completion);
+	work.subscribers[subscription] = { std::move(p_completion), p_displayed };
 	pending[subscription] = std::move(work);
 	if (p_source.imported) {
 		load_imported(subscription);
@@ -467,7 +499,7 @@ void RNImageService::complete(uint64_t p_pending, const RNImageResult &p_result,
 	pending.erase(found);
 	remember(work.source, p_result, p_cacheable);
 	for (const auto &subscriber : work.subscribers) {
-		subscriber.second(p_result);
+		subscriber.second.completion(p_result);
 	}
 }
 

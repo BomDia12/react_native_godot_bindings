@@ -62,11 +62,12 @@ def check_row(directory: Path, row: Row, test_ids: set[str], limitations: set[st
     for label, target in evidence:
         if target == TEST_IDS and label not in test_ids:
             problems.append(f"{row}: {label} is not a test ID of {TEST_IDS}")
-    for cell in row.cells.values():
-        for _, target in LINK.findall(cell):
-            if "://" not in target and not (directory / target.split("#")[0]).exists():
-                problems.append(f"{row}: {target} does not exist")
     return problems
+
+
+def missing_links(directory: Path, row: Row) -> list[str]:
+    targets = [target for cell in row.cells.values() for _, target in LINK.findall(cell)]
+    return [f"{row}: {target} does not exist" for target in targets if "://" not in target and not (directory / target.split("#")[0]).exists()]
 
 
 def matrices(directory: Path) -> list[str]:
@@ -83,9 +84,11 @@ def totals_table(rows: list[Row]) -> str:
 
 def check(directory: Path) -> tuple[list[str], str]:
     rows = [row for name in matrices(directory) for row in read_rows(directory, name)]
-    test_ids = {row.cells["ID"] for row in read_rows(directory, TEST_IDS)}
+    tests = read_rows(directory, TEST_IDS)
+    test_ids = {row.cells["ID"] for row in tests}
     limitations = {f"{LIMITATIONS}#{entry}" for entry in anchors(directory / LIMITATIONS)}
     problems = [problem for row in rows for problem in check_row(directory, row, test_ids, limitations)]
+    problems += [problem for row in rows + tests for problem in missing_links(directory, row)]
     ids = Counter(row.cells["ID"] for row in rows)
     problems += [f"{row}: the ID is used more than once" for row in rows if ids[row.cells["ID"]] > 1]
     totals = totals_table(rows)
