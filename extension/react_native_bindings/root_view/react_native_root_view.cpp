@@ -616,20 +616,19 @@ void ReactNativeRootView::reload() {
 	}
 }
 
-RNMountedSurface ReactNativeRootView::_attach_surface(SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories, std::shared_ptr<const RNThemeMetrics> p_theme) {
+std::shared_ptr<RNComponentViewRegistry> ReactNativeRootView::_attach_surface(SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories, std::shared_ptr<const RNThemeMetrics> p_theme) {
 	_detach_surface();
 	surface_id = p_surface;
 	if (is_inside_tree()) {
 		laid_out_transform = get_screen_transform();
 	}
-	root_component = std::make_unique<RNRootComponentView>(p_surface, container);
+	auto root_component = std::make_unique<RNRootComponentView>(p_surface, container);
 	root_component->set_size_listener([this](const Size2 &p_size) { _content_size_changed(p_size); });
-	views = std::make_unique<RNComponentViewRegistry>(std::move(p_factories));
+	views = std::make_shared<RNComponentViewRegistry>(std::move(p_factories), std::move(root_component));
 	views->set_theme(std::move(p_theme));
-	views->register_root(p_surface, root_component.get());
 	views->set_change_listener([this](RNComponentView *p_view) { _connect_input(p_view); });
 	views->set_destroy_listener([this](Tag p_tag) { input_router.view_destroyed(p_tag); });
-	return { views.get(), nullptr };
+	return views;
 }
 
 void ReactNativeRootView::_detach_surface() {
@@ -637,10 +636,11 @@ void ReactNativeRootView::_detach_surface() {
 		return;
 	}
 	input_router.cancel_all();
-	views->clear();
-	views.reset();
-	root_component.reset();
 	surface_id = 0;
+	// A scene that leaves with its view can take this root out of the tree, which
+	// detaches it again.
+	const std::shared_ptr<RNComponentViewRegistry> closing = std::move(views);
+	closing->close();
 }
 
 void ReactNativeRootView::_connect_control(Control *p_control) {
@@ -713,7 +713,7 @@ void ReactNativeRootView::_on_host_gui_input(const Ref<InputEvent> &p_event, uin
 	if (view) {
 		view = _box_only_target(view);
 	}
-	if (view == root_component.get()) {
+	if (view && views->is_root(view->get_tag())) {
 		view = nullptr;
 	}
 	if (!view && Ref<InputEventMouseMotion>(p_event).is_null()) {

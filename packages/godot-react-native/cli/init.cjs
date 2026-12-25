@@ -10,7 +10,7 @@ const path = require('path');
 const {execSync} = require('child_process');
 const {parseArgs} = require('util');
 const {PACKAGE_VERSION, installReleasedAddons} = require('./addon.cjs');
-const {readPlatform, resolveEditor} = require('./editor.cjs');
+const editor = require('./editor.cjs');
 const {addProjectSettings, findGodotRoot, ignoreNodeModules, readProjectSettings, resPath} = require('./project.cjs');
 
 const PACKAGE_ROOT = path.join(__dirname, '..');
@@ -28,13 +28,17 @@ function templateFiles() {
     .filter(file => file !== 'Main.tscn' && fs.statSync(path.join(TEMPLATE_ROOT, file)).isFile());
 }
 
-function writeTemplate(jsRoot, values) {
+function refuseConflicts(jsRoot) {
   const conflicts = templateFiles()
     .map(file => path.join(jsRoot, RENAMED_TEMPLATE_FILES[file] ?? file))
     .filter(file => fs.existsSync(file));
   if (conflicts.length > 0) {
     throw new Error('These files already exist; move them away and run again:\n' + conflicts.join('\n'));
   }
+}
+
+function writeTemplate(jsRoot, values) {
+  refuseConflicts(jsRoot);
   fs.mkdirSync(jsRoot, {recursive: true});
   for (const file of templateFiles()) {
     const content = fs.readFileSync(path.join(TEMPLATE_ROOT, file), 'utf8').replace(/\{\{(\w+)\}\}/g, (_match, key) => values[key]);
@@ -63,6 +67,7 @@ function dependsOnReactNative(jsRoot) {
 }
 
 function createProject(godotRoot, jsRoot, dependency) {
+  refuseConflicts(jsRoot);
   const projectFile = path.join(godotRoot, 'project.godot');
   if (!fs.existsSync(projectFile)) {
     fs.mkdirSync(godotRoot, {recursive: true});
@@ -70,6 +75,14 @@ function createProject(godotRoot, jsRoot, dependency) {
   }
   const manifest = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'));
   const root = 'res://' + path.relative(godotRoot, jsRoot).replaceAll(path.sep, '/') + '/';
+  addProjectSettings(godotRoot, {
+    'react_native/project/root': root,
+    'react_native/bundle/path': root + 'dist/index.bundle.js',
+    'react_native/dev_server/enabled': true,
+    'react_native/dev_server/entry': 'index',
+  });
+  addMainScene(godotRoot);
+  // Last, because a project whose package.json names this package counts as created.
   writeTemplate(jsRoot, {
     contracts: root + 'contracts',
     name: packageName(godotRoot),
@@ -79,31 +92,30 @@ function createProject(godotRoot, jsRoot, dependency) {
     typesReact: manifest.devDependencies['@types/react'],
     typescript: manifest.devDependencies.typescript,
   });
-  execSync('npm install', {cwd: jsRoot, stdio: 'inherit'});
-  ignoreNodeModules(jsRoot);
-
-  addProjectSettings(godotRoot, {
-    'react_native/project/root': root,
-    'react_native/bundle/path': root + 'dist/index.bundle.js',
-    'react_native/dev_server/enabled': true,
-    'react_native/dev_server/entry': 'index',
-  });
-  addMainScene(godotRoot);
 }
 
-function requireSameVersion(jsRoot) {
+const OTHER_LOCK_FILES = {'yarn.lock': 'yarn', 'pnpm-lock.yaml': 'pnpm', 'bun.lock': 'bun', 'bun.lockb': 'bun'};
+
+// Finishes an install that npm didn't. npm writes its record of node_modules
+// once every package is in place.
+function installPackages(jsRoot) {
   const manifest = path.join(jsRoot, 'node_modules', 'godot-react-native', 'package.json');
-  if (!fs.existsSync(manifest)) {
-    throw new Error(`Run npm install in ${jsRoot} first.`);
+  const otherLockFile = Object.keys(OTHER_LOCK_FILES).find(file => fs.existsSync(path.join(jsRoot, file)));
+  if (otherLockFile == null && !(fs.existsSync(manifest) && fs.existsSync(path.join(jsRoot, 'node_modules', '.package-lock.json')))) {
+    execSync('npm install', {cwd: jsRoot, stdio: 'inherit'});
+  } else if (!fs.existsSync(manifest)) {
+    throw new Error(`Run ${OTHER_LOCK_FILES[otherLockFile]} install in ${jsRoot} first.`);
   }
+  ignoreNodeModules(jsRoot);
   const {version} = JSON.parse(fs.readFileSync(manifest, 'utf8'));
   if (version !== PACKAGE_VERSION) {
     throw new Error(`${jsRoot} uses godot-react-native ${version}, but this is ${PACKAGE_VERSION}. Run npx godot-react-native from ${jsRoot}.`);
   }
 }
 
-async function main() {
+async function main(args) {
   const {values: options} = parseArgs({
+    args,
     options: {
       path: {type: 'string'},
       root: {type: 'string', default: 'react_native'},
@@ -113,7 +125,7 @@ async function main() {
       addon: {type: 'string'},
     },
   });
-  const platform = readPlatform();
+  const platform = editor.readPlatform();
   if (platform == null) {
     throw new Error('This godot-react-native was not packed for a release, so it has no addon to install. Pack it with scripts/package_npm.sh.');
   }
@@ -124,12 +136,12 @@ async function main() {
     const localPackage = options.package && 'file:' + path.relative(jsRoot, path.resolve(options.package)).replaceAll(path.sep, '/');
     createProject(godotRoot, jsRoot, localPackage ?? platform.package ?? PACKAGE_VERSION);
   }
-  requireSameVersion(jsRoot);
+  installPackages(jsRoot);
   await installReleasedAddons(godotRoot, {targets: options.targets.split(',').filter(Boolean), archives: options.addon && path.resolve(options.addon)});
-  const editor = await resolveEditor({godot: options.godot});
+  const editorPath = await editor.resolveEditor({godot: options.godot});
   console.info(`
 React Native is ready in ${jsRoot}.
-Godot editor: ${editor}
+Godot editor: ${editorPath}
 
 From ${jsRoot}:
   npx react-native run-godot           run the game
@@ -138,10 +150,10 @@ From ${jsRoot}:
 }
 
 if (require.main === module) {
-  main().catch(error => {
+  main(process.argv.slice(2)).catch(error => {
     console.error(error.message);
     process.exitCode = 1;
   });
 }
 
-module.exports = {addMainScene, packageName, writeTemplate};
+module.exports = {addMainScene, main, packageName, writeTemplate};

@@ -13,7 +13,7 @@
 using namespace facebook::react;
 
 String rn_downloaded_resource_path(const std::string &p_url) {
-	return "user://react_native/cache/downloads/" + String::utf8(p_url.c_str()).sha256_text();
+	return "user://react_native/cache/downloads/" + rn_string(p_url).sha256_text();
 }
 
 // Upstream puts the app id into inspector URLs unescaped, so it keeps only
@@ -40,7 +40,7 @@ RNDevServer::~RNDevServer() = default;
 namespace {
 
 std::string metro_url(const RNDevServerSettings &p_settings, const String &p_entry, const std::string &p_app_id, bool p_modules_only) {
-	const String url = vformat("http://%s:%d/%s.bundle?platform=godot&dev=true&lazy=true&minify=false&app=%s&modulesOnly=%s&runModule=true&inlineSourceMap=false&excludeSource=true&sourcePaths=url-server", p_settings.host, p_settings.port, p_entry, String::utf8(p_app_id.c_str()), p_modules_only ? "true" : "false");
+	const String url = vformat("http://%s:%d/%s.bundle?platform=godot&dev=true&lazy=true&minify=false&app=%s&modulesOnly=%s&runModule=true&inlineSourceMap=false&excludeSource=true&sourcePaths=url-server", p_settings.host, p_settings.port, p_entry, rn_string(p_app_id), p_modules_only ? "true" : "false");
 	return url.utf8().get_data();
 }
 
@@ -50,7 +50,7 @@ std::string metro_url(const RNDevServerSettings &p_settings, const String &p_ent
 constexpr int STATUS_TIMEOUT_MSEC = 5000;
 
 void warn_unavailable(const std::string &p_url, const String &p_reason) {
-	WARN_PRINT(vformat("The Metro bundle at %s could not be downloaded (%s); loading the prebuilt bundle.", String::utf8(p_url.c_str()), p_reason));
+	WARN_PRINT(vformat("The Metro bundle at %s could not be downloaded (%s); loading the prebuilt bundle.", rn_string(p_url), p_reason));
 }
 
 } // namespace
@@ -97,7 +97,7 @@ void RNDevServer::download_bundle(RNHTTPService &p_http, std::function<void(bool
 
 void RNDevServer::download(RNHTTPService &p_http, const std::string &p_url, std::function<void(bool)> p_done) const {
 	RNHTTPRequest request;
-	request.url = String::utf8(p_url.c_str());
+	request.url = rn_string(p_url);
 	request.tooling = true;
 	RNError error;
 	auto completed = [url = p_url, p_done](RNHTTPResponse p_response) {

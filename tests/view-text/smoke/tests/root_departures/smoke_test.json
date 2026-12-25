@@ -1,0 +1,5 @@
+{
+  "id": "root-departures",
+  "scene": "res://smoke/tests/root_departures/RootDepartures.tscn",
+  "timeout_seconds": 90
+}

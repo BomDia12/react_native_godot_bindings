@@ -1,0 +1,9 @@
+{
+  "id": "image-budget",
+  "scene": "res://smoke/tests/image_budget/ImageBudget.tscn",
+  "timeout_seconds": 60,
+  "fixture": {
+    "kind": "local_network",
+    "config": "fixtures/image_network.json"
+  }
+}

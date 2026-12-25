@@ -1,0 +1,2 @@
+# The last check fills a budget made too small for its images.
+^WARNING: Displayed images fill react_native/images/total_bytes, so 1 more wait until some are removed\.$

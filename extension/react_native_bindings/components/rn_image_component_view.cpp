@@ -1,5 +1,6 @@
 #include "rn_image_component_view.h"
 
+#include "../godot_compat.h"
 #include "../host/rn_main_thread_queue.h"
 
 #include <react/renderer/components/image/ImageEventEmitter.h>
@@ -55,7 +56,7 @@ public:
 	}
 	void didReceiveFailure(const ImageLoadError &p_error) const override {
 		const auto message = std::static_pointer_cast<const std::string>(p_error.getError());
-		_deliver(nullptr, message ? String::utf8(message->c_str()) : String("Image failed to load"));
+		_deliver(nullptr, message ? rn_string(*message) : String("Image failed to load"));
 	}
 };
 
@@ -94,6 +95,8 @@ void RNImageComponentView::update_state(const State::Shared &p_state) {
 		image->set_resource(nullptr);
 		return;
 	}
+	// The image shown until this one loads mustn't keep it waiting for memory.
+	image->release_resource();
 	_observe(request);
 }
 
@@ -138,8 +141,11 @@ void RNImageComponentView::_loaded(const std::shared_ptr<const RNImageResource> 
 			loaded.size = { .width = p_resource->texture->get_width() / scale, .height = p_resource->texture->get_height() / scale };
 			emitter->onLoad(loaded);
 		}
-	} else if (emitter) {
-		emitter->onError(ImageErrorInfo{ .error = p_error.utf8().get_data() });
+	} else {
+		image->set_resource(nullptr);
+		if (emitter) {
+			emitter->onError(ImageErrorInfo{ .error = p_error.utf8().get_data() });
+		}
 	}
 	if (emitter) {
 		emitter->onLoadEnd();

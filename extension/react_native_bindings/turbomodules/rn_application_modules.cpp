@@ -93,7 +93,7 @@ jsi::Object RNI18nManagerModule::getConstants(jsi::Runtime &rt) {
 void RNI18nManagerModule::_set(const char *p_option, bool p_enabled) {
 	context.main_thread->post([application = context.application, option = std::string(p_option), p_enabled]() {
 		if (!application->set_direction_preference(option, p_enabled)) {
-			ERR_PRINT(vformat("I18nManager could not save the %s preference.", String::utf8(option.c_str())));
+			ERR_PRINT(vformat("I18nManager could not save the %s preference.", rn_string(option)));
 		}
 	});
 }
@@ -122,7 +122,7 @@ jsi::Value RNClipboardModule::getString(jsi::Runtime &rt) {
 void RNClipboardModule::setString(jsi::Runtime &rt, const std::string &content) {
 	context.main_thread->post([content]() {
 		if (display_has(DisplayServer::FEATURE_CLIPBOARD)) {
-			DisplayServer::get_singleton()->clipboard_set(String::utf8(content.c_str()));
+			DisplayServer::get_singleton()->clipboard_set(rn_string(content));
 		}
 	});
 }
@@ -141,7 +141,7 @@ jsi::Value RNLinkingManagerModule::canOpenURL(jsi::Runtime &rt, const std::strin
 
 jsi::Value RNLinkingManagerModule::openURL(jsi::Runtime &rt, const std::string &url) {
 	return RNJSPromise::create(rt, jsInvoker_, [main_thread = context.main_thread, url](std::shared_ptr<RNJSPromise> p_promise) {
-		const String target = String::utf8(url.c_str());
+		const String target = rn_string(url);
 		if (target.is_empty() || target.find(":") <= 0 || target.contains("\n") || target.contains("\r")) {
 			p_promise->reject("E_VALIDATION", "Linking.openURL requires a URL with a scheme.");
 			return;

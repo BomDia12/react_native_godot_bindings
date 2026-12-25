@@ -19,11 +19,28 @@ function renameKeys(value: unknown, rename: (name: string) => string): unknown {
   return Object.fromEntries(Object.entries(value).map(([key, field]) => [rename(key), renameKeys(field, rename)]));
 }
 
-// The root's contract values, starting from the props the surface started
+// Every change carries all the values, so the parts that stay equal keep their
+// identity, which React.memo compares.
+function keepUnchanged(previous: any, next: any): any {
+  if (previous === null || next === null || typeof previous !== 'object' || typeof next !== 'object') {
+    return next;
+  }
+  const merged: any = Array.isArray(next) ? [] : {};
+  for (const key of Object.keys(next)) {
+    merged[key] = keepUnchanged(previous[key], next[key]);
+  }
+  const keys = Object.keys(merged);
+  const unchanged = keys.length === Object.keys(previous).length && keys.every(key => Object.is(merged[key], previous[key]));
+  return unchanged && Array.isArray(previous) === Array.isArray(next) ? previous : merged;
+}
+
+const toProps = (values: Values) => renameKeys(values, camelCase) as Values;
+
+// The root's contract values as props, starting from those the surface started
 // with. A snapshot when the binding connects catches writes made before; after
 // that every change carries the values.
-function useContract(rootTag: number, initial: Values): {values: Values; handle: string | null} {
-  const [contract, setContract] = useState<{values: Values; handle: string | null}>({values: initial, handle: null});
+function useContract(rootTag: number, initial: Values): {props: Values; handle: string | null} {
+  const [contract, setContract] = useState<{props: Values; handle: string | null}>(() => ({props: toProps(initial), handle: null}));
   useEffect(() => {
     let sequence = -1;
     const accept = (change: GodotSceneChange) => {
@@ -35,12 +52,14 @@ function useContract(rootTag: number, initial: Values): {values: Values; handle:
     };
     const changes = onChanged(rootTag, change => {
       if (change.event === 'changed' && accept(change)) {
-        setContract(current => ({...current, values: (change.payload as {values: Values}).values}));
+        const props = toProps((change.payload as {values: Values}).values);
+        setContract(current => ({...current, props: keepUnchanged(current.props, props)}));
       }
     });
     const snapshots = watchSnapshots(rootTag, change => {
       if (accept(change)) {
-        setContract(current => (change.ready && change.snapshot ? {values: change.snapshot.payload as Values, handle: change.binding} : {...current, handle: null}));
+        const props = change.ready && change.snapshot ? toProps(change.snapshot.payload as Values) : null;
+        setContract(current => (props ? {props: keepUnchanged(current.props, props), handle: change.binding} : {...current, handle: null}));
       }
     });
     return () => {
@@ -57,7 +76,7 @@ function useContract(rootTag: number, initial: Values): {values: Values; handle:
  */
 export function withGodotContract<P extends object>(Component: ComponentType<P>, events: Record<string, string> = {}): ComponentType<{rootTag: number}> {
   return function GodotContractRoot({rootTag, ...initial}: {rootTag: number}) {
-    const {values, handle} = useContract(rootTag, initial);
+    const {props, handle} = useContract(rootTag, initial);
     const handlers = useMemo(
       () =>
         Object.fromEntries(
@@ -74,6 +93,6 @@ export function withGodotContract<P extends object>(Component: ComponentType<P>,
         ),
       [rootTag, handle],
     );
-    return <Component {...(renameKeys(values, camelCase) as P)} {...handlers} />;
+    return <Component {...(props as P)} {...handlers} />;
   };
 }

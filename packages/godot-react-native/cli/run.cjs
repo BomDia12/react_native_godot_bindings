@@ -10,13 +10,23 @@ const {ignoreNodeModules} = require('./project.cjs');
 
 const METRO_START_TIMEOUT_MS = 60000;
 
-async function isMetroRunning({host, port}) {
+// Whether Metro serves the project, as opposed to not running. Metro for
+// another project is an error, because the game would run that one's bundle.
+async function isMetroRunning({jsRoot, devServer: {host, port}}) {
+  let response;
   try {
-    const response = await fetch(`http://${host}:${port}/status`, {signal: AbortSignal.timeout(1000)});
-    return (await response.text()) === 'packager-status:running';
+    response = await fetch(`http://${host}:${port}/status`, {signal: AbortSignal.timeout(1000)});
+    if ((await response.text()) !== 'packager-status:running') {
+      return false;
+    }
   } catch {
     return false;
   }
+  const served = decodeURI(response.headers.get('X-React-Native-Project-Root') ?? '');
+  if (served !== fs.realpathSync(jsRoot)) {
+    throw new Error(`Port ${port} is taken by Metro for ${served || 'another project'}. Stop it, or change react_native/dev_server/port.`);
+  }
+  return true;
 }
 
 async function startMetro(project) {
@@ -26,7 +36,7 @@ async function startMetro(project) {
     {stdio: ['ignore', 'inherit', 'inherit']},
   );
   const deadline = Date.now() + METRO_START_TIMEOUT_MS;
-  while (!(await isMetroRunning(project.devServer))) {
+  while (!(await isMetroRunning(project))) {
     if (metro.exitCode != null || Date.now() > deadline) {
       metro.kill();
       throw new Error('Metro did not start.');
@@ -59,7 +69,7 @@ async function runGodot(project, {packager = true, editor: openEditor = false, g
   generateContracts(project, editor);
   const usesMetro = packager && project.devServer.enabled;
   let metro = null;
-  if (usesMetro && !(await isMetroRunning(project.devServer))) {
+  if (usesMetro && !(await isMetroRunning(project))) {
     metro = await startMetro(project);
   } else if (!usesMetro) {
     await buildProject(project);

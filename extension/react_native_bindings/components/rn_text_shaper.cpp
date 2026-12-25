@@ -184,12 +184,12 @@ Ref<Font> RNTextShaper::_font(const TextAttributes &p_attributes, const RNThemeM
 	Ref<Font> base = theme_font;
 	Dictionary variation;
 	if (!themed.family.empty()) {
-		base = rn_load_font_family(String::utf8(themed.family.c_str()), variation);
+		base = rn_load_font_family(rn_string(themed.family), variation);
 	}
 	if (base.is_null()) {
 		// "System" is React Native's name for the platform's own font.
 		if (themed.family != "System") {
-			ERR_PRINT(vformat("fontFamily '%s' did not resolve to a registered alias or a res:// Godot Font.", String::utf8(themed.family.c_str())));
+			ERR_PRINT(vformat("fontFamily '%s' did not resolve to a registered alias or a res:// Godot Font.", rn_string(themed.family)));
 		}
 		base = theme_font;
 	}
@@ -248,7 +248,7 @@ void RNTextShaper::_shape(const AttributedString &p_string, const ParagraphAttri
 		direction = direction ? direction : attributes.baseWritingDirection;
 		layout_direction = layout_direction ? layout_direction : attributes.layoutDirection;
 		RNParagraphLayout::Fragment output;
-		output.text = transformed(String::utf8(fragment.string.c_str()), attributes.textTransform);
+		output.text = transformed(rn_string(fragment.string), attributes.textTransform);
 		output.font = _font(attributes, *metrics);
 		const std::string theme_type = RNThemedFontFamily::parse(attributes.fontFamily).theme_type;
 		const RNThemeTypeMetrics &type = metrics->get_type("RichTextLabel", theme_type);

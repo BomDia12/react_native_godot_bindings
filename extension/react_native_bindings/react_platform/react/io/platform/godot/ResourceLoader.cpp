@@ -20,13 +20,13 @@ bool is_url(const std::string &p_path) {
 
 // A URL names the copy the host downloaded, such as a Metro bundle.
 String godot_file(const std::string &p_path) {
-	return is_url(p_path) ? rn_downloaded_resource_path(p_path) : String::utf8(p_path.c_str());
+	return is_url(p_path) ? rn_downloaded_resource_path(p_path) : rn_string(p_path);
 }
 
 } // namespace
 
 bool ResourceLoader::isResourceDirectory(const std::string &p_path) {
-	return is_godot_path(p_path) && DirAccess::dir_exists_absolute(String::utf8(p_path.c_str()));
+	return is_godot_path(p_path) && DirAccess::dir_exists_absolute(rn_string(p_path));
 }
 
 bool ResourceLoader::isResourceFile(const std::string &p_path) {

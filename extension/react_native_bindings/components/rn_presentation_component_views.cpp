@@ -1,5 +1,7 @@
 #include "rn_presentation_component_views.h"
 
+#include "../godot_compat.h"
+
 #include <react/renderer/components/FBReactNativeSpec/EventEmitters.h>
 #include <react/renderer/components/FBReactNativeSpec/Props.h>
 #include <react/renderer/components/godotwindow/GodotWindowShadowNode.h>
@@ -73,7 +75,7 @@ void RNWindowComponentView::update_props(const Props::Shared &p_old, const Props
 	props = std::static_pointer_cast<const ViewProps>(p_new);
 	const auto &next = static_cast<const GodotWindowProps &>(*p_new);
 	const Size2 declared(next.windowWidth, next.windowHeight);
-	window->present(String::utf8(next.title.c_str()), window->resolve_size(declared), declared, next.visible);
+	window->present(rn_string(next.title), window->resolve_size(declared), declared, next.visible);
 }
 
 void RNWindowComponentView::update_layout(const LayoutMetrics &p_metrics) {

@@ -48,7 +48,7 @@ class RNHTTPService {
 	const RNServiceSettings settings;
 	std::map<uint64_t, Request> requests;
 	uint64_t next_id = 1;
-	Ref<TLSOptions> tls_options;
+	const Ref<TLSOptions> tls_options;
 
 	std::thread worker;
 	// Guards the members below, which the worker shares.
@@ -73,7 +73,7 @@ class RNHTTPService {
 	void run_worker();
 
 public:
-	explicit RNHTTPService(const RNServiceSettings &p_settings = RNServiceSettings());
+	RNHTTPService(const RNServiceSettings &p_settings, const Ref<TLSOptions> &p_tls_options);
 	~RNHTTPService();
 	uint64_t submit(const RNHTTPRequest &p_request, std::function<void(RNHTTPResponse)> p_completion, RNError &r_error);
 	// Returns whether the request is gone. One on the wire completes with E_CANCELLED at the next frame instead.
@@ -84,7 +84,6 @@ public:
 	Dictionary stats() const;
 	// Every active request can buffer a response of the largest size at once.
 	uint64_t buffer_budget() const { return uint64_t(settings.max_active_requests) * uint64_t(settings.max_body_bytes); }
-	bool set_trust_resource(const String &p_path, RNError &r_error);
 };
 std::shared_ptr<RNImageTransport> rn_http_image_transport(const std::shared_ptr<RNHTTPService> &p_service);
 class RNBlobService;

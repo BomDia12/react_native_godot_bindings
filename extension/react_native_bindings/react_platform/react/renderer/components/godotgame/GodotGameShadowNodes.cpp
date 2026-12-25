@@ -1,5 +1,7 @@
 #include "GodotGameShadowNodes.h"
 
+#include "godot_compat.h"
+
 namespace facebook::react {
 
 extern const char GodotProgressBarComponentName[] = "GodotProgressBar";
@@ -21,7 +23,7 @@ Size GodotRichTextShadowNode::measureContent(const LayoutContext &, const Layout
 	}
 	const GodotRichTextProps &props = getConcreteProps();
 	const std::shared_ptr<const RNThemeMetrics> metrics = theme_->get(getSurfaceId());
-	const Size2 size = measurer_->measure(String::utf8(props.bbcode.c_str()), props.customEffects, props.godotThemeType, metrics, layoutConstraints.maximumSize.width);
+	const Size2 size = measurer_->measure(rn_string(props.bbcode), props.customEffects, props.godotThemeType, metrics, layoutConstraints.maximumSize.width);
 	return layoutConstraints.clamp({ .width = size.x, .height = size.y });
 }
 

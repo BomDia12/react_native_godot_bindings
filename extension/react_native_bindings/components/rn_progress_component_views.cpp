@@ -1,5 +1,7 @@
 #include "rn_progress_component_views.h"
 
+#include "../godot_compat.h"
+
 #include <godot_cpp/classes/range.hpp>
 #include <react/renderer/components/ReactNativeGodotSpec/Props.h>
 
@@ -35,7 +37,7 @@ void RNProgressBarComponentView::update_props(const Props::Shared &p_old, const 
 	apply_range(bar, next.minimumValue, next.maximumValue, next.step, next.value);
 	bar->set_fill_mode(int(next.fillMode));
 	bar->set_show_percentage(next.showPercentage);
-	bar->set_theme_type_variation(String::utf8(next.godotThemeType.c_str()));
+	bar->set_theme_type_variation(rn_string(next.godotThemeType));
 }
 
 RNTextureProgressBarComponentView::RNTextureProgressBarComponentView(Tag p_tag, std::shared_ptr<RNImageService> p_images) :

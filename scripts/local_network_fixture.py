@@ -229,10 +229,13 @@ async def run(config, repo_root, records):
     def refuse(connection, request):
         return connection.respond(403, "refused") if request.path == "/refused" else None
     https = None
+    wss = None
+    def serve_sockets(tls=None):
+        return serve(websocket, "127.0.0.1", 0, ssl=tls, subprotocols=["fixture"], select_subprotocol=lambda connection, protocols: "fixture" if "fixture" in protocols else None, process_request=refuse, max_size=1024*1024)
     # The system accepts connections to this port, but nothing ever answers them.
     silent = socket.create_server(("127.0.0.1", 0))
     try:
-        async with serve(websocket, "127.0.0.1", 0, subprotocols=["fixture"], select_subprotocol=lambda connection, protocols: "fixture" if "fixture" in protocols else None, process_request=refuse, max_size=1024*1024) as ws:
+        async with serve_sockets() as ws:
             readiness = {"http": f"http://127.0.0.1:{http.server_port}", "websocket": f"ws://127.0.0.1:{ws.sockets[0].getsockname()[1]}", "silent": f"tcp://127.0.0.1:{silent.getsockname()[1]}", "records": str(records)}
             if "tls" in config:
                 tls = config["tls"]
@@ -247,11 +250,14 @@ async def run(config, repo_root, records):
                 https = Server(("127.0.0.1", 0), Handler)
                 https.socket = context.wrap_socket(https.socket, server_side=True)
                 threading.Thread(target=https.serve_forever, daemon=True).start()
-                readiness.update({"https": f"https://127.0.0.1:{https.server_port}", "ca": str(files["ca"])})
+                wss = await serve_sockets(context)
+                readiness.update({"https": f"https://127.0.0.1:{https.server_port}", "wss": f"wss://127.0.0.1:{wss.sockets[0].getsockname()[1]}", "ca": str(files["ca"])})
             print(json.dumps(readiness), flush=True)
             await stop.wait()
     finally:
         silent.close()
+        if wss:
+            wss.close()
         if https:
             https.shutdown()
             https.server_close()

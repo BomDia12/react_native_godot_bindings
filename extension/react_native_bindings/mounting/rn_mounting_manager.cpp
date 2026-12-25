@@ -69,8 +69,8 @@ void RNMountingManager::tick_layout_animations() {
 	});
 }
 
-void RNMountingManager::register_surface(SurfaceId p_surface, const RNMountedSurface &p_mounted) {
-	surfaces[p_surface] = p_mounted;
+void RNMountingManager::register_surface(SurfaceId p_surface, std::shared_ptr<RNComponentViewRegistry> p_views) {
+	surfaces[p_surface] = std::move(p_views);
 }
 
 void RNMountingManager::unregister_surface(SurfaceId p_surface) {
@@ -96,20 +96,17 @@ void RNMountingManager::_flush() {
 		executor = scheduler_executor;
 	}
 	for (const auto &[surface, queue] : transactions) {
-		auto mounted = surfaces.find(surface);
-		if (mounted == surfaces.end()) {
+		const std::shared_ptr<RNComponentViewRegistry> views = _views(surface);
+		if (!views) {
 			continue;
 		}
 		for (const MountingTransaction &transaction : queue) {
 			transaction.getTelemetry().willMount();
-			mounted->second.views->apply(transaction.getMutations());
+			views->apply(transaction.getMutations());
 			transaction.getTelemetry().didMount();
 			if (telemetry) {
 				telemetry->record(transaction.getTelemetry());
 			}
-		}
-		if (mounted->second.after_mount) {
-			mounted->second.after_mount();
 		}
 		if (executor && js_thread_runner) {
 			js_thread_runner([executor, surface] { executor([surface](Scheduler &p_scheduler) { p_scheduler.reportMount(surface); }); });
@@ -117,11 +114,16 @@ void RNMountingManager::_flush() {
 	}
 }
 
-RNComponentView *RNMountingManager::_find(Tag p_tag, SurfaceId &r_surface) const {
-	for (const auto &[surface, mounted] : surfaces) {
-		if (RNComponentView *view = mounted.views->find(p_tag)) {
+std::shared_ptr<RNComponentViewRegistry> RNMountingManager::_views(SurfaceId p_surface) const {
+	auto found = surfaces.find(p_surface);
+	return found == surfaces.end() ? nullptr : found->second;
+}
+
+std::shared_ptr<RNComponentViewRegistry> RNMountingManager::_views_with(Tag p_tag, SurfaceId &r_surface) const {
+	for (const auto &[surface, views] : surfaces) {
+		if (views->find(p_tag)) {
 			r_surface = surface;
-			return view;
+			return views;
 		}
 	}
 	return nullptr;
@@ -129,19 +131,18 @@ RNComponentView *RNMountingManager::_find(Tag p_tag, SurfaceId &r_surface) const
 
 void RNMountingManager::focus_view(Tag p_tag) {
 	SurfaceId surface;
-	RNComponentView *view = _find(p_tag, surface);
-	Control *focus = view ? view->get_focus_control() : nullptr;
+	const std::shared_ptr<RNComponentViewRegistry> views = _views_with(p_tag, surface);
+	Control *focus = views ? views->find(p_tag)->get_focus_control() : nullptr;
 	if (focus && focus->is_inside_tree() && focus->get_focus_mode_with_override() != Control::FOCUS_NONE) {
-		focus->grab_focus();
+		views->change([focus] { focus->grab_focus(); });
 	}
 }
 
 void RNMountingManager::dispatchCommand(const ShadowView &p_view, const std::string &p_command, const folly::dynamic &p_args) {
 	main_thread->post([this, surface = p_view.surfaceId, tag = p_view.tag, p_command, p_args] {
-		auto mounted = surfaces.find(surface);
-		RNComponentView *view = mounted == surfaces.end() ? nullptr : mounted->second.views->find(tag);
-		if (view) {
-			view->handle_command(p_command, p_args);
+		const std::shared_ptr<RNComponentViewRegistry> views = _views(surface);
+		if (RNComponentView *view = views ? views->find(tag) : nullptr) {
+			views->change([&] { view->handle_command(p_command, p_args); });
 		}
 	});
 }
@@ -153,8 +154,8 @@ void RNMountingManager::setIsJSResponder(const ShadowView &p_view, bool p_is_res
 		return;
 	}
 	main_thread->post([this, surface = p_view.surfaceId, tag = p_view.tag, p_block_native_responder] {
-		auto mounted = surfaces.find(surface);
-		RNComponentView *view = mounted == surfaces.end() ? nullptr : mounted->second.views->find(tag);
+		const std::shared_ptr<RNComponentViewRegistry> views = _views(surface);
+		RNComponentView *view = views ? views->find(tag) : nullptr;
 		Control *responder = view ? view->get_control() : nullptr;
 		if (!responder || !responder->is_inside_tree() || Object::cast_to<RNScrollControl>(responder)) {
 			return;
@@ -166,19 +167,20 @@ void RNMountingManager::setIsJSResponder(const ShadowView &p_view, bool p_is_res
 void RNMountingManager::synchronouslyUpdateViewOnUIThread(Tag p_tag, const folly::dynamic &p_props) {
 	auto apply = [this, p_tag, p_props] {
 		SurfaceId surface = 0;
-		RNComponentView *view = _find(p_tag, surface);
+		const std::shared_ptr<RNComponentViewRegistry> views = _views_with(p_tag, surface);
 		SchedulerTaskExecutor executor;
 		{
 			std::lock_guard lock(mutex);
 			executor = scheduler_executor;
 		}
-		if (!view || !executor) {
+		if (!views || !executor) {
 			return;
 		}
-		executor([view, surface, &p_props](Scheduler &p_scheduler) {
+		RNComponentView *view = views->find(p_tag);
+		executor([&](Scheduler &p_scheduler) {
 			const ComponentDescriptor *descriptor = p_scheduler.findComponentDescriptorByHandle_DO_NOT_USE_THIS_IS_BROKEN(view->get_component_handle());
 			if (descriptor) {
-				view->synchronously_update_props(*descriptor, PropsParserContext{ surface, *p_scheduler.getContextContainer() }, p_props);
+				views->change([&] { view->synchronously_update_props(*descriptor, PropsParserContext{ surface, *p_scheduler.getContextContainer() }, p_props); });
 			}
 		});
 	};

@@ -1,5 +1,5 @@
-import type {ComponentType} from 'react';
-import type {ViewProps} from 'react-native';
+import type {ComponentType, RefAttributes} from 'react';
+import type {HostInstance, ViewProps} from 'react-native';
 import NativeGodotProgressBar from '../specs/GodotProgressBarNativeComponent';
 import './godot';
 
@@ -12,5 +12,5 @@ export type GodotProgressBarProps = ViewProps & {
   showPercentage?: boolean;
 };
 
-const GodotProgressBar: ComponentType<GodotProgressBarProps> = NativeGodotProgressBar;
+const GodotProgressBar: ComponentType<GodotProgressBarProps & RefAttributes<HostInstance>> = NativeGodotProgressBar;
 export default GodotProgressBar;

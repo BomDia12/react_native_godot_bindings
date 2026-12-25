@@ -1,5 +1,6 @@
 #include "rn_blob_service.h"
 
+#include "../godot_compat.h"
 #include "../rn_godot.h"
 
 #include <cstring>
@@ -45,7 +46,7 @@ public:
 			if (count != 1 || !args[0].isString()) {
 				throw facebook::jsi::JSError(rt, "Blob collector requires an ID.");
 			}
-			const String id = String::utf8(args[0].getString(rt).utf8(rt).c_str());
+			const String id = rn_string(args[0].getString(rt).utf8(rt));
 			auto owner = weak.lock();
 			if (!owner) {
 				throw facebook::jsi::JSError(rt, "Blob service is closed.");

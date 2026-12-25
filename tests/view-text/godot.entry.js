@@ -15,6 +15,7 @@ import './animation_frames.entry';
 import './multi_touch.entry';
 import './world_input.entry';
 import './instrumentation.entry';
+import './image_budget.entry';
 import './stress.entry';
 import './frame_wait.entry';
 import './text_layout.entry';

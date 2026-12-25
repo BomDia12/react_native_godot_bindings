@@ -1,0 +1,7 @@
+{
+  "routes": {
+    "/icon.png": {
+      "asset": "tests/game-ui/assets/item.png"
+    }
+  }
+}

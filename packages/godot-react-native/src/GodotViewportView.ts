@@ -1,5 +1,5 @@
-import type {ComponentType} from 'react';
-import type {NativeSyntheticEvent, ViewProps} from 'react-native';
+import type {ComponentType, RefAttributes} from 'react';
+import type {HostInstance, NativeSyntheticEvent, ViewProps} from 'react-native';
 import NativeGodotViewportView from '../specs/GodotViewportViewNativeComponent';
 import './godot';
 
@@ -15,5 +15,5 @@ export type GodotViewportViewProps = ViewProps & {
   onError?: (event: NativeSyntheticEvent<{message: string}>) => void;
 };
 
-const GodotViewportView: ComponentType<GodotViewportViewProps> = NativeGodotViewportView;
+const GodotViewportView: ComponentType<GodotViewportViewProps & RefAttributes<HostInstance>> = NativeGodotViewportView;
 export default GodotViewportView;

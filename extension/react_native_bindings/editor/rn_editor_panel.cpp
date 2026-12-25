@@ -7,6 +7,7 @@
 #include "rn_tooling.h"
 
 #include <godot_cpp/classes/button.hpp>
+#include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/h_box_container.hpp>
 #include <godot_cpp/classes/http_client.hpp>
 #include <godot_cpp/classes/tab_container.hpp>
@@ -16,6 +17,16 @@ namespace {
 constexpr int LOG_LINES = 2000;
 constexpr double PROBE_INTERVAL = 0.5;
 constexpr double ATTACHED_PROBE_INTERVAL = 5;
+
+bool serves_this_project(const PackedStringArray &p_headers) {
+	const String name = "X-React-Native-Project-Root:";
+	for (const String &header : p_headers) {
+		if (header.to_lower().begins_with(name.to_lower())) {
+			return DirAccess::open("res://")->is_equivalent(header.substr(name.length()).strip_edges().uri_decode(), rn_project_root_path());
+		}
+	}
+	return false;
+}
 
 } // namespace
 
@@ -113,23 +124,23 @@ void RNEditorPanel::_probe() {
 	probe->request("http://" + server + "/status");
 }
 
-// Metro answers its status probe once it serves; another project's server on
-// the same port answers too, as it does for React Native's own tools.
-void RNEditorPanel::_probe_completed(int p_result, int p_code, const PackedStringArray &, const PackedByteArray &p_body) {
+// Metro answers its status probe, naming the project it serves, once it can serve it.
+void RNEditorPanel::_probe_completed(int p_result, int p_code, const PackedStringArray &p_headers, const PackedByteArray &p_body) {
 	const bool running = p_result == HTTPRequest::RESULT_SUCCESS && p_code == 200 && String::utf8(reinterpret_cast<const char *>(p_body.ptr()), p_body.size()) == "packager-status:running";
-	if (state == METRO_PROBING) {
+	const bool attached = state == METRO_ATTACHED || state == METRO_OF_ANOTHER_PROJECT;
+	if (running && (state == METRO_PROBING || attached)) {
+		state = serves_this_project(p_headers) ? METRO_ATTACHED : METRO_OF_ANOTHER_PROJECT;
+	} else if (state == METRO_PROBING) {
 		// A server that answers slowly may still be Metro, so only one that
 		// refuses connections, or isn't Metro, makes the panel start its own.
-		if (running) {
-			state = METRO_ATTACHED;
-		} else if (p_result == HTTPRequest::RESULT_CANT_CONNECT || p_result == HTTPRequest::RESULT_SUCCESS) {
+		if (p_result == HTTPRequest::RESULT_CANT_CONNECT || p_result == HTTPRequest::RESULT_SUCCESS) {
 			_start_metro();
 		} else {
 			_probe();
 		}
 	} else if (state == METRO_STARTING && running) {
 		state = METRO_RUNNING;
-	} else if (state == METRO_ATTACHED && p_result == HTTPRequest::RESULT_CANT_CONNECT) {
+	} else if (attached && p_result == HTTPRequest::RESULT_CANT_CONNECT) {
 		// A busy Metro can be slow to answer, so only one that is gone is replaced.
 		_start_metro();
 	}
@@ -156,7 +167,7 @@ void RNEditorPanel::_process_metro(double p_delta) {
 	if ((state == METRO_STARTING || state == METRO_RUNNING) && !metro.is_running()) {
 		state = METRO_FAILED;
 		_update_status();
-	} else if ((state == METRO_STARTING || state == METRO_ATTACHED) && (probe_delay -= p_delta) <= 0) {
+	} else if ((state == METRO_STARTING || state == METRO_ATTACHED || state == METRO_OF_ANOTHER_PROJECT) && (probe_delay -= p_delta) <= 0) {
 		probe_delay = state == METRO_STARTING ? PROBE_INTERVAL : ATTACHED_PROBE_INTERVAL;
 		_probe();
 	}
@@ -204,6 +215,7 @@ void RNEditorPanel::_update_status() {
 		"Starting Metro on " + server,
 		"Metro is running on " + server,
 		"Using the Metro already running on " + server,
+		vformat("Metro for another project is running on %s; stop it, or change react_native/dev_server/port", server),
 		vformat("Metro exited with code %d; see its log", metro.get_exit_code()),
 	};
 	status->set_text(states[state]);

@@ -6,6 +6,8 @@ builds its bundle, runs scripts/extension_editor_check.gd in the editor,
 starts and quits the editor, and exports a pack that must hold no JavaScript
 source apart from the bundle and a segment its non-resource filter names, and
 none of the files that only the JavaScript tooling reads.
+On Linux, also runs scripts/editor_panel_check.gd in an editor with a display,
+which is Xvfb unless COMPONENT_DISPLAY_READY is 1.
 Build the editor library first with scripts/build_extension.sh editor.
 GODOT_EDITOR picks the editor, which defaults to the one
 scripts/fetch_godot_release.sh fetches.
@@ -15,7 +17,10 @@ import shutil
 import struct
 import subprocess
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import quote
 
 from godot_release import release_editor
 
@@ -56,7 +61,8 @@ def run(name: str, command: list[str], env: dict[str, str] | None = None) -> str
 def copy_sample() -> None:
     shutil.rmtree(PROJECT, ignore_errors=True)
     shutil.copytree(SAMPLE, PROJECT, symlinks=True, ignore=lambda directory, names: [name for name in names if directory == str(SAMPLE) and (name in {".godot", "dist"} or name.startswith(".dist-build-"))])
-    shutil.copy2(REPO_ROOT / "scripts/extension_editor_check.gd", PROJECT)
+    for check in ("extension_editor_check.gd", "editor_panel_check.gd"):
+        shutil.copy2(REPO_ROOT / "scripts" / check, PROJECT)
     presets = (REPO_ROOT / "scripts/consumer_export_presets.cfg").read_text(encoding="utf-8")
     (PROJECT / "export_presets.cfg").write_text(presets.replace('include_filter=""', f'include_filter="{INCLUDE_FILTER}"'), encoding="utf-8")
     (PROJECT / LISTED_SEGMENT).parent.mkdir()
@@ -99,6 +105,39 @@ def pack_files(pack: Path) -> list[str]:
         return files
 
 
+# Answers Metro's first status probe for one project and the others for the next.
+def start_metro(first: Path, then: Path) -> ThreadingHTTPServer:
+    projects = [first]
+
+    class Status(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            body = b"packager-status:running"
+            self.send_response(200)
+            self.send_header("X-React-Native-Project-Root", quote(str(projects.pop() if projects else then)))
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *arguments: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Status)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def check_panel(editor: str) -> None:
+    server = start_metro(REPO_ROOT / "tests/view-text", PROJECT)
+    display = [] if os.environ.get("COMPONENT_DISPLAY_READY") == "1" else ["xvfb-run", "-a", "-s", "-screen 0 1280x960x24 -nolisten tcp"]
+    environment = os.environ | {"EDITOR_PANEL_METRO_PORT": str(server.server_port)}
+    if display:
+        environment["LIBGL_ALWAYS_SOFTWARE"] = "1"
+    output = run("editor-panel", [*display, editor, "--rendering-method", "gl_compatibility", "--rendering-driver", "opengl3", "--audio-driver", "Dummy", "--editor", "--path", ".", "--", "--editor-smoke=res://editor_panel_check.gd"], env=environment)
+    server.shutdown()
+    if "RN_SMOKE_OK: editor-panel" not in output:
+        sys.exit(f"The editor panel check didn't pass; see {LOGS}/editor-panel.log")
+
+
 def main() -> int:
     editor = str(release_editor())
     LOGS.mkdir(parents=True, exist_ok=True)
@@ -109,6 +148,9 @@ def main() -> int:
     output = run("editor-check", [editor, "--headless", "--editor", "--path", ".", "--", "--editor-smoke=res://extension_editor_check.gd"])
     if "RN_SMOKE_OK: extension-editor" not in output:
         sys.exit(f"The editor check didn't pass; see {LOGS}/editor-check.log")
+
+    if sys.platform == "linux":
+        check_panel(editor)
 
     output = run("editor-quit", [editor, "--headless", "--editor", "--quit", "--path", "."])
     if "ERROR:" in output or "WARNING:" in output:

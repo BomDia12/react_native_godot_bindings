@@ -95,6 +95,9 @@ func run() -> void:
 	if current.get("health") != 2 or current.get("tint") != Color(1, 0, 0):
 		fail("one frame of writes did not arrive together: %s" % current)
 		return
+	if current.get("fillColor") != 0xffff0000:
+		fail("the contract's Color is no style color: %s" % current.get("fillColor"))
+		return
 	if not await check_changes_show_in_their_frame(bar):
 		return
 	if not (bar.attach_scene_binding(self, RNSceneBinding.new()).get("code") == "E_VALIDATION"):
@@ -109,6 +112,19 @@ func run() -> void:
 		return
 	if (await props("EnemyRoster")).enemies[1].get("maxHealth") != 9:
 		fail("record fields did not arrive in camelCase")
+		return
+	await js("globalThis.firstRoster = __godotContracts.EnemyRoster.enemies; undefined;")
+	roster.set("marked", "e2")
+	if not await wait_until(func(): return (await props("EnemyRoster")).get("marked") == "e2", "the marked enemy"):
+		return
+	if not await js("__godotContracts.EnemyRoster.enemies === firstRoster"):
+		fail("changing one property gave React another array for an unchanged one")
+		return
+	roster.set("enemies", [{"id": "e1", "name": "Goblin", "health": 3, "max_health": 5}, {"id": "e2", "name": "Orc", "health": 6, "max_health": 9}])
+	if not await wait_until(func(): return (await props("EnemyRoster")).enemies[1].get("health") == 6, "the changed enemy"):
+		return
+	if not await js("__godotContracts.EnemyRoster.enemies !== firstRoster && __godotContracts.EnemyRoster.enemies[0] === firstRoster[0]"):
+		fail("changing one record replaced the records beside it, or kept the changed array")
 		return
 	await js("__godotRosterEvents.onMark('e2')")
 	await js("__godotRosterEvents.onHeal('e1', 4)")

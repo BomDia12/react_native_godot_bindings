@@ -1,5 +1,6 @@
 #include "rn_text_input_component_view.h"
 
+#include "../godot_compat.h"
 #include "rn_text_shaper.h"
 
 #include <react/renderer/components/textinput/GodotTextInputProps.h>
@@ -41,7 +42,7 @@ void RNTextInputComponentView::update_props(const Props::Shared &p_old, const Pr
 	const bool fresh_text = !previous || previous->text != next.text;
 	const bool fresh_selection = next.selection && (!previous || previous->selection != next.selection);
 	if (fresh_text || fresh_selection) {
-		input->reconcile(next.mostRecentEventCount, fresh_text ? Variant(String::utf8(next.text.c_str())) : Variant(), fresh_selection ? next.selection->start : -1, fresh_selection ? next.selection->end : -1);
+		input->reconcile(next.mostRecentEventCount, fresh_text ? Variant(rn_string(next.text)) : Variant(), fresh_selection ? next.selection->start : -1, fresh_selection ? next.selection->end : -1);
 	}
 }
 
@@ -58,7 +59,7 @@ void RNTextInputComponentView::_configure() {
 	config.cursor_color = optional_color(next.cursorColor, theme.get());
 	config.placeholder_color = optional_color(next.placeholderTextColor, theme.get());
 	config.editable = next.editable && !next.readOnly;
-	config.placeholder = String::utf8(next.placeholder.c_str());
+	config.placeholder = rn_string(next.placeholder);
 	config.secure = next.secureTextEntry;
 	config.submit_behavior = submit_behavior(next.submitBehavior);
 	config.multiline = next.multiline;
@@ -98,7 +99,7 @@ void RNTextInputComponentView::_emit(const StringName &p_event, const Dictionary
 
 RNTextInputComponentView::~RNTextInputComponentView() {
 	if (has_control()) {
-		input->set_callbacks(nullptr, nullptr);
+		input->set_event_callback(nullptr);
 	}
 }
 
@@ -109,7 +110,7 @@ void RNTextInputComponentView::update_layout(const LayoutMetrics &p_metrics) {
 
 void RNTextInputComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter) {
 	RNComponentView::update_event_emitter(p_emitter);
-	input->set_callbacks([this](const StringName &p_event, const Dictionary &p_payload) { _emit(p_event, p_payload); }, nullptr);
+	input->set_event_callback([this](const StringName &p_event, const Dictionary &p_payload) { _emit(p_event, p_payload); });
 }
 
 void RNTextInputComponentView::handle_command(const std::string &p_name, const folly::dynamic &p_args) {
@@ -118,6 +119,6 @@ void RNTextInputComponentView::handle_command(const std::string &p_name, const f
 	} else if (p_name == "blur") {
 		input->blur();
 	} else if (p_name == "setTextAndSelection" && p_args.size() == 4) {
-		input->reconcile(int(p_args[0].asInt()), p_args[1].isString() ? Variant(String::utf8(p_args[1].getString().c_str())) : Variant(), int(p_args[2].asInt()), int(p_args[3].asInt()));
+		input->reconcile(int(p_args[0].asInt()), p_args[1].isString() ? Variant(rn_string(p_args[1].getString())) : Variant(), int(p_args[2].asInt()), int(p_args[3].asInt()));
 	}
 }

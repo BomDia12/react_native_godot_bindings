@@ -40,14 +40,21 @@ global.__scoreboardAddLater = (rootTag, points) => {
   communication.scoreboards[rootTag].addLater(points).then(score => communication.asyncScores.push(score));
 };
 global.__moduleReady = name => getGodotModule(name).ready;
-global.__postObjectMessage = () => {
+const postingError = (name, payload) => {
   try {
-    postGodotMessage('object', {node: {$godot: 'Object', handle: '1'}});
+    postGodotMessage(name, payload);
     return null;
   } catch (error) {
-    return error.code;
+    return `${error.code} ${error.message}`;
   }
 };
+global.__postObjectMessage = () => postingError('object', {node: {$godot: 'Object', handle: '1'}});
+global.__postCyclicMessage = () => {
+  const item = {name: 'sword'};
+  item.owner = {items: [item]};
+  return postingError('cyclic', item);
+};
+global.__postNulName = () => postingError('ping\0', null);
 
 AppRegistry.registerComponent('GodotMessagesApp', () => MessagesApp);
 AppRegistry.registerComponent('GodotModuleApp', () => ModuleApp);

@@ -26,5 +26,8 @@ func run() -> void:
 	if acks[0] != [1, "two"]:
 		fail("the application message arrived as %s" % [acks[0]])
 		return
-	if await js("__postObjectMessage()") != "E_VALIDATION":
-		fail("a message carrying an Object wrapper was posted")
+	for post in ["__postObjectMessage()", "__postCyclicMessage()", "__postNulName()"]:
+		var error = await js(post)
+		if not str(error).begins_with("E_VALIDATION"):
+			fail("%s answered %s" % [post, error])
+			return

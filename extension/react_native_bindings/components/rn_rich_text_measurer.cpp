@@ -62,7 +62,7 @@ Size2 RNRichTextMeasurer::measure(const String &p_bbcode, const std::vector<std:
 			installed_effects = p_effects;
 			Array effects;
 			for (const std::string &path : p_effects) {
-				const Ref<RichTextEffect> effect = ResourceLoader::get_singleton()->load(String::utf8(path.c_str()));
+				const Ref<RichTextEffect> effect = ResourceLoader::get_singleton()->load(rn_string(path));
 				if (effect.is_valid()) {
 					effects.push_back(effect);
 				}

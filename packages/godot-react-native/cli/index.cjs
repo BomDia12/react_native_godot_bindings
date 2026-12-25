@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const {requireMatchingAddon} = require('./addon.cjs');
+const {requireAddon, requireMatchingAddon} = require('./addon.cjs');
 const {loadGodotProject} = require('./project.cjs');
 
 const parseBoolean = value => value !== 'false';
@@ -73,7 +73,9 @@ const commands = [
     ],
     func: async ([godotArgs], config, args) => {
       const {runGodot} = require('./run.cjs');
-      await runGodot(requireProject(config), {...args, godotArgs});
+      const project = requireProject(config);
+      requireAddon(project.godotRoot);
+      await runGodot(project, {...args, godotArgs});
     },
   },
   {

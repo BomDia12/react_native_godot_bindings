@@ -38,7 +38,7 @@ module.exports = require('godot-react-native/metro').createGodotMetroConfig(__di
 
 Bundles run React Native's `InitializeCore` and then `godot-react-native/setup` before the
 entry, so entries need no setup import. `Platform.OS` is `godot`; `Platform.select()` checks
-`godot`, then `native`, then `default`, and files resolve `.godot.*`, then `.native.*`, then
+`godot`, then `native`, then `default`, which the TypeScript base also types, and files resolve `.godot.*`, then `.native.*`, then
 the generic file. `Platform.constants` holds `reactNativeVersion`, `godotVersion`, `hostOS`,
 `isTesting` (debug builds) and `assetScale`, all read at startup.
 
@@ -56,7 +56,9 @@ Run from the JavaScript project with `npx react-native <command>`:
 
 The editor is `--godot`, then `GODOT_EDITOR`, then the official editor downloaded to
 `~/.cache/godot-react-native/`. The commands refuse an addon whose version differs from the
-npm package's.
+npm package's, and `run-godot` refuses a project without the addon, naming the command that installs
+it. `run-godot` starts no second Metro when one of the same project runs, and stops when the port
+belongs to another project's.
 
 ### Project settings
 
@@ -65,7 +67,7 @@ All live under `react_native/`:
 | Setting | Default | Meaning |
 |---|---|---|
 | `project/root` | `res://react_native/` | The JavaScript project |
-| `bundle/path` | `res://react_native/dist/index.bundle.js` | The bundle file games load |
+| `bundle/path` | `res://dist/godot.bundle.js` | The bundle file games load; a created project sets `res://react_native/dist/index.bundle.js` |
 | `bundle/segments` | empty | Segments loaded at startup, see [segments](#segments) |
 | `dev_server/enabled`, `host`, `port`, `entry`, `fast_refresh` | off, `localhost`, `8081`, `index`, on | [Developer server](#developer-server-and-debugging) |
 | `rendering/max_frame_wait` | 0.5 (0 to 0.9) | Share of a paced frame spent waiting for React work, see [frames](#frames-and-threads) |
@@ -73,12 +75,12 @@ All live under `react_native/`:
 | `text/font_aliases` | empty | `fontFamily` names mapped to Font resources or `{font, weight, style}` |
 | `appearance/color_scheme`, `follow_system` | `light`, off | Appearance |
 | `audio/max_polyphony` | 8 | Voices per audio bus |
-| `images/cache_bytes`, `max_encoded_bytes`, `max_decoded_bytes`, `total_bytes` | 64 MiB, 8 MiB, 64 MiB, 256 MiB | Image memory; a cache of 0 disables caching |
+| `images/cache_bytes`, `max_encoded_bytes`, `max_decoded_bytes`, `total_bytes` | 64 MiB, 8 MiB, 64 MiB, 256 MiB | [Image memory](#services); a cache of 0 disables caching |
 | `images/max_concurrent_decodes` | 2 | Image decodes at once |
 | `network/http/max_active_requests` | 8 | HTTP requests at once; more wait their turn |
 | `network/http/max_body_bytes` | 8 MiB | Largest response body |
 | `network/websocket/max_message_bytes` | 1 MiB | Largest WebSocket message |
-| `network/tls/trusted_certificates` | empty | Extra trusted certificate file |
+| `network/tls/trusted_certificates` | empty | PEM file of certificates that HTTPS and WebSockets trust besides those Godot does |
 | `native_libraries` | written by autolinking | Native library load order |
 
 `text/font_scale`, `appearance/*`, `rendering/max_frame_wait` and `dev_server/fast_refresh`
@@ -112,7 +114,8 @@ TypeScript and a starting `components/<Name>.tsx`) and **Edit contract…**. A r
 its contract is invalid or its generated TypeScript is stale.
 
 The **React Native** bottom panel runs Metro while the developer server is on, reusing one
-that already answers. It shows Metro's log and has **Fast Refresh**, **Restart Metro**,
+of the project that already answers and naming the problem when another project's does. It shows
+Metro's log and has **Fast Refresh**, **Restart Metro**,
 **Reload** (the editor preview and running games) and **Open DevTools** (the editor's
 runtime appears as `<project>-editor`). Its **Problems** tab lists `tsc --watch` diagnostics
 and the preview's last JavaScript error; `node` comes from the editor setting
@@ -308,7 +311,7 @@ logs print as Godot errors, or with `--verbose` for info and warnings.
 ### Values
 
 Values crossing between JavaScript and Godot are null, booleans, finite numbers, strings
-without an embedded NUL, arrays, plain records, `Uint8Array` (copied into a
+without an embedded NUL, which Godot's strings can't hold, arrays, plain records, `Uint8Array` (copied into a
 `PackedByteArray`) and wrappers that `godot-react-native/values` builds:
 
 ```js
@@ -316,6 +319,8 @@ without an embedded NUL, arrays, plain records, `Uint8Array` (copied into a
 {$godot: 'Color', r: 0.2, g: 0.4, b: 0.6, a: 1}   // also Vector2, Vector3, Rect2, Transform2D
 {$godot: 'Object', handle: '123456789'}
 ```
+
+A `Color` works wherever React Native takes a color, such as `style={{backgroundColor: tint}}`.
 
 Without a schema, safe integers become Godot ints and other numbers floats; a schema's
 `number` is always a float. Functions, symbols, BigInt, sparse arrays, class instances,
@@ -548,8 +553,19 @@ map to Godot's. An `accessible` View is one element. `AccessibilityInfo` announc
 | Clipboard, Linking.openURL, Vibration, Keyboard | Godot's `DisplayServer` and `OS` where the platform provides them |
 
 Memory: HTTP buffers are bounded by `max_active_requests × max_body_bytes` (64 MiB by
-default), WebSocket buffers by 4 × `max_message_bytes`. Images stay within the `images/*`
-settings, and a decode that can't fit fails with `E_LIMIT`.
+default), WebSocket buffers by 4 × `max_message_bytes`.
+
+A decoded image counts 4 bytes per pixel towards `images/total_bytes` while it is displayed or
+cached; one that its `Image` is replacing no longer counts. Images that don't fit wait, in order,
+for others to go: the cache gives up its images first, and a warning says when displayed ones fill
+the total. Only an image that could never fit fails with `E_LIMIT`: one over `max_encoded_bytes`, or
+over `max_decoded_bytes` or the total once decoded. Images downloading or waiting for their decode
+hold at most about a quarter of the total, each download counting as `max_encoded_bytes`. Textures
+that Godot imported load whatever the total.
+
+HTTPS and WebSockets trust the certificates Godot does. On iOS, which lists none, Godot's bundled ones
+can't be read, so with `trusted_certificates` set only that file is trusted, with a warning; a
+`network/tls/certificate_bundle_override` file adds others.
 
 Pending: `BackHandler.exitApp`, RefreshControl, and the Android-only components.
 
@@ -703,6 +719,7 @@ It uses the newest iPhone simulator that runs x86_64 apps, or the one whose iden
 React Native for Godot is MIT licensed ([LICENSE](../LICENSE)).
 [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt) holds the licenses of everything it
 ships, and every archive, the npm package and the addon include both files. The package's
-Alert, TextInput, TextInputState and Modal are whole-file copies of React Native 0.87.1's, under
+Alert, TextInput, TextInputState, Modal, TextNativeComponent and
+ReactNativePrivateInitializeCore are whole-file copies of React Native 0.87.1's, under
 its MIT license, checked against their originals by `overrides.json`. The sample fonts carry
 their SIL Open Font Licenses beside them in `samples/game-ui/assets/`.

@@ -1,5 +1,6 @@
 #include "rn_alert_modules.h"
 
+#include "../godot_compat.h"
 #include "../host/rn_main_thread_queue.h"
 #include "../interop/rn_dynamic.h"
 #include "rn_godot_alerts.h"
@@ -27,7 +28,7 @@ RNGodotAlertModule::RNGodotAlertModule(std::shared_ptr<CallInvoker> jsInvoker, R
 
 jsi::Value RNGodotAlertModule::request(jsi::Runtime &rt, double rootTag, jsi::Object payload, const std::string &mode) {
 	const Dictionary request = rn_variant_from_dynamic(jsi::dynamicFromValue(rt, jsi::Value(rt, payload)));
-	const String presentation = String::utf8(mode.c_str());
+	const String presentation = rn_string(mode);
 	const int root_tag = int(rootTag);
 	auto main_thread = context.main_thread;
 	auto find_root = context.find_root;
@@ -47,7 +48,7 @@ jsi::Value RNGodotAlertModule::request(jsi::Runtime &rt, double rootTag, jsi::Ob
 
 void RNGodotAlertModule::reply(jsi::Runtime &rt, double rootTag, const std::string &requestId, jsi::Object result) {
 	const Dictionary settled = alert_result(jsi::dynamicFromValue(rt, jsi::Value(rt, result)));
-	context.main_thread->post([root_tag = int(rootTag), request = String::utf8(requestId.c_str()), settled] {
+	context.main_thread->post([root_tag = int(rootTag), request = rn_string(requestId), settled] {
 		RNError error;
 		if (!GodotAlerts::get_singleton()->reply(root_tag, request, settled, error)) {
 			ERR_PRINT(error.describe());
@@ -56,7 +57,7 @@ void RNGodotAlertModule::reply(jsi::Runtime &rt, double rootTag, const std::stri
 }
 
 void RNGodotAlertModule::decline(jsi::Runtime &rt, double rootTag, const std::string &requestId) {
-	context.main_thread->post([root_tag = int(rootTag), request = String::utf8(requestId.c_str())] {
+	context.main_thread->post([root_tag = int(rootTag), request = rn_string(requestId)] {
 		RNError error;
 		if (!GodotAlerts::get_singleton()->decline(root_tag, request, error)) {
 			ERR_PRINT(error.describe());
@@ -82,7 +83,7 @@ void RNAlertManagerModule::alertWithArgs(jsi::Runtime &rt, jsi::Object args, Asy
 	for (const folly::dynamic &button : arguments.getDefault("buttons", folly::dynamic::array())) {
 		for (const auto &[key, text] : button.items()) {
 			Dictionary entry;
-			entry["text"] = String::utf8(text.asString().c_str());
+			entry["text"] = rn_string(text.asString());
 			entry["style"] = key.asString() == cancel_key ? "cancel" : key.asString() == destructive_key ? "destructive"
 																										 : "default";
 			buttons.push_back(entry);
@@ -97,8 +98,8 @@ void RNAlertManagerModule::alertWithArgs(jsi::Runtime &rt, jsi::Object args, Asy
 		keys.push_back("0");
 	}
 	Dictionary payload;
-	payload["title"] = String::utf8(arguments.getDefault("title", "").asString().c_str());
-	payload["message"] = String::utf8(arguments.getDefault("message", "").asString().c_str());
+	payload["title"] = rn_string(arguments.getDefault("title", "").asString());
+	payload["message"] = rn_string(arguments.getDefault("message", "").asString());
 	payload["cancelable"] = false;
 	payload["buttons"] = buttons;
 	context.main_thread->post([payload, keys, callback = std::move(callback)] {

@@ -45,19 +45,13 @@ String RNStorageFile::load() {
 	return String();
 }
 
-String RNStorageFile::reset() {
-	values.clear();
-	loaded = true;
-	return save();
-}
-
-String RNStorageFile::save() {
+String RNStorageFile::save(const Dictionary &p_values) {
 	const Error directory_error = DirAccess::make_dir_recursive_absolute(path.get_base_dir());
 	if (directory_error != OK && directory_error != ERR_ALREADY_EXISTS) {
 		return vformat("Could not create '%s'.", path.get_base_dir());
 	}
 	const String temporary = path + ".tmp";
-	const String text = JSON::stringify(values, "", false);
+	const String text = JSON::stringify(p_values, "", false);
 	{
 		Ref<FileAccess> file = FileAccess::open(temporary, FileAccess::WRITE);
 		if (file.is_null()) {
@@ -75,7 +69,12 @@ String RNStorageFile::save() {
 		DirAccess::remove_absolute(temporary);
 		return vformat("Could not write all of '%s'.", temporary);
 	}
-	return DirAccess::rename_absolute(temporary, path) == OK ? String() : vformat("Could not replace '%s'.", path);
+	if (DirAccess::rename_absolute(temporary, path) != OK) {
+		return vformat("Could not replace '%s'.", path);
+	}
+	values = p_values;
+	loaded = true;
+	return String();
 }
 
 RNStorageThread::~RNStorageThread() {
@@ -157,19 +156,10 @@ namespace facebook::react {
 
 namespace {
 
-// Godot strings can't carry NUL, and cutting a value short would lose data silently.
-String to_godot(jsi::Runtime &rt, const jsi::String &p_string) {
-	const std::string text = p_string.utf8(rt);
-	if (text.find('\0') != std::string::npos) {
-		rn_throw_js_error(rt, RNErrorCode::VALIDATION, "Stored strings can't contain NUL characters.");
-	}
-	return String::utf8(text.c_str());
-}
-
 std::vector<String> strings_from_js(jsi::Runtime &rt, const jsi::Array &p_array) {
 	std::vector<String> strings;
 	for (size_t i = 0; i < p_array.size(rt); ++i) {
-		strings.push_back(to_godot(rt, p_array.getValueAtIndex(rt, i).asString(rt)));
+		strings.push_back(rn_string_from_js(rt, p_array.getValueAtIndex(rt, i).asString(rt)));
 	}
 	return strings;
 }
@@ -237,7 +227,7 @@ RNAsyncStorageModule::RNAsyncStorageModule(std::shared_ptr<CallInvoker> jsInvoke
 }
 
 jsi::Value RNAsyncStorageModule::getValues(jsi::Runtime &rt, jsi::String dbName, jsi::Array keys) {
-	return _run(rt, to_godot(rt, dbName), [keys = strings_from_js(rt, keys)](RNStorageFile &p_file, String &) {
+	return _run(rt, rn_string_from_js(rt, dbName), [keys = strings_from_js(rt, keys)](RNStorageFile &p_file, String &) {
 		std::vector<std::pair<String, Variant>> entries;
 		for (const String &key : keys) {
 			entries.emplace_back(key, p_file.get_values().get(key, Variant()));
@@ -251,38 +241,40 @@ jsi::Value RNAsyncStorageModule::setValues(jsi::Runtime &rt, jsi::String dbName,
 	for (size_t i = 0; i < values.size(rt); ++i) {
 		const jsi::Object entry = values.getValueAtIndex(rt, i).asObject(rt);
 		const jsi::Value value = entry.getProperty(rt, "value");
-		entries.emplace_back(to_godot(rt, entry.getProperty(rt, "key").asString(rt)), value.isString() ? Variant(to_godot(rt, value.asString(rt))) : Variant());
+		entries.emplace_back(rn_string_from_js(rt, entry.getProperty(rt, "key").asString(rt)), value.isString() ? Variant(rn_string_from_js(rt, value.asString(rt))) : Variant());
 	}
-	return _run(rt, to_godot(rt, dbName), [entries = std::move(entries)](RNStorageFile &p_file, String &r_error) {
+	return _run(rt, rn_string_from_js(rt, dbName), [entries = std::move(entries)](RNStorageFile &p_file, String &r_error) {
+		Dictionary values = p_file.get_values().duplicate();
 		for (const auto &[key, value] : entries) {
 			if (value.get_type() == Variant::NIL) {
-				p_file.get_values().erase(key);
+				values.erase(key);
 			} else {
-				p_file.get_values()[key] = value;
+				values[key] = value;
 			}
 		}
-		r_error = p_file.save();
+		r_error = p_file.save(values);
 		return entries_value(entries);
 	});
 }
 
 jsi::Value RNAsyncStorageModule::removeValues(jsi::Runtime &rt, jsi::String dbName, jsi::Array keys) {
-	return _run(rt, to_godot(rt, dbName), [keys = strings_from_js(rt, keys)](RNStorageFile &p_file, String &r_error) {
+	return _run(rt, rn_string_from_js(rt, dbName), [keys = strings_from_js(rt, keys)](RNStorageFile &p_file, String &r_error) {
+		Dictionary values = p_file.get_values().duplicate();
 		for (const String &key : keys) {
-			p_file.get_values().erase(key);
+			values.erase(key);
 		}
-		r_error = p_file.save();
+		r_error = p_file.save(values);
 		return no_value();
 	});
 }
 
 jsi::Value RNAsyncStorageModule::getKeys(jsi::Runtime &rt, jsi::String dbName) {
-	return _run(rt, to_godot(rt, dbName), [](RNStorageFile &p_file, String &) { return keys_value(p_file.get_values()); });
+	return _run(rt, rn_string_from_js(rt, dbName), [](RNStorageFile &p_file, String &) { return keys_value(p_file.get_values()); });
 }
 
 jsi::Value RNAsyncStorageModule::clearStorage(jsi::Runtime &rt, jsi::String dbName) {
-	return _run(rt, to_godot(rt, dbName), [](RNStorageFile &p_file, String &r_error) {
-		r_error = p_file.reset();
+	return _run(rt, rn_string_from_js(rt, dbName), [](RNStorageFile &p_file, String &r_error) {
+		r_error = p_file.save(Dictionary());
 		return no_value(); }, false);
 }
 
@@ -309,23 +301,25 @@ jsi::Value RNAsyncStorageModule::legacy_multiSet(jsi::Runtime &rt, jsi::Array kv
 	std::vector<std::pair<String, String>> pairs;
 	for (size_t i = 0; i < kvPairs.size(rt); ++i) {
 		const jsi::Array pair = kvPairs.getValueAtIndex(rt, i).asObject(rt).asArray(rt);
-		pairs.emplace_back(to_godot(rt, pair.getValueAtIndex(rt, 0).asString(rt)), to_godot(rt, pair.getValueAtIndex(rt, 1).asString(rt)));
+		pairs.emplace_back(rn_string_from_js(rt, pair.getValueAtIndex(rt, 0).asString(rt)), rn_string_from_js(rt, pair.getValueAtIndex(rt, 1).asString(rt)));
 	}
 	return _run(rt, std::nullopt, [pairs = std::move(pairs)](RNStorageFile &p_file, String &r_error) {
+		Dictionary values = p_file.get_values().duplicate();
 		for (const auto &[key, value] : pairs) {
-			p_file.get_values()[key] = value;
+			values[key] = value;
 		}
-		r_error = p_file.save();
+		r_error = p_file.save(values);
 		return no_value();
 	});
 }
 
 jsi::Value RNAsyncStorageModule::legacy_multiRemove(jsi::Runtime &rt, jsi::Array keys) {
 	return _run(rt, std::nullopt, [keys = strings_from_js(rt, keys)](RNStorageFile &p_file, String &r_error) {
+		Dictionary values = p_file.get_values().duplicate();
 		for (const String &key : keys) {
-			p_file.get_values().erase(key);
+			values.erase(key);
 		}
-		r_error = p_file.save();
+		r_error = p_file.save(values);
 		return no_value();
 	});
 }
@@ -334,19 +328,20 @@ jsi::Value RNAsyncStorageModule::legacy_multiMerge(jsi::Runtime &rt, jsi::Array 
 	std::vector<std::pair<String, String>> pairs;
 	for (size_t i = 0; i < kvPairs.size(rt); ++i) {
 		const jsi::Array pair = kvPairs.getValueAtIndex(rt, i).asObject(rt).asArray(rt);
-		pairs.emplace_back(to_godot(rt, pair.getValueAtIndex(rt, 0).asString(rt)), to_godot(rt, pair.getValueAtIndex(rt, 1).asString(rt)));
+		pairs.emplace_back(rn_string_from_js(rt, pair.getValueAtIndex(rt, 0).asString(rt)), rn_string_from_js(rt, pair.getValueAtIndex(rt, 1).asString(rt)));
 	}
 	return _run(rt, std::nullopt, [pairs = std::move(pairs)](RNStorageFile &p_file, String &r_error) {
+		Dictionary values = p_file.get_values().duplicate();
 		for (const auto &[key, value] : pairs) {
 			const Variant next = JSON::parse_string(value);
-			const Variant current = p_file.get_values().has(key) ? JSON::parse_string(p_file.get_values()[key]) : Variant();
+			const Variant current = values.has(key) ? JSON::parse_string(values[key]) : Variant();
 			if (next.get_type() == Variant::DICTIONARY && current.get_type() == Variant::DICTIONARY) {
-				p_file.get_values()[key] = JSON::stringify(rn_storage_merge(current, next), "", false, true);
+				values[key] = JSON::stringify(rn_storage_merge(current, next), "", false, true);
 			} else {
-				p_file.get_values()[key] = value;
+				values[key] = value;
 			}
 		}
-		r_error = p_file.save();
+		r_error = p_file.save(values);
 		return no_value();
 	});
 }
@@ -357,7 +352,7 @@ jsi::Value RNAsyncStorageModule::legacy_getAllKeys(jsi::Runtime &rt) {
 
 jsi::Value RNAsyncStorageModule::legacy_clear(jsi::Runtime &rt) {
 	return _run(rt, std::nullopt, [](RNStorageFile &p_file, String &r_error) {
-		r_error = p_file.reset();
+		r_error = p_file.save(Dictionary());
 		return no_value(); }, false);
 }
 

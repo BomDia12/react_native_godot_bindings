@@ -32,7 +32,6 @@ class RNTextInputControl : public Control {
 	RNTextInputConfig config;
 	bool right_to_left = false;
 	std::function<void(const StringName &, const Dictionary &)> event_callback;
-	std::function<void()> layout_callback;
 	Dictionary deferred_replacement;
 	bool changing = false;
 	bool published = false;
@@ -43,15 +42,14 @@ class RNTextInputControl : public Control {
 	uint64_t selection_revision = UINT64_MAX;
 	String observed_text;
 	Point2i observed_selection;
-	Ref<Font> subscribed_font;
 	void _native_changed();
 	void _line_changed(const String &p_text);
 	void _selection_changed();
+	void _editor_redrawn();
 	void _focus_entered();
 	void _focus_exited();
 	void _submitted(const String &p_text);
 	void _editor_input(const Ref<InputEvent> &p_event);
-	void _font_changed();
 	void _auto_focus();
 	Control *_create_editor(bool p_multiline);
 	void _configure_editor(Control *p_editor);
@@ -67,12 +65,11 @@ protected:
 
 public:
 	RNTextInputControl();
-	~RNTextInputControl();
 	Control *get_editor() const { return editor; }
 	String get_text() const;
 	Point2i get_selection() const;
 	bool is_composing() const;
-	void set_callbacks(std::function<void(const StringName &, const Dictionary &)> p_event, std::function<void()> p_layout);
+	void set_event_callback(std::function<void(const StringName &, const Dictionary &)> p_event) { event_callback = std::move(p_event); }
 	void configure(const RNTextInputConfig &p_config);
 	// The editor fills this control, so it mirrors in place.
 	void set_right_to_left(bool p_rtl);

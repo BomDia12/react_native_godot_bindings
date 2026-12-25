@@ -108,6 +108,26 @@ func _run() -> void:
 		fail("a temporary file stayed behind")
 		return
 
+	# A directory in the way of the temporary file makes the write fail.
+	DirAccess.make_dir_absolute("user://react_native/async_storage/smoke.json.tmp")
+	await js("""__godotStorage.failed = null;
+	(async () => {
+		const db = __godotStorage.createAsyncStorage('smoke');
+		const failures = [];
+		for (const write of [() => db.setItem('volume', '1'), () => db.removeItem('volume'), () => db.clear()]) {
+			await write().then(() => failures.push('none'), () => failures.push(null));
+		}
+		__godotStorage.failed = {failures, volume: await db.getItem('volume'), keys: await db.getAllKeys()};
+	})();
+	undefined;""")
+	if not await wait_until(func(): return await js("__godotStorage.failed !== null"), "the failing writes"):
+		return
+	DirAccess.remove_absolute("user://react_native/async_storage/smoke.json.tmp")
+	var failed_writes: Dictionary = await js("__godotStorage.failed")
+	if failed_writes != {"failures": [null, null, null], "volume": "0.75", "keys": ["volume"]}:
+		fail("writes that failed changed what is read back: %s" % failed_writes)
+		return
+
 	# A new runtime reads what the old one wrote.
 	var generation := ReactNativeHost.get_generation()
 	ReactNativeHost.reload()
