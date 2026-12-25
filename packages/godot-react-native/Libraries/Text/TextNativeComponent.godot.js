@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @flow
+ * @flow strict-local
  * @format
  */
 
@@ -49,6 +49,8 @@ const textViewConfig = {
     onTextLayout: true,
     dataDetectorType: true,
     android_hyphenationFrequency: true,
+    lineBreak: true,
+    wordBreak: true,
     lineBreakStrategyIOS: true,
   },
   directEventTypes: {
@@ -103,7 +105,8 @@ export const NativeText: HostComponent<NativeTextProps> =
   );
 
 export const NativeVirtualText: HostComponent<NativeTextProps> =
-  !global.RN$Bridgeless && !UIManager.hasViewManagerConfig('RCTVirtualText')
+  global.RN$Bridgeless !== true &&
+  !UIManager.hasViewManagerConfig('RCTVirtualText')
     ? NativeText
     : withGodotThemeType(
         createReactNativeComponentClass('RCTVirtualText', () =>

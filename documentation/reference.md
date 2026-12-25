@@ -36,7 +36,7 @@ It uses the `godot-react-native` package's Metro config, Babel preset
 module.exports = require('godot-react-native/metro').createGodotMetroConfig(__dirname);
 ```
 
-Bundles run React Native's `InitializeCore` and then `godot-react-native/setup` before the
+Bundles run React Native's `setup-env` and then `godot-react-native/setup` before the
 entry, so entries need no setup import. `Platform.OS` is `godot`; `Platform.select()` checks
 `godot`, then `native`, then `default`, which the TypeScript base also types, and files resolve `.godot.*`, then `.native.*`, then
 the generic file. `Platform.constants` holds `reactNativeVersion`, `godotVersion`, `hostOS`,
@@ -730,7 +730,6 @@ It uses the newest iPhone simulator that runs x86_64 apps, or the one whose iden
 React Native for Godot is MIT licensed ([LICENSE](../LICENSE)).
 [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt) holds the licenses of everything it
 ships, and every archive, the npm package and the addon include both files. The package's
-Alert, TextInput, TextInputState, Modal, TextNativeComponent and
-ReactNativePrivateInitializeCore are whole-file copies of React Native 0.87.1's, under
-its MIT license, checked against their originals by `overrides.json`. The sample fonts carry
+Alert, TextInput, TextInputState, Modal and TextNativeComponent are whole-file copies of
+React Native 0.89.1's, under its MIT license, checked against their originals by `overrides.json`. The sample fonts carry
 their SIL Open Font Licenses beside them in `samples/game-ui/assets/`.

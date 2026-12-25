@@ -110,6 +110,7 @@
     "lib",
     "!lib/*.tsbuildinfo",
     "src/private",
+    "src/setup-env.godot.js",
     "specs",
     "scripts/start.cjs",
     "scripts/build.cjs",
@@ -134,21 +135,21 @@
     "codegen": "node scripts/codegen.cjs"
   },
   "dependencies": {
-    "@react-native/babel-preset": "0.87.1",
-    "@react-native/codegen": "0.87.1",
-    "@react-native/metro-config": "0.87.1",
-    "metro": "^0.87.0",
-    "metro-source-map": "^0.87.0",
-    "metro-symbolicate": "^0.87.0"
+    "@react-native/babel-preset": "0.89.1",
+    "@react-native/codegen": "0.89.1",
+    "@react-native/metro-config": "0.89.1",
+    "metro": "^0.88.0",
+    "metro-source-map": "^0.88.0",
+    "metro-symbolicate": "^0.88.0"
   },
   "peerDependencies": {
-    "react": "19.2.3",
-    "react-native": "0.87.1"
+    "react": "19.3.0",
+    "react-native": "0.89.1"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",
-    "react": "19.2.3",
-    "react-native": "0.87.1",
+    "react": "19.3.0",
+    "react-native": "0.89.1",
     "typescript": "^6.0.3",
     "@babel/core": "^7.25.2",
     "@react-native-community/slider": "5.2.2",

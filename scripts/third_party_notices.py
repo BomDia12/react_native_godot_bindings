@@ -36,6 +36,8 @@ DEPENDENCIES = (
     ("Hermes: llvh regular expressions by Henry Spencer", "HERMES_VERSION", "BSD-3-Clause", f"{LLVH_SUPPORT}/regcomp.c"),
     ("Hermes: llvh strlcpy by Todd C. Miller", "HERMES_VERSION", "ISC", f"{LLVH_SUPPORT}/regstrlcpy.c"),
     ("Hermes: llvh ConvertUTF by Unicode, Inc.", "HERMES_VERSION", "Unicode, Inc. notice", f"{LLVH_SUPPORT}/ConvertUTF.cpp"),
+    ("Hermes: dragonbox by Junekey Jeon", "HERMES_VERSION", "BSL-1.0 (also available under Apache-2.0 WITH LLVM-exception)", (f"{HERMES}/external/dragonbox/dragonbox/dragonbox.h", f"{THIRDPARTY}/boost/LICENSE_1_0.txt")),
+    ("Hermes: fast_float", "HERMES_VERSION", "MIT (also available under Apache-2.0 or BSL-1.0)", f"{HERMES}/external/fast_float/fast_float/fast_float.h"),
     ("React Native (ReactCommon, ReactCxxPlatform, Yoga, JSI)", "REACT_NATIVE_VERSION", "MIT", f"{THIRDPARTY}/react-native/LICENSE"),
     ("folly", "FOLLY_VERSION", "Apache-2.0", f"{THIRDPARTY}/folly/LICENSE"),
     ("glog", "GLOG_VERSION", "BSD-3-Clause", f"{THIRDPARTY}/glog/COPYING"),

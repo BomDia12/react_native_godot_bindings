@@ -9,11 +9,10 @@
  */
 #pragma once
 
+#include <React/Graphics.h>
+#include <React/RendererCore.h>
+#include <React/View.h>
 #include <cinttypes>
-#include <react/renderer/components/view/ViewProps.h>
-#include <react/renderer/core/PropsParserContext.h>
-#include <react/renderer/debug/DebugStringConvertible.h>
-#include <react/renderer/graphics/Color.h>
 #include <vector>
 
 namespace facebook::react {
@@ -582,7 +581,7 @@ class VirtualViewProps final : public ViewProps {
 
 #pragma mark - Props
 
-  bool initialHidden{false};
+  std::optional<bool> initialHidden{};
   bool removeClippedSubviews{false};
   int renderState{0};
 

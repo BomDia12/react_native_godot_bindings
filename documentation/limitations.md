@@ -22,6 +22,11 @@ mapping that a Godot `Control` doesn't have.
 
 `skewX` and `skewY` have no equivalent in a Godot `Control`'s transform.
 
+## Font variation settings
+
+The `fontVariationSettings` style is ignored. A `FontVariation` resource with its own coordinates,
+registered as a font family, sets the axes of a variable font.
+
 ## RefreshControl
 
 No Godot control shows a refresh indicator when a `ScrollView` is pulled past its start.

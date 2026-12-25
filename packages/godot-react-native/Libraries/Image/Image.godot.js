@@ -47,7 +47,7 @@ const Image = React.forwardRef(function Image(props, ref) {
     <ImageViewNativeComponent
       {...rest}
       ref={ref}
-      accessible={ariaHidden !== true && (alt !== undefined || props.accessible)}
+      accessible={ariaHidden !== true && (alt != null || props.accessible)}
       accessibilityElementsHidden={ariaHidden ?? props.accessibilityElementsHidden}
       accessibilityLabel={ariaLabel ?? props.accessibilityLabel ?? alt}
       accessibilityState={{

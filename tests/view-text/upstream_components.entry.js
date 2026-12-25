@@ -111,7 +111,8 @@ const sections = Array.from({length: 6}, (_, section) => ({
 function Lists() {
   const sectionList = useRef(null);
   fixture.scrollSections = sectionIndex =>
-    sectionList.current?.scrollToLocation({sectionIndex, itemIndex: 0, animated: false});
+    // The section's header is the item before its first.
+    sectionList.current?.scrollToLocation({sectionIndex, itemIndex: -1, animated: false});
   return (
     <View style={styles.row}>
       <VirtualizedList

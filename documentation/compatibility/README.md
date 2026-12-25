@@ -1,6 +1,6 @@
 # Compatibility
 
-What React Native 0.87.1 offers and how much of it works in Godot, one row per style, export, renderer
+What React Native 0.89.1 offers and how much of it works in Godot, one row per style, export, renderer
 method and platform:
 
 - `supported`: works as in React Native.
@@ -13,9 +13,9 @@ Every supported or adapted row links to the test or image that proves it, most o
 
 | Matrix | supported | adapted for Godot | unsupported by design | pending |
 |---|---|---|---|---|
-| [apis](apis.md) | 43 | 15 | 7 | 6 |
+| [apis](apis.md) | 43 | 17 | 6 | 6 |
 | [components](components.md) | 17 | 10 | 6 | 4 |
 | [ecosystem](ecosystem.md) | 12 | 0 | 0 | 0 |
 | [fabric-methods](fabric-methods.md) | 26 | 0 | 2 | 0 |
 | [platforms](platforms.md) | 3 | 5 | 0 | 1 |
-| [styles](styles.md) | 56 | 2 | 2 | 2 |
+| [styles](styles.md) | 56 | 2 | 3 | 3 |
