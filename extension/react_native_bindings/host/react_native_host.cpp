@@ -609,10 +609,11 @@ void ReactNativeHost::_for_each_root(const std::function<void(ReactNativeRootVie
 }
 
 // The frame wait leaves the frame its render time, which only follows the wait
-// when the main thread renders. Measuring turns on again at each frame, so a
-// game that turns it off can't leave the reading stale.
+// when the main thread renders and a period paces the loop. Measuring makes
+// Godot query the GPU's clock in every frame, so it stays off otherwise. It turns
+// on again at each frame, so a game that turns it off can't leave the reading stale.
 void ReactNativeHost::_measure_render_times() {
-	measuring_render = settings.max_frame_wait > 0 && renders_on_main_thread;
+	measuring_render = settings.max_frame_wait > 0 && renders_on_main_thread && instance && instance->is_paced();
 	if (!measuring_render) {
 		return;
 	}

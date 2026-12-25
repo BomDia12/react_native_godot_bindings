@@ -234,7 +234,8 @@ scopes whose signal events JavaScript receives,
 many times roots have measured their theme for layout, `frame_wait`, the time frames spent
 blocked waiting for React work, and `frame_waits_expired`, how many of those waits reached
 their deadline or limit, and `frame_wait_budget_usec`, how long the last frame could wait. The
-host adds `frame_render_usec`, the render time the frame wait's deadline leaves,
+host adds `frame_render_usec`, the render time the frame wait's deadline leaves, measured only
+while a frame period paces the loop,
 `frame_after_drain_usec`, the time from the drain to the render it also leaves, and
 `frame_answer_usec`, the third-longest of the last 32 times frames' React work took, or 0 until
 three are known, which with 0.5 ms more is how long a frame paced by `max_fps` waits, up to its

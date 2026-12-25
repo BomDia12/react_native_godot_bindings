@@ -951,8 +951,11 @@ uint64_t RNHostInstance::_frame_wait_budget_usec(double p_max_frame_wait, uint64
 	if (suspended || retired || p_max_frame_wait <= 0) {
 		return 0;
 	}
-	const uint64_t period = RNFrameClock::target_period_usec(display, Engine::get_singleton()->get_max_fps());
-	return RNFrameClock::wait_budget_usec(period, p_max_frame_wait, p_reserved_usec);
+	return RNFrameClock::wait_budget_usec(_frame_period_usec(), p_max_frame_wait, p_reserved_usec);
+}
+
+uint64_t RNHostInstance::_frame_period_usec() const {
+	return RNFrameClock::target_period_usec(display, Engine::get_singleton()->get_max_fps());
 }
 
 // A task can queue more JavaScript work, such as a snapshot that a synchronous

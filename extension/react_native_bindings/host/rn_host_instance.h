@@ -162,6 +162,7 @@ private:
 	void _request_reading() const;
 	Totals _totals() const;
 	void _update_frame_reading(uint64_t p_main_thread_usec);
+	uint64_t _frame_period_usec() const;
 	uint64_t _frame_wait_budget_usec(double p_max_frame_wait, uint64_t p_reserved_usec) const;
 	bool _wait_for_javascript(std::chrono::steady_clock::time_point p_deadline, uint64_t &r_waited_usec);
 
@@ -208,6 +209,8 @@ public:
 	void open_debugger();
 	void process_frame();
 	void induce_events();
+	// Whether a frame period paces the loop, without which no frame waits.
+	bool is_paced() const { return _frame_period_usec() > 0; }
 	void drain_after_process(uint64_t p_frame_start_usec, double p_max_frame_wait, uint64_t p_reserved_usec);
 
 	void retire(std::vector<facebook::react::SurfaceId> p_surfaces);
