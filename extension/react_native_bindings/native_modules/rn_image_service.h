@@ -152,7 +152,7 @@ public:
 	static std::shared_ptr<RNImageService> for_generation(uint64_t p_generation);
 	static bool normalize(const Dictionary &p_source, RNImageSource &r_source, RNError &r_error);
 	void set_transport(std::shared_ptr<RNImageTransport> p_transport) { transport = std::move(p_transport); }
-	// An image that isn't loaded to be displayed fails, instead of waiting, when displayed ones fill the memory.
+	// An image that isn't loaded to be displayed fails, instead of waiting, while the memory has no room for the next one.
 	uint64_t request(const RNImageSource &p_source, std::function<void(RNImageResult)> p_completion, bool p_displayed = true);
 	void cancel(uint64_t p_subscription);
 	std::shared_ptr<const RNImageResource> cached(const RNImageSource &p_source);

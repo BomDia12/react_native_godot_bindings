@@ -365,7 +365,7 @@ function fakeNpm(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-godot-npm-'));
   const working = path.join(directory, 'working');
   const installed = 'node_modules/godot-react-native';
-  fs.writeFileSync(path.join(directory, 'npm'), `#!/bin/sh\nmkdir -p ${installed} && echo '{"version": "${PACKAGE_VERSION}"}' > ${installed}/package.json\n[ -e ${working} ] && echo '{}' > node_modules/.package-lock.json\n`, {mode: 0o755});
+  fs.writeFileSync(path.join(directory, 'npm'), `#!/bin/sh\nmkdir -p ${installed} && echo '{"version": "${PACKAGE_VERSION}"}' > ${installed}/package.json\n[ -n "$FAKE_BUILD" ] && echo "{\\"build\\": \\"$FAKE_BUILD\\"}" > ${installed}/godot-platform.json\n[ -e ${working} ] && echo '{}' > node_modules/.package-lock.json\n`, {mode: 0o755});
   const previous = process.env.PATH;
   process.env.PATH = directory + path.delimiter + previous;
   t.after(() => (process.env.PATH = previous));
@@ -378,10 +378,13 @@ test("another build than the project's leaves the project's addon alone", {skip:
   fs.writeFileSync(editor, '');
   t.mock.method(console, 'info', () => {});
   fakeNpm(t)();
+  process.env.FAKE_BUILD = 'aaaaaaaaaaaa';
+  t.after(() => delete process.env.FAKE_BUILD);
+  const {readPlatform} = editorModule;
   const run = async build => {
     const archives = releasedAddons(t, ['linux'], PACKAGE_VERSION, build);
     const {addon} = editorModule.readPlatform();
-    t.mock.method(editorModule, 'readPlatform', packageRoot => ({addon, build: packageRoot ? 'aaaaaaaaaaaa' : build}));
+    t.mock.method(editorModule, 'readPlatform', packageRoot => (packageRoot ? readPlatform(packageRoot) : {addon, build}));
     await init(['--path', root, '--addon', archives, '--godot', editor]);
   };
   await run('aaaaaaaaaaaa');

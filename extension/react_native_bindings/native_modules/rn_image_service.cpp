@@ -294,10 +294,14 @@ void RNImageService::start_decodes() {
 			required = pixels * TEXTURE_BYTES_PER_PIXEL;
 		}
 		if (!can_make_room(required)) {
-			if (running_decodes.empty()) {
-				refuse_undisplayed();
+			if (!running_decodes.empty()) {
+				return;
 			}
-			if (running_decodes.empty() && !pending.empty() && !reported_full) {
+			refuse_undisplayed();
+			if (queued_decodes.empty() || queued_decodes.front() != decode) {
+				continue;
+			}
+			if (!reported_full) {
 				reported_full = true;
 				WARN_PRINT(vformat("Displayed images fill react_native/images/total_bytes, so %d more wait until some are removed.", int64_t(pending.size())));
 			}
@@ -326,7 +330,7 @@ void RNImageService::refuse_undisplayed() {
 	}
 	for (const auto &[subscription, completion] : refused) {
 		cancel(subscription);
-		completion(failure(RNErrorCode::LIMIT, "Displayed images fill react_native/images/total_bytes"));
+		completion(failure(RNErrorCode::LIMIT, "An image is waiting for room in react_native/images/total_bytes"));
 	}
 }
 

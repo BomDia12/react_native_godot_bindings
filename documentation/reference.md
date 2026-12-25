@@ -558,11 +558,12 @@ for JavaScript's requests and once for images, WebSocket buffers by 4 × `max_me
 A decoded image counts 4 bytes per pixel towards `images/total_bytes` while it is displayed or
 cached; one that its `Image` is replacing no longer counts. Images that don't fit wait, in order,
 for others to go: the cache gives up its images first, and a warning says when displayed ones fill
-the total. `Image.prefetch` and `Image.getSize` fail with `E_LIMIT` then, since no `Image` going
-away might ever make room for them. Of the others, only an image that could never fit fails with
-`E_LIMIT`: one over `max_encoded_bytes`, or over `max_decoded_bytes` or the total once decoded.
-Images downloading or waiting for their decode hold at most about a quarter of the total, each
-download counting as `max_encoded_bytes`. Textures that Godot imported load whatever the total.
+the total. While an image waits for room, every `Image.prefetch` and `Image.getSize` that hasn't
+finished fails with `E_LIMIT`, whatever its size, since no `Image` might ever go away. Of the
+others, only an image that could never fit fails with `E_LIMIT`: one over `max_encoded_bytes`, or
+over `max_decoded_bytes` or the total once decoded. Images downloading or waiting for their decode
+hold at most about a quarter of the total, each download counting as `max_encoded_bytes`. Textures
+that Godot imported load whatever the total.
 
 HTTPS and WebSockets trust the certificates Godot does. On iOS, which lists none, Godot's bundled ones
 can't be read, so with `trusted_certificates` set only that file is trusted, with a warning; a
