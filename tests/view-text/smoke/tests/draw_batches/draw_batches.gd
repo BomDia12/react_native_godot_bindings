@@ -157,7 +157,7 @@ func check_drawing_outside_rows() -> String:
 	if not draws():
 		return ""
 	await js("__drawBatches.show({reaching: true})")
-	for part in [[Vector2i(20, LIST_TOP + 48), Color.GREEN, "a child that overflows its row"], [Vector2i(80, LIST_TOP + 48), Color.BLUE, "a row moved by its transform"], [Vector2i(140, LIST_TOP + 48), Color.YELLOW, "a row's shadow"]]:
+	for part in [[Vector2i(20, LIST_TOP + 48), Color.GREEN, "a child that overflows its row"], [Vector2i(180, LIST_TOP + 48), Color.MAGENTA, "a child moved out of its row by its transform"], [Vector2i(80, LIST_TOP + 48), Color.BLUE, "a row moved by its transform"], [Vector2i(140, LIST_TOP + 48), Color.YELLOW, "a row's shadow"]]:
 		var failure := await wait_until(func(): return (await drawn_frame()).get_pixelv(part[0]).is_equal_approx(part[1]), "%s to show in the list" % part[2])
 		if not failure.is_empty():
 			return failure
