@@ -10,8 +10,12 @@ and Node.js 22.13.0 or newer are required; other targets are listed in the
 From a Godot project directory, or an empty directory for a new project:
 
 ```sh
-npx --yes --package=https://github.com/BomDia12/react_native_godot_bindings/releases/download/baseline-linux-latest/godot-react-native.tgz godot-react-native
+npx --yes --package="https://github.com/BomDia12/react_native_godot_bindings/releases/download/baseline-linux-latest/godot-react-native.tgz?$RANDOM" godot-react-native
 ```
+
+The address of the latest build never changes, and npx reuses what it downloaded from an address
+before, so the random number makes it download again. Bash and zsh fill in `$RANDOM`; write
+`$(Get-Random)` in PowerShell, `%RANDOM%` in the Command Prompt, and any new number elsewhere.
 
 This is a preview of `main`, until a version is on npm; [releases](releases.md) describes how long
 previews last. The command works on the Godot project that contains the current directory, or
@@ -24,7 +28,7 @@ creates one there, and:
 4. adds the `[react_native]` settings that the project doesn't set yet;
 5. adds `Main.tscn`, a full-window `ReactNativeRootView` showing the `App` component, when
    the project has no main scene;
-6. installs the addon of the same version into `addons/react_native/`;
+6. installs the addon of the same version and build into `addons/react_native/`;
 7. downloads the official Godot editor once to `~/.cache/godot-react-native/`
    (`%LOCALAPPDATA%\godot-react-native` on Windows).
 

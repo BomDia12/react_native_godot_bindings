@@ -31,6 +31,11 @@ def package_version() -> str:
     return json.loads((REPO_ROOT / "packages/godot-react-native/package.json").read_text(encoding="utf-8"))["version"]
 
 
+def checkout_build() -> str:
+    """The commit that tells the builds of one version apart, as the npm package names it too."""
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, check=True, capture_output=True, text=True).stdout[:12]
+
+
 def built_lines(extension: str) -> dict[str, list[str]]:
     """The lines of react_native.gdextension whose files are built, by target."""
     targets: dict[str, list[str]] = {}
@@ -47,9 +52,9 @@ def built_lines(extension: str) -> dict[str, list[str]]:
     return targets
 
 
-def addon_extension(extension: str, version: str, lines: list[str]) -> str:
+def addon_extension(extension: str, version: str, build: str, lines: list[str]) -> str:
     kept = [line for line in extension.splitlines() if not FILES_LINE.match(line) or line in lines]
-    return "\n".join(kept).replace("[configuration]\n", f'[configuration]\nversion = "{version}"\n', 1) + "\n"
+    return "\n".join(kept).replace("[configuration]\n", f'[configuration]\nversion = "{version}"\nbuild = "{build}"\n', 1) + "\n"
 
 
 def write_files(archive: zipfile.ZipFile, source: Path, name: str) -> None:
@@ -58,9 +63,9 @@ def write_files(archive: zipfile.ZipFile, source: Path, name: str) -> None:
         archive.write(file, f"{name}/{file.relative_to(source).as_posix()}" if source.is_dir() else name)
 
 
-def write_addon(path: Path, extension: str, version: str, lines: list[str]) -> None:
+def write_addon(path: Path, extension: str, version: str, build: str, lines: list[str]) -> None:
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr(f"{ADDON}/react_native.gdextension", addon_extension(extension, version, lines))
+        archive.writestr(f"{ADDON}/react_native.gdextension", addon_extension(extension, version, build, lines))
         for file in sorted({file for line in lines for file in FILE.findall(line)}):
             write_files(archive, REPO_ROOT / "extension" / file, f"{ADDON}/{file}")
         for notice in NOTICES:
@@ -90,13 +95,14 @@ def main() -> int:
     targets = built_lines(extension)
     if not targets:
         sys.exit("extension/bin has no libraries to package. Run scripts/build_extension.sh.")
+    build = checkout_build()
     release = REPO_ROOT / "artifacts/release"
     shutil.rmtree(release, ignore_errors=True)
     release.mkdir(parents=True)
     with ThreadPoolExecutor() as pool:
-        archives = [pool.submit(write_addon, release / f"react_native-{version}.zip", extension, version, [line for lines in targets.values() for line in lines])]
+        archives = [pool.submit(write_addon, release / f"react_native-{version}.zip", extension, version, build, [line for lines in targets.values() for line in lines])]
         for target, lines in targets.items():
-            archives.append(pool.submit(write_addon, release / f"react_native-{version}-{target}.zip", extension, version, lines))
+            archives.append(pool.submit(write_addon, release / f"react_native-{version}-{target}.zip", extension, version, build, lines))
             archives.append(pool.submit(write_sdk, release / f"react_native-sdk-{version}-{target}.zip", version, target))
     for archive in archives:
         archive.result()

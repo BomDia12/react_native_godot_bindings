@@ -53,6 +53,10 @@ class CheckMatricesTests(unittest.TestCase):
         self.assertIn("LAYOUTS is not a test ID", self.problems(SUPPORTED.replace("LAYOUT", "LAYOUTS"))[0])
         self.assertIn("Gone.png does not exist", self.problems(SUPPORTED.replace("[LAYOUT](test-coverage.md)", "[Gone](Gone.png)"))[0])
 
+    def test_rejects_a_missing_link_of_a_test(self):
+        self.write(TEST_IDS, HEADER + "| LAYOUT | `Layout` | supported | Checks. | [layout tests](layout.test.cjs) | Node test exit status |\n")
+        self.assertIn("layout.test.cjs does not exist", self.problems(SUPPORTED)[0])
+
     def test_rejects_a_repeated_id(self):
         self.assertIn("used more than once", self.problems(SUPPORTED + SUPPORTED)[0])
 

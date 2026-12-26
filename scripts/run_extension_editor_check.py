@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks React Native's GDExtension editor library in the official Godot editor.
 
-Runs on a copy of tests/game-ui in artifacts/extension-editor/: imports it,
+Runs on a copy of tests/game-ui in artifacts/extension+editor/: imports it,
 builds its bundle, runs scripts/extension_editor_check.gd in the editor,
 starts and quits the editor, and exports a pack that must hold no JavaScript
 source apart from the bundle and a segment its non-resource filter names, and
@@ -28,7 +28,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = REPO_ROOT / "tests/game-ui"
 # Two levels below the repository, as the sample is, so the relative links
 # node_modules holds to the repository's packages still resolve.
-PROJECT = REPO_ROOT / "artifacts/extension-editor"
+# Metro names its project in a header that keeps the + of its path.
+PROJECT = REPO_ROOT / "artifacts/extension+editor"
 LOGS = REPO_ROOT / "artifacts/extension-editor-logs"
 SOURCE_EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
 ENTRY = "gallery.entry"
@@ -113,7 +114,7 @@ def start_metro(first: Path, then: Path) -> ThreadingHTTPServer:
         def do_GET(self) -> None:
             body = b"packager-status:running"
             self.send_response(200)
-            self.send_header("X-React-Native-Project-Root", quote(str(projects.pop() if projects else then)))
+            self.send_header("X-React-Native-Project-Root", quote(str(projects.pop() if projects else then), safe="/+"))
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)

@@ -10,8 +10,9 @@ depends on the build it was created with, so once that build expires, a clone ne
 
 ## Versions that work together
 
-One version number names the npm package, the addon and the SDK of a release, and the commands
-refuse a project where the package and the addon differ. Each version works with one minor version of
+One version number names the npm package, the addon and the SDK of a release. Previews share a
+version, so the package and the addon also name the commit they were built from, and the commands
+refuse a project where either differs. Each version works with one minor version of
 React Native and one of Godot:
 
 | React Native for Godot | React Native | Godot |
@@ -71,7 +72,8 @@ Package exports: `godot-react-native`, which only has types, and, under `godot-r
    ```
 
    Until versions are on npm, install a preview's package from its URL on the prerelease instead,
-   such as `godot-react-native-<version>-preview.g<commit>.tgz`.
+   such as `godot-react-native-<version>-candidate.g<commit>.tgz`. The second command then replaces
+   the addon with the one built from that commit.
 2. When the release names other versions of React Native or React, install those in
    `package.json` and follow React Native's own upgrade notes.
 3. When it names another Godot, open the project with that editor. `run-godot --editor` downloads it,

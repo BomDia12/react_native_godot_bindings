@@ -64,11 +64,6 @@ protected:
 	// The surface's theme, which rn_godot_color() resolves PlatformColor from.
 	std::shared_ptr<const RNThemeMetrics> theme;
 
-	// Godot still reports focus, size and visibility changes while the control
-	// leaves the tree, which this destructor does after a subclass is gone. A
-	// subclass that gives its control callbacks into itself clears them in its
-	// own destructor while has_control() holds.
-	bool has_control() const { return ObjectDB::get_instance(control_id) != nullptr; }
 	// Applies p_props, skipping what p_previous, the props applied last, already set.
 	void apply_view_props(const facebook::react::ViewProps *p_previous, const facebook::react::ViewProps &p_props);
 	void apply_transform();
@@ -99,6 +94,10 @@ public:
 	static constexpr const char *TAG_META = "_react_native_tag";
 
 	RNComponentView(facebook::react::Tag p_tag, Control *p_control);
+	// Godot still reports focus, size and visibility changes while the control
+	// leaves the tree, which this destructor does after a subclass is gone. A
+	// subclass that gives its control callbacks into itself clears them in its
+	// own destructor while has_control() holds.
 	virtual ~RNComponentView();
 	RNComponentView(const RNComponentView &) = delete;
 	RNComponentView &operator=(const RNComponentView &) = delete;
@@ -109,6 +108,8 @@ public:
 	const facebook::react::EventEmitter::Shared &get_event_emitter() const { return event_emitter; }
 
 	Control *get_control() const { return control; }
+	// Whether the control hasn't been freed, as it can be with a node around it.
+	bool has_control() const { return ObjectDB::get_instance(control_id) != nullptr; }
 	// Whether the control's Godot class computes its own minimum size, such as
 	// a ProgressBar or a TextureRect, which layout then has to bound from above.
 	virtual bool has_native_minimum() const { return false; }

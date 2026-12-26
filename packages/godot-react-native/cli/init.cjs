@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const {execSync} = require('child_process');
 const {parseArgs} = require('util');
-const {PACKAGE_VERSION, installReleasedAddons} = require('./addon.cjs');
+const {PACKAGE_VERSION, installReleasedAddons, packageRelease, releaseName} = require('./addon.cjs');
 const editor = require('./editor.cjs');
 const {addProjectSettings, findGodotRoot, ignoreNodeModules, readProjectSettings, resPath} = require('./project.cjs');
 
@@ -99,7 +99,8 @@ const OTHER_LOCK_FILES = {'yarn.lock': 'yarn', 'pnpm-lock.yaml': 'pnpm', 'bun.lo
 // Finishes an install that npm didn't. npm writes its record of node_modules
 // once every package is in place.
 function installPackages(jsRoot) {
-  const manifest = path.join(jsRoot, 'node_modules', 'godot-react-native', 'package.json');
+  const installed = path.join(jsRoot, 'node_modules', 'godot-react-native');
+  const manifest = path.join(installed, 'package.json');
   const otherLockFile = Object.keys(OTHER_LOCK_FILES).find(file => fs.existsSync(path.join(jsRoot, file)));
   if (otherLockFile == null && !(fs.existsSync(manifest) && fs.existsSync(path.join(jsRoot, 'node_modules', '.package-lock.json')))) {
     execSync('npm install', {cwd: jsRoot, stdio: 'inherit'});
@@ -107,9 +108,9 @@ function installPackages(jsRoot) {
     throw new Error(`Run ${OTHER_LOCK_FILES[otherLockFile]} install in ${jsRoot} first.`);
   }
   ignoreNodeModules(jsRoot);
-  const {version} = JSON.parse(fs.readFileSync(manifest, 'utf8'));
-  if (version !== PACKAGE_VERSION) {
-    throw new Error(`${jsRoot} uses godot-react-native ${version}, but this is ${PACKAGE_VERSION}. Run npx godot-react-native from ${jsRoot}.`);
+  const release = releaseName(JSON.parse(fs.readFileSync(manifest, 'utf8')).version, editor.readPlatform(installed)?.build);
+  if (release !== packageRelease()) {
+    throw new Error(`${jsRoot} uses godot-react-native ${release}, but this is ${packageRelease()}. Run npx godot-react-native from ${jsRoot}.`);
   }
 }
 

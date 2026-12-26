@@ -35,6 +35,7 @@ class GodotAlerts : public Object {
 	std::mutex presenter_mutex;
 	std::vector<RNAlertPresenter> presenters;
 
+	void _forget_handler() { handler = Callable(); }
 	void _bubble(const String &p_request);
 	void _present_dialog(const String &p_request, Node *p_parent);
 	void _selected(const String &p_request, int p_button);
@@ -50,7 +51,7 @@ public:
 	~GodotAlerts() override;
 	static GodotAlerts *get_singleton() { return singleton; }
 
-	void set_alert_handler(const Callable &p_handler) { handler = p_handler; }
+	void set_alert_handler(const Callable &p_handler);
 	bool complete_alert(const String &p_request, const Dictionary &p_result);
 
 	// JS presenters live in GodotAlert module instances; each stays registered

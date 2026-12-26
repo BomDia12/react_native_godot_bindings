@@ -287,10 +287,15 @@ function sameFile(a, b) {
 const ASIDE = '.old';
 
 // Windows can't replace or delete a binary that a running editor loaded, but it
-// can rename it. It stays aside until an install or a link finds it unused.
+// can rename it. It stays aside until an install or a link finds it unused, beside
+// those of earlier updates that the editor still has loaded.
 function moveAside(file) {
-  fs.renameSync(file, file + ASIDE);
-  removeUnused(file + ASIDE);
+  let aside = file + ASIDE;
+  for (let count = 2; fs.existsSync(aside); ++count) {
+    aside = `${file}.${count}${ASIDE}`;
+  }
+  fs.renameSync(file, aside);
+  removeUnused(aside);
 }
 
 function removeUnused(file) {

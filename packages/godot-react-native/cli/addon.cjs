@@ -12,8 +12,22 @@ const EXTENSION_LIST = path.join('.godot', 'extension_list.cfg');
 const EXTENSION_RESOURCE = 'res://' + EXTENSION.replaceAll(path.sep, '/');
 const HOST_TARGETS = {linux: 'linux', win32: 'windows', darwin: 'macos'};
 
-function addonVersion(extension) {
-  return /^version\s*=\s*"([^"]*)"$/m.exec(extension)?.[1] ?? 'unknown';
+function configured(extension, key) {
+  return new RegExp(`^${key}\\s*=\\s*"([^"]*)"$`, 'm').exec(extension)?.[1];
+}
+
+// The builds of one version that main publishes before its release differ, so a release also
+// names the commit it was built from. A checkout's own package and addon name none.
+function releaseName(version, build) {
+  return `version ${version ?? 'unknown'}${build == null ? '' : ` (build ${build})`}`;
+}
+
+function addonRelease(extension) {
+  return releaseName(configured(extension, 'version'), configured(extension, 'build'));
+}
+
+function packageRelease() {
+  return releaseName(PACKAGE_VERSION, editor.readPlatform()?.build);
 }
 
 function installedExtension(godotRoot) {
@@ -27,11 +41,11 @@ function requireAddon(godotRoot) {
   }
 }
 
-// Refuses an addon whose C++ is from another release than this package's JavaScript.
+// Refuses an addon whose C++ is from another build than this package's JavaScript.
 function requireMatchingAddon(godotRoot) {
   const extension = installedExtension(godotRoot);
-  if (extension != null && addonVersion(extension) !== PACKAGE_VERSION) {
-    throw new Error(`res://addons/react_native is version ${addonVersion(extension)}, but godot-react-native is ${PACKAGE_VERSION}. Run npx godot-react-native to install the addon of ${PACKAGE_VERSION}.`);
+  if (extension != null && addonRelease(extension) !== packageRelease()) {
+    throw new Error(`res://addons/react_native is ${addonRelease(extension)}, but godot-react-native is ${packageRelease()}. Run npx godot-react-native to install the addon that matches it.`);
   }
 }
 
@@ -49,9 +63,9 @@ function writeExtensionList(godotRoot, entries) {
 // Installs addons, each with the text of its react_native.gdextension and its other files by
 // their path in the addon, beside the targets and native libraries the project already has.
 function installAddons(godotRoot, addons) {
-  const mismatched = addons.map(addon => addonVersion(addon.extension)).find(version => version !== PACKAGE_VERSION);
+  const mismatched = addons.map(addon => addonRelease(addon.extension)).find(release => release !== packageRelease());
   if (mismatched != null) {
-    throw new Error(`The addon to install is version ${mismatched}, but godot-react-native is ${PACKAGE_VERSION}.`);
+    throw new Error(`The addon to install is ${mismatched}, but godot-react-native is ${packageRelease()}.`);
   }
   removeAsides(godotRoot);
   for (const {files} of addons) {
@@ -85,12 +99,12 @@ function readAddon(directory) {
 }
 
 // The targets to install: the host's, the requested ones, and those the project has from
-// another version. Archives from a local directory replace any the project has.
+// another build. Archives from a local directory replace any the project has.
 function targetsToInstall(godotRoot, requested, archives) {
   const extension = installedExtension(godotRoot);
   const installed = extension == null ? [] : libraryLines(extension).map(([tag]) => tag.split('.')[0]);
   const targets = [...new Set([HOST_TARGETS[process.platform], ...requested, ...installed])];
-  const current = extension != null && addonVersion(extension) === PACKAGE_VERSION && archives == null;
+  const current = extension != null && addonRelease(extension) === packageRelease() && archives == null;
   return current ? targets.filter(target => !installed.includes(target)) : targets;
 }
 
@@ -120,4 +134,4 @@ async function installReleasedAddons(godotRoot, {targets = [], archives} = {}) {
   });
 }
 
-module.exports = {EXTENSION_FILE, PACKAGE_VERSION, installAddons, installReleasedAddons, requireAddon, requireMatchingAddon, uninstallAddon};
+module.exports = {EXTENSION_FILE, PACKAGE_VERSION, installAddons, installReleasedAddons, packageRelease, releaseName, requireAddon, requireMatchingAddon, uninstallAddon};

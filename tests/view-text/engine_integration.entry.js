@@ -72,6 +72,22 @@ function GodotSceneApp() {
   );
 }
 
+// Views that share a tree with the scene, which leaves the tree with them.
+function GodotSceneLeavingApp({source, others}) {
+  return (
+    <View collapsable={false} style={styles.fill}>
+      <View collapsable={false}>
+        <GodotScene nativeID="leaving" source={source} style={styles.scene} />
+      </View>
+      <View collapsable={false}>
+        {Array.from({length: others}, (_, index) => (
+          <View key={index} collapsable={false} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function GodotSceneNestedApp() {
   return (
     <View style={styles.fill}>
@@ -149,5 +165,6 @@ const styles = StyleSheet.create({
 AppRegistry.registerComponent('GodotEmbeddingApp', () => EmbeddingApp);
 AppRegistry.registerComponent('GodotRootStateApp', () => RootStateApp);
 AppRegistry.registerComponent('GodotSceneApp', () => GodotSceneApp);
+AppRegistry.registerComponent('GodotSceneLeavingApp', () => GodotSceneLeavingApp);
 AppRegistry.registerComponent('GodotSceneNestedApp', () => GodotSceneNestedApp);
 AppRegistry.registerComponent('GodotGamepadApp', () => GamepadApp);

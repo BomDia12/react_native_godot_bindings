@@ -127,6 +127,26 @@ void RNClipboardModule::setString(jsi::Runtime &rt, const std::string &content) 
 	});
 }
 
+namespace {
+
+// The system's opener also runs programs, which it takes as paths and file URLs. Games
+// open links that others send them, so only URLs reach it, as on iOS and Android.
+bool opens_as_link(const String &p_url) {
+	const String scheme = p_url.get_slicec(':', 0).to_lower();
+	// One letter is a Windows drive.
+	if (scheme.length() < 2 || scheme.length() == p_url.length() || scheme == "file" || !is_ascii_lower_case(scheme[0]) || p_url.contains("\n") || p_url.contains("\r")) {
+		return false;
+	}
+	for (int i = 0; i < scheme.length(); ++i) {
+		if (!is_ascii_alphanumeric_char(scheme[i]) && !String("+-.").contains(String::chr(scheme[i]))) {
+			return false;
+		}
+	}
+	return true;
+}
+
+} // namespace
+
 RNLinkingManagerModule::RNLinkingManagerModule(std::shared_ptr<CallInvoker> jsInvoker, RNApplicationModuleContext p_context) :
 		NativeLinkingManagerCxxSpec(std::move(jsInvoker)), context(std::move(p_context)) {
 }
@@ -142,8 +162,8 @@ jsi::Value RNLinkingManagerModule::canOpenURL(jsi::Runtime &rt, const std::strin
 jsi::Value RNLinkingManagerModule::openURL(jsi::Runtime &rt, const std::string &url) {
 	return RNJSPromise::create(rt, jsInvoker_, [main_thread = context.main_thread, url](std::shared_ptr<RNJSPromise> p_promise) {
 		const String target = rn_string(url);
-		if (target.is_empty() || target.find(":") <= 0 || target.contains("\n") || target.contains("\r")) {
-			p_promise->reject("E_VALIDATION", "Linking.openURL requires a URL with a scheme.");
+		if (!opens_as_link(target)) {
+			p_promise->reject("E_VALIDATION", "Linking.openURL requires a URL with a scheme other than file.");
 			return;
 		}
 		main_thread->post([p_promise, target]() {

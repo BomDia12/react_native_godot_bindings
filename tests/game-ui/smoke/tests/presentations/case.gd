@@ -88,3 +88,6 @@ func run() -> void:
 	if not await wait_until(func(): return ReactNativeHost.get_generation() != generation and await game_ready(), "the reload"):
 		return
 	check(dialogs(get_tree().root).is_empty(), "A reload left the alert of the old runtime open")
+
+	# The game quits with this handler set.
+	GodotAlerts.set_alert_handler(func(id: String, _origin, _payload: Dictionary): app_requests.append({"id": id}))
