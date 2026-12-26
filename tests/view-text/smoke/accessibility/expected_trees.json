@@ -253,8 +253,8 @@
      "name": "Volume",
      "description": "Adjusts the music",
      "states": [
+      "busy",
       "checkable",
-      "read-only",
       "selected",
       "disabled"
      ],
@@ -270,8 +270,7 @@
      "name": "Checked",
      "states": [
       "checkable",
-      "checked",
-      "selectable"
+      "checked"
      ],
      "clickable": true
     },
@@ -309,41 +308,26 @@
     {
      "role": "button",
      "name": "Update",
-     "states": [
-      "selectable"
-     ],
      "clickable": true
     },
     {
      "role": "button",
      "name": "Ungroup",
-     "states": [
-      "selectable"
-     ],
      "clickable": true
     },
     {
      "role": "button",
      "name": "Open",
-     "states": [
-      "selectable"
-     ],
      "clickable": true
     },
     {
      "role": "button",
      "name": "Announce",
-     "states": [
-      "selectable"
-     ],
      "clickable": true
     },
     {
      "role": "button",
      "name": "Amount",
-     "states": [
-      "selectable"
-     ],
      "clickable": true
     },
     {
@@ -684,8 +668,8 @@
      "name": "Volume",
      "description": "Adjusts the music",
      "states": [
+      "busy",
       "checkable",
-      "read-only",
       "selected",
       "disabled"
      ],
@@ -701,8 +685,7 @@
      "name": "Checked",
      "states": [
       "checkable",
-      "checked",
-      "selectable"
+      "checked"
      ],
      "clickable": true
     },
@@ -757,41 +740,26 @@
     {
      "role": "button",
      "name": "Update",
-     "states": [
-      "selectable"
-     ],
      "clickable": true
     },
     {
      "role": "button",
      "name": "Ungroup",
-     "states": [
-      "selectable"
-     ],
      "clickable": true
     },
     {
      "role": "button",
      "name": "Open",
-     "states": [
-      "selectable"
-     ],
      "clickable": true
     },
     {
      "role": "button",
      "name": "Announce",
-     "states": [
-      "selectable"
-     ],
      "clickable": true
     },
     {
      "role": "button",
      "name": "Amount",
-     "states": [
-      "selectable"
-     ],
      "clickable": true
     },
     {

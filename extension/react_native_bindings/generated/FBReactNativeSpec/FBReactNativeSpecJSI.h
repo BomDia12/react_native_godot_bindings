@@ -9,8 +9,8 @@
 
 #pragma once
 
-#include <ReactCommon/TurboModule.h>
-#include <react/bridging/Bridging.h>
+#include <React/Bridging.h>
+#include <React/NativeModuleCore.h>
 
 namespace facebook::react {
 
@@ -228,7 +228,10 @@ protected:
     methodMap_["cdpInteractionMetricsEnabled"] = MethodMetadata {.argCount = 0, .invoker = __cdpInteractionMetricsEnabled};
     methodMap_["cxxNativeAnimatedEnabled"] = MethodMetadata {.argCount = 0, .invoker = __cxxNativeAnimatedEnabled};
     methodMap_["defaultTextToOverflowHidden"] = MethodMetadata {.argCount = 0, .invoker = __defaultTextToOverflowHidden};
+    methodMap_["deferTextInputTruncationIOS"] = MethodMetadata {.argCount = 0, .invoker = __deferTextInputTruncationIOS};
     methodMap_["disableEarlyViewCommandExecution"] = MethodMetadata {.argCount = 0, .invoker = __disableEarlyViewCommandExecution};
+    methodMap_["disableIdleEventDispatchFrameCallbackRearmAndroid"] = MethodMetadata {.argCount = 0, .invoker = __disableIdleEventDispatchFrameCallbackRearmAndroid};
+    methodMap_["disableIdleMountItemFrameCallbackRearmAndroid"] = MethodMetadata {.argCount = 0, .invoker = __disableIdleMountItemFrameCallbackRearmAndroid};
     methodMap_["disableImageViewPreallocationAndroid"] = MethodMetadata {.argCount = 0, .invoker = __disableImageViewPreallocationAndroid};
     methodMap_["disableMountItemReorderingAndroid"] = MethodMetadata {.argCount = 0, .invoker = __disableMountItemReorderingAndroid};
     methodMap_["disableSubviewClippingAndroid"] = MethodMetadata {.argCount = 0, .invoker = __disableSubviewClippingAndroid};
@@ -236,8 +239,9 @@ protected:
     methodMap_["disableViewPreallocationAndroid"] = MethodMetadata {.argCount = 0, .invoker = __disableViewPreallocationAndroid};
     methodMap_["enableAccessibilityOrder"] = MethodMetadata {.argCount = 0, .invoker = __enableAccessibilityOrder};
     methodMap_["enableAccumulatedUpdatesInRawPropsAndroid"] = MethodMetadata {.argCount = 0, .invoker = __enableAccumulatedUpdatesInRawPropsAndroid};
-    methodMap_["enableAndroidFontWeightAdjustment"] = MethodMetadata {.argCount = 0, .invoker = __enableAndroidFontWeightAdjustment};
+    methodMap_["enableAndroidAutoOffscreenCompositingForElevation"] = MethodMetadata {.argCount = 0, .invoker = __enableAndroidAutoOffscreenCompositingForElevation};
     methodMap_["enableAndroidTextMeasurementOptimizations"] = MethodMetadata {.argCount = 0, .invoker = __enableAndroidTextMeasurementOptimizations};
+    methodMap_["enableAsyncDiskCacheCheckInMultiSourceImageAndroid"] = MethodMetadata {.argCount = 0, .invoker = __enableAsyncDiskCacheCheckInMultiSourceImageAndroid};
     methodMap_["enableBridgelessArchitecture"] = MethodMetadata {.argCount = 0, .invoker = __enableBridgelessArchitecture};
     methodMap_["enableCppPropsIteratorSetter"] = MethodMetadata {.argCount = 0, .invoker = __enableCppPropsIteratorSetter};
     methodMap_["enableCustomFocusSearchOnClippedElementsAndroid"] = MethodMetadata {.argCount = 0, .invoker = __enableCustomFocusSearchOnClippedElementsAndroid};
@@ -246,14 +250,18 @@ protected:
     methodMap_["enableEagerRootViewAttachment"] = MethodMetadata {.argCount = 0, .invoker = __enableEagerRootViewAttachment};
     methodMap_["enableExclusivePropsUpdateAndroid"] = MethodMetadata {.argCount = 0, .invoker = __enableExclusivePropsUpdateAndroid};
     methodMap_["enableFabricCommitBranching"] = MethodMetadata {.argCount = 0, .invoker = __enableFabricCommitBranching};
+    methodMap_["enableFabricCommitBranchingMergeOnMainThread"] = MethodMetadata {.argCount = 0, .invoker = __enableFabricCommitBranchingMergeOnMainThread};
     methodMap_["enableFabricLogs"] = MethodMetadata {.argCount = 0, .invoker = __enableFabricLogs};
     methodMap_["enableFlexboxAutoMinSizeInStrictMode"] = MethodMetadata {.argCount = 0, .invoker = __enableFlexboxAutoMinSizeInStrictMode};
-    methodMap_["enableFontScaleChangesUpdatingLayout"] = MethodMetadata {.argCount = 0, .invoker = __enableFontScaleChangesUpdatingLayout};
+    methodMap_["enableFollowUpMountItemDispatchAndroid"] = MethodMetadata {.argCount = 0, .invoker = __enableFollowUpMountItemDispatchAndroid};
     methodMap_["enableIOSCompressedTextFrameAdjustment"] = MethodMetadata {.argCount = 0, .invoker = __enableIOSCompressedTextFrameAdjustment};
     methodMap_["enableIOSTextBaselineOffsetPerLine"] = MethodMetadata {.argCount = 0, .invoker = __enableIOSTextBaselineOffsetPerLine};
     methodMap_["enableIOSViewClipToPaddingBox"] = MethodMetadata {.argCount = 0, .invoker = __enableIOSViewClipToPaddingBox};
     methodMap_["enableImagePrefetchingAndroid"] = MethodMetadata {.argCount = 0, .invoker = __enableImagePrefetchingAndroid};
+    methodMap_["enableImageTransparentTintColor"] = MethodMetadata {.argCount = 0, .invoker = __enableImageTransparentTintColor};
     methodMap_["enableImmediateUpdateModeForContentOffsetChanges"] = MethodMetadata {.argCount = 0, .invoker = __enableImmediateUpdateModeForContentOffsetChanges};
+    methodMap_["enableImmediateUpdateModeForScrollContentView"] = MethodMetadata {.argCount = 0, .invoker = __enableImmediateUpdateModeForScrollContentView};
+    methodMap_["enableImperativeEvents"] = MethodMetadata {.argCount = 0, .invoker = __enableImperativeEvents};
     methodMap_["enableImperativeFocus"] = MethodMetadata {.argCount = 0, .invoker = __enableImperativeFocus};
     methodMap_["enableInteropViewManagerClassLookUpOptimizationIOS"] = MethodMetadata {.argCount = 0, .invoker = __enableInteropViewManagerClassLookUpOptimizationIOS};
     methodMap_["enableIntersectionObserverByDefault"] = MethodMetadata {.argCount = 0, .invoker = __enableIntersectionObserverByDefault};
@@ -261,13 +269,13 @@ protected:
     methodMap_["enableLayoutAnimationsOnAndroid"] = MethodMetadata {.argCount = 0, .invoker = __enableLayoutAnimationsOnAndroid};
     methodMap_["enableLayoutAnimationsOnIOS"] = MethodMetadata {.argCount = 0, .invoker = __enableLayoutAnimationsOnIOS};
     methodMap_["enableModuleArgumentNSNullConversionIOS"] = MethodMetadata {.argCount = 0, .invoker = __enableModuleArgumentNSNullConversionIOS};
+    methodMap_["enableMountingCoordinatorPullModelAndroid"] = MethodMetadata {.argCount = 0, .invoker = __enableMountingCoordinatorPullModelAndroid};
     methodMap_["enableMutationObserverByDefault"] = MethodMetadata {.argCount = 0, .invoker = __enableMutationObserverByDefault};
     methodMap_["enableNativeCSSParsing"] = MethodMetadata {.argCount = 0, .invoker = __enableNativeCSSParsing};
-    methodMap_["enableNetworkEventReporting"] = MethodMetadata {.argCount = 0, .invoker = __enableNetworkEventReporting};
+    methodMap_["enablePreallocatedPropsDiffOnInsertAndroid"] = MethodMetadata {.argCount = 0, .invoker = __enablePreallocatedPropsDiffOnInsertAndroid};
     methodMap_["enablePreparedTextLayout"] = MethodMetadata {.argCount = 0, .invoker = __enablePreparedTextLayout};
     methodMap_["enablePropsUpdateReconciliationAndroid"] = MethodMetadata {.argCount = 0, .invoker = __enablePropsUpdateReconciliationAndroid};
-    methodMap_["enableRuntimeSchedulerQueueClearingOnError"] = MethodMetadata {.argCount = 0, .invoker = __enableRuntimeSchedulerQueueClearingOnError};
-    methodMap_["enableSchedulerDelegateInvalidation"] = MethodMetadata {.argCount = 0, .invoker = __enableSchedulerDelegateInvalidation};
+    methodMap_["enableResizeObserverByDefault"] = MethodMetadata {.argCount = 0, .invoker = __enableResizeObserverByDefault};
     methodMap_["enableSwiftUIBasedFilters"] = MethodMetadata {.argCount = 0, .invoker = __enableSwiftUIBasedFilters};
     methodMap_["enableViewCulling"] = MethodMetadata {.argCount = 0, .invoker = __enableViewCulling};
     methodMap_["enableViewRecycling"] = MethodMetadata {.argCount = 0, .invoker = __enableViewRecycling};
@@ -276,14 +284,16 @@ protected:
     methodMap_["enableViewRecyclingForText"] = MethodMetadata {.argCount = 0, .invoker = __enableViewRecyclingForText};
     methodMap_["enableViewRecyclingForView"] = MethodMetadata {.argCount = 0, .invoker = __enableViewRecyclingForView};
     methodMap_["enableVirtualViewContainerStateExperimental"] = MethodMetadata {.argCount = 0, .invoker = __enableVirtualViewContainerStateExperimental};
-    methodMap_["fixDifferentiatorParentTagForUnflattenCase"] = MethodMetadata {.argCount = 0, .invoker = __fixDifferentiatorParentTagForUnflattenCase};
+    methodMap_["fixBorderlessRippleAndroid"] = MethodMetadata {.argCount = 0, .invoker = __fixBorderlessRippleAndroid};
     methodMap_["fixMappingOfEventPrioritiesBetweenFabricAndReact"] = MethodMetadata {.argCount = 0, .invoker = __fixMappingOfEventPrioritiesBetweenFabricAndReact};
+    methodMap_["fixTextLayoutOnPixelDensityChange"] = MethodMetadata {.argCount = 0, .invoker = __fixTextLayoutOnPixelDensityChange};
     methodMap_["fixYogaFlexBasisFitContentInMainAxis"] = MethodMetadata {.argCount = 0, .invoker = __fixYogaFlexBasisFitContentInMainAxis};
     methodMap_["fuseboxAssertSingleHostState"] = MethodMetadata {.argCount = 0, .invoker = __fuseboxAssertSingleHostState};
     methodMap_["fuseboxEnabledRelease"] = MethodMetadata {.argCount = 0, .invoker = __fuseboxEnabledRelease};
     methodMap_["fuseboxFrameRecordingEnabled"] = MethodMetadata {.argCount = 0, .invoker = __fuseboxFrameRecordingEnabled};
-    methodMap_["fuseboxNetworkInspectionEnabled"] = MethodMetadata {.argCount = 0, .invoker = __fuseboxNetworkInspectionEnabled};
     methodMap_["fuseboxScreenshotCaptureEnabled"] = MethodMetadata {.argCount = 0, .invoker = __fuseboxScreenshotCaptureEnabled};
+    methodMap_["fuseboxWebSocketEventsEnabled"] = MethodMetadata {.argCount = 0, .invoker = __fuseboxWebSocketEventsEnabled};
+    methodMap_["keepTimersRunningWhileHostPausedAndroid"] = MethodMetadata {.argCount = 0, .invoker = __keepTimersRunningWhileHostPausedAndroid};
     methodMap_["optimizedAnimatedPropUpdates"] = MethodMetadata {.argCount = 0, .invoker = __optimizedAnimatedPropUpdates};
     methodMap_["overrideBySynchronousMountPropsAtMountingAndroid"] = MethodMetadata {.argCount = 0, .invoker = __overrideBySynchronousMountPropsAtMountingAndroid};
     methodMap_["perfIssuesEnabled"] = MethodMetadata {.argCount = 0, .invoker = __perfIssuesEnabled};
@@ -295,6 +305,7 @@ protected:
     methodMap_["shouldPressibilityUseW3CPointerEventsForHover"] = MethodMetadata {.argCount = 0, .invoker = __shouldPressibilityUseW3CPointerEventsForHover};
     methodMap_["shouldTriggerResponderTransferOnScrollAndroid"] = MethodMetadata {.argCount = 0, .invoker = __shouldTriggerResponderTransferOnScrollAndroid};
     methodMap_["skipActivityIdentityAssertionOnHostPause"] = MethodMetadata {.argCount = 0, .invoker = __skipActivityIdentityAssertionOnHostPause};
+    methodMap_["skipUnchangedChildrenInDifferentiator"] = MethodMetadata {.argCount = 0, .invoker = __skipUnchangedChildrenInDifferentiator};
     methodMap_["syncAndroidClipBoundsWithOverflow"] = MethodMetadata {.argCount = 0, .invoker = __syncAndroidClipBoundsWithOverflow};
     methodMap_["traceTurboModulePromiseRejectionsOnAndroid"] = MethodMetadata {.argCount = 0, .invoker = __traceTurboModulePromiseRejectionsOnAndroid};
     methodMap_["updateRuntimeShadowNodeReferencesOnCommit"] = MethodMetadata {.argCount = 0, .invoker = __updateRuntimeShadowNodeReferencesOnCommit};
@@ -306,6 +317,7 @@ protected:
     methodMap_["useSharedAnimatedBackend"] = MethodMetadata {.argCount = 0, .invoker = __useSharedAnimatedBackend};
     methodMap_["useTraitHiddenOnAndroid"] = MethodMetadata {.argCount = 0, .invoker = __useTraitHiddenOnAndroid};
     methodMap_["useTurboModuleInterop"] = MethodMetadata {.argCount = 0, .invoker = __useTurboModuleInterop};
+    methodMap_["useWindowDensityForDisplayMetricsAndroid"] = MethodMetadata {.argCount = 0, .invoker = __useWindowDensityForDisplayMetricsAndroid};
     methodMap_["viewCullingOutsetRatio"] = MethodMetadata {.argCount = 0, .invoker = __viewCullingOutsetRatio};
     methodMap_["viewTransitionEnabled"] = MethodMetadata {.argCount = 0, .invoker = __viewTransitionEnabled};
     methodMap_["viewTransitionUseHardwareBitmapAndroid"] = MethodMetadata {.argCount = 0, .invoker = __viewTransitionUseHardwareBitmapAndroid};
@@ -348,11 +360,32 @@ private:
     return bridging::callFromJs<bool>(rt, &T::defaultTextToOverflowHidden,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
+  static jsi::Value __deferTextInputTruncationIOS(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::deferTextInputTruncationIOS) == 1,
+      "Expected deferTextInputTruncationIOS(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::deferTextInputTruncationIOS,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+  }
+
   static jsi::Value __disableEarlyViewCommandExecution(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
     static_assert(
       bridging::getParameterCount(&T::disableEarlyViewCommandExecution) == 1,
       "Expected disableEarlyViewCommandExecution(...) to have 1 parameters");
     return bridging::callFromJs<bool>(rt, &T::disableEarlyViewCommandExecution,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+  }
+
+  static jsi::Value __disableIdleEventDispatchFrameCallbackRearmAndroid(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::disableIdleEventDispatchFrameCallbackRearmAndroid) == 1,
+      "Expected disableIdleEventDispatchFrameCallbackRearmAndroid(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::disableIdleEventDispatchFrameCallbackRearmAndroid,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+  }
+
+  static jsi::Value __disableIdleMountItemFrameCallbackRearmAndroid(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::disableIdleMountItemFrameCallbackRearmAndroid) == 1,
+      "Expected disableIdleMountItemFrameCallbackRearmAndroid(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::disableIdleMountItemFrameCallbackRearmAndroid,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
   static jsi::Value __disableImageViewPreallocationAndroid(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
@@ -404,11 +437,11 @@ private:
     return bridging::callFromJs<bool>(rt, &T::enableAccumulatedUpdatesInRawPropsAndroid,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
-  static jsi::Value __enableAndroidFontWeightAdjustment(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+  static jsi::Value __enableAndroidAutoOffscreenCompositingForElevation(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
     static_assert(
-      bridging::getParameterCount(&T::enableAndroidFontWeightAdjustment) == 1,
-      "Expected enableAndroidFontWeightAdjustment(...) to have 1 parameters");
-    return bridging::callFromJs<bool>(rt, &T::enableAndroidFontWeightAdjustment,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+      bridging::getParameterCount(&T::enableAndroidAutoOffscreenCompositingForElevation) == 1,
+      "Expected enableAndroidAutoOffscreenCompositingForElevation(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::enableAndroidAutoOffscreenCompositingForElevation,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
   static jsi::Value __enableAndroidTextMeasurementOptimizations(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
@@ -416,6 +449,13 @@ private:
       bridging::getParameterCount(&T::enableAndroidTextMeasurementOptimizations) == 1,
       "Expected enableAndroidTextMeasurementOptimizations(...) to have 1 parameters");
     return bridging::callFromJs<bool>(rt, &T::enableAndroidTextMeasurementOptimizations,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+  }
+
+  static jsi::Value __enableAsyncDiskCacheCheckInMultiSourceImageAndroid(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::enableAsyncDiskCacheCheckInMultiSourceImageAndroid) == 1,
+      "Expected enableAsyncDiskCacheCheckInMultiSourceImageAndroid(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::enableAsyncDiskCacheCheckInMultiSourceImageAndroid,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
   static jsi::Value __enableBridgelessArchitecture(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
@@ -474,6 +514,13 @@ private:
     return bridging::callFromJs<bool>(rt, &T::enableFabricCommitBranching,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
+  static jsi::Value __enableFabricCommitBranchingMergeOnMainThread(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::enableFabricCommitBranchingMergeOnMainThread) == 1,
+      "Expected enableFabricCommitBranchingMergeOnMainThread(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::enableFabricCommitBranchingMergeOnMainThread,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+  }
+
   static jsi::Value __enableFabricLogs(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
     static_assert(
       bridging::getParameterCount(&T::enableFabricLogs) == 1,
@@ -488,11 +535,11 @@ private:
     return bridging::callFromJs<bool>(rt, &T::enableFlexboxAutoMinSizeInStrictMode,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
-  static jsi::Value __enableFontScaleChangesUpdatingLayout(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+  static jsi::Value __enableFollowUpMountItemDispatchAndroid(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
     static_assert(
-      bridging::getParameterCount(&T::enableFontScaleChangesUpdatingLayout) == 1,
-      "Expected enableFontScaleChangesUpdatingLayout(...) to have 1 parameters");
-    return bridging::callFromJs<bool>(rt, &T::enableFontScaleChangesUpdatingLayout,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+      bridging::getParameterCount(&T::enableFollowUpMountItemDispatchAndroid) == 1,
+      "Expected enableFollowUpMountItemDispatchAndroid(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::enableFollowUpMountItemDispatchAndroid,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
   static jsi::Value __enableIOSCompressedTextFrameAdjustment(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
@@ -523,11 +570,32 @@ private:
     return bridging::callFromJs<bool>(rt, &T::enableImagePrefetchingAndroid,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
+  static jsi::Value __enableImageTransparentTintColor(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::enableImageTransparentTintColor) == 1,
+      "Expected enableImageTransparentTintColor(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::enableImageTransparentTintColor,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+  }
+
   static jsi::Value __enableImmediateUpdateModeForContentOffsetChanges(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
     static_assert(
       bridging::getParameterCount(&T::enableImmediateUpdateModeForContentOffsetChanges) == 1,
       "Expected enableImmediateUpdateModeForContentOffsetChanges(...) to have 1 parameters");
     return bridging::callFromJs<bool>(rt, &T::enableImmediateUpdateModeForContentOffsetChanges,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+  }
+
+  static jsi::Value __enableImmediateUpdateModeForScrollContentView(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::enableImmediateUpdateModeForScrollContentView) == 1,
+      "Expected enableImmediateUpdateModeForScrollContentView(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::enableImmediateUpdateModeForScrollContentView,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+  }
+
+  static jsi::Value __enableImperativeEvents(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::enableImperativeEvents) == 1,
+      "Expected enableImperativeEvents(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::enableImperativeEvents,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
   static jsi::Value __enableImperativeFocus(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
@@ -579,6 +647,13 @@ private:
     return bridging::callFromJs<bool>(rt, &T::enableModuleArgumentNSNullConversionIOS,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
+  static jsi::Value __enableMountingCoordinatorPullModelAndroid(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::enableMountingCoordinatorPullModelAndroid) == 1,
+      "Expected enableMountingCoordinatorPullModelAndroid(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::enableMountingCoordinatorPullModelAndroid,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+  }
+
   static jsi::Value __enableMutationObserverByDefault(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
     static_assert(
       bridging::getParameterCount(&T::enableMutationObserverByDefault) == 1,
@@ -593,11 +668,11 @@ private:
     return bridging::callFromJs<bool>(rt, &T::enableNativeCSSParsing,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
-  static jsi::Value __enableNetworkEventReporting(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+  static jsi::Value __enablePreallocatedPropsDiffOnInsertAndroid(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
     static_assert(
-      bridging::getParameterCount(&T::enableNetworkEventReporting) == 1,
-      "Expected enableNetworkEventReporting(...) to have 1 parameters");
-    return bridging::callFromJs<bool>(rt, &T::enableNetworkEventReporting,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+      bridging::getParameterCount(&T::enablePreallocatedPropsDiffOnInsertAndroid) == 1,
+      "Expected enablePreallocatedPropsDiffOnInsertAndroid(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::enablePreallocatedPropsDiffOnInsertAndroid,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
   static jsi::Value __enablePreparedTextLayout(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
@@ -614,18 +689,11 @@ private:
     return bridging::callFromJs<bool>(rt, &T::enablePropsUpdateReconciliationAndroid,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
-  static jsi::Value __enableRuntimeSchedulerQueueClearingOnError(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+  static jsi::Value __enableResizeObserverByDefault(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
     static_assert(
-      bridging::getParameterCount(&T::enableRuntimeSchedulerQueueClearingOnError) == 1,
-      "Expected enableRuntimeSchedulerQueueClearingOnError(...) to have 1 parameters");
-    return bridging::callFromJs<bool>(rt, &T::enableRuntimeSchedulerQueueClearingOnError,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
-  }
-
-  static jsi::Value __enableSchedulerDelegateInvalidation(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
-    static_assert(
-      bridging::getParameterCount(&T::enableSchedulerDelegateInvalidation) == 1,
-      "Expected enableSchedulerDelegateInvalidation(...) to have 1 parameters");
-    return bridging::callFromJs<bool>(rt, &T::enableSchedulerDelegateInvalidation,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+      bridging::getParameterCount(&T::enableResizeObserverByDefault) == 1,
+      "Expected enableResizeObserverByDefault(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::enableResizeObserverByDefault,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
   static jsi::Value __enableSwiftUIBasedFilters(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
@@ -684,11 +752,11 @@ private:
     return bridging::callFromJs<bool>(rt, &T::enableVirtualViewContainerStateExperimental,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
-  static jsi::Value __fixDifferentiatorParentTagForUnflattenCase(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+  static jsi::Value __fixBorderlessRippleAndroid(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
     static_assert(
-      bridging::getParameterCount(&T::fixDifferentiatorParentTagForUnflattenCase) == 1,
-      "Expected fixDifferentiatorParentTagForUnflattenCase(...) to have 1 parameters");
-    return bridging::callFromJs<bool>(rt, &T::fixDifferentiatorParentTagForUnflattenCase,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+      bridging::getParameterCount(&T::fixBorderlessRippleAndroid) == 1,
+      "Expected fixBorderlessRippleAndroid(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::fixBorderlessRippleAndroid,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
   static jsi::Value __fixMappingOfEventPrioritiesBetweenFabricAndReact(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
@@ -696,6 +764,13 @@ private:
       bridging::getParameterCount(&T::fixMappingOfEventPrioritiesBetweenFabricAndReact) == 1,
       "Expected fixMappingOfEventPrioritiesBetweenFabricAndReact(...) to have 1 parameters");
     return bridging::callFromJs<bool>(rt, &T::fixMappingOfEventPrioritiesBetweenFabricAndReact,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+  }
+
+  static jsi::Value __fixTextLayoutOnPixelDensityChange(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::fixTextLayoutOnPixelDensityChange) == 1,
+      "Expected fixTextLayoutOnPixelDensityChange(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::fixTextLayoutOnPixelDensityChange,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
   static jsi::Value __fixYogaFlexBasisFitContentInMainAxis(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
@@ -726,18 +801,25 @@ private:
     return bridging::callFromJs<bool>(rt, &T::fuseboxFrameRecordingEnabled,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
-  static jsi::Value __fuseboxNetworkInspectionEnabled(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
-    static_assert(
-      bridging::getParameterCount(&T::fuseboxNetworkInspectionEnabled) == 1,
-      "Expected fuseboxNetworkInspectionEnabled(...) to have 1 parameters");
-    return bridging::callFromJs<bool>(rt, &T::fuseboxNetworkInspectionEnabled,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
-  }
-
   static jsi::Value __fuseboxScreenshotCaptureEnabled(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
     static_assert(
       bridging::getParameterCount(&T::fuseboxScreenshotCaptureEnabled) == 1,
       "Expected fuseboxScreenshotCaptureEnabled(...) to have 1 parameters");
     return bridging::callFromJs<bool>(rt, &T::fuseboxScreenshotCaptureEnabled,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+  }
+
+  static jsi::Value __fuseboxWebSocketEventsEnabled(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::fuseboxWebSocketEventsEnabled) == 1,
+      "Expected fuseboxWebSocketEventsEnabled(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::fuseboxWebSocketEventsEnabled,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+  }
+
+  static jsi::Value __keepTimersRunningWhileHostPausedAndroid(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::keepTimersRunningWhileHostPausedAndroid) == 1,
+      "Expected keepTimersRunningWhileHostPausedAndroid(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::keepTimersRunningWhileHostPausedAndroid,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
   static jsi::Value __optimizedAnimatedPropUpdates(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
@@ -817,6 +899,13 @@ private:
     return bridging::callFromJs<bool>(rt, &T::skipActivityIdentityAssertionOnHostPause,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
+  static jsi::Value __skipUnchangedChildrenInDifferentiator(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::skipUnchangedChildrenInDifferentiator) == 1,
+      "Expected skipUnchangedChildrenInDifferentiator(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::skipUnchangedChildrenInDifferentiator,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+  }
+
   static jsi::Value __syncAndroidClipBoundsWithOverflow(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
     static_assert(
       bridging::getParameterCount(&T::syncAndroidClipBoundsWithOverflow) == 1,
@@ -892,6 +981,13 @@ private:
       bridging::getParameterCount(&T::useTurboModuleInterop) == 1,
       "Expected useTurboModuleInterop(...) to have 1 parameters");
     return bridging::callFromJs<bool>(rt, &T::useTurboModuleInterop,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
+  }
+
+  static jsi::Value __useWindowDensityForDisplayMetricsAndroid(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::useWindowDensityForDisplayMetricsAndroid) == 1,
+      "Expected useWindowDensityForDisplayMetricsAndroid(...) to have 1 parameters");
+    return bridging::callFromJs<bool>(rt, &T::useWindowDensityForDisplayMetricsAndroid,  static_cast<NativeReactNativeFeatureFlagsCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 
   static jsi::Value __viewCullingOutsetRatio(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
@@ -1031,6 +1127,7 @@ protected:
     methodMap_["getCurrentReduceMotionState"] = MethodMetadata {.argCount = 2, .invoker = __getCurrentReduceMotionState};
     methodMap_["getCurrentDarkerSystemColorsState"] = MethodMetadata {.argCount = 2, .invoker = __getCurrentDarkerSystemColorsState};
     methodMap_["getCurrentPrefersCrossFadeTransitionsState"] = MethodMetadata {.argCount = 2, .invoker = __getCurrentPrefersCrossFadeTransitionsState};
+    methodMap_["getCurrentShowBordersState"] = MethodMetadata {.argCount = 2, .invoker = __getCurrentShowBordersState};
     methodMap_["getCurrentReduceTransparencyState"] = MethodMetadata {.argCount = 2, .invoker = __getCurrentReduceTransparencyState};
     methodMap_["getCurrentVoiceOverState"] = MethodMetadata {.argCount = 2, .invoker = __getCurrentVoiceOverState};
     methodMap_["setAccessibilityContentSizeMultipliers"] = MethodMetadata {.argCount = 1, .invoker = __setAccessibilityContentSizeMultipliers};
@@ -1090,6 +1187,15 @@ private:
       bridging::getParameterCount(&T::getCurrentPrefersCrossFadeTransitionsState) == 3,
       "Expected getCurrentPrefersCrossFadeTransitionsState(...) to have 3 parameters");
     bridging::callFromJs<void>(rt, &T::getCurrentPrefersCrossFadeTransitionsState,  static_cast<NativeAccessibilityManagerCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
+      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asObject(rt).asFunction(rt),
+      count <= 1 ? throw jsi::JSError(rt, "Expected argument in position 1 to be passed") : args[1].asObject(rt).asFunction(rt));return jsi::Value::undefined();
+  }
+
+  static jsi::Value __getCurrentShowBordersState(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
+    static_assert(
+      bridging::getParameterCount(&T::getCurrentShowBordersState) == 3,
+      "Expected getCurrentShowBordersState(...) to have 3 parameters");
+    bridging::callFromJs<void>(rt, &T::getCurrentShowBordersState,  static_cast<NativeAccessibilityManagerCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
       count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asObject(rt).asFunction(rt),
       count <= 1 ? throw jsi::JSError(rt, "Expected argument in position 1 to be passed") : args[1].asObject(rt).asFunction(rt));return jsi::Value::undefined();
   }
@@ -3899,36 +4005,6 @@ private:
 
 
 template <typename T>
-class JSI_EXPORT NativeModalManagerCxxSpec : public TurboModule {
-public:
-  static constexpr std::string_view kModuleName = "ModalManager";
-
-protected:
-  NativeModalManagerCxxSpec(std::shared_ptr<CallInvoker> jsInvoker) : TurboModule(std::string{NativeModalManagerCxxSpec::kModuleName}, jsInvoker) {
-    methodMap_["addListener"] = MethodMetadata {.argCount = 1, .invoker = __addListener};
-    methodMap_["removeListeners"] = MethodMetadata {.argCount = 1, .invoker = __removeListeners};
-  }
-  
-private:
-  static jsi::Value __addListener(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::addListener) == 2,
-      "Expected addListener(...) to have 2 parameters");
-    bridging::callFromJs<void>(rt, &T::addListener,  static_cast<NativeModalManagerCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asString(rt));return jsi::Value::undefined();
-  }
-
-  static jsi::Value __removeListeners(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::removeListeners) == 2,
-      "Expected removeListeners(...) to have 2 parameters");
-    bridging::callFromJs<void>(rt, &T::removeListeners,  static_cast<NativeModalManagerCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asNumber());return jsi::Value::undefined();
-  }
-};
-
-
-template <typename T>
 class JSI_EXPORT NativeNetworkingAndroidCxxSpec : public TurboModule {
 public:
   static constexpr std::string_view kModuleName = "Networking";
@@ -4770,302 +4846,6 @@ private:
 };
 
 
-#pragma mark - NativeSampleTurboModuleEnumInt
-
-enum class NativeSampleTurboModuleEnumInt { A = 23, B = 42 };
-
-template <>
-struct Bridging<NativeSampleTurboModuleEnumInt> {
-  static NativeSampleTurboModuleEnumInt fromJs(jsi::Runtime &rt, const jsi::Value &rawValue) {
-    double value = (double)rawValue.asNumber();
-    if (value == 23) {
-      return NativeSampleTurboModuleEnumInt::A;
-    } else if (value == 42) {
-      return NativeSampleTurboModuleEnumInt::B;
-    } else {
-      throw jsi::JSError(rt, "No appropriate enum member found for value in NativeSampleTurboModuleEnumInt");
-    }
-  }
-
-  static jsi::Value toJs(jsi::Runtime &rt, NativeSampleTurboModuleEnumInt value) {
-    if (value == NativeSampleTurboModuleEnumInt::A) {
-      return bridging::toJs(rt, 23);
-    } else if (value == NativeSampleTurboModuleEnumInt::B) {
-      return bridging::toJs(rt, 42);
-    } else {
-      throw jsi::JSError(rt, "No appropriate enum member found for enum value in NativeSampleTurboModuleEnumInt");
-    }
-  }
-};
-#pragma mark - NativeSampleTurboModuleObjectStruct
-
-template <typename P0, typename P1, typename P2>
-struct NativeSampleTurboModuleObjectStruct {
-  P0 a{};
-  P1 b{};
-  P2 c;
-  bool operator==(const NativeSampleTurboModuleObjectStruct &other) const {
-    return a == other.a && b == other.b && c == other.c;
-  }
-};
-
-template <typename T>
-struct NativeSampleTurboModuleObjectStructBridging {
-  static T types;
-
-  static T fromJs(
-      jsi::Runtime &rt,
-      const jsi::Object &value,
-      const std::shared_ptr<CallInvoker> &jsInvoker) {
-    T result{
-      bridging::fromJs<decltype(types.a)>(rt, value.getProperty(rt, "a"), jsInvoker),
-      bridging::fromJs<decltype(types.b)>(rt, value.getProperty(rt, "b"), jsInvoker),
-      bridging::fromJs<decltype(types.c)>(rt, value.getProperty(rt, "c"), jsInvoker)};
-    return result;
-  }
-
-#ifdef DEBUG
-  static double aToJs(jsi::Runtime &rt, decltype(types.a) value) {
-    return bridging::toJs(rt, value);
-  }
-  static jsi::String bToJs(jsi::Runtime &rt, decltype(types.b) value) {
-    return bridging::toJs(rt, value);
-  }
-  static std::optional<jsi::String> cToJs(jsi::Runtime &rt, decltype(types.c) value) {
-    return bridging::toJs(rt, value);
-  }
-#endif
-
-  static jsi::Object toJs(
-      jsi::Runtime &rt,
-      const T &value,
-      const std::shared_ptr<CallInvoker> &jsInvoker) {
-    auto result = facebook::jsi::Object(rt);
-    result.setProperty(rt, "a", bridging::toJs(rt, value.a, jsInvoker));
-    result.setProperty(rt, "b", bridging::toJs(rt, value.b, jsInvoker));
-    if (value.c) {
-      result.setProperty(rt, "c", bridging::toJs(rt, value.c.value(), jsInvoker));
-    }
-    return result;
-  }
-};
-
-
-template <typename T>
-class JSI_EXPORT NativeSampleTurboModuleCxxSpec : public TurboModule {
-public:
-  static constexpr std::string_view kModuleName = "SampleTurboModule";
-
-protected:
-  NativeSampleTurboModuleCxxSpec(std::shared_ptr<CallInvoker> jsInvoker) : TurboModule(std::string{NativeSampleTurboModuleCxxSpec::kModuleName}, jsInvoker) {
-    methodMap_["getConstants"] = MethodMetadata {.argCount = 0, .invoker = __getConstants};
-    methodMap_["voidFunc"] = MethodMetadata {.argCount = 0, .invoker = __voidFunc};
-    methodMap_["getBool"] = MethodMetadata {.argCount = 1, .invoker = __getBool};
-    methodMap_["getEnum"] = MethodMetadata {.argCount = 1, .invoker = __getEnum};
-    methodMap_["getNumber"] = MethodMetadata {.argCount = 1, .invoker = __getNumber};
-    methodMap_["getString"] = MethodMetadata {.argCount = 1, .invoker = __getString};
-    methodMap_["getArray"] = MethodMetadata {.argCount = 1, .invoker = __getArray};
-    methodMap_["getObject"] = MethodMetadata {.argCount = 1, .invoker = __getObject};
-    methodMap_["getUnsafeObject"] = MethodMetadata {.argCount = 1, .invoker = __getUnsafeObject};
-    methodMap_["getRootTag"] = MethodMetadata {.argCount = 1, .invoker = __getRootTag};
-    methodMap_["getValue"] = MethodMetadata {.argCount = 3, .invoker = __getValue};
-    methodMap_["getValueWithCallback"] = MethodMetadata {.argCount = 1, .invoker = __getValueWithCallback};
-    methodMap_["getValueWithPromise"] = MethodMetadata {.argCount = 1, .invoker = __getValueWithPromise};
-    methodMap_["voidFuncThrows"] = MethodMetadata {.argCount = 0, .invoker = __voidFuncThrows};
-    methodMap_["getObjectThrows"] = MethodMetadata {.argCount = 1, .invoker = __getObjectThrows};
-    methodMap_["promiseThrows"] = MethodMetadata {.argCount = 0, .invoker = __promiseThrows};
-    methodMap_["voidFuncAssert"] = MethodMetadata {.argCount = 0, .invoker = __voidFuncAssert};
-    methodMap_["getObjectAssert"] = MethodMetadata {.argCount = 1, .invoker = __getObjectAssert};
-    methodMap_["promiseAssert"] = MethodMetadata {.argCount = 0, .invoker = __promiseAssert};
-    methodMap_["getImageUrl"] = MethodMetadata {.argCount = 0, .invoker = __getImageUrl};
-    eventEmitterMap_["onPress"] = std::make_shared<AsyncEventEmitter<>>();
-    eventEmitterMap_["onClick"] = std::make_shared<AsyncEventEmitter<jsi::Value>>();
-    eventEmitterMap_["onChange"] = std::make_shared<AsyncEventEmitter<jsi::Value>>();
-    eventEmitterMap_["onSubmit"] = std::make_shared<AsyncEventEmitter<jsi::Value>>();
-  }
-  
-  void emitOnPress() {
-    static_cast<AsyncEventEmitter<>&>(*eventEmitterMap_["onPress"]).emit();
-  }
-
-  template <typename OnClickType> void emitOnClick(OnClickType value) {
-    static_assert(bridging::supportsFromJs<OnClickType, jsi::String>, "value cannnot be converted to jsi::String");
-    static_cast<AsyncEventEmitter<jsi::Value>&>(*eventEmitterMap_["onClick"]).emit([jsInvoker = jsInvoker_, eventValue = value](jsi::Runtime& rt) -> jsi::Value {
-      return bridging::toJs(rt, eventValue, jsInvoker);
-    });
-  }
-
-  template <typename OnChangeType> void emitOnChange(OnChangeType value) {
-    static_assert(bridging::supportsFromJs<OnChangeType, jsi::Object>, "value cannnot be converted to jsi::Object");
-    static_cast<AsyncEventEmitter<jsi::Value>&>(*eventEmitterMap_["onChange"]).emit([jsInvoker = jsInvoker_, eventValue = value](jsi::Runtime& rt) -> jsi::Value {
-      return bridging::toJs(rt, eventValue, jsInvoker);
-    });
-  }
-
-  template <typename OnSubmitType> void emitOnSubmit(std::vector<OnSubmitType> value) {
-    static_assert(bridging::supportsFromJs<std::vector<OnSubmitType>, jsi::Array>, "value cannnot be converted to jsi::Array");
-    static_cast<AsyncEventEmitter<jsi::Value>&>(*eventEmitterMap_["onSubmit"]).emit([jsInvoker = jsInvoker_, eventValue = value](jsi::Runtime& rt) -> jsi::Value {
-      return bridging::toJs(rt, eventValue, jsInvoker);
-    });
-  }
-private:
-  static jsi::Value __getConstants(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
-    static_assert(
-      bridging::getParameterCount(&T::getConstants) == 1,
-      "Expected getConstants(...) to have 1 parameters");
-    return bridging::callFromJs<jsi::Object>(rt, &T::getConstants,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
-  }
-
-  static jsi::Value __voidFunc(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
-    static_assert(
-      bridging::getParameterCount(&T::voidFunc) == 1,
-      "Expected voidFunc(...) to have 1 parameters");
-    bridging::callFromJs<void>(rt, &T::voidFunc,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));return jsi::Value::undefined();
-  }
-
-  static jsi::Value __getBool(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::getBool) == 2,
-      "Expected getBool(...) to have 2 parameters");
-    return bridging::callFromJs<bool>(rt, &T::getBool,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asBool());
-  }
-
-  static jsi::Value __getEnum(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::getEnum) == 2,
-      "Expected getEnum(...) to have 2 parameters");
-    return bridging::callFromJs<jsi::Value>(rt, &T::getEnum,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asNumber());
-  }
-
-  static jsi::Value __getNumber(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::getNumber) == 2,
-      "Expected getNumber(...) to have 2 parameters");
-    return bridging::callFromJs<double>(rt, &T::getNumber,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asNumber());
-  }
-
-  static jsi::Value __getString(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::getString) == 2,
-      "Expected getString(...) to have 2 parameters");
-    return bridging::callFromJs<jsi::String>(rt, &T::getString,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asString(rt));
-  }
-
-  static jsi::Value __getArray(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::getArray) == 2,
-      "Expected getArray(...) to have 2 parameters");
-    return bridging::callFromJs<jsi::Array>(rt, &T::getArray,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asObject(rt).asArray(rt));
-  }
-
-  static jsi::Value __getObject(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::getObject) == 2,
-      "Expected getObject(...) to have 2 parameters");
-    return bridging::callFromJs<jsi::Object>(rt, &T::getObject,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asObject(rt));
-  }
-
-  static jsi::Value __getUnsafeObject(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::getUnsafeObject) == 2,
-      "Expected getUnsafeObject(...) to have 2 parameters");
-    return bridging::callFromJs<jsi::Object>(rt, &T::getUnsafeObject,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asObject(rt));
-  }
-
-  static jsi::Value __getRootTag(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::getRootTag) == 2,
-      "Expected getRootTag(...) to have 2 parameters");
-    return bridging::callFromJs<double>(rt, &T::getRootTag,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asNumber());
-  }
-
-  static jsi::Value __getValue(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::getValue) == 4,
-      "Expected getValue(...) to have 4 parameters");
-    return bridging::callFromJs<jsi::Object>(rt, &T::getValue,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asNumber(),
-      count <= 1 ? throw jsi::JSError(rt, "Expected argument in position 1 to be passed") : args[1].asString(rt),
-      count <= 2 ? throw jsi::JSError(rt, "Expected argument in position 2 to be passed") : args[2].asObject(rt));
-  }
-
-  static jsi::Value __getValueWithCallback(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::getValueWithCallback) == 2,
-      "Expected getValueWithCallback(...) to have 2 parameters");
-    bridging::callFromJs<void>(rt, &T::getValueWithCallback,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asObject(rt).asFunction(rt));return jsi::Value::undefined();
-  }
-
-  static jsi::Value __getValueWithPromise(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::getValueWithPromise) == 2,
-      "Expected getValueWithPromise(...) to have 2 parameters");
-    return bridging::callFromJs<jsi::Value>(rt, &T::getValueWithPromise,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asBool());
-  }
-
-  static jsi::Value __voidFuncThrows(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
-    static_assert(
-      bridging::getParameterCount(&T::voidFuncThrows) == 1,
-      "Expected voidFuncThrows(...) to have 1 parameters");
-    bridging::callFromJs<void>(rt, &T::voidFuncThrows,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));return jsi::Value::undefined();
-  }
-
-  static jsi::Value __getObjectThrows(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::getObjectThrows) == 2,
-      "Expected getObjectThrows(...) to have 2 parameters");
-    return bridging::callFromJs<jsi::Object>(rt, &T::getObjectThrows,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asObject(rt));
-  }
-
-  static jsi::Value __promiseThrows(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
-    static_assert(
-      bridging::getParameterCount(&T::promiseThrows) == 1,
-      "Expected promiseThrows(...) to have 1 parameters");
-    return bridging::callFromJs<jsi::Value>(rt, &T::promiseThrows,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
-  }
-
-  static jsi::Value __voidFuncAssert(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
-    static_assert(
-      bridging::getParameterCount(&T::voidFuncAssert) == 1,
-      "Expected voidFuncAssert(...) to have 1 parameters");
-    bridging::callFromJs<void>(rt, &T::voidFuncAssert,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));return jsi::Value::undefined();
-  }
-
-  static jsi::Value __getObjectAssert(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
-    static_assert(
-      bridging::getParameterCount(&T::getObjectAssert) == 2,
-      "Expected getObjectAssert(...) to have 2 parameters");
-    return bridging::callFromJs<jsi::Object>(rt, &T::getObjectAssert,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
-      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asObject(rt));
-  }
-
-  static jsi::Value __promiseAssert(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
-    static_assert(
-      bridging::getParameterCount(&T::promiseAssert) == 1,
-      "Expected promiseAssert(...) to have 1 parameters");
-    return bridging::callFromJs<jsi::Value>(rt, &T::promiseAssert,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
-  }
-
-  static jsi::Value __getImageUrl(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
-    static_assert(
-      bridging::getParameterCount(&T::getImageUrl) == 1,
-      "Expected getImageUrl(...) to have 1 parameters");
-    return bridging::callFromJs<jsi::Value>(rt, &T::getImageUrl,  static_cast<NativeSampleTurboModuleCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
-  }
-};
-
-
 template <typename T>
 class JSI_EXPORT NativeSegmentFetcherCxxSpec : public TurboModule {
 public:
@@ -5299,6 +5079,7 @@ protected:
     methodMap_["removeListeners"] = MethodMetadata {.argCount = 1, .invoker = __removeListeners};
     methodMap_["setStyle"] = MethodMetadata {.argCount = 2, .invoker = __setStyle};
     methodMap_["setHidden"] = MethodMetadata {.argCount = 2, .invoker = __setHidden};
+    methodMap_["getVerticalBarEdge"] = MethodMetadata {.argCount = 0, .invoker = __getVerticalBarEdge};
   }
   
 private:
@@ -5349,6 +5130,13 @@ private:
     bridging::callFromJs<void>(rt, &T::setHidden,  static_cast<NativeStatusBarManagerIOSCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
       count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asBool(),
       count <= 1 ? throw jsi::JSError(rt, "Expected argument in position 1 to be passed") : args[1].asString(rt));return jsi::Value::undefined();
+  }
+
+  static jsi::Value __getVerticalBarEdge(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::getVerticalBarEdge) == 1,
+      "Expected getVerticalBarEdge(...) to have 1 parameters");
+    auto result = bridging::callFromJs<std::optional<jsi::String>>(rt, &T::getVerticalBarEdge,  static_cast<NativeStatusBarManagerIOSCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));return result ? jsi::Value(std::move(*result)) : jsi::Value::null();
   }
 };
 
@@ -6777,6 +6565,187 @@ private:
       bridging::getParameterCount(&T::clearEventCountsForTesting) == 1,
       "Expected clearEventCountsForTesting(...) to have 1 parameters");
     bridging::callFromJs<void>(rt, &T::clearEventCountsForTesting,  static_cast<NativePerformanceCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));return jsi::Value::undefined();
+  }
+};
+
+
+#pragma mark - NativeResizeObserverNativeResizeObserverEntry
+
+template <typename P0, typename P1, typename P2, typename P3, typename P4, typename P5>
+struct NativeResizeObserverNativeResizeObserverEntry {
+  P0 resizeObserverId{};
+  P1 targetInstanceHandle{};
+  P2 contentRect{};
+  P3 borderBoxSize{};
+  P4 contentBoxSize{};
+  P5 devicePixelContentBoxSize;
+  bool operator==(const NativeResizeObserverNativeResizeObserverEntry &other) const {
+    return resizeObserverId == other.resizeObserverId && targetInstanceHandle == other.targetInstanceHandle && contentRect == other.contentRect && borderBoxSize == other.borderBoxSize && contentBoxSize == other.contentBoxSize && devicePixelContentBoxSize == other.devicePixelContentBoxSize;
+  }
+};
+
+template <typename T>
+struct NativeResizeObserverNativeResizeObserverEntryBridging {
+  static T types;
+
+  static T fromJs(
+      jsi::Runtime &rt,
+      const jsi::Object &value,
+      const std::shared_ptr<CallInvoker> &jsInvoker) {
+    T result{
+      bridging::fromJs<decltype(types.resizeObserverId)>(rt, value.getProperty(rt, "resizeObserverId"), jsInvoker),
+      bridging::fromJs<decltype(types.targetInstanceHandle)>(rt, value.getProperty(rt, "targetInstanceHandle"), jsInvoker),
+      bridging::fromJs<decltype(types.contentRect)>(rt, value.getProperty(rt, "contentRect"), jsInvoker),
+      bridging::fromJs<decltype(types.borderBoxSize)>(rt, value.getProperty(rt, "borderBoxSize"), jsInvoker),
+      bridging::fromJs<decltype(types.contentBoxSize)>(rt, value.getProperty(rt, "contentBoxSize"), jsInvoker),
+      bridging::fromJs<decltype(types.devicePixelContentBoxSize)>(rt, value.getProperty(rt, "devicePixelContentBoxSize"), jsInvoker)};
+    return result;
+  }
+
+#ifdef DEBUG
+  static double resizeObserverIdToJs(jsi::Runtime &rt, decltype(types.resizeObserverId) value) {
+    return bridging::toJs(rt, value);
+  }
+  static jsi::Value targetInstanceHandleToJs(jsi::Runtime &rt, decltype(types.targetInstanceHandle) value) {
+    return bridging::toJs(rt, value);
+  }
+  static jsi::Array contentRectToJs(jsi::Runtime &rt, decltype(types.contentRect) value) {
+    return bridging::toJs(rt, value);
+  }
+  static jsi::Array borderBoxSizeToJs(jsi::Runtime &rt, decltype(types.borderBoxSize) value) {
+    return bridging::toJs(rt, value);
+  }
+  static jsi::Array contentBoxSizeToJs(jsi::Runtime &rt, decltype(types.contentBoxSize) value) {
+    return bridging::toJs(rt, value);
+  }
+  static jsi::Array devicePixelContentBoxSizeToJs(jsi::Runtime &rt, decltype(types.devicePixelContentBoxSize) value) {
+    return bridging::toJs(rt, value);
+  }
+#endif
+
+  static jsi::Object toJs(
+      jsi::Runtime &rt,
+      const T &value,
+      const std::shared_ptr<CallInvoker> &jsInvoker) {
+    auto result = facebook::jsi::Object(rt);
+    result.setProperty(rt, "resizeObserverId", bridging::toJs(rt, value.resizeObserverId, jsInvoker));
+    result.setProperty(rt, "targetInstanceHandle", bridging::toJs(rt, value.targetInstanceHandle, jsInvoker));
+    result.setProperty(rt, "contentRect", bridging::toJs(rt, value.contentRect, jsInvoker));
+    result.setProperty(rt, "borderBoxSize", bridging::toJs(rt, value.borderBoxSize, jsInvoker));
+    result.setProperty(rt, "contentBoxSize", bridging::toJs(rt, value.contentBoxSize, jsInvoker));
+    result.setProperty(rt, "devicePixelContentBoxSize", bridging::toJs(rt, value.devicePixelContentBoxSize, jsInvoker));
+    return result;
+  }
+};
+
+
+
+#pragma mark - NativeResizeObserverNativeResizeObserverObserveOptions
+
+template <typename P0, typename P1, typename P2>
+struct NativeResizeObserverNativeResizeObserverObserveOptions {
+  P0 resizeObserverId{};
+  P1 targetShadowNode{};
+  P2 box;
+  bool operator==(const NativeResizeObserverNativeResizeObserverObserveOptions &other) const {
+    return resizeObserverId == other.resizeObserverId && targetShadowNode == other.targetShadowNode && box == other.box;
+  }
+};
+
+template <typename T>
+struct NativeResizeObserverNativeResizeObserverObserveOptionsBridging {
+  static T types;
+
+  static T fromJs(
+      jsi::Runtime &rt,
+      const jsi::Object &value,
+      const std::shared_ptr<CallInvoker> &jsInvoker) {
+    T result{
+      bridging::fromJs<decltype(types.resizeObserverId)>(rt, value.getProperty(rt, "resizeObserverId"), jsInvoker),
+      bridging::fromJs<decltype(types.targetShadowNode)>(rt, value.getProperty(rt, "targetShadowNode"), jsInvoker),
+      bridging::fromJs<decltype(types.box)>(rt, value.getProperty(rt, "box"), jsInvoker)};
+    return result;
+  }
+
+#ifdef DEBUG
+  static double resizeObserverIdToJs(jsi::Runtime &rt, decltype(types.resizeObserverId) value) {
+    return bridging::toJs(rt, value);
+  }
+  static jsi::Value targetShadowNodeToJs(jsi::Runtime &rt, decltype(types.targetShadowNode) value) {
+    return bridging::toJs(rt, value);
+  }
+  static std::optional<jsi::String> boxToJs(jsi::Runtime &rt, decltype(types.box) value) {
+    return bridging::toJs(rt, value);
+  }
+#endif
+
+  static jsi::Object toJs(
+      jsi::Runtime &rt,
+      const T &value,
+      const std::shared_ptr<CallInvoker> &jsInvoker) {
+    auto result = facebook::jsi::Object(rt);
+    result.setProperty(rt, "resizeObserverId", bridging::toJs(rt, value.resizeObserverId, jsInvoker));
+    result.setProperty(rt, "targetShadowNode", bridging::toJs(rt, value.targetShadowNode, jsInvoker));
+    if (value.box) {
+      result.setProperty(rt, "box", bridging::toJs(rt, value.box.value(), jsInvoker));
+    }
+    return result;
+  }
+};
+
+
+template <typename T>
+class JSI_EXPORT NativeResizeObserverCxxSpec : public TurboModule {
+public:
+  static constexpr std::string_view kModuleName = "NativeResizeObserverCxx";
+
+protected:
+  NativeResizeObserverCxxSpec(std::shared_ptr<CallInvoker> jsInvoker) : TurboModule(std::string{NativeResizeObserverCxxSpec::kModuleName}, jsInvoker) {
+    methodMap_["observe"] = MethodMetadata {.argCount = 1, .invoker = __observe};
+    methodMap_["unobserve"] = MethodMetadata {.argCount = 2, .invoker = __unobserve};
+    methodMap_["connect"] = MethodMetadata {.argCount = 1, .invoker = __connect};
+    methodMap_["disconnect"] = MethodMetadata {.argCount = 0, .invoker = __disconnect};
+    methodMap_["takeRecords"] = MethodMetadata {.argCount = 0, .invoker = __takeRecords};
+  }
+  
+private:
+  static jsi::Value __observe(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
+    static_assert(
+      bridging::getParameterCount(&T::observe) == 2,
+      "Expected observe(...) to have 2 parameters");
+    return bridging::callFromJs<jsi::Value>(rt, &T::observe,  static_cast<NativeResizeObserverCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
+      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asObject(rt));
+  }
+
+  static jsi::Value __unobserve(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
+    static_assert(
+      bridging::getParameterCount(&T::unobserve) == 3,
+      "Expected unobserve(...) to have 3 parameters");
+    bridging::callFromJs<void>(rt, &T::unobserve,  static_cast<NativeResizeObserverCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
+      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asNumber(),
+      count <= 1 ? throw jsi::JSError(rt, "Expected argument in position 1 to be passed") : jsi::Value(rt, args[1]));return jsi::Value::undefined();
+  }
+
+  static jsi::Value __connect(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
+    static_assert(
+      bridging::getParameterCount(&T::connect) == 2,
+      "Expected connect(...) to have 2 parameters");
+    bridging::callFromJs<void>(rt, &T::connect,  static_cast<NativeResizeObserverCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
+      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asObject(rt).asFunction(rt));return jsi::Value::undefined();
+  }
+
+  static jsi::Value __disconnect(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::disconnect) == 1,
+      "Expected disconnect(...) to have 1 parameters");
+    bridging::callFromJs<void>(rt, &T::disconnect,  static_cast<NativeResizeObserverCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));return jsi::Value::undefined();
+  }
+
+  static jsi::Value __takeRecords(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {
+    static_assert(
+      bridging::getParameterCount(&T::takeRecords) == 1,
+      "Expected takeRecords(...) to have 1 parameters");
+    return bridging::callFromJs<jsi::Array>(rt, &T::takeRecords,  static_cast<NativeResizeObserverCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule));
   }
 };
 

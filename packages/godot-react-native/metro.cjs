@@ -58,7 +58,7 @@ function createGodotMetroConfig(projectRoot) {
     serializer: {
       createModuleIdFactory: stableModuleIds(resolvedProjectRoot),
       getModulesRunBeforeMainModule: () => [
-        projectRequire.resolve('react-native/Libraries/Core/InitializeCore'),
+        projectRequire.resolve('react-native/setup-env'),
         path.join(packageRoot, 'lib/setup.js'),
       ],
     },

@@ -7,8 +7,6 @@ extends "res://smoke/rntester_test.gd"
 var key := ""
 
 func run() -> void:
-	# ScrollContainer only drags on a touchscreen.
-	Input.emulate_touch_from_mouse = true
 	# Without a display no mouse enters the window, and Godot only focuses a
 	# pressed control that the mouse is over.
 	get_window().notification(Viewport.NOTIFICATION_VP_MOUSE_ENTER)
@@ -56,20 +54,28 @@ func mouse(at: Vector2, pressed: bool) -> void:
 	event.global_position = at
 	get_viewport().push_input(event)
 
+func touch(at: Vector2, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.pressed = pressed
+	event.position = at
+	get_viewport().push_input(event)
+
 func tap(at: Vector2) -> void:
 	mouse(at, true)
 	await frames(2)
 	mouse(at, false)
 
-# Moves the pressed mouse in steps, leaving JavaScript time to answer each.
-func drag(from: Vector2, to: Vector2, steps := 5) -> void:
+# Moves the pressed mouse, or the touch, in steps, leaving JavaScript time to
+# answer each.
+func drag(from: Vector2, to: Vector2, steps := 5, touching := false) -> void:
 	var previous := from
 	for i in steps:
-		var event := InputEventMouseMotion.new()
+		var event: InputEvent = InputEventScreenDrag.new() if touching else InputEventMouseMotion.new()
 		event.position = from.lerp(to, float(i + 1) / steps)
-		event.global_position = event.position
 		event.relative = event.position - previous
-		event.button_mask = MOUSE_BUTTON_MASK_LEFT
+		if not touching:
+			event.global_position = event.position
+			event.button_mask = MOUSE_BUTTON_MASK_LEFT
 		previous = event.position
 		get_viewport().push_input(event)
 		await js("0")

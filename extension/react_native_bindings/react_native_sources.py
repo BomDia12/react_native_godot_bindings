@@ -44,6 +44,7 @@ REACT_COMMON_SOURCE_DIRS = [
     "react/nativemodule/intersectionobserver",
     "react/nativemodule/microtasks",
     "react/nativemodule/mutationobserver",
+    "react/nativemodule/resizeobserver",
     "react/nativemodule/webperformance",
     "react/nativemodule/viewtransition",
     "react/featureflags",
@@ -70,6 +71,8 @@ REACT_COMMON_SOURCE_DIRS = [
 REPLACED_SOURCES = {
     "ReactCxxPlatform/react/io/platform/cxx/ResourceLoader.cpp",
     "ReactCxxPlatform/react/http/platform/cxx/WebSocketClient.cpp",
+    "ReactCommon/react/renderer/graphics/platform/cxx/react/renderer/graphics/PlatformColorParser.cpp",
+    "ReactCommon/react/renderer/runtimescheduler/RuntimeScheduler_Modern.cpp",
     "ReactCommon/react/renderer/textlayoutmanager/platform/cxx/react/renderer/textlayoutmanager/TextLayoutManager.cpp",
 }
 WINDOWS_REPLACED_SOURCES = {
@@ -82,7 +85,7 @@ WINDOWS_REPLACED_SOURCES = {
     "folly/portability/SysUio.cpp",
 }
 
-EXCLUDED_DIRECTORY_NAMES = {"tests", "__tests__", "iostests", "jni", "android", "ios", "androidswitch"}
+EXCLUDED_DIRECTORY_NAMES = {"test", "tests", "__tests__", "iostests", "jni", "android", "ios", "androidswitch"}
 
 FOLLY_SOURCES = [
     "folly/Conv.cpp",
@@ -212,8 +215,8 @@ LINKERS = {
     # operations GCC lowers to libatomic calls. glibc before 2.34 keeps its threads and
     # dlopen in libraries of their own.
     "linux": {**_ELF_LINKER, "system_libraries": [":libatomic.a", "pthread", "dl"]},
-    # Hermes and React Native's asserts log through Android's liblog.
-    "android": {**_ELF_LINKER, "system_libraries": ["log"]},
+    # Hermes and React Native's asserts log through Android's liblog, and React Native traces through libandroid.
+    "android": {**_ELF_LINKER, "system_libraries": ["log", "android"]},
     # Windows binds a library to the module loaded under the name its import library records.
     "windows": {
         **_ELF_LINKER,
@@ -477,8 +480,18 @@ def write_if_changed(path, content):
         output.write(content)
 
 
+def umbrella_headers():
+    """React Native's React/<Module>.h headers, which each module keeps in a React folder of its own."""
+    return sorted(glob.glob(os.path.join(REACT_COMMON_DIR, "**", "React", "*.h"), recursive=True))
+
+
 def configure_third_party():
-    """Writes the configured headers that upstream's Android build prepares for glog and double-conversion."""
+    """Writes the configured headers that upstream's builds prepare for React Native, glog and double-conversion."""
+    # Collected in one folder, as the modules' own hold headers such as String.h, which would
+    # stand in for the system's string.h where file names ignore case.
+    for path in umbrella_headers():
+        with open(path, encoding="utf-8") as header:
+            write_if_changed(os.path.join(CONFIGURED_DIR, "React", os.path.basename(path)), header.read())
     glog_source = os.path.join(THIRDPARTY_DIR, "glog", "src", "glog")
     for name in sorted(os.listdir(glog_source)):
         with open(os.path.join(glog_source, name), encoding="utf-8") as template:

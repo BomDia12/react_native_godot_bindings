@@ -8,7 +8,7 @@
   "types": "src/index.d.ts",
   "files": ["godot", "src", "react-native.config.js"],
   "peerDependencies": {
-    "react": "19.2.3",
+    "react": "19.3.0",
     "godot-react-native": "*"
   }
 }

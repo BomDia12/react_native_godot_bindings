@@ -1,8 +1,8 @@
 # React Native deprecates these components.
 WARNING: ImageBackground is deprecated and will be removed in a future release\..*
 WARNING: SafeAreaView has been deprecated and will be removed in a future release\..*
-# TextExample shows an unknown font and InvalidPropsExample passes values no platform accepts.
-ERROR: fontFamily 'Unknown Font Family' did not resolve to a registered alias or a res:// Godot Font\.
+# TextExample shows a font this project doesn't have and an unknown one, and InvalidPropsExample passes values no platform accepts.
+ERROR: fontFamily '(cursive|Unknown Font Family)' did not resolve to a registered alias or a res:// Godot Font\.
 ERROR: conversions\.h:\d+\] Could not parse yoga::FlexDirection: row\.
 ERROR: conversions\.h:\d+\] Unsupported FontVariant value: (no-such-variant|small-caps-12345)
 # TransformExample skews views, which Godot controls can't.

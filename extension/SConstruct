@@ -23,10 +23,6 @@ if not os.path.isfile(os.path.join(GODOT_CPP_DIR, "SConstruct")):
 
 env = SConscript("godot-cpp/SConstruct", exports={"customs": [os.path.join(EXTENSION_DIR, "godot_cpp_options.py")]})
 
-# godot-cpp archives every generated class, which overflows the command line, except on Apple
-# hosts, whose limit is higher and whose ar reads no arguments from a file.
-if env["platform"] not in react_native_sources.APPLE_PLATFORMS:
-    env["ARCOM"] = "${TEMPFILE('$AR $ARFLAGS $TARGET $SOURCES', '$ARCOMSTR')}"
 godot_cpp_archive = env.File(os.path.join(GODOT_CPP_DIR, "bin", "libgodot-cpp%s%s" % (env["suffix"], env["LIBSUFFIX"])))
 
 platform = env["platform"]

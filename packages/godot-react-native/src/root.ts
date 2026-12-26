@@ -25,14 +25,35 @@ export const onRootStateChanged = (rootTag: number, callback: (state: GodotRootS
     }
   });
 
+const LEFT_ROOT: GodotRootState = {
+  visible: false,
+  processing: false,
+  focused: false,
+  safeAreaInsets: {top: 0, left: 0, bottom: 0, right: 0},
+};
+
+// A root leaves the scene tree, or the game quits, before React unmounts its
+// components, which can still render and run effects until then.
+function stateOrLeft(rootTag: number): GodotRootState {
+  try {
+    return getRootState(rootTag);
+  } catch (error) {
+    const {code} = error as {code?: string};
+    if (code === 'E_STALE_HANDLE' || code === 'E_CANCELLED') {
+      return LEFT_ROOT;
+    }
+    throw error;
+  }
+}
+
 /** The visibility, processing, window focus and safe area insets of the root the calling component renders in. */
 export function useGodotRootState(): GodotRootState {
   const rootTag = useRootTag();
-  const [state, setState] = useState(() => getRootState(rootTag));
+  const [state, setState] = useState(() => stateOrLeft(rootTag));
   useEffect(() => {
     const subscription = onRootStateChanged(rootTag, setState);
     // The state can change between the first render and the subscription.
-    setState(getRootState(rootTag));
+    setState(stateOrLeft(rootTag));
     return () => subscription.remove();
   }, [rootTag]);
   return state;

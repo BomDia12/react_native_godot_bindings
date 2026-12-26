@@ -2,31 +2,26 @@
   {
     "file": "Libraries/Alert/Alert.godot.js",
     "baseFile": "Libraries/Alert/Alert.js",
-    "baseHash": "c1398741bde1e2ad4092c31c2677513f999249b6cdbc347236ae7be083806392"
+    "baseHash": "fba3a0e6c38e1e8098c3f58440085f38283ecf3a5cfeb1968b29dd591d066a4a"
   },
   {
     "file": "Libraries/Components/TextInput/TextInput.godot.js",
     "baseFile": "Libraries/Components/TextInput/TextInput.js",
-    "baseHash": "92be0deff59c3716ebf88fc0b539a0370641aa04c8d24302d89c8b3193b8c599"
+    "baseHash": "cfefbcdf85a37abc29ca51aa09b12f066078b1000307e25ca22a921a4cf3f833"
   },
   {
     "file": "Libraries/Components/TextInput/TextInputState.godot.js",
     "baseFile": "Libraries/Components/TextInput/TextInputState.js",
-    "baseHash": "7ce17fbf5d084868b42f08db3912a42affc932460bc6639ee74859e727586367"
+    "baseHash": "04adbe23cd51b8d4e4d8dc7c9c4da086724aa21dbccea73e4665cf252d42c2eb"
   },
   {
     "file": "Libraries/Modal/Modal.godot.js",
     "baseFile": "Libraries/Modal/Modal.js",
-    "baseHash": "3d35351a0b1975f2e18fd976cafc2b7e302c7592521ce5a686013bff4d303c25"
-  },
-  {
-    "file": "Libraries/ReactPrivate/ReactNativePrivateInitializeCore.godot.js",
-    "baseFile": "Libraries/ReactPrivate/ReactNativePrivateInitializeCore.js",
-    "baseHash": "880e695c12596e8292dd199dfc5f560b21ffabcc94613426753b553c14123bbf"
+    "baseHash": "1faf9af5d36c2195f7de860e2848f439688eb5df8dcbff931aa1b612002511b2"
   },
   {
     "file": "Libraries/Text/TextNativeComponent.godot.js",
     "baseFile": "Libraries/Text/TextNativeComponent.js",
-    "baseHash": "3e783f0b9fcf2e2905d4be23449c77970d29de39755b966cdd259b2f671d5740"
+    "baseHash": "1cd95261a1914696e33b1acd824f43db704b735642c8a95e00a1a729c04d6723"
   }
 ]

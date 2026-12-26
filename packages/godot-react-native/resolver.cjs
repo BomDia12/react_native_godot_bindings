@@ -18,7 +18,7 @@ function canonicalRNPath(filePath, reactNativeRoot) {
 
 function godotOverrideFor(filePath, reactNativeRoot) {
   const key = canonicalRNPath(filePath, reactNativeRoot);
-  if (key == null || !(key.startsWith('Libraries/') || key.startsWith('src/private/'))) {
+  if (key == null || !(key.startsWith('Libraries/') || key.startsWith('src/'))) {
     return null;
   }
   const override = path.join(packageRoot, key + '.godot.js');

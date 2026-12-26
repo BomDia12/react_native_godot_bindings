@@ -183,14 +183,14 @@ function zipArchive(files) {
 }
 
 test('the official editor is downloaded once and checked against the package', {skip: process.platform !== 'linux'}, async t => {
-  const archive = fs.readFileSync(zipArchive({'Godot_v4.7.2-stable_linux.x86_64': 'editor'}));
+  const archive = fs.readFileSync(zipArchive({'Godot_v4.8-stable_linux.x86_64': 'editor'}));
   const server = await serve(t, archive);
   const cache = useDirectory(t, 'XDG_CACHE_HOME');
   const release = {url: `http://127.0.0.1:${server.address().port}/editor.zip`, sha512: sha512(archive)};
-  const platform = {godot: '4.7.2', editors: {[hostPlatform()]: release}};
+  const platform = {godot: '4.8', editors: {[hostPlatform()]: release}};
   await assert.rejects(downloadEditor({...platform, editors: {[hostPlatform()]: {...release, sha512: sha512('another build')}}}), /isn't the file this godot-react-native was released with/);
   const editor = await downloadEditor(platform);
-  assert.equal(editor, path.join(cache, 'godot-react-native', 'godot-4.7.2', 'Godot_v4.7.2-stable_linux.x86_64'));
+  assert.equal(editor, path.join(cache, 'godot-react-native', 'godot-4.8', 'Godot_v4.8-stable_linux.x86_64'));
   assert.ok(fs.statSync(editor).mode & 0o100);
   assert.equal(await downloadEditor(platform), editor);
   assert.equal(server.requests, 2);
@@ -199,28 +199,28 @@ test('the official editor is downloaded once and checked against the package', {
 
 test('export templates install from a file into the folder of their version', {skip: process.platform !== 'linux'}, async t => {
   const root = path.join(useDirectory(t, 'XDG_DATA_HOME'), 'godot', 'export_templates');
-  fs.mkdirSync(path.join(root, '4.7.2.stable'), {recursive: true});
-  fs.writeFileSync(path.join(root, '4.7.2.stable', 'stale'), '');
-  const file = zipArchive({'templates/version.txt': '4.7.2.stable\n', 'templates/linux_debug.x86_64': 'debug'});
-  assert.equal(await installTemplates({file}), path.join(root, '4.7.2.stable'));
-  assert.deepEqual(fs.readdirSync(root), ['4.7.2.stable']);
-  assert.deepEqual(fs.readdirSync(path.join(root, '4.7.2.stable')).sort(), ['linux_debug.x86_64', 'version.txt']);
+  fs.mkdirSync(path.join(root, '4.8.stable'), {recursive: true});
+  fs.writeFileSync(path.join(root, '4.8.stable', 'stale'), '');
+  const file = zipArchive({'templates/version.txt': '4.8.stable\n', 'templates/linux_debug.x86_64': 'debug'});
+  assert.equal(await installTemplates({file}), path.join(root, '4.8.stable'));
+  assert.deepEqual(fs.readdirSync(root), ['4.8.stable']);
+  assert.deepEqual(fs.readdirSync(path.join(root, '4.8.stable')).sort(), ['linux_debug.x86_64', 'version.txt']);
 
   await assert.rejects(installTemplates({file: zipArchive({'templates/linux_debug.x86_64': 'debug'})}), /has no templates\/version\.txt/);
-  assert.deepEqual(fs.readdirSync(root), ['4.7.2.stable']);
+  assert.deepEqual(fs.readdirSync(root), ['4.8.stable']);
 });
 
 test('the official export templates are downloaded once and checked against the package', {skip: process.platform !== 'linux'}, async t => {
   const root = path.join(useDirectory(t, 'XDG_DATA_HOME'), 'godot', 'export_templates');
-  const archive = fs.readFileSync(zipArchive({'templates/version.txt': '4.7.2.stable'}));
+  const archive = fs.readFileSync(zipArchive({'templates/version.txt': '4.8.stable'}));
   const server = await serve(t, archive);
-  const platform = {godot: '4.7.2', templates: {url: `http://127.0.0.1:${server.address().port}/templates.tpz`, sha512: sha512('another build')}};
+  const platform = {godot: '4.8', templates: {url: `http://127.0.0.1:${server.address().port}/templates.tpz`, sha512: sha512('another build')}};
   t.mock.method(editorModule, 'readPlatform', () => platform);
   await assert.rejects(installTemplates(), /isn't the file this godot-react-native was released with/);
   assert.deepEqual(fs.readdirSync(root), []);
   platform.templates.sha512 = sha512(archive);
-  assert.equal(await installTemplates(), path.join(root, '4.7.2.stable'));
-  assert.equal(await installTemplates(), path.join(root, '4.7.2.stable'));
+  assert.equal(await installTemplates(), path.join(root, '4.8.stable'));
+  assert.equal(await installTemplates(), path.join(root, '4.8.stable'));
   assert.equal(server.requests, 2);
 });
 

@@ -39,6 +39,25 @@ func wait_msec(duration: int) -> void:
 	while Time.get_ticks_msec() < end:
 		await get_tree().process_frame
 
+func leaving_root(label: String) -> ReactNativeRootView:
+	var root := ReactNativeRootView.new()
+	root.application_key = "GodotRootStateApp"
+	root.initial_properties = {"label": label}
+	add_child(root)
+	return root
+
+# Roots that leave before their first render, or right after it, log no error.
+func remove_mounting_roots() -> void:
+	for index in 10:
+		leaving_root("unrendered").free()
+		await get_tree().process_frame
+	for index in 10:
+		var label := "rendered-%d" % index
+		var root := leaving_root(label)
+		if not await wait_until(func(): return not (await state(label)).is_empty(), "a root to render"):
+			return
+		root.free()
+
 func _ready() -> void:
 	_run.call_deferred()
 
@@ -102,5 +121,8 @@ func _run() -> void:
 		fail("the pausable root still reports processing while paused")
 		return
 	get_tree().paused = false
+	await remove_mounting_roots()
+	if failed:
+		return
 	print("RN_SMOKE_OK: root-state")
 	get_tree().quit(0)

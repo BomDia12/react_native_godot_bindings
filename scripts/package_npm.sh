@@ -48,7 +48,6 @@ const preview = version !== manifest.version;
 fs.writeFileSync(manifestPath, JSON.stringify({...manifest, version, scripts: undefined}, null, 2) + '\n');
 
 const godot = (file, sha512) => ({url: `https://github.com/godotengine/godot/releases/download/${env.GODOT_RELEASE_VERSION}-stable/Godot_v${env.GODOT_RELEASE_VERSION}-stable_${file}`, sha512});
-const macos = godot('macos.universal.zip', env.GODOT_RELEASE_MACOS_EDITOR_SHA512);
 const platform = {
   version,
   // As in the addon, whose C++ this JavaScript was built with.
@@ -58,8 +57,8 @@ const platform = {
   editors: {
     'linux-x86_64': godot('linux.x86_64.zip', env.GODOT_RELEASE_EDITOR_SHA512),
     'win32-x86_64': godot('win64.exe.zip', env.GODOT_RELEASE_WINDOWS_EDITOR_SHA512),
-    'darwin-x86_64': macos,
-    'darwin-arm64': macos,
+    'darwin-x86_64': godot('macos.x86_64.zip', env.GODOT_RELEASE_MACOS_X86_64_EDITOR_SHA512),
+    'darwin-arm64': godot('macos.arm64.zip', env.GODOT_RELEASE_MACOS_ARM64_EDITOR_SHA512),
   },
   templates: godot('export_templates.tpz', env.GODOT_RELEASE_TEMPLATES_SHA512),
   addon,

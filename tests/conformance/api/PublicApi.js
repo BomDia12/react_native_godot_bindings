@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Appearance,
+  AppState,
   codegenNativeCommands,
   DeviceEventEmitter,
   DevMenu,
@@ -21,6 +22,7 @@ import {
   Systrace,
   TurboModuleRegistry,
   UIManager,
+  useAppState,
   useColorScheme,
   UTFSequence,
   Vibration,
@@ -100,6 +102,26 @@ const checks = {
     expect('NativeModules', NativeModules.PlatformConstants.getConstants().reactNativeVersion, TurboModuleRegistry.get('PlatformConstants').getConstants().reactNativeVersion);
     expect('a missing module', TurboModuleRegistry.get('Missing'), null);
   },
+  async appState() {
+    expect('AppState.currentState', AppState.currentState, 'active');
+    for (const state of ['background', 'active']) {
+      DeviceEventEmitter.emit('appStateDidChange', {app_state: state});
+      await until(`useAppState to follow ${state}`, () => rendered.appState === state);
+    }
+  },
+  structuredClone() {
+    const original = {list: [1, {two: 2}], date: new Date(0), map: new Map([['key', new Set([1])]])};
+    const clone = structuredClone(original);
+    expect('structuredClone', [clone.list, clone.date.getTime(), [...clone.map.get('key')]], [[1, {two: 2}], 0, [1]]);
+    expect('the clone of a nested object is the original', clone.list[1] === original.list[1], false);
+    let error = null;
+    try {
+      structuredClone(() => {});
+    } catch (thrown) {
+      error = thrown;
+    }
+    expect('the error of a value that cannot be cloned', [error instanceof DOMException, error?.name], [true, 'DataCloneError']);
+  },
   rootTag(tag) {
     expect('RootTagContext', rendered.rootTag, tag);
   },
@@ -170,6 +192,7 @@ global.__publicApi = {
 
 export default function PublicApi() {
   rendered.rootTag = React.useContext(RootTagContext);
+  rendered.appState = useAppState();
   rendered.colorScheme = useColorScheme();
   return <View ref={node => (view = node)} style={{position: 'absolute', left: 5, top: 6, width: 70, height: 80}} />;
 }

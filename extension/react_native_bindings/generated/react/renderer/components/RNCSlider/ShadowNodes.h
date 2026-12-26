@@ -13,7 +13,7 @@
 #include <react/renderer/components/RNCSlider/EventEmitters.h>
 #include <react/renderer/components/RNCSlider/Props.h>
 #include <react/renderer/components/RNCSlider/States.h>
-#include <react/renderer/components/view/ConcreteViewShadowNode.h>
+#include <React/View.h>
 #include <jsi/jsi.h>
 
 namespace facebook::react {

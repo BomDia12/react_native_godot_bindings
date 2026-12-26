@@ -42,6 +42,10 @@ void RNAccessibilityManagerModule::getCurrentReduceTransparencyState(jsi::Runtim
 	onSuccess.call(rt, false);
 }
 
+void RNAccessibilityManagerModule::getCurrentShowBordersState(jsi::Runtime &rt, jsi::Function onSuccess, jsi::Function) {
+	onSuccess.call(rt, false);
+}
+
 void RNAccessibilityManagerModule::getCurrentVoiceOverState(jsi::Runtime &rt, jsi::Function onSuccess, jsi::Function) {
 	onSuccess.call(rt, application.application->get_snapshot().screen_reader);
 }

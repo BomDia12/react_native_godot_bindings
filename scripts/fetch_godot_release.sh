@@ -20,8 +20,11 @@ if [[ ${OS:-} == Windows_NT ]]; then
 	EDITOR_NAME="Godot_v$GODOT_RELEASE_VERSION-stable_win64_console.exe"
 	TEMPLATES=(windows_debug_x86_64.exe windows_release_x86_64.exe)
 elif [[ $OSTYPE == darwin* ]]; then
-	EDITOR_ARCHIVE="Godot_v$GODOT_RELEASE_VERSION-stable_macos.universal"
-	EDITOR_SHA512=$GODOT_RELEASE_MACOS_EDITOR_SHA512
+	EDITOR_ARCHIVE="Godot_v$GODOT_RELEASE_VERSION-stable_macos.$(uname -m)"
+	EDITOR_SHA512=$GODOT_RELEASE_MACOS_X86_64_EDITOR_SHA512
+	if [[ $(uname -m) == arm64 ]]; then
+		EDITOR_SHA512=$GODOT_RELEASE_MACOS_ARM64_EDITOR_SHA512
+	fi
 	EDITOR_NAME=Godot.app/Contents/MacOS/Godot
 	TEMPLATES=(macos.zip ios.zip)
 else

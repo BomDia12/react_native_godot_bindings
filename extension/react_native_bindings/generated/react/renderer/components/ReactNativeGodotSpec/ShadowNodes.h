@@ -13,7 +13,7 @@
 #include <react/renderer/components/ReactNativeGodotSpec/EventEmitters.h>
 #include <react/renderer/components/ReactNativeGodotSpec/Props.h>
 #include <react/renderer/components/ReactNativeGodotSpec/States.h>
-#include <react/renderer/components/view/ConcreteViewShadowNode.h>
+#include <React/View.h>
 #include <jsi/jsi.h>
 
 namespace facebook::react {

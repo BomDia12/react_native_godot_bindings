@@ -16,7 +16,7 @@ func validate_smoke() -> String:
 	if not state.get("backListenerRemovable", false):
 		return "BackHandler listeners did not return a removable subscription"
 	var constants = state.get("constants", {})
-	if constants.get("reactNativeVersion", {}).get("minor") != 87:
+	if constants.get("reactNativeVersion", {}).get("minor") != 89:
 		return "native PlatformConstants did not report the pinned RN version"
 	if constants.get("assetScale", 0.0) <= 0.0:
 		return "native asset scale is invalid"

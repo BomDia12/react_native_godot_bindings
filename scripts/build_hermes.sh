@@ -100,6 +100,7 @@ case "$BASE_VARIANT" in
 			-DANDROID_ABI="$ANDROID_ABI"
 			-DANDROID_PLATFORM="android-$ANDROID_PLATFORM_API"
 			-DANDROID_STL=c++_shared
+			-DCMAKE_CXX_FLAGS="-I$REPO_ROOT/extension/react_native_bindings/react_platform/android"
 			-DHERMES_UNICODE_LITE=ON
 			-DIMPORT_HOST_COMPILERS="$HOST_COMPILERS"
 		)

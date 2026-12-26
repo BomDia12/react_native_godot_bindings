@@ -1,6 +1,6 @@
 # Getting started
 
-React Native for Godot is a GDExtension addon for the official Godot 4.7.2 editor and export
+React Native for Godot is a GDExtension addon for the official Godot 4.8 editor and export
 templates, and the `godot-react-native` npm package. A project needs no compiler. Linux x86_64
 and Node.js 22.13.0 or newer are required; other targets are listed in the
 [platform matrix](compatibility/platforms.md).
