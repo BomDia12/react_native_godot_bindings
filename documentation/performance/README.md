@@ -36,20 +36,23 @@ committed. A published campaign commits only its `report.md`, `report.html`, `re
 [`hud-comparison-gdextension/`](hud-comparison-gdextension/report.md) holds the latest campaign,
 run under gamescope: A, B and C exported by the official Godot 4.7.2 editor onto its official
 release template, C with React Native's GDExtension. All 72 runs were valid, none redone, and C's checkpoint frames differed from
-B's in 0.21% of their pixels.
+B's in at most 0.38% of their pixels.
+Both campaigns ran a fourth export in every slot, the build before React Native shared textures
+between draws, which these reports leave out. The median frame costs 0.076 ms more with C than with A, and
+the p95 frame 0.164 ms; that build's cost 0.316 ms and 0.423 ms.
 
 | Measure | B (GDScript) | C (React Native) | C − B |
 |---|---|---|---|
-| p95 frame time (primary) | 0.871 ms | 0.782 ms | −10.0% (−10.9 to −8.9) |
-| median frame time | 0.716 ms | 0.621 ms | −13.1% (−13.5 to −12.7) |
-| p99 frame time | 1.09 ms | 1.04 ms | −4.6% (−5.9 to −2.3) |
+| p95 frame time (primary) | 0.872 ms | 0.515 ms | −40.9% (−41.7 to −38.5) |
+| median frame time | 0.716 ms | 0.374 ms | −47.8% (−48.1 to −47.4) |
+| p99 frame time | 1.10 ms | 0.780 ms | −29.3% (−29.9 to −28.8) |
 | share of long frames | 0 | 0 | 0 (0 to 0) |
-| process CPU | 55.7 ms/s | 54.2 ms/s | −2.8% (−3.0 to −2.5) |
-| main-thread CPU | 43.0 ms/s | 38.3 ms/s | −10.8% (−11.1 to −10.0) |
-| median input latency | 1.02 ms | 1.68 ms | +0.66 ms (0.63 to 0.70) |
-| peak RSS | 210 MB | 253 MB | +42.8 MB (42.7 to 42.9) |
-| startup | 670 ms | 720 ms | +45 ms (20 to 65) |
-| draw calls | 159 | 110 | −49 in every slot |
+| process CPU | 56.0 ms/s | 39.7 ms/s | −29.1% (−29.5 to −28.8) |
+| main-thread CPU | 43.0 ms/s | 23.8 ms/s | −44.7% (−45.0 to −44.4) |
+| median input latency | 1.04 ms | 1.37 ms | +0.33 ms (0.31 to 0.35) |
+| peak RSS | 210 MB | 252 MB | +42.3 MB (42.2 to 42.4) |
+| startup | 685 ms | 730 ms | +38 ms (10 to 55) |
+| draw calls | 159 | 18 | −141 in every slot |
 
 Each C − B cell is the Hodges–Lehmann estimate across slots, with its 95% interval; every verdict
 is non-inferior.
@@ -76,16 +79,16 @@ one above; all 72 runs were valid.
 
 | Measure | B (GDScript) | C (React Native) | C − B |
 |---|---|---|---|
-| p95 frame time | 1.32 ms | 1.39 ms | +5.2% (0.9 to 11.1) |
-| median frame time | 1.11 ms | 0.905 ms | −18.1% (−18.3 to −18.0) |
-| p99 frame time | 3.16 ms | 3.82 ms | +19.2% (7.1 to 29.6) |
+| p95 frame time | 1.32 ms | 0.835 ms | −36.7% (−37.5 to −36.0) |
+| median frame time | 1.10 ms | 0.393 ms | −64.5% (−64.6 to −64.4) |
+| p99 frame time | 3.16 ms | 3.05 ms | −3.3% (−4.3 to −1.1) |
 | share of long frames | 0 | 0 | 0 (0 to 0) |
-| process CPU | 83.2 ms/s | 83.7 ms/s | +0.5% (0.2 to 0.8) |
-| main-thread CPU | 70.7 ms/s | 60.2 ms/s | −14.8% (−15.1 to −14.5) |
-| median input latency | 2.40 ms | 3.25 ms | +0.94 ms (0.74 to 1.15) |
-| peak RSS | 289 MB | 367 MB | +78.9 MB (78.1 to 79.3) |
-| startup | 930 ms | 1,030 ms | +100 ms (90 to 125) |
-| draw calls | 159 | 110 | −49 in every slot |
+| process CPU | 83.0 ms/s | 53.2 ms/s | −35.9% (−36.5 to −35.4) |
+| main-thread CPU | 70.6 ms/s | 29.5 ms/s | −58.2% (−58.8 to −57.8) |
+| median input latency | 2.44 ms | 2.49 ms | +0.05 ms (−0.06 to 0.19) |
+| peak RSS | 289 MB | 364 MB | +74.5 MB (73.8 to 74.6) |
+| startup | 940 ms | 1,065 ms | +130 ms (110 to 140) |
+| draw calls | 159 | 18 | −141 in every slot |
 
 ```sh
 P=samples/hud-comparison/protocol-stress.json
@@ -131,19 +134,22 @@ python3 scripts/hud_comparison/analyze.py artifacts/hud-comparison/campaigns/rea
 
 | Quantity | Budget | With 1,000 rows |
 |---|---|---|
-| p95 frame time of C over A, as a log ratio (unlimited lane) | 0.820 | |
-| p99 frame time of C over A, as a log ratio (unlimited lane) | | 1.674 |
-| share of long frames of C over A (presented lane) | 0.00056 | |
-| median input latency of C | 1.91 ms | |
-| peak RSS of C | 72.0 MB over A | 188.1 MB over A |
-| startup of C | 155 ms over A | |
-| p95 commit, layout and mount durations | 0.0484, 0.0425 and 0.0223 ms | |
-| draw calls of C | 110 | |
+| p95 frame time of C over A, as a log ratio (unlimited lane) | 0.464 | |
+| p99 frame time of C over A, as a log ratio (unlimited lane) | | 1.333 |
+| share of long frames of C over A (presented lane) | 0 | |
+| median input latency of C | 1.39 ms | |
+| peak RSS of C | 71.6 MB over A | 182.5 MB over A |
+| startup of C | 140 ms over A | |
+| p95 commit, layout and mount durations (presented lane) | 0.113, 0.104 and 0.0271 ms | |
+| draw calls of C | 18 | |
 
 [`budgets.json`](budgets.json) and [`budgets-stress.json`](budgets-stress.json) hold the exact values
 that `run.py check-budgets` reads, from the two campaigns above. A protocol names its budgets file in
 `budgets` and the quantities it covers in `budgeted`, and `analyze.py <campaign> --protocol
 <protocol> --write-budgets` writes that file from a campaign.
+The probe reads the commit, layout and mount durations once a second, and the unlimited lane's
+window can be too short for two readings, so they come from the presented lane, where they are
+longer than in reports whose budgets came from the unlimited one.
 Budgets are regression baselines on the reference machine, not targets. A check runs four
 slots of both lanes and compares the median of each budgeted quantity over them with its
 budget, which is the `1 − 0.025 / n` percentile, for n budgets besides draw calls, of 10,000
