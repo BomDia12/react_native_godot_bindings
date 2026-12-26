@@ -9,8 +9,7 @@
  */
 
 #include <react/renderer/components/FBReactNativeSpec/Props.h>
-#include <react/renderer/core/PropsParserContext.h>
-#include <react/renderer/core/propsConversions.h>
+#include <React/RendererCore.h>
 
 namespace facebook::react {
 
@@ -664,7 +663,7 @@ VirtualViewProps::VirtualViewProps(
     const VirtualViewProps &sourceProps,
     const RawProps &rawProps): ViewProps(context, sourceProps, rawProps),
 
-    initialHidden(convertRawProp(context, rawProps, "initialHidden", sourceProps.initialHidden, {false})),
+    initialHidden(convertRawProp(context, rawProps, "initialHidden", sourceProps.initialHidden, {})),
     removeClippedSubviews(convertRawProp(context, rawProps, "removeClippedSubviews", sourceProps.removeClippedSubviews, {false})),
     renderState(convertRawProp(context, rawProps, "renderState", sourceProps.renderState, {0})) {}
     
@@ -685,7 +684,11 @@ folly::dynamic VirtualViewProps::getDiffProps(
   folly::dynamic result = HostPlatformViewProps::getDiffProps(prevProps);
   
   if (initialHidden != oldProps->initialHidden) {
-    result["initialHidden"] = initialHidden;
+    if (initialHidden.has_value()) {
+      result["initialHidden"] = initialHidden.value();
+    } else {
+      result["initialHidden"] = folly::dynamic(nullptr);
+    }
   }
     
   if (removeClippedSubviews != oldProps->removeClippedSubviews) {

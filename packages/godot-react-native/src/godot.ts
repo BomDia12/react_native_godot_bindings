@@ -39,6 +39,8 @@ declare module 'react-native' {
     godotStyleBox?: string;
     /** A ShaderMaterial resource that shades this view and its children. */
     godotMaterial?: string;
+    /** Takes the focus once the view can have it. */
+    hasTVPreferredFocus?: boolean;
     godotShaderParameters?: Record<string, number | boolean | GodotColor | GodotVector2 | GodotVector3>;
     tooltip?: string;
     /** What a drag from this view carries. Godot reads it when the drag starts. */

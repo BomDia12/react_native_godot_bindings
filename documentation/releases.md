@@ -17,17 +17,17 @@ React Native and one of Godot:
 
 | React Native for Godot | React Native | Godot |
 |---|---|---|
-| 0.1 | 0.87 | 4.7 |
+| 0.1 | 0.89 | 4.8 |
 
 `baseline.env` pins what each release builds from and is tested with:
 
 | Component | Version |
 |---|---|
-| Godot | 4.7.2, the official release |
-| godot-cpp (GDExtension) | 10.0.0-stable, `api_version=4.7` |
-| React Native | 0.87.1, with React 19.2.3, Metro 0.87.2 and Community CLI 20.2.0 |
-| Hermes | `hermes-v250829098.0.17` |
-| folly, glog, fmt, double-conversion, fast_float, nlohmann/json | React Native 0.87.1's pins |
+| Godot | 4.8, the official release |
+| godot-cpp (GDExtension) | 10.0.1-stable, `api_version=4.8` |
+| React Native | 0.89.1, with React 19.3.0, Metro 0.88.2 and Community CLI 21.1.2 |
+| Hermes | `hermes-v260318099.0.9` |
+| folly, glog, fmt, double-conversion, fast_float, nlohmann/json | React Native 0.89.1's pins |
 | Boost, ICU | 1.83.0 headers, 78.3 |
 | `@react-native-community/slider`, `@react-native-async-storage/async-storage` | 5.2.2, 3.1.1 |
 | Node.js | 22.13.0 or newer |
@@ -79,6 +79,35 @@ Package exports: `godot-react-native`, which only has types, and, under `godot-r
 3. When it names another Godot, open the project with that editor. `run-godot --editor` downloads it,
    and `npx react-native install-godot-templates` installs its templates.
 4. Install library versions built for the release, then run `npx react-native autolink-godot`.
+
+### From React Native 0.87 and Godot 4.7
+
+- Instead of steps 1 and 2, remove the old package first, because npm refuses to replace it while
+  `package-lock.json` holds the React version that it needs:
+
+  ```sh
+  npm uninstall godot-react-native
+  npm install --save-exact godot-react-native@<version> react@19.3.0 react-native@0.89.1 @react-native-community/cli@21.1.2
+  npx godot-react-native
+  ```
+
+  A project that lists `metro` or `@react-native/*` packages itself adds `metro@0.88.2` and their
+  0.89.1 versions to the second command.
+- `npx` keeps the preview it ran first. Before creating a project on a machine that ran an older one,
+  delete `~/.npm/_npx` (`%LocalAppData%\npm-cache\_npx` on Windows).
+- Set `compatibility_minimum` in a library's `.gdextension` files to 4.8, and build it with the
+  release's native library plugin.
+- React Native removed TextInput's `blurOnSubmit` (use `submitBehavior`) and
+  `unstable_getScrollParent`, and Button and the Touchable components no longer pass
+  `hasTVPreferredFocus` on. An entry that imports `react-native/Libraries/Core/InitializeCore`
+  should import `react-native/setup-env` instead.
+- `itemIndex` in SectionList's `scrollToLocation` now counts from the section's first item instead of
+  its header. Subtract one from the values you pass: `-1` is the header.
+- A mouse no longer drags a ScrollView on a computer with a touchscreen: Godot 4.8's ScrollContainer
+  scrolls with touches, the wheel and trackpads only. With **Emulate Touch From Mouse** on, it still
+  does.
+- Alt+Enter toggles full screen in Godot 4.8, unless
+  `display/window/size/enable_toggle_fullscreen_shortcut` is off.
 
 ## Move from the custom editor
 

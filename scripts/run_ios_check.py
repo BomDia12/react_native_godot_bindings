@@ -9,7 +9,9 @@ Godot exports an Xcode project, which xcodebuild builds for the simulator and, w
 for devices. Both must embed exactly the game's native libraries. Nothing runs on a device.
 
 IOS_SIMULATOR names the simulator to use by its identifier, which defaults to the newest iPhone
-that runs x86_64 apps, the only ones Godot's simulator templates make.
+that runs x86_64 apps, the only ones Godot's simulator templates make. Their AccessKit has no
+x86_64 code, which breaks every simulator build (https://github.com/godotengine/godot/issues/118161),
+so the check adds it to the Xcode projects from AccessKit's own release.
 
 --release <directory> only checks the consumer project, from the files that scripts/package_addon.py
 and scripts/package_npm.sh wrote there.
@@ -19,12 +21,17 @@ template_release for ios-arm64 and ios-simulator, with scripts/build_extension.s
 names libraries.
 """
 import argparse
+import hashlib
+import io
 import json
 import os
+import plistlib
 import shutil
 import subprocess
 import sys
 import time
+import urllib.request
+import zipfile
 from pathlib import Path
 
 import run_extension_library_check as library_check
@@ -39,8 +46,8 @@ DEVICE = "iphoneos"
 SIMULATOR = "iphonesimulator"
 ARCHITECTURES = {DEVICE: "arm64", SIMULATOR: "x86_64"}
 RUN_TIMEOUT_SECONDS = 180
-# Godot asks for the mouse position as it creates its window.
-WINDOW_ERROR = "ERROR: Mouse is not supported by this display server.\n"
+# Godot tells its accessibility server that the window has focus before it creates the window there.
+WINDOW_ERROR = 'ERROR: Parameter "wd" is null.\n   at: set_window_focused ('
 FINISHED = ("RN_SMOKE_OK", "RN_SMOKE_FAILED")
 # The simulator doesn't draw with Metal on every Mac, and release exports buffer their log.
 SETTINGS = """
@@ -87,7 +94,28 @@ def export_environment(workspace: Workspace) -> dict[str, str]:
     return os.environ | {"GODOT_EDITOR": workspace.editor, "HOME": str(home)}
 
 
-def export_xcode_project(export: Export, workspace: Workspace, environment: dict[str, str]) -> Path:
+def simulator_accesskit() -> bytes:
+    """AccessKit's static x86_64 library for the simulator, of the version that Godot's templates have."""
+    version = library_check.baseline_pin("ACCESSKIT_C_VERSION")
+    with urllib.request.urlopen(f"https://github.com/AccessKit/accesskit-c/releases/download/{version}/accesskit-c-{version}.zip", timeout=600) as response:
+        archive = response.read()
+    if hashlib.sha256(archive).hexdigest() != library_check.baseline_pin("ACCESSKIT_C_SHA256"):
+        sys.exit("The AccessKit archive does not match ACCESSKIT_C_SHA256.")
+    with zipfile.ZipFile(io.BytesIO(archive)) as files:
+        return files.read(f"accesskit-c-{version}/lib/ios-simulator/x86_64/static/libaccesskit.a")
+
+
+def replace_simulator_accesskit(framework: Path, library: bytes) -> None:
+    info = plistlib.loads((framework / "Info.plist").read_bytes())
+    slices = [entry for entry in info["AvailableLibraries"] if entry.get("SupportedPlatformVariant") == "simulator"]
+    if len(slices) != 1 or slices[0]["SupportedArchitectures"] != ["arm64"]:
+        sys.exit("Godot's AccessKit no longer has only arm64 code for the simulator. Remove simulator_accesskit if Godot's simulator builds link.")
+    slices[0]["SupportedArchitectures"] = ["x86_64"]
+    (framework / slices[0]["LibraryIdentifier"] / slices[0]["LibraryPath"]).write_bytes(library)
+    (framework / "Info.plist").write_bytes(plistlib.dumps(info))
+
+
+def export_xcode_project(export: Export, workspace: Workspace, environment: dict[str, str], accesskit: bytes) -> Path:
     directory = workspace.work / export.name
     shutil.rmtree(directory, ignore_errors=True)
     directory.mkdir()
@@ -96,6 +124,7 @@ def export_xcode_project(export: Export, workspace: Workspace, environment: dict
     project = directory / "game.xcodeproj"
     if not project.is_dir():
         sys.exit(f"{export.name} wrote no Xcode project; see {workspace.logs}/{export.name}-export.log")
+    replace_simulator_accesskit(directory / "AccessKit.xcframework", accesskit)
     return project
 
 
@@ -207,8 +236,9 @@ def main() -> int:
         exports += workspace.library_exports(workspace.prepare_library_project())
     environment = export_environment(workspace)
     simulator = boot_simulator()
+    accesskit = simulator_accesskit()
     for export in exports:
-        project = export_xcode_project(export, workspace, environment)
+        project = export_xcode_project(export, workspace, environment, accesskit)
         check_app(export, build_app(export, workspace, project, DEVICE))
         app = build_app(export, workspace, project, SIMULATOR)
         check_app(export, app)

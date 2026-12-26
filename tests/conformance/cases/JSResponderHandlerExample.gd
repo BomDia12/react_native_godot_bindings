@@ -10,9 +10,10 @@ func run(t) -> void:
 	await drag_up(t, scroll, 250)
 	t.check(scroll.scroll_vertical < scrolled + 60, "a drag scrolled %d points while a view around it was the responder" % (scroll.scroll_vertical - scrolled))
 
+# ScrollContainer drags with touches only.
 func drag_up(t, scroll: Control, x: float) -> void:
 	var from := scroll.global_position + Vector2(x, scroll.size.y - 10)
-	t.mouse(from, true)
-	await t.drag(from, from - Vector2(0, 150), 15)
-	t.mouse(from - Vector2(0, 150), false)
+	t.touch(from, true)
+	await t.drag(from, from - Vector2(0, 150), 15, true)
+	t.touch(from - Vector2(0, 150), false)
 	await t.frames(5)

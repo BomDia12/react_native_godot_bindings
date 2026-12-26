@@ -1,6 +1,6 @@
 # Fabric host-method compatibility
 
-The React Native 0.87.1 `nativeFabricUIManager` is upstream's `UIManagerBinding`, installed by `ReactHost`. Godot supplies the mounting layer behind it.
+The React Native 0.89.1 `nativeFabricUIManager` is upstream's `UIManagerBinding`, installed by `ReactHost`. Godot supplies the mounting layer behind it.
 
 | ID | Surface | Status | Behavior / limitations | Implementation evidence | Test evidence |
 |---|---|---|---|---|---|

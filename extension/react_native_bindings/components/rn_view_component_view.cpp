@@ -106,7 +106,7 @@ void RNViewComponentView::_apply_shader_parameters() {
 RNAccessibility rn_view_accessibility(const facebook::react::ViewProps &p_props) {
 	using namespace facebook::react;
 	RNAccessibility result;
-	std::string role = p_props.role != Role::None ? toString(p_props.role) : p_props.accessibilityRole;
+	std::string role = p_props.role.value_or(Role::None) != Role::None ? toString(*p_props.role) : p_props.accessibilityRole;
 	// Both mean "no role" in React Native.
 	if (role == "none" || role == "presentation") {
 		role.clear();

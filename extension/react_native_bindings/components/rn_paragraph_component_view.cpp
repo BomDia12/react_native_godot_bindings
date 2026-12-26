@@ -81,7 +81,7 @@ void RNParagraphComponentView::update_props(const Props::Shared &p_old, const Pr
 	const auto &paragraph = static_cast<const ParagraphProps &>(*p_new);
 	text->set_mouse_filter(paragraph.pointerEvents == PointerEventsMode::None || paragraph.pointerEvents == PointerEventsMode::BoxNone ? Control::MOUSE_FILTER_IGNORE : Control::MOUSE_FILTER_PASS);
 	_apply_box();
-	const std::string role = paragraph.role != Role::None ? toString(paragraph.role) : paragraph.accessibilityRole;
+	const std::string role = paragraph.role.value_or(Role::None) != Role::None ? toString(*paragraph.role) : paragraph.accessibilityRole;
 	if (role == "link") {
 		text->set_accessibility_role(AccessibilityServer::ROLE_LINK);
 	} else if (role == "header" || role == "heading") {

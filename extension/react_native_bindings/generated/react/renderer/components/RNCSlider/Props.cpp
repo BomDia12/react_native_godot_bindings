@@ -9,9 +9,8 @@
  */
 
 #include <react/renderer/components/RNCSlider/Props.h>
-#include <react/renderer/components/image/conversions.h>
-#include <react/renderer/core/PropsParserContext.h>
-#include <react/renderer/core/propsConversions.h>
+#include <React/Image.h>
+#include <React/RendererCore.h>
 
 namespace facebook::react {
 

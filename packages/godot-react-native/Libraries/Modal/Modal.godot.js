@@ -13,10 +13,8 @@ import type {ViewProps} from 'react-native/Libraries/Components/View/ViewPropTyp
 import type {RootTag} from 'react-native/Libraries/ReactNative/RootTag';
 import type {DirectEventHandler} from 'react-native/Libraries/Types/CodegenTypes';
 
-import NativeEventEmitter from 'react-native/Libraries/EventEmitter/NativeEventEmitter';
 import {type ColorValue} from 'react-native/Libraries/StyleSheet/StyleSheet';
-import {type EventSubscription} from 'react-native/Libraries/vendor/emitter/EventEmitter';
-import NativeModalManager from 'react-native/Libraries/Modal/NativeModalManager';
+import Platform from 'react-native/Libraries/Utilities/Platform';
 import RCTModalHostView from 'react-native/Libraries/Modal/RCTModalHostViewNativeComponent';
 import VirtualizedLists from '@react-native/virtualized-lists';
 import * as React from 'react';
@@ -27,25 +25,11 @@ const AppContainer = require('react-native/Libraries/ReactNative/AppContainer').
 const I18nManager = require('react-native/Libraries/ReactNative/I18nManager').default;
 const {RootTagContext} = require('react-native/Libraries/ReactNative/RootTag');
 const StyleSheet = require('react-native/Libraries/StyleSheet/StyleSheet').default;
-const Platform = require('react-native/Libraries/Utilities/Platform').default;
 
 const VirtualizedListContextResetter =
   VirtualizedLists.VirtualizedListContextResetter;
 
-type ModalEventDefinitions = {
-  modalDismissed: [{modalID: number}],
-};
-
 export type ModalInstance = HostInstance;
-
-const ModalEventEmitter =
-  Platform.OS === 'ios' && NativeModalManager != null
-    ? new NativeEventEmitter<ModalEventDefinitions>(
-        // T88715063: NativeEventEmitter only used this parameter on iOS. Now it uses it on all platforms, so this code was modified automatically to preserve its behavior
-        // If you want to use the native module on other platforms, please remove this condition and test its behavior
-        Platform.OS !== 'ios' ? null : NativeModalManager,
-      )
-    : null;
 
 // In order to route onDismiss callbacks, we need to uniquely identifier each
 // <Modal> on screen. There can be different ones, either nested or as siblings.
@@ -57,8 +41,7 @@ type OrientationChangeEvent = Readonly<{
   orientation: 'portrait' | 'landscape',
 }>;
 
-/** @build-types emit-as-interface Uniwind compatibility */
-export type ModalBaseProps = {
+type ModalBasePropsCore = {
   /**
    * Controls how the modal animates. `'slide'` slides in from the bottom,
    * `'fade'` fades into view, `'none'` appears without animation.
@@ -108,6 +91,9 @@ export type ModalBaseProps = {
   modalRef?: React.RefSetter<ModalInstance>,
 };
 
+/** @build-types emit-as-interface Uniwind compatibility */
+export type ModalBaseProps = ModalBasePropsCore;
+
 export type ModalPropsIOS = {
   /**
    * Controls how the modal appears.
@@ -117,10 +103,7 @@ export type ModalPropsIOS = {
    * @platform ios
    */
   presentationStyle?: ?(
-    | 'fullScreen'
-    | 'pageSheet'
-    | 'formSheet'
-    | 'overFullScreen'
+    'fullScreen' | 'pageSheet' | 'formSheet' | 'overFullScreen'
   ),
 
   /**
@@ -260,7 +243,6 @@ class Modal extends React.Component<ModalProps, ModalState> {
   static contextType: React.Context<RootTag> = RootTagContext;
 
   _identifier: number;
-  _eventSubscription: ?EventSubscription;
 
   constructor(props: ModalProps) {
     super(props);
@@ -273,28 +255,9 @@ class Modal extends React.Component<ModalProps, ModalState> {
     };
   }
 
-  componentDidMount() {
-    // 'modalDismissed' is for the old renderer in iOS only
-    if (ModalEventEmitter) {
-      this._eventSubscription = ModalEventEmitter.addListener(
-        'modalDismissed',
-        event => {
-          this.setState({isRendered: false}, () => {
-            if (event.modalID === this._identifier && this.props.onDismiss) {
-              this.props.onDismiss();
-            }
-          });
-        },
-      );
-    }
-  }
-
   componentWillUnmount() {
     if (Platform.OS === 'ios') {
       this.setState({isRendered: false});
-    }
-    if (this._eventSubscription) {
-      this._eventSubscription.remove();
     }
   }
 
@@ -377,6 +340,8 @@ class Modal extends React.Component<ModalProps, ModalState> {
         identifier={this._identifier}
         style={styles.modal}
         // $FlowFixMe[method-unbinding] added when improving typing for this parameters
+        /* $FlowFixMe[incompatible-type] Error exposed after fixing this typing
+         * unsoundness in flow */
         onStartShouldSetResponder={this._shouldSetResponder}
         supportedOrientations={this.props.supportedOrientations}
         onOrientationChange={this.props.onOrientationChange}

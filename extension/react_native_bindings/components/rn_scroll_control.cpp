@@ -6,6 +6,7 @@
 #include <godot_cpp/classes/h_scroll_bar.hpp>
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/input_event_pan_gesture.hpp>
+#include <godot_cpp/classes/input_event_screen_touch.hpp>
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/style_box.hpp>
 #include <godot_cpp/classes/v_scroll_bar.hpp>
@@ -208,9 +209,7 @@ void RNScrollControl::_scroll_started() {
 	_emit_scroll("topScrollBeginDrag");
 }
 // ScrollContainer ends a drag on a release without speed, and otherwise when
-// its momentum stops or a press interrupts it. It also ends drags whose release
-// went to another control, such as the one under the pointer when Godot drops
-// mouse focus.
+// its momentum stops or a press interrupts it.
 void RNScrollControl::_scroll_ended() {
 	release_pending = false;
 	if (dragging) {
@@ -279,23 +278,25 @@ void RNScrollControl::_snap() {
 	offset[axis] = target;
 	scroll_to(offset, true);
 }
+// ScrollContainer drags with touches only.
 void RNScrollControl::_gui_input(const Ref<InputEvent> &p_event) {
+	Ref<InputEventScreenTouch> touch = p_event;
 	Ref<InputEventMouseButton> button = p_event;
 	Ref<InputEventPanGesture> pan = p_event;
-	if (button.is_valid() && button->get_button_index() == MOUSE_BUTTON_LEFT) {
-		if (button->is_pressed()) {
+	if (touch.is_valid()) {
+		if (touch->is_pressed()) {
 			add_to_group(PRESSED_GROUP);
 		} else if (is_in_group(PRESSED_GROUP)) {
 			remove_from_group(PRESSED_GROUP);
 		}
 	}
-	if ((button.is_valid() && button->is_pressed()) || pan.is_valid()) {
+	if ((touch.is_valid() && touch->is_pressed()) || (button.is_valid() && button->is_pressed()) || pan.is_valid()) {
 		if (scroll_tween.is_valid()) {
 			scroll_tween->kill();
 			scroll_tween.unref();
 		}
 	}
-	if (dragging && button.is_valid() && button->get_button_index() == MOUSE_BUTTON_LEFT && !button->is_pressed()) {
+	if (dragging && touch.is_valid() && !touch->is_pressed()) {
 		release_pending = true;
 		callable_mp(this, &RNScrollControl::_begin_momentum).call_deferred();
 	}

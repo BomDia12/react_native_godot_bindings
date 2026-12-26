@@ -280,6 +280,7 @@ function ThemeColors() {
     <Switch testID="theme-switch" thumbColor={accent} />
     <ActivityIndicator testID="theme-indicator" color={accent} />
     <Image testID="theme-image" source={icon} tintColor={accent} style={{width: 8, height: 8}} />
+    <Image testID="transparent-tint" source={icon} tintColor="transparent" style={{width: 8, height: 8}} />
   </View>;
 }
 GodotAppRegistry.registerComponent('ThemeColors', () => ThemeColors);

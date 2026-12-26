@@ -16,9 +16,9 @@ import type {HostInstance} from 'react-native/src/private/types/HostInstance';
 
 import {Commands as AndroidTextInputCommands} from 'react-native/Libraries/Components/TextInput/AndroidTextInputNativeComponent';
 import {Commands as iOSTextInputCommands} from 'react-native/Libraries/Components/TextInput/RCTSingelineTextInputNativeComponent';
+import Platform from 'react-native/Libraries/Utilities/Platform';
 
 const {findNodeHandle} = require('react-native/Libraries/ReactNative/RendererProxy');
-const Platform = require('react-native/Libraries/Utilities/Platform').default;
 
 let currentlyFocusedInputRef: ?HostInstance = null;
 const inputs = new Set<HostInstance>();

@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "extension"))
 
 import react_native_sdk
 
-OPTIONS = {"api_version": "4.7", "build_profile": None, "use_hot_reload": False, "disable_exceptions": False, "use_static_cpp": False, "symbols_visibility": "visible"}
+OPTIONS = {"api_version": "4.8", "build_profile": None, "use_hot_reload": False, "disable_exceptions": False, "use_static_cpp": False, "symbols_visibility": "visible"}
 
 
 class ReactNativeSdkTests(unittest.TestCase):

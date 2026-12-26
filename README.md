@@ -1,6 +1,6 @@
 # React Native bindings for Godot
 
-React Native 0.87.1 inside Godot. Upstream React Native's C++ core (Fabric, TurboModules and
+React Native 0.89.1 inside Godot. Upstream React Native's C++ core (Fabric, TurboModules and
 `ReactHost`) and Hermes build from pinned submodules, and a Godot platform adds component
 views over Godot controls, TurboModules over Godot services and the `godot-react-native`
 JavaScript package. It ships as a GDExtension for the official Godot binaries. React Native for
