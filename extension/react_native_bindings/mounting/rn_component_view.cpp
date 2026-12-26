@@ -360,7 +360,7 @@ void RNComponentView::cull_children(const Rect2 &p_area) {
 }
 
 void RNComponentView::forget_culling() {
-	culled = false;
+	_set_culled(false);
 	forget_children_culling();
 }
 

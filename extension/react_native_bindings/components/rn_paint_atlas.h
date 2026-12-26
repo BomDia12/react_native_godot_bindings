@@ -3,10 +3,14 @@
 
 #include <godot_cpp/classes/texture2d.hpp>
 
+// Sent down every root when the atlas starts over. What draws from it draws again.
+constexpr int RN_NOTIFICATION_ATLAS_RENEWED = 8802;
+
 // The glyphs, solid fills and small images that React Native views draw, copied
 // into shared textures. Godot starts a new draw call whenever the texture
 // changes, which paint order makes a HUD do at almost every item: a panel, its
 // label, a bar, an icon. From one texture they draw together in that order.
+// When the textures are full they start over with what is drawn then.
 // Everything here runs on the main thread.
 class RNPaintAtlas {
 public:

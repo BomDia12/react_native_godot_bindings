@@ -77,6 +77,8 @@ class ReactNativeHost : public Object {
 	RNRecentTimes<8> after_drain_times;
 	uint64_t drained_usec = 0;
 	bool measuring_render = false;
+	// Whether the viewports were last set to measure their render times.
+	bool measures_render = false;
 	// Whether the main thread renders, and so can time the render, which is fixed at startup.
 	bool renders_on_main_thread = false;
 	RID root_viewport;
@@ -140,6 +142,8 @@ public:
 	Signal evaluate(const String &p_code);
 	Signal load_segment(const String &p_path);
 	uint64_t get_generation() const { return generation; }
+	// Sends a notification to every node under the roots.
+	void notify_roots(int p_what);
 	String get_last_error() const;
 	Dictionary get_service_stats() const;
 	void reload();

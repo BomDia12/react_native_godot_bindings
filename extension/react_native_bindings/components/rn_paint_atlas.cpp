@@ -1,11 +1,15 @@
 #include "rn_paint_atlas.h"
 
 #include "../godot_compat.h"
+#include "../host/react_native_host.h"
 
 #include <godot_cpp/classes/atlas_texture.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/text_server.hpp>
+#include <godot_cpp/classes/time.hpp>
+
+#include <utility>
 
 namespace {
 
@@ -14,6 +18,8 @@ constexpr int PAGE_SIZE = 512;
 constexpr int MAX_PAGES = 8;
 constexpr int MAX_GLYPH_SIZE = 96;
 constexpr int MAX_IMAGE_SIZE = 64;
+// Content that fills the pages again sooner than this is larger than they are.
+constexpr uint64_t RENEWAL_INTERVAL_MSEC = 2000;
 // Bits of a glyph index under those that select its subpixel shift.
 constexpr int64_t GLYPH_INDEX_MASK = 0xffffff;
 constexpr int SUBPIXEL_SHIFT_BIT = 27;
@@ -56,6 +62,8 @@ struct ImageRegion {
 	// The AtlasTexture that views show, which frees its slot when they let it go.
 	ObjectID texture;
 	Slot slot;
+	// The image has to draw from its own texture.
+	bool rejected = false;
 };
 
 } // namespace
@@ -80,6 +88,10 @@ struct Atlas {
 	HashMap<StrikeKey, RNPaintAtlas::Strike, StrikeKey> strikes;
 	HashMap<ObjectID, ImageRegion> images;
 	bool upload_queued = false;
+	// What isn't in the pages yet draws from its own texture until they are renewed.
+	bool full = false;
+	bool renewal_queued = false;
+	uint64_t renewed_msec = 0;
 };
 
 Atlas &atlas() {
@@ -121,6 +133,32 @@ bool place(Page &r_page, const Size2i &p_size, Rect2i &r_rect) {
 	return true;
 }
 
+void copy_to(const Slot &p_slot, const Ref<Image> &p_pixels) {
+	Page &page = atlas().pages.write[p_slot.page];
+	page.image->blit_rect(p_pixels, Rect2i(Point2i(), p_slot.rect.size), p_slot.rect.position);
+	page.dirty = true;
+	if (!atlas().upload_queued) {
+		atlas().upload_queued = true;
+		callable_mp_static(&upload).call_deferred();
+	}
+}
+
+void add_page() {
+	Page page;
+	page.image = Image::create_empty(PAGE_SIZE, PAGE_SIZE, false, Image::FORMAT_RGBA8);
+	page.texture = ImageTexture::create_from_image(page.image);
+	page.rid = page.texture->get_rid();
+	atlas().pages.push_back(page);
+	if (atlas().pages.size() == 1) {
+		Slot &white = atlas().white;
+		white.page = 0;
+		place(atlas().pages.write[0], Size2i(3, 3), white.rect);
+		const Ref<Image> pixels = Image::create_empty(3, 3, false, Image::FORMAT_RGBA8);
+		pixels->fill(Color(1, 1, 1));
+		copy_to(white, pixels);
+	}
+}
+
 Slot reserve(const Size2i &p_size) {
 	Slot slot;
 	::Vector<Page> &pages = atlas().pages;
@@ -131,25 +169,46 @@ Slot reserve(const Size2i &p_size) {
 		}
 	}
 	if (pages.size() < MAX_PAGES) {
-		Page page;
-		page.image = Image::create_empty(PAGE_SIZE, PAGE_SIZE, false, Image::FORMAT_RGBA8);
-		page.texture = ImageTexture::create_from_image(page.image);
-		page.rid = page.texture->get_rid();
-		place(page, p_size, slot.rect);
-		slot.page = pages.size();
-		pages.push_back(page);
+		add_page();
+		place(pages.write[pages.size() - 1], p_size, slot.rect);
+		slot.page = pages.size() - 1;
 	}
 	return slot;
 }
 
-void copy_to(const Slot &p_slot, const Ref<Image> &p_pixels) {
-	Page &page = atlas().pages.write[p_slot.page];
-	page.image->blit_rect(p_pixels, Rect2i(Point2i(), p_slot.rect.size), p_slot.rect.position);
-	page.dirty = true;
-	if (!atlas().upload_queued) {
-		atlas().upload_queued = true;
-		callable_mp_static(&upload).call_deferred();
+// Starts over with the images in use, and has the roots draw again, which brings
+// back the glyphs in use.
+void renew() {
+	const Atlas old = std::exchange(atlas(), Atlas());
+	atlas().renewed_msec = Time::get_singleton()->get_ticks_msec();
+	for (const KeyValue<ObjectID, ImageRegion> &entry : old.images) {
+		AtlasTexture *shown = Object::cast_to<AtlasTexture>(ObjectDB::get_instance(entry.value.texture));
+		const Slot slot = shown ? reserve(entry.value.slot.rect.size) : Slot();
+		if (slot.page < 0) {
+			continue;
+		}
+		copy_to(slot, old.pages[entry.value.slot.page].image->get_region(entry.value.slot.rect));
+		shown->set_atlas(atlas().pages[slot.page].texture);
+		shown->set_region(Rect2(slot.rect.grow(-1)));
+		atlas().images[entry.key] = { entry.value.texture, slot };
 	}
+	if (ReactNativeHost *host = ReactNativeHost::get_singleton()) {
+		host->notify_roots(RN_NOTIFICATION_ATLAS_RENEWED);
+	}
+}
+
+// Whether the pages can take more. Renewing them waits for the frame's drawing
+// to end, as Godot ignores a redraw that an item asks for while it draws.
+bool has_room() {
+	if (!atlas().full) {
+		return true;
+	}
+	const uint64_t renewed = atlas().renewed_msec;
+	if (!atlas().renewal_queued && (renewed == 0 || Time::get_singleton()->get_ticks_msec() - renewed > RENEWAL_INTERVAL_MSEC)) {
+		atlas().renewal_queued = true;
+		callable_mp_static(&renew).call_deferred();
+	}
+	return false;
 }
 
 // Repeats the edge pixels around the image, as filtering reads past the edges
@@ -179,21 +238,34 @@ int subpixel_steps(RID p_font, int p_raster_size) {
 	}
 }
 
-AtlasGlyph rasterize(const RNPaintAtlas::Strike &p_strike, int64_t p_index) {
+ObjectID first_texture(const RNPaintAtlas::Strike &p_strike) {
+	const Ref<TextServer> server = rn_text_server();
+	const Ref<Image> first = server->font_get_texture_count(p_strike.font, p_strike.size) > 0 ? server->font_get_texture_image(p_strike.font, p_strike.size, 0) : Ref<Image>();
+	return first.is_valid() ? ObjectID(first->get_instance_id()) : ObjectID();
+}
+
+// Reading a glyph makes Godot keep the font's own cache for this size until the
+// font goes, where it frees the ones that only an old oversampling used. Labels
+// may draw from the same cache, so it isn't removed here.
+AtlasGlyph rasterize(RNPaintAtlas::Strike &p_strike, int64_t p_index) {
 	const Ref<TextServer> server = rn_text_server();
 	AtlasGlyph glyph;
 	const int64_t texture = server->font_get_glyph_texture_idx(p_strike.font, p_strike.size, p_index);
 	if (texture < 0) {
 		return glyph;
 	}
+	if (p_strike.source.is_null()) {
+		p_strike.source = first_texture(p_strike);
+	}
 	const Rect2i source = server->font_get_glyph_uv_rect(p_strike.font, p_strike.size, p_index);
 	const Ref<Image> image = server->font_get_texture_image(p_strike.font, p_strike.size, texture);
-	if (image.is_null() || image->get_format() != Image::FORMAT_LA8 || image->has_mipmaps() || MAX(source.size.x, source.size.y) > MAX_GLYPH_SIZE) {
+	if (image.is_null() || image->get_format() != Image::FORMAT_LA8 || MAX(source.size.x, source.size.y) > MAX_GLYPH_SIZE) {
 		glyph.drawable = false;
 		return glyph;
 	}
 	glyph.slot = reserve(source.size);
 	if (glyph.slot.page < 0) {
+		atlas().full = true;
 		glyph.drawable = false;
 		return glyph;
 	}
@@ -208,13 +280,10 @@ AtlasGlyph rasterize(const RNPaintAtlas::Strike &p_strike, int64_t p_index) {
 } // namespace
 
 void RNPaintAtlas::draw_fill(RID p_canvas_item, const Rect2 &p_rect, const Color &p_color) {
-	Slot &white = atlas().white;
-	if (white.page < 0) {
-		white = reserve(Size2i(3, 3));
-		const Ref<Image> pixels = Image::create_empty(3, 3, false, Image::FORMAT_RGBA8);
-		pixels->fill(Color(1, 1, 1));
-		copy_to(white, pixels);
+	if (atlas().pages.is_empty()) {
+		add_page();
 	}
+	const Slot &white = atlas().white;
 	RenderingServer::get_singleton()->canvas_item_add_texture_rect_region(p_canvas_item, p_rect, atlas().pages[white.page].rid, Rect2(white.rect.position + Point2i(1, 1), Size2(1, 1)), p_color);
 }
 
@@ -228,7 +297,7 @@ RNPaintAtlas::Strike *RNPaintAtlas::find_strike(RID p_font, int p_font_size, flo
 	// The TextServer keeps 64ths, and rasterizes at sizes its getters can't name when the product isn't whole.
 	const float oversampling = MAX(1, int((own > 0 ? own : p_oversampling) * 64)) / 64.0f;
 	const float raster_size = p_font_size * oversampling;
-	if (raster_size != Math::floor(raster_size) || server->font_is_multichannel_signed_distance_field(p_font) || server->font_get_fixed_size(p_font) > 0 || server->font_get_antialiasing(p_font) == TextServer::FONT_ANTIALIASING_LCD || server->font_get_scale(p_font, int(raster_size)) != 1) {
+	if (raster_size != Math::floor(raster_size) || server->font_is_multichannel_signed_distance_field(p_font) || server->font_get_fixed_size(p_font) > 0 || server->font_get_generate_mipmaps(p_font) || server->font_get_antialiasing(p_font) == TextServer::FONT_ANTIALIASING_LCD || server->font_get_scale(p_font, int(raster_size)) != 1) {
 		return nullptr;
 	}
 	Strike &strike = atlas().strikes[{ p_font, Vector2i(int(raster_size), p_font_size) }];
@@ -236,9 +305,7 @@ RNPaintAtlas::Strike *RNPaintAtlas::find_strike(RID p_font, int p_font_size, flo
 	strike.size = Vector2i(int(raster_size), 0);
 	strike.oversampling = oversampling;
 	strike.steps = subpixel_steps(p_font, strike.size.x);
-	const Ref<Image> first = server->font_get_texture_count(p_font, strike.size) > 0 ? server->font_get_texture_image(p_font, strike.size, 0) : Ref<Image>();
-	const ObjectID source = first.is_valid() ? ObjectID(first->get_instance_id()) : ObjectID();
-	if (source != strike.source) {
+	if (const ObjectID source = first_texture(strike); source != strike.source) {
 		strike.source = source;
 		strike.glyphs.clear();
 	}
@@ -255,6 +322,9 @@ bool RNPaintAtlas::draw_glyph(Strike *p_strike, RID p_canvas_item, const Vector2
 	const int64_t index = (p_index & GLYPH_INDEX_MASK) | (shift << SUBPIXEL_SHIFT_BIT);
 	const AtlasGlyph *glyph = p_strike->glyphs.getptr(index);
 	if (!glyph) {
+		if (!has_room()) {
+			return false;
+		}
 		glyph = &p_strike->glyphs.insert(index, rasterize(*p_strike, index))->value;
 	}
 	if (!glyph->drawable) {
@@ -281,15 +351,22 @@ Ref<Texture2D> RNPaintAtlas::get_image(const Ref<Texture2D> &p_texture) {
 		if (AtlasTexture *shown = Object::cast_to<AtlasTexture>(ObjectDB::get_instance(known->texture))) {
 			return Ref<Texture2D>(shown);
 		}
+		if (known->rejected) {
+			return p_texture;
+		}
+	}
+	if (!has_room()) {
+		return p_texture;
 	}
 	const Ref<Image> image = p_texture->get_image();
 	if (image.is_null() || image->is_empty() || image->has_mipmaps() || image->is_compressed()) {
+		images[id] = { ObjectID(), Slot(), true };
 		return p_texture;
 	}
 	const Ref<Image> pixels = with_repeated_edges(image);
 	Slot slot;
 	for (const KeyValue<ObjectID, ImageRegion> &entry : images) {
-		if (entry.value.slot.rect.size == pixels->get_size() && !ObjectDB::get_instance(entry.value.texture)) {
+		if (!entry.value.rejected && entry.value.slot.rect.size == pixels->get_size() && !ObjectDB::get_instance(entry.value.texture)) {
 			slot = entry.value.slot;
 			images.erase(entry.key);
 			break;
@@ -299,6 +376,7 @@ Ref<Texture2D> RNPaintAtlas::get_image(const Ref<Texture2D> &p_texture) {
 		slot = reserve(pixels->get_size());
 	}
 	if (slot.page < 0) {
+		atlas().full = true;
 		return p_texture;
 	}
 	copy_to(slot, pixels);

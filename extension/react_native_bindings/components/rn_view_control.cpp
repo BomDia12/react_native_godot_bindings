@@ -1,6 +1,7 @@
 #include "rn_view_control.h"
 
 #include "../godot_compat.h"
+#include "rn_paint_atlas.h"
 #include "rn_text_control.h"
 
 #include <godot_cpp/classes/input_event_key.hpp>
@@ -254,6 +255,9 @@ void RNViewControl::_notification(int p_what) {
 			style->set_rotated(rn_is_rotated(this));
 			child_clip.update(this);
 			_update_shadow_clip();
+		} break;
+		case RN_NOTIFICATION_ATLAS_RENEWED: {
+			queue_redraw();
 		} break;
 	}
 	if ((p_what == NOTIFICATION_FOCUS_ENTER || p_what == NOTIFICATION_FOCUS_EXIT) && focus_changed) {

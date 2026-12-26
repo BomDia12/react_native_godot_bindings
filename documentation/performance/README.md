@@ -37,9 +37,8 @@ committed. A published campaign commits only its `report.md`, `report.html`, `re
 run under gamescope: A, B and C exported by the official Godot 4.7.2 editor onto its official
 release template, C with React Native's GDExtension. All 72 runs were valid, none redone, and C's checkpoint frames differed from
 B's in at most 0.38% of their pixels.
-Both campaigns ran a fourth export in every slot, the build before React Native shared textures
-between draws, which these reports leave out. The median frame costs 0.076 ms more with C than with A, and
-the p95 frame 0.164 ms; that build's cost 0.316 ms and 0.423 ms.
+Both campaigns ran an earlier build in every slot too, which these reports leave out. The
+median frame costs 0.076 ms more with C than with A, and the p95 frame 0.164 ms.
 
 | Measure | B (GDScript) | C (React Native) | C − B |
 |---|---|---|---|

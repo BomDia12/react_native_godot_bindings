@@ -119,7 +119,8 @@ public:
 	void align(float p_width);
 	Size2 get_size() const { return size; }
 	const Vector<Line> &get_lines() const { return lines; }
-	// Whether the text surely draws inside a box of this size at p_offset, so it needs no clip.
+	// Whether the text fits a box of this size at p_offset, by its lines' widths and
+	// its fonts' ascents and descents, which a glyph's own overhang can pass slightly.
 	bool draws_inside(const Point2 &p_offset, const Size2 &p_box) const;
 	RID get_line_rid(int p_line) const { return line_rids[p_line]; }
 	const Vector<Fragment> &get_fragments() const { return fragments; }

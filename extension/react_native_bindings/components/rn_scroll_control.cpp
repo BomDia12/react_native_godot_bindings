@@ -183,6 +183,9 @@ void RNScrollIndicators::_notification(int p_what) {
 	if (p_what == NOTIFICATION_RESIZED) {
 		follow_scroll();
 	}
+	if (p_what == RN_NOTIFICATION_ATLAS_RENEWED) {
+		queue_redraw();
+	}
 	if (p_what != NOTIFICATION_DRAW || !scroll) {
 		return;
 	}

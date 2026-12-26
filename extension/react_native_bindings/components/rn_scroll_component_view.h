@@ -9,6 +9,7 @@
 class RNScrollComponentView : public RNComponentView {
 	RNScrollControl *scroll;
 	void _emit(const StringName &p_event);
+	RNScrollComponentView *_outermost_list();
 
 protected:
 	Control *get_child_container() override { return scroll->get_content(); }

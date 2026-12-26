@@ -80,8 +80,8 @@ protected:
 	// The part of p_area, in this view's coordinates, that shows its children, in
 	// theirs. Nothing is known of children in another container, as in a window.
 	virtual Rect2 area_of_children(const Rect2 &p_area) { return get_child_container() == control ? p_area : EVERYWHERE; }
-	// Godot renders every view under this one again after it shows this one, or
-	// after it puts the children in another container.
+	// Renders every view under this one, as Godot does by itself after it shows this
+	// one or puts the children in another container.
 	void forget_culling();
 	void forget_children_culling();
 	// overflow: hidden as rectangle clipping of the control.
@@ -108,6 +108,7 @@ public:
 	const facebook::react::EventEmitter::Shared &get_event_emitter() const { return event_emitter; }
 
 	Control *get_control() const { return control; }
+	RNComponentView *get_parent() const { return parent; }
 	// Whether the control hasn't been freed, as it can be with a node around it.
 	bool has_control() const { return ObjectDB::get_instance(control_id) != nullptr; }
 	// Whether the control's Godot class computes its own minimum size, such as

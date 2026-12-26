@@ -14,7 +14,7 @@ func mounted(native_id: String) -> bool:
 	return get_native_node(native_id) != null
 
 func validate_smoke():
-	for check in [check_text_clips, check_draw_calls, check_rows_out_of_view, check_drawing_outside_rows, check_children_in_other_coordinates]:
+	for check in [check_text_clips, check_pixels, check_draw_calls, check_rows_out_of_view, check_drawing_outside_rows, check_children_in_other_coordinates, check_full_textures]:
 		var failure: String = await check.call()
 		if not failure.is_empty():
 			return failure
@@ -28,27 +28,70 @@ func check_text_clips() -> String:
 	for clips in [["plain", false], ["cut", true], ["outlined", true], ["overflowing", false]]:
 		if (get_native_node(clips[0]) as Control).clip_contents != clips[1]:
 			return "the %s text has clip_contents %s" % [clips[0], not clips[1]]
+	return ""
+
+# Godot's own drawing gives the pixels that the shared textures have to match.
+func check_pixels() -> String:
 	if not draws():
 		return ""
-	# Godot's own text drawing gives the pixels that the atlas has to match.
-	var plain: Control = get_native_node("plain")
-	var line := TextLine.new()
-	line.add_string("Quiz jgpq 0123", plain.get_theme_default_font(), 20)
-	var reference := Control.new()
-	reference.position = plain.position + Vector2(0, 300)
-	reference.draw.connect(func():
-		reference.draw_rect(Rect2(Vector2.ZERO, line.get_size()), Color.BLACK)
-		line.draw(reference.get_canvas_item(), Vector2.ZERO, Color.WHITE))
-	(get_native_node("screen") as Control).add_child(reference)
+	var font: Font = get_native_node("plain").get_theme_default_font()
+	for scale: float in [1.0, 1.5]:
+		get_window().content_scale_factor = scale
+		await settle()
+		var failure := await compare_with_godot(font)
+		if not failure.is_empty():
+			return "%s at scale %s" % [failure, scale]
+	get_window().content_scale_factor = 1.0
+	await settle()
+	var antialiasing: TextServer.FontAntialiasing = font.antialiasing
+	font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	get_native_node("screen").propagate_call("queue_redraw")
+	await settle()
+	var failure := await compare_with_godot(font)
+	font.antialiasing = antialiasing
+	return "" if failure.is_empty() else "%s after the font's settings changed" % failure
+
+func compare_with_godot(font: Font) -> String:
+	var references := {
+		"plain": text_reference(font, "Quiz jgpq 0123", 20),
+		"right": text_reference(font, "Avery Wolf", 20, true),
+		"uneven": text_reference(font, "Quiz jgpq", 15),
+		"image": image_reference(),
+	}
+	for id: String in references:
+		var native: Control = get_native_node(id)
+		references[id].position = native.position + Vector2(320, 0)
+		references[id].size = native.size
+		native.get_parent().add_child(references[id])
 	var frame := await drawn_frame()
-	var expected := frame.get_region(Rect2i(reference.global_position, line.get_size()))
-	var drawn := frame.get_region(Rect2i(plain.global_position, line.get_size()))
-	reference.free()
-	expected.convert(Image.FORMAT_L8)
-	drawn.convert(Image.FORMAT_L8)
-	if Array(expected.get_data()).max() < 255:
-		return "Godot's reference text drew nothing"
-	return "" if expected.get_data() == drawn.get_data() else "a text differs from the one that Godot draws"
+	var failure := ""
+	for id: String in references:
+		var expected := pixels_of(frame, references[id])
+		if expected.is_invisible() or expected.get_used_rect().size == Vector2i.ZERO:
+			failure = "Godot drew nothing for the reference of %s" % id
+		elif expected.get_data() != pixels_of(frame, get_native_node(id)).get_data():
+			failure = "%s differs from what Godot draws" % id
+		references[id].free()
+	return failure
+
+func text_reference(font: Font, text: String, font_size: int, right := false) -> Control:
+	var line := TextLine.new()
+	line.add_string(text, font, font_size)
+	var reference := Control.new()
+	reference.draw.connect(func():
+		reference.draw_rect(Rect2(Vector2.ZERO, reference.size), Color.BLACK)
+		line.draw(reference.get_canvas_item(), Vector2(reference.size.x - line.get_line_width() if right else 0.0, 0), Color.WHITE))
+	return reference
+
+func image_reference() -> Control:
+	var reference := TextureRect.new()
+	reference.texture = load("res://assets/draw_batches_icon.png")
+	reference.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	reference.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	return reference
+
+func pixels_of(frame: Image, control: Control) -> Image:
+	return frame.get_region(Rect2i(control.get_viewport().get_final_transform() * control.get_global_rect()))
 
 # Backgrounds, icons, texts and bars alternate in each panel, and still draw together.
 func check_draw_calls() -> String:
@@ -104,6 +147,19 @@ func check_children_in_other_coordinates() -> String:
 	var failure := await show_only("{nested: true}", mounted.bind("inner"))
 	if not failure.is_empty() or not draws():
 		return failure
+	for when in ["after the mount", "after the root showed again"]:
+		await settle()
+		await js("__drawBatches.scrollToEnd()")
+		await settle()
+		var frame := await drawn_frame()
+		for y in [LIST_TOP + 8, LIST_TOP + LIST_HEIGHT - 2]:
+			if not frame.get_pixel(150, y).is_equal_approx(Color("#333333")):
+				return "a list in a list has no row at %d %s" % [y, when]
+		await js("__drawBatches.scrollToStart()")
+		await settle()
+		visible = false
+		await drawn_frame()
+		visible = true
 	await js("__drawBatches.scrollInnerToEnd()")
 	await drawn_frame()
 	await js("__drawBatches.scrollToEnd()")
@@ -112,10 +168,20 @@ func check_children_in_other_coordinates() -> String:
 		return failure
 	# The modal has to be open before it gets a child, as Godot renders all that enters the tree.
 	await js("__drawBatches.show({modal: 'empty'})")
-	for i in SETTLE_FRAMES:
-		await next_frame()
+	await settle()
 	await js("__drawBatches.show({modal: 'filled'})")
 	return await wait_until(func(): return (await drawn_frame()).get_pixel(20, 220).is_equal_approx(Color.CYAN), "a modal in a list to show")
+
+# Glyphs that are new when the textures are full draw together again once those are renewed.
+func check_full_textures() -> String:
+	if not draws():
+		return ""
+	var expected := (await rendered_with("{panels: 1}")).draws as int
+	await rendered_with("{glyphs: true}")
+	var sizes := [17, 18]
+	return await wait_until(func():
+		sizes.reverse()
+		return (await rendered_with("{panels: 12, fontSize: %d}" % sizes[0])).draws == expected, "new glyphs to draw together after the textures were full")
 
 func is_red(frame: Image, y: int) -> bool:
 	return frame.get_pixel(150, y).is_equal_approx(Color.RED)
@@ -131,9 +197,12 @@ func drawn_frame() -> Image:
 
 func rendered_with(what: String) -> Dictionary:
 	await js("__drawBatches.show(%s)" % what)
+	await settle()
+	return await rendered()
+
+func settle() -> void:
 	for i in SETTLE_FRAMES:
 		await next_frame()
-	return await rendered()
 
 func rendered() -> Dictionary:
 	await drawn_frame()

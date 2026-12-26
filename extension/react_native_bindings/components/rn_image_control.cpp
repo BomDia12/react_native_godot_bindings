@@ -92,6 +92,9 @@ void RNImageControl::_notification(int p_what) {
 		case RN_NOTIFICATION_CLIP_CHANGED: {
 			_update_rounding();
 		} break;
+		case RN_NOTIFICATION_ATLAS_RENEWED: {
+			_show_texture();
+		} break;
 	}
 }
 
@@ -105,6 +108,9 @@ void RNImageControl::set_resource(std::shared_ptr<const RNImageResource> p_resou
 }
 
 void RNImageControl::set_mode(StretchMode p_mode) {
+	if (p_mode == get_stretch_mode()) {
+		return;
+	}
 	set_stretch_mode(p_mode);
 	_show_texture();
 }

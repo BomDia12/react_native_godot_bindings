@@ -58,7 +58,20 @@ void RNScrollComponentView::update_state(const State::Shared &p_state) {
 
 void RNScrollComponentView::mounting_did_finish() {
 	scroll->restore_visible_anchor();
-	cull_children(EVERYWHERE);
+	if (_outermost_list() == this) {
+		cull_children(EVERYWHERE);
+	}
+}
+
+// Only the outermost list knows what shows of the lists inside it.
+RNScrollComponentView *RNScrollComponentView::_outermost_list() {
+	RNScrollComponentView *outermost = this;
+	for (RNComponentView *view = get_parent(); view; view = view->get_parent()) {
+		if (auto *list = dynamic_cast<RNScrollComponentView *>(view)) {
+			outermost = list;
+		}
+	}
+	return outermost;
 }
 
 // Godot visits every item in the tree at each frame and draws those that the
@@ -109,13 +122,13 @@ void RNScrollComponentView::update_event_emitter(const EventEmitter::Shared &p_e
 	RNScrollCallbacks callbacks;
 	callbacks.event = [this](const StringName &p_event) {
 		if (p_event == StringName("topScroll")) {
-			cull_children(EVERYWHERE);
+			_outermost_list()->cull_children(EVERYWHERE);
 		}
 		_emit(p_event);
 	};
 	callbacks.shown = [this] {
 		forget_culling();
-		cull_children(EVERYWHERE);
+		_outermost_list()->cull_children(EVERYWHERE);
 	};
 	scroll->set_callbacks(callbacks);
 }

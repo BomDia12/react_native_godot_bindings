@@ -55,6 +55,9 @@ void RNTextControl::_notification(int p_what) {
 			}
 			_shape();
 		} break;
+		case RN_NOTIFICATION_ATLAS_RENEWED: {
+			queue_redraw();
+		} break;
 		case NOTIFICATION_DRAW: {
 			_draw_paragraph();
 		} break;
