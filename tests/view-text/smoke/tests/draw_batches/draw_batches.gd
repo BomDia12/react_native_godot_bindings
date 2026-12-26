@@ -153,7 +153,29 @@ func check_rows_out_of_view() -> String:
 	await drawn_frame()
 	if (await rendered()).objects != visible_rows:
 		return "rows out of view were drawn after the root showed again"
-	return "" if is_red(await drawn_frame(), LIST_TOP + LIST_HEIGHT - 2) else "the last row didn't show again with the root"
+	if not is_red(await drawn_frame(), LIST_TOP + LIST_HEIGHT - 2):
+		return "the last row didn't show again with the root"
+	await drag_down(LIST_TOP + 5, 160)
+	return await wait_until(func():
+		var frame := await drawn_frame()
+		return [LIST_TOP + 2, LIST_TOP + LIST_HEIGHT - 2].all(func(y): return frame.get_pixel(150, y).is_equal_approx(Color("#333333"))), "the rows that a touch scrolled in to show")
+
+func drag_down(from: int, distance: int) -> void:
+	const STEPS := 8
+	touch(from, true)
+	for i in STEPS:
+		await next_frame()
+		var drag := InputEventScreenDrag.new()
+		drag.position = Vector2(100, from + distance * (i + 1) / STEPS)
+		drag.relative = Vector2(0, distance / STEPS)
+		get_viewport().push_input(drag)
+	touch(from + distance, false)
+
+func touch(y: int, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.position = Vector2(100, y)
+	event.pressed = pressed
+	get_viewport().push_input(event)
 
 func check_drawing_outside_rows() -> String:
 	if not draws():

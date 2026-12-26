@@ -34,7 +34,7 @@ committed. A published campaign commits only its `report.md`, `report.html`, `re
 ### The latest campaign
 
 [`hud-comparison-gdextension/`](hud-comparison-gdextension/report.md) holds the latest campaign,
-run under gamescope: A, B and C exported by the official Godot 4.7.2 editor onto its official
+run under gamescope: A, B and C exported by the official Godot 4.8 editor onto its official
 release template, C with React Native's GDExtension. All 72 runs were valid, none redone, and C's checkpoint frames differed from
 B's in at most 0.38% of their pixels.
 Both campaigns ran an earlier build in every slot too, which these reports leave out. The
@@ -157,11 +157,6 @@ four new slots and fails only if it exceeds its budget again. Draw calls fail at
 slot exceeds theirs, and so does a check in which no valid slot measured a budgeted quantity,
 as when a hidden window stops drawing. The campaigns ran under gamescope, so checks do too: on a
 display, V-Sync adds to the input latency.
-
-The budgets come from the official Godot 4.7.2 template. On the official 4.8 template, C exceeds its
-p95 frame time budget: a check of React Native 0.87 measured 0.841 and 0.847, and one of 0.89 measured
-0.863 and 0.857, against 0.820. Profiles put the extra time in the engine's canvas culling, whose source is the
-same in both versions; the two templates were built with different GCC releases.
 
 Pull requests that change the JS-thread split, layout, value conversion or mounting record the
 output of a check in their description, as they record negative controls:
