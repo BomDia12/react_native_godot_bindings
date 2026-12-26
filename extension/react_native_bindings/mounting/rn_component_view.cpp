@@ -3,6 +3,7 @@
 #include "../components/rn_clip.h"
 #include "../components/rn_exact_rect.h"
 #include "../components/rn_style_box.h"
+#include "../components/rn_text_control.h"
 #include "../godot_compat.h"
 #include "../interop/rn_dynamic.h"
 #include "../rn_godot.h"
@@ -321,6 +322,7 @@ void RNComponentView::_set_culled(bool p_culled) {
 	if (culled != p_culled) {
 		culled = p_culled;
 		RenderingServer::get_singleton()->canvas_item_set_visible(control->get_canvas_item(), !culled && control->is_visible());
+		control->propagate_notification(culled ? RN_NOTIFICATION_CULLED : RN_NOTIFICATION_SHOWN);
 	}
 }
 

@@ -13,6 +13,11 @@
 
 using RNTextShapeFunction = std::function<void(const Size2 &p_size, RNParagraphLayout &r_layout)>;
 
+// Sent down a view's controls when a list takes it out of the renderer, and
+// when it comes back.
+constexpr int RN_NOTIFICATION_CULLED = 8803;
+constexpr int RN_NOTIFICATION_SHOWN = 8804;
+
 class RNTextControl : public Control {
 	GDCLASS(RNTextControl, Control);
 
@@ -45,6 +50,10 @@ class RNTextControl : public Control {
 	bool selecting = false;
 	uint64_t last_double_click_msec = 0;
 	void _shape();
+	// Drawing copies every glyph from the TextServer, so a text that a list keeps
+	// out of the renderer draws when it shows.
+	bool culled = false;
+	bool draws_when_shown = false;
 	void _draw_paragraph();
 	void _update_accessibility();
 	void _select_word(int p_character);

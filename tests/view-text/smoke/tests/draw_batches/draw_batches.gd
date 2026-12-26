@@ -144,6 +144,8 @@ func check_rows_out_of_view() -> String:
 		return failure
 	if (await rendered()).objects != visible_rows:
 		return "rows out of view were drawn after a scroll"
+	if not shows_text(await drawn_frame(), get_native_node("row-99")):
+		return "the last row showed without its text"
 	# Godot renders every row again when it shows the root.
 	visible = false
 	await drawn_frame()
@@ -230,6 +232,15 @@ func check_renewals_slow_down() -> String:
 
 func is_red(frame: Image, y: int) -> bool:
 	return frame.get_pixel(150, y).is_equal_approx(Color.RED)
+
+# Rows have no white besides their text.
+func shows_text(frame: Image, row: Control) -> bool:
+	var pixels := pixels_of(frame, row)
+	for y in pixels.get_height():
+		for x in pixels.get_width():
+			if pixels.get_pixel(x, y).is_equal_approx(Color.WHITE):
+				return true
+	return false
 
 # Only a display run draws.
 func draws() -> bool:

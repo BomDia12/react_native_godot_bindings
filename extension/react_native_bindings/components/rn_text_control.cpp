@@ -10,6 +10,8 @@
 #include <godot_cpp/classes/input_event_mouse_motion.hpp>
 #include <godot_cpp/classes/time.hpp>
 
+#include <utility>
+
 namespace {
 
 // The object replacement characters stand for views in the text.
@@ -63,6 +65,7 @@ void RNTextControl::_notification(int p_what) {
 		case NOTIFICATION_ENTER_TREE:
 		case NOTIFICATION_RESIZED: {
 			if (p_what == NOTIFICATION_ENTER_TREE) {
+				culled = false;
 				box->set_rotated(rn_is_rotated(this));
 			}
 			_shape();
@@ -70,8 +73,20 @@ void RNTextControl::_notification(int p_what) {
 		case RN_NOTIFICATION_ATLAS_RENEWED: {
 			queue_redraw();
 		} break;
+		case RN_NOTIFICATION_CULLED: {
+			culled = true;
+		} break;
+		case RN_NOTIFICATION_SHOWN: {
+			culled = false;
+			if (std::exchange(draws_when_shown, false)) {
+				queue_redraw();
+			}
+		} break;
 		case NOTIFICATION_DRAW: {
-			_draw_paragraph();
+			draws_when_shown = culled;
+			if (!culled) {
+				_draw_paragraph();
+			}
 		} break;
 		case NOTIFICATION_FOCUS_EXIT: {
 			set_selection_range(-1, -1);
