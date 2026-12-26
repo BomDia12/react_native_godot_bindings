@@ -2,6 +2,7 @@
 
 #include "../godot_compat.h"
 #include "rn_accessibility.h"
+#include "rn_paint_atlas.h"
 
 #include <godot_cpp/classes/h_scroll_bar.hpp>
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
@@ -113,6 +114,10 @@ void RNScrollControl::_notification(int p_what) {
 	if ((p_what == NOTIFICATION_TRANSFORM_CHANGED || p_what == NOTIFICATION_RESIZED || p_what == NOTIFICATION_VISIBILITY_CHANGED) && indicators) {
 		indicators->follow_scroll();
 	}
+	// Godot shows the content after it notifies the control around it.
+	if (p_what == NOTIFICATION_VISIBILITY_CHANGED && is_visible_in_tree()) {
+		callable_mp(this, &RNScrollControl::_shown).call_deferred();
+	}
 	if (p_what == NOTIFICATION_SORT_CHILDREN) {
 		get_h_scroll_bar()->set_page(usable_viewport().size.x);
 		get_v_scroll_bar()->set_page(usable_viewport().size.y);
@@ -122,6 +127,11 @@ void RNScrollControl::_notification(int p_what) {
 	}
 	if (p_what == NOTIFICATION_THEME_CHANGED && callbacks.theme_changed) {
 		callbacks.theme_changed();
+	}
+}
+void RNScrollControl::_shown() {
+	if (callbacks.shown) {
+		callbacks.shown();
 	}
 }
 void RNScrollControl::_emit_scroll(const StringName &p_event) {
@@ -173,6 +183,9 @@ void RNScrollIndicators::_notification(int p_what) {
 	if (p_what == NOTIFICATION_RESIZED) {
 		follow_scroll();
 	}
+	if (p_what == RN_NOTIFICATION_ATLAS_RENEWED) {
+		queue_redraw();
+	}
 	if (p_what != NOTIFICATION_DRAW || !scroll) {
 		return;
 	}
@@ -186,13 +199,13 @@ void RNScrollIndicators::_notification(int p_what) {
 		const real_t length = MAX(MINIMUM_LENGTH, viewport.y * viewport.y / extent.y);
 		const real_t travel = viewport.y - length - INSET * 2;
 		const real_t y = INSET + travel * CLAMP(scroll->get_v_scroll() / (extent.y - viewport.y), 0.0, 1.0);
-		draw_rect(Rect2(viewport.x - THICKNESS - INSET, y, THICKNESS, length), color);
+		RNPaintAtlas::draw_fill(get_canvas_item(), Rect2(viewport.x - THICKNESS - INSET, y, THICKNESS, length), color);
 	}
 	if (horizontal && extent.x > viewport.x && viewport.x > 0) {
 		const real_t length = MAX(MINIMUM_LENGTH, viewport.x * viewport.x / extent.x);
 		const real_t travel = viewport.x - length - INSET * 2;
 		const real_t x = INSET + travel * CLAMP(scroll->get_h_scroll() / (extent.x - viewport.x), 0.0, 1.0);
-		draw_rect(Rect2(x, viewport.y - THICKNESS - INSET, length, THICKNESS), color);
+		RNPaintAtlas::draw_fill(get_canvas_item(), Rect2(x, viewport.y - THICKNESS - INSET, length, THICKNESS), color);
 	}
 }
 void RNScrollControl::_scroll_started() {

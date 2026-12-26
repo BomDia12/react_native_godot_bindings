@@ -36,20 +36,22 @@ committed. A published campaign commits only its `report.md`, `report.html`, `re
 [`hud-comparison-gdextension/`](hud-comparison-gdextension/report.md) holds the latest campaign,
 run under gamescope: A, B and C exported by the official Godot 4.7.2 editor onto its official
 release template, C with React Native's GDExtension. All 72 runs were valid, none redone, and C's checkpoint frames differed from
-B's in 0.21% of their pixels.
+B's in at most 0.38% of their pixels.
+Both campaigns ran an earlier build in every slot too, which these reports leave out. The
+median frame costs 0.076 ms more with C than with A, and the p95 frame 0.168 ms.
 
 | Measure | B (GDScript) | C (React Native) | C − B |
 |---|---|---|---|
-| p95 frame time (primary) | 0.871 ms | 0.782 ms | −10.0% (−10.9 to −8.9) |
-| median frame time | 0.716 ms | 0.621 ms | −13.1% (−13.5 to −12.7) |
-| p99 frame time | 1.09 ms | 1.04 ms | −4.6% (−5.9 to −2.3) |
+| p95 frame time (primary) | 0.869 ms | 0.521 ms | −40.4% (−41.8 to −39.6) |
+| median frame time | 0.713 ms | 0.376 ms | −47.4% (−47.9 to −47.1) |
+| p99 frame time | 1.09 ms | 0.783 ms | −28.4% (−32.1 to −25.9) |
 | share of long frames | 0 | 0 | 0 (0 to 0) |
-| process CPU | 55.7 ms/s | 54.2 ms/s | −2.8% (−3.0 to −2.5) |
-| main-thread CPU | 43.0 ms/s | 38.3 ms/s | −10.8% (−11.1 to −10.0) |
-| median input latency | 1.02 ms | 1.68 ms | +0.66 ms (0.63 to 0.70) |
-| peak RSS | 210 MB | 253 MB | +42.8 MB (42.7 to 42.9) |
-| startup | 670 ms | 720 ms | +45 ms (20 to 65) |
-| draw calls | 159 | 110 | −49 in every slot |
+| process CPU | 56.1 ms/s | 40.1 ms/s | −28.5% (−29.1 to −28.0) |
+| main-thread CPU | 43.1 ms/s | 24.0 ms/s | −44.2% (−44.7 to −43.7) |
+| median input latency | 1.04 ms | 1.39 ms | +0.35 ms (0.34 to 0.36) |
+| peak RSS | 210 MB | 255 MB | +43.9 MB (42.7 to 45.0) |
+| startup | 670 ms | 710 ms | +35 ms (10 to 60) |
+| draw calls | 159 | 18 | −141 in every slot |
 
 Each C − B cell is the Hodges–Lehmann estimate across slots, with its 95% interval; every verdict
 is non-inferior.
@@ -76,16 +78,16 @@ one above; all 72 runs were valid.
 
 | Measure | B (GDScript) | C (React Native) | C − B |
 |---|---|---|---|
-| p95 frame time | 1.32 ms | 1.39 ms | +5.2% (0.9 to 11.1) |
-| median frame time | 1.11 ms | 0.905 ms | −18.1% (−18.3 to −18.0) |
-| p99 frame time | 3.16 ms | 3.82 ms | +19.2% (7.1 to 29.6) |
+| p95 frame time | 1.32 ms | 0.836 ms | −36.7% (−38.0 to −36.3) |
+| median frame time | 1.10 ms | 0.393 ms | −64.4% (−64.6 to −64.1) |
+| p99 frame time | 3.18 ms | 3.11 ms | −2.2% (−3.3 to −1.1) |
 | share of long frames | 0 | 0 | 0 (0 to 0) |
-| process CPU | 83.2 ms/s | 83.7 ms/s | +0.5% (0.2 to 0.8) |
-| main-thread CPU | 70.7 ms/s | 60.2 ms/s | −14.8% (−15.1 to −14.5) |
-| median input latency | 2.40 ms | 3.25 ms | +0.94 ms (0.74 to 1.15) |
-| peak RSS | 289 MB | 367 MB | +78.9 MB (78.1 to 79.3) |
-| startup | 930 ms | 1,030 ms | +100 ms (90 to 125) |
-| draw calls | 159 | 110 | −49 in every slot |
+| process CPU | 83.4 ms/s | 54.1 ms/s | −34.9% (−35.6 to −34.3) |
+| main-thread CPU | 70.8 ms/s | 30.0 ms/s | −57.5% (−58.1 to −56.8) |
+| median input latency | 2.42 ms | 2.46 ms | +0.06 ms (−0.05 to 0.12) |
+| peak RSS | 289 MB | 364 MB | +74.8 MB (74.7 to 74.8) |
+| startup | 930 ms | 1,065 ms | +135 ms (110 to 170) |
+| draw calls | 159 | 18 | −141 in every slot |
 
 ```sh
 P=samples/hud-comparison/protocol-stress.json
@@ -131,19 +133,22 @@ python3 scripts/hud_comparison/analyze.py artifacts/hud-comparison/campaigns/rea
 
 | Quantity | Budget | With 1,000 rows |
 |---|---|---|
-| p95 frame time of C over A, as a log ratio (unlimited lane) | 0.820 | |
-| p99 frame time of C over A, as a log ratio (unlimited lane) | | 1.674 |
-| share of long frames of C over A (presented lane) | 0.00056 | |
-| median input latency of C | 1.91 ms | |
-| peak RSS of C | 72.0 MB over A | 188.1 MB over A |
-| startup of C | 155 ms over A | |
-| p95 commit, layout and mount durations | 0.0484, 0.0425 and 0.0223 ms | |
-| draw calls of C | 110 | |
+| p95 frame time of C over A, as a log ratio (unlimited lane) | 0.423 | |
+| p99 frame time of C over A, as a log ratio (unlimited lane) | | 1.358 |
+| share of long frames of C over A (presented lane) | 0 | |
+| median input latency of C | 1.43 ms | |
+| peak RSS of C | 74.3 MB over A | 182.6 MB over A |
+| startup of C | 105 ms over A | |
+| p95 commit, layout and mount durations (presented lane) | 0.116, 0.106 and 0.0328 ms | |
+| draw calls of C | 18 | |
 
 [`budgets.json`](budgets.json) and [`budgets-stress.json`](budgets-stress.json) hold the exact values
 that `run.py check-budgets` reads, from the two campaigns above. A protocol names its budgets file in
 `budgets` and the quantities it covers in `budgeted`, and `analyze.py <campaign> --protocol
 <protocol> --write-budgets` writes that file from a campaign.
+The probe reads the commit, layout and mount durations once a second, and the unlimited lane's
+window can be too short for two readings, so they come from the presented lane, where they are
+longer than in reports whose budgets came from the unlimited one.
 Budgets are regression baselines on the reference machine, not targets. A check runs four
 slots of both lanes and compares the median of each budgeted quantity over them with its
 budget, which is the `1 − 0.025 / n` percentile, for n budgets besides draw calls, of 10,000
@@ -234,7 +239,8 @@ scopes whose signal events JavaScript receives,
 many times roots have measured their theme for layout, `frame_wait`, the time frames spent
 blocked waiting for React work, and `frame_waits_expired`, how many of those waits reached
 their deadline or limit, and `frame_wait_budget_usec`, how long the last frame could wait. The
-host adds `frame_render_usec`, the render time the frame wait's deadline leaves,
+host adds `frame_render_usec`, the render time the frame wait's deadline leaves, measured only
+while a frame period paces the loop,
 `frame_after_drain_usec`, the time from the drain to the render it also leaves, and
 `frame_answer_usec`, the third-longest of the last 32 times frames' React work took, or 0 until
 three are known, which with 0.5 ms more is how long a frame paced by `max_fps` waits, up to its

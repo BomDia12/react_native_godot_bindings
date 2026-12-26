@@ -3,6 +3,7 @@
 #include "../rn_godot.h"
 #include "rn_accessibility.h"
 #include "rn_clip.h"
+#include "rn_paint_atlas.h"
 #include "rn_shader_cache.h"
 
 #include <godot_cpp/classes/material.hpp>
@@ -91,14 +92,30 @@ void RNImageControl::_notification(int p_what) {
 		case RN_NOTIFICATION_CLIP_CHANGED: {
 			_update_rounding();
 		} break;
+		case RN_NOTIFICATION_ATLAS_RENEWED: {
+			_show_texture();
+		} break;
 	}
 }
 
 RNImageControl::RNImageControl() {
 	set_expand_mode(EXPAND_IGNORE_SIZE);
-	set_clip_contents(true);
 }
 void RNImageControl::set_resource(std::shared_ptr<const RNImageResource> p_resource) {
 	resource = std::move(p_resource);
-	set_texture(resource ? resource->texture : Ref<Texture2D>());
+	shown = resource ? resource->texture : Ref<Texture2D>();
+	_show_texture();
+}
+
+void RNImageControl::set_mode(StretchMode p_mode) {
+	if (p_mode == get_stretch_mode()) {
+		return;
+	}
+	set_stretch_mode(p_mode);
+	_show_texture();
+}
+
+// Only a texture of its own repeats.
+void RNImageControl::_show_texture() {
+	set_texture(get_stretch_mode() == STRETCH_TILE ? shown : RNPaintAtlas::get_image(shown));
 }

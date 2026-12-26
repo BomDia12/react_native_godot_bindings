@@ -25,6 +25,7 @@
 namespace godot {
 class AcceptDialog;
 class AccessibilityServer;
+class AtlasTexture;
 class AudioServer;
 class AudioStream;
 class AudioStreamPlaybackPolyphonic;
@@ -166,6 +167,7 @@ namespace Math = godot::Math;
 using godot::AcceptDialog;
 using godot::AccessibilityServer;
 using godot::Array;
+using godot::AtlasTexture;
 using godot::AudioServer;
 using godot::AudioStream;
 using godot::AudioStreamPlaybackPolyphonic;

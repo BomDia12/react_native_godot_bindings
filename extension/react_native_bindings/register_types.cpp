@@ -5,6 +5,7 @@
 #include "components/rn_effect_host.h"
 #include "components/rn_godot_scene_component_view.h"
 #include "components/rn_image_control.h"
+#include "components/rn_paint_atlas.h"
 #include "components/rn_presentation_control.h"
 #include "components/rn_progress_component_views.h"
 #include "components/rn_rich_text_component_view.h"
@@ -126,6 +127,7 @@ void uninitialize_react_native_bindings_module(ModuleInitializationLevel p_level
 		rn_unregister_javascript_language();
 #endif
 		rn_clear_shader_cache();
+		RNPaintAtlas::clear();
 		if (react_native_host) {
 			Engine::get_singleton()->unregister_singleton("ReactNativeHost");
 			memdelete(react_native_host);

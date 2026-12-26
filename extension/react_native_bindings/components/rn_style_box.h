@@ -3,6 +3,7 @@
 #include "../godot_compat.h"
 #include "rn_rounded_rect.h"
 
+#include <godot_cpp/classes/canvas_item.hpp>
 #include <godot_cpp/classes/style_box.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <react/renderer/components/view/primitives.h>
@@ -16,6 +17,10 @@
 #include <vector>
 
 struct RNThemeMetrics;
+
+// Sent down a subtree when it starts or stops being rotated on the canvas.
+constexpr int RN_NOTIFICATION_ROTATION_CHANGED = 8801;
+bool rn_is_rotated(const CanvasItem *p_item);
 
 // Paints a React Native view box in CSS order: background color, background
 // images, borders and outline. Box shadows extend past the box and are drawn
@@ -66,7 +71,9 @@ public:
 
 private:
 	Paint paint;
+	bool rotated = false;
 	Vector<Batch> batches;
+	bool _fills_rect() const { return !rotated && !paint.border_box.has_radius(); }
 	void _build();
 
 protected:
@@ -74,6 +81,9 @@ protected:
 
 public:
 	void set_paint(const Paint &p_paint);
+	// Square backgrounds draw as rectangles, which Godot batches with other views'.
+	// Rotated ones need the mesh's smooth edges.
+	void set_rotated(bool p_rotated);
 	// Read by scripts, with StyleBoxFlat's names.
 	::Color get_bg_color() const { return paint.background; }
 	::Color get_border_color(Side p_side) const { return paint.colors[p_side]; }

@@ -608,19 +608,25 @@ void ReactNativeHost::_for_each_root(const std::function<void(ReactNativeRootVie
 	}
 }
 
+void ReactNativeHost::notify_roots(int p_what) {
+	_for_each_root([p_what](ReactNativeRootView *p_root) { p_root->propagate_notification(p_what); });
+}
+
 // The frame wait leaves the frame its render time, which only follows the wait
-// when the main thread renders. Measuring turns on again at each frame, so a
-// game that turns it off can't leave the reading stale.
+// when the main thread renders and a period paces the loop. Measuring makes
+// Godot query the GPU's clock in every frame, so it turns off with the pacing. It
+// turns on again at each frame, so a game that turns it off can't leave the reading stale.
 void ReactNativeHost::_measure_render_times() {
-	measuring_render = settings.max_frame_wait > 0 && renders_on_main_thread;
-	if (!measuring_render) {
+	const bool measured = std::exchange(measures_render, settings.max_frame_wait > 0 && renders_on_main_thread && instance && instance->is_paced());
+	measuring_render = measures_render;
+	if (!measures_render && !measured) {
 		return;
 	}
 	RenderingServer *rendering = RenderingServer::get_singleton();
-	rendering->viewport_set_measure_render_time(root_viewport, true);
+	rendering->viewport_set_measure_render_time(root_viewport, measures_render);
 	for (const KeyValue<String, ObjectID> &entry : viewports) {
 		if (const SubViewport *viewport = Object::cast_to<SubViewport>(ObjectDB::get_instance(entry.value))) {
-			rendering->viewport_set_measure_render_time(viewport->get_viewport_rid(), true);
+			rendering->viewport_set_measure_render_time(viewport->get_viewport_rid(), measures_render);
 		}
 	}
 }
