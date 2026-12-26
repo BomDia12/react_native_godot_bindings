@@ -485,9 +485,9 @@ dotted included), outline and box shadows.
   their widths and their fonts' ascents and descents, don't fit it.
 - A ScrollView leaves the views it doesn't show out of rendering, along with any nodes the game
   added inside them. They stay visible to Godot, so they keep focus, input and accessibility, and
-  their text draws when it first shows. A view stays rendered when React Native can't bound where it draws: one with a transform, and
-  those around a native animation of one, a Godot scene, a Godot skin or material, or a component
-  other than View, Text and Image.
+  their text draws when it first shows. A view stays rendered when React Native can't bound
+  where it draws: one with a transform, and those around a native animation of one, a Godot
+  scene, a Godot skin or material, or a component other than View, Text and Image.
 
 ### Godot resources on views
 
