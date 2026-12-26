@@ -18,8 +18,10 @@ constexpr int PAGE_SIZE = 512;
 constexpr int MAX_PAGES = 8;
 constexpr int MAX_GLYPH_SIZE = 96;
 constexpr int MAX_IMAGE_SIZE = 64;
-// Content that fills the pages again sooner than this is larger than they are.
-constexpr uint64_t RENEWAL_INTERVAL_MSEC = 2000;
+// Content that fills new pages sooner than the first interval is larger than
+// they are, so each renewal it causes waits twice as long as the one before.
+constexpr uint64_t RENEWAL_INTERVAL_MSEC = 1000;
+constexpr uint64_t MAX_RENEWAL_INTERVAL_MSEC = 64000;
 // Bits of a glyph index under those that select its subpixel shift.
 constexpr int64_t GLYPH_INDEX_MASK = 0xffffff;
 constexpr int SUBPIXEL_SHIFT_BIT = 27;
@@ -91,7 +93,9 @@ struct Atlas {
 	// What isn't in the pages yet draws from its own texture until they are renewed.
 	bool full = false;
 	bool renewal_queued = false;
+	uint64_t filled_msec = 0;
 	uint64_t renewed_msec = 0;
+	uint64_t renewal_interval_msec = RENEWAL_INTERVAL_MSEC;
 };
 
 Atlas &atlas() {
@@ -172,6 +176,9 @@ Slot reserve(const Size2i &p_size) {
 		add_page();
 		place(pages.write[pages.size() - 1], p_size, slot.rect);
 		slot.page = pages.size() - 1;
+	} else if (!atlas().full) {
+		atlas().full = true;
+		atlas().filled_msec = Time::get_singleton()->get_ticks_msec();
 	}
 	return slot;
 }
@@ -181,6 +188,9 @@ Slot reserve(const Size2i &p_size) {
 void renew() {
 	const Atlas old = std::exchange(atlas(), Atlas());
 	atlas().renewed_msec = Time::get_singleton()->get_ticks_msec();
+	if (old.renewed_msec > 0 && old.filled_msec - old.renewed_msec < RENEWAL_INTERVAL_MSEC) {
+		atlas().renewal_interval_msec = MIN(old.renewal_interval_msec * 2, MAX_RENEWAL_INTERVAL_MSEC);
+	}
 	for (const KeyValue<ObjectID, ImageRegion> &entry : old.images) {
 		AtlasTexture *shown = Object::cast_to<AtlasTexture>(ObjectDB::get_instance(entry.value.texture));
 		const Slot slot = shown ? reserve(entry.value.slot.rect.size) : Slot();
@@ -204,7 +214,7 @@ bool has_room() {
 		return true;
 	}
 	const uint64_t renewed = atlas().renewed_msec;
-	if (!atlas().renewal_queued && (renewed == 0 || Time::get_singleton()->get_ticks_msec() - renewed > RENEWAL_INTERVAL_MSEC)) {
+	if (!atlas().renewal_queued && (renewed == 0 || Time::get_singleton()->get_ticks_msec() - renewed > atlas().renewal_interval_msec)) {
 		atlas().renewal_queued = true;
 		callable_mp_static(&renew).call_deferred();
 	}
@@ -265,8 +275,6 @@ AtlasGlyph rasterize(RNPaintAtlas::Strike &p_strike, int64_t p_index) {
 	}
 	glyph.slot = reserve(source.size);
 	if (glyph.slot.page < 0) {
-		atlas().full = true;
-		glyph.drawable = false;
 		return glyph;
 	}
 	const Ref<Image> pixels = image->get_region(source);
@@ -289,7 +297,7 @@ void RNPaintAtlas::draw_fill(RID p_canvas_item, const Rect2 &p_rect, const Color
 
 RNPaintAtlas::Strike *RNPaintAtlas::find_strike(RID p_font, int p_font_size, float p_oversampling) {
 	// Glyphs without a font are boxes with the character's code, or views in the text.
-	if (!p_font.is_valid()) {
+	if (!p_font.is_valid() || p_oversampling == 0) {
 		return nullptr;
 	}
 	const Ref<TextServer> server = rn_text_server();
@@ -325,7 +333,11 @@ bool RNPaintAtlas::draw_glyph(Strike *p_strike, RID p_canvas_item, const Vector2
 		if (!has_room()) {
 			return false;
 		}
-		glyph = &p_strike->glyphs.insert(index, rasterize(*p_strike, index))->value;
+		const AtlasGlyph rasterized = rasterize(*p_strike, index);
+		if (atlas().full) {
+			return false;
+		}
+		glyph = &p_strike->glyphs.insert(index, rasterized)->value;
 	}
 	if (!glyph->drawable) {
 		return false;
@@ -376,7 +388,6 @@ Ref<Texture2D> RNPaintAtlas::get_image(const Ref<Texture2D> &p_texture) {
 		slot = reserve(pixels->get_size());
 	}
 	if (slot.page < 0) {
-		atlas().full = true;
 		return p_texture;
 	}
 	copy_to(slot, pixels);

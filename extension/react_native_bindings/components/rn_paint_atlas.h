@@ -21,7 +21,8 @@ public:
 
 	// The strike to draw this font's glyphs from, or nullptr when only the
 	// TextServer can draw them, as for distance fields and bitmap fonts.
-	// p_oversampling is the one of the viewport that shows the item.
+	// p_oversampling is the one of the viewport that shows the item, or 0 when
+	// the item has its own.
 	static Strike *find_strike(RID p_font, int p_font_size, float p_oversampling);
 	// Draws what TextServer::font_draw_glyph() would, or returns false without
 	// drawing when only it can draw this glyph, as for color emoji.

@@ -138,6 +138,7 @@ public:
 	Vector<Rect2> get_range_rects(int p_from, int p_to) const;
 	// Where a view in the text goes, or nothing when truncation hides it.
 	std::optional<Rect2> get_object_rect(int p_object) const;
-	// p_oversampling is the one of the viewport that shows the item.
+	// p_oversampling is the one of the viewport that shows the item, or 0 when
+	// the item has its own.
 	void draw(RID p_canvas_item, const Point2 &p_offset, float p_oversampling) const;
 };

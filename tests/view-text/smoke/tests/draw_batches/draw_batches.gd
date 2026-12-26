@@ -43,21 +43,42 @@ func check_pixels() -> String:
 			return "%s at scale %s" % [failure, scale]
 	get_window().content_scale_factor = 1.0
 	await settle()
-	var antialiasing: TextServer.FontAntialiasing = font.antialiasing
-	font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
-	get_native_node("screen").propagate_call("queue_redraw")
-	await settle()
-	var failure := await compare_with_godot(font)
-	font.antialiasing = antialiasing
-	return "" if failure.is_empty() else "%s after the font's settings changed" % failure
+	var screen: Control = get_native_node("screen")
+	for change in [
+		[font, {"antialiasing": TextServer.FONT_ANTIALIASING_NONE}],
+		[font, {"generate_mipmaps": true}, {"scale": Vector2(0.5, 0.5), "texture_filter": CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS}],
+		[screen, {"oversampling_with_scale": CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED}, {"scale": Vector2(1.5, 1.5)}],
+	]:
+		# Godot reads the scale when oversampling_with_scale changes, so that comes last.
+		var before_look := set_all(screen, change[2] if change.size() > 2 else {})
+		var before_change := set_all(change[0], change[1])
+		screen.propagate_call("queue_redraw")
+		await settle()
+		var failure := await compare_with_godot(font)
+		set_all(change[0], before_change)
+		set_all(screen, before_look)
+		if not failure.is_empty():
+			return "%s with %s" % [failure, change[1]]
+	screen.propagate_call("queue_redraw")
+	return ""
+
+# Returns the values that the properties had.
+func set_all(object: Object, values: Dictionary) -> Dictionary:
+	var before := {}
+	for property: String in values:
+		before[property] = object.get(property)
+		object.set(property, values[property])
+	return before
 
 func compare_with_godot(font: Font) -> String:
-	var references := {
+	return await compare_with({
 		"plain": text_reference(font, "Quiz jgpq 0123", 20),
 		"right": text_reference(font, "Avery Wolf", 20, true),
 		"uneven": text_reference(font, "Quiz jgpq", 15),
 		"image": image_reference(),
-	}
+	})
+
+func compare_with(references: Dictionary) -> String:
 	for id: String in references:
 		var native: Control = get_native_node(id)
 		references[id].position = native.position + Vector2(320, 0)
@@ -176,12 +197,36 @@ func check_children_in_other_coordinates() -> String:
 func check_full_textures() -> String:
 	if not draws():
 		return ""
-	var expected := (await rendered_with("{panels: 1}")).draws as int
-	await rendered_with("{glyphs: true}")
+	var expected := (await rendered_with("{panels: 1, texts: true}")).draws as int
+	await rendered_with("{glyphs: true, texts: true}")
+	var failure := await check_renewals_slow_down()
+	if not failure.is_empty():
+		return failure
 	var sizes := [17, 18]
-	return await wait_until(func():
+	failure = await wait_until(func():
 		sizes.reverse()
-		return (await rendered_with("{panels: 12, fontSize: %d}" % sizes[0])).draws == expected, "new glyphs to draw together after the textures were full")
+		return (await rendered_with("{panels: 12, texts: true, fontSize: %d}" % sizes[0])).draws == expected, "new glyphs to draw together after the textures were full")
+	if not failure.is_empty():
+		return failure
+	await rendered_with("{texts: true}")
+	failure = await compare_with({"image": image_reference()})
+	return "" if failure.is_empty() else "%s after the textures were renewed" % failure
+
+# Renewed textures have every text draw again, also the first, which fits them.
+# The last doesn't, so drawing it asks for new ones.
+func check_renewals_slow_down() -> String:
+	var renewals: Array[int] = []
+	var count_renewal := func(): renewals.append(Time.get_ticks_msec())
+	var first: Control = get_native_node("glyphs-72")
+	first.draw.connect(count_renewal)
+	var failure := await wait_until(func():
+		(get_native_node("glyphs-95") as Control).queue_redraw()
+		return renewals.size() == 2, "the textures to be renewed twice")
+	first.draw.disconnect(count_renewal)
+	if not failure.is_empty():
+		return failure
+	var wait := renewals[1] - renewals[0]
+	return "" if wait > 1500 else "textures that are too small were renewed after %d ms again" % wait
 
 func is_red(frame: Image, y: int) -> bool:
 	return frame.get_pixel(150, y).is_equal_approx(Color.RED)

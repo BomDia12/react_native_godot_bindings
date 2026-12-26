@@ -17,6 +17,18 @@ String without_views(const String &p_text) {
 	return p_text.replace(String::chr(0xFFFC), String());
 }
 
+// Whether Godot rasterizes the item's text for the item's own scale.
+bool is_oversampling_with_scale(const CanvasItem *p_item) {
+	while (p_item->get_oversampling_with_scale() == CanvasItem::OVERSAMPLING_WITH_SCALE_PARENT_NODE) {
+		const CanvasItem *parent = p_item->is_set_as_top_level() ? nullptr : Object::cast_to<CanvasItem>(p_item->get_parent());
+		if (!parent) {
+			return false;
+		}
+		p_item = parent;
+	}
+	return p_item->get_oversampling_with_scale() == CanvasItem::OVERSAMPLING_WITH_SCALE_ENABLED;
+}
+
 } // namespace
 
 void RNTextControl::_bind_methods() {
@@ -88,7 +100,7 @@ void RNTextControl::_draw_paragraph() {
 			RNPaintAtlas::draw_fill(get_canvas_item(), Rect2(rect.position + content_origin, rect.size), color);
 		}
 	}
-	layout->draw(get_canvas_item(), content_origin, get_viewport()->get_oversampling());
+	layout->draw(get_canvas_item(), content_origin, is_oversampling_with_scale(this) ? 0 : get_viewport()->get_oversampling());
 }
 
 void RNTextControl::_update_accessibility() {

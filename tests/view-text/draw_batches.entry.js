@@ -67,7 +67,7 @@ function DrawBatchesApp() {
       )}
       {show.glyphs &&
         GLYPH_SIZES.map(fontSize => (
-          <Text key={fontSize} style={[styles.glyphs, {fontSize}]}>
+          <Text key={fontSize} nativeID={`glyphs-${fontSize}`} style={[styles.glyphs, {fontSize}]}>
             ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
           </Text>
         ))}
