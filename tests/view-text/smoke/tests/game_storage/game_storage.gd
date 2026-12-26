@@ -33,10 +33,12 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	for file in ["smoke.json", "save_1.backup-2.json", "corrupt.json", "legacy/storage.json"]:
+	for file in ["smoke.json", "save_1.backup-2.json", "corrupt.json", "legacy/storage.json", "case.json", "^case.json", "Earlier.json", "^earlier.json"]:
 		DirAccess.remove_absolute("user://react_native/async_storage/" + file)
 	DirAccess.make_dir_recursive_absolute("user://react_native/async_storage")
 	FileAccess.open("user://react_native/async_storage/corrupt.json", FileAccess.WRITE).store_string("not json")
+	# As a preview that named the file as the database wrote it.
+	FileAccess.open("user://react_native/async_storage/Earlier.json", FileAccess.WRITE).store_string(JSON.stringify({"kept": "yes"}))
 	if not await wait_until(func(): return await js("__godotStorage.createAsyncStorage != null"), "the bundle"):
 		return
 	await js("""__godotStorage.results = {};
@@ -65,6 +67,10 @@ func _run() -> void:
 				__godotStorage.results.accepted.push(name);
 			} catch (error) {}
 		}
+		await __godotStorage.createAsyncStorage('Case').setItem('name', 'Case');
+		await __godotStorage.createAsyncStorage('case').setItem('name', 'case');
+		__godotStorage.results.capital = await __godotStorage.createAsyncStorage('Case').getItem('name');
+		__godotStorage.results.earlier = await __godotStorage.createAsyncStorage('Earlier').getItem('kept');
 		const corrupt = __godotStorage.createAsyncStorage('corrupt');
 		try {
 			await corrupt.getItem('a');
@@ -94,6 +100,14 @@ func _run() -> void:
 		return
 	if results.accepted != ["save_1.backup-2"] or not FileAccess.file_exists("user://react_native/async_storage/save_1.backup-2.json"):
 		fail("the database names accepted were %s" % [results.accepted])
+		return
+	# File systems that ignore case would keep names that differ only in case in one file.
+	var files := DirAccess.get_files_at("user://react_native/async_storage")
+	if results.capital != "Case" or not files.has("^case.json") or not files.has("case.json"):
+		fail("databases whose names differ in case share a file: %s in %s" % [results.capital, files])
+		return
+	if results.earlier != "yes" or not files.has("^earlier.json") or files.has("Earlier.json"):
+		fail("a database of an earlier preview was lost: %s in %s" % [results.earlier, files])
 		return
 	if not results.has("corrupt") or results.recovered != null or FileAccess.get_file_as_string("user://react_native/async_storage/corrupt.json") != "{}":
 		fail("a corrupt database did not fail its read and recover by clearing: %s" % results)

@@ -22,7 +22,7 @@ bool serves_this_project(const PackedStringArray &p_headers) {
 	const String name = "X-React-Native-Project-Root:";
 	for (const String &header : p_headers) {
 		if (header.to_lower().begins_with(name.to_lower())) {
-			return DirAccess::open("res://")->is_equivalent(header.substr(name.length()).strip_edges().uri_decode(), rn_project_root_path());
+			return DirAccess::open("res://")->is_equivalent(header.substr(name.length()).strip_edges().uri_file_decode(), rn_project_root_path());
 		}
 	}
 	return false;

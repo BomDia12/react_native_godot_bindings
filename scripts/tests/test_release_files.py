@@ -82,7 +82,7 @@ class ReleaseFilesTests(unittest.TestCase):
         sums = self.write_sums()
         addon = {target: {"url": f"{url}/react_native-{version}-{target}.zip", "sha512": sums[f"react_native-{version}-{target}.zip"]} for target in BINARIES}
         notices = {"package/LICENSE": "MIT", "package/THIRD_PARTY_NOTICES.txt": "notices"}
-        manifest = {"package/package.json": json.dumps({"version": version}), "package/godot-platform.json": json.dumps({"version": version, "addon": addon} | platform)}
+        manifest = {"package/package.json": json.dumps({"version": version}), "package/godot-platform.json": json.dumps({"version": version, "build": COMMIT[:12], "addon": addon} | platform)}
         write_tgz(self.release / f"godot-react-native-{version}.tgz", manifest | notices)
         self.write_sums()
 
@@ -101,8 +101,8 @@ class ReleaseFilesTests(unittest.TestCase):
             url = f"{release_files.DOWNLOADS}/{release_files.ROLLING_TAG}"
             self.write_package(version, url, package=f"{url}/godot-react-native-{version}.tgz")
 
-    def write_addon(self, name: str, version: str, lines: list[str], binaries: list[str]) -> None:
-        files = {"react_native.gdextension": package_addon.addon_extension(EXTENSION, version, lines), "LICENSE": "MIT", "THIRD_PARTY_NOTICES.txt": "notices"}
+    def write_addon(self, name: str, version: str, lines: list[str], binaries: list[str], build: str = COMMIT[:12]) -> None:
+        files = {"react_native.gdextension": package_addon.addon_extension(EXTENSION, version, build, lines), "LICENSE": "MIT", "THIRD_PARTY_NOTICES.txt": "notices"}
         write_zip(self.release / name, {f"addons/react_native/{file}": content for file, content in (files | {f"bin/{binary}": "" for binary in binaries}).items()})
 
     def remove(self, archive: str, file: str) -> None:
@@ -206,6 +206,12 @@ class ReleaseFilesTests(unittest.TestCase):
         self.assert_refused("react_native-0.2.0-linux.zip has a react_native.gdextension that isn't version 0.2.0's")
         self.assert_refused("godot-react-native-0.2.0.tgz doesn't name this release's addon archives")
 
+    def test_check_refuses_an_addon_of_another_build(self):
+        self.write_release()
+        self.write_addon("react_native-0.2.0-linux.zip", "0.2.0", release_files.named_lines(EXTENSION)["linux"], BINARIES["linux"], OTHER_COMMIT[:12])
+        self.write_package("0.2.0", f"{release_files.DOWNLOADS}/v0.2.0")
+        self.assert_refused("react_native-0.2.0-linux.zip has a react_native.gdextension that isn't version 0.2.0's, of build 0123456789ab")
+
     def test_check_refuses_files_that_changed_after_packaging(self):
         self.write_release()
         with (self.release / "react_native-0.2.0-linux.zip").open("ab") as archive:
@@ -215,6 +221,8 @@ class ReleaseFilesTests(unittest.TestCase):
     def test_a_candidates_rolling_files_name_the_commit_and_the_prerelease(self):
         self.write_release()
         rolling = self.root / "rolling"
+        with self.assertRaisesRegex(SystemExit, "isn't a build of"):
+            release_files.write_rolling(self.release, rolling, OTHER_COMMIT)
         release_files.write_rolling(self.release, rolling, COMMIT)
         names = {file.name for file in rolling.iterdir()}
         self.assertEqual(len(names), 2 * len(BINARIES) + 3)

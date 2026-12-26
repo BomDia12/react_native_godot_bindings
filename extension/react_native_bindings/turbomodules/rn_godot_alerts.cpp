@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/accept_dialog.hpp>
 #include <godot_cpp/classes/button.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/window.hpp>
 
 GodotAlerts *GodotAlerts::singleton = nullptr;
 
@@ -20,6 +21,18 @@ GodotAlerts::~GodotAlerts() {
 void GodotAlerts::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_alert_handler", "handler"), &GodotAlerts::set_alert_handler);
 	ClassDB::bind_method(D_METHOD("complete_alert", "request", "result"), &GodotAlerts::complete_alert);
+}
+
+// A script's lambda must go before its language does, which is before this
+// singleton. The root leaves the tree only when the game quits.
+void GodotAlerts::set_alert_handler(const Callable &p_handler) {
+	handler = p_handler;
+	SceneTree *tree = SceneTree::get_singleton();
+	Window *root = tree ? tree->get_root() : nullptr;
+	const Callable forget = callable_mp(this, &GodotAlerts::_forget_handler);
+	if (root && !root->is_connected("tree_exited", forget)) {
+		root->connect("tree_exited", forget);
+	}
 }
 
 void GodotAlerts::add_presenter(RNAlertPresenter p_presenter) {

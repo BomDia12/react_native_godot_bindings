@@ -78,7 +78,12 @@ void RNGodotSceneHost::_poll() {
 		return;
 	}
 	_show(created);
-	loaded(created);
+	// The scene's _ready can unmount this view, and so can a handler of the
+	// callback, which takes the callback away while it runs.
+	const std::function<void(Node *)> notify = loaded;
+	if (notify) {
+		notify(created);
+	}
 }
 
 void RNGodotSceneHost::_show(Node *p_instance) {
@@ -122,6 +127,13 @@ RNGodotSceneComponentView::RNGodotSceneComponentView(Tag p_tag) :
 RNGodotSceneComponentView::~RNGodotSceneComponentView() {
 	if (has_control()) {
 		host->set_callbacks(nullptr, nullptr);
+		if (Node *parent = host->get_parent()) {
+			parent->remove_child(host);
+		}
+		// The scene's own code may be what unmounts this view, so its nodes live
+		// until the frame ends, as those of a scene that the game changes do.
+		host->queue_free();
+		owns_control = false;
 	}
 }
 
@@ -136,14 +148,16 @@ void RNGodotSceneComponentView::update_event_emitter(const EventEmitter::Shared 
 }
 
 // GDScript finds the instance through the nearest root, which hosts this view.
+// A handler can take that root out of the tree, which deletes this view.
 void RNGodotSceneComponentView::_loaded(Node *p_instance) {
+	const auto scene_emitter = std::static_pointer_cast<const GodotSceneEventEmitter>(emitter);
 	for (Node *node = host->get_parent(); node; node = node->get_parent()) {
 		if (ReactNativeRootView *root = Object::cast_to<ReactNativeRootView>(node)) {
 			root->emit_signal("scene_loaded", rn_string(get_native_id()), p_instance);
 			break;
 		}
 	}
-	if (auto scene_emitter = std::static_pointer_cast<const GodotSceneEventEmitter>(emitter)) {
+	if (scene_emitter) {
 		scene_emitter->onLoad({});
 	}
 }

@@ -33,6 +33,27 @@ func _ready() -> void:
 	root.scene_loaded.connect(func(native_id: String, instance: Node): loaded[native_id] = instance)
 	_run.call_deferred()
 
+# A game can take the root out of the tree from its handler, and so can the
+# scene's own _ready. The order its views are destroyed in depends on their number.
+func check_leaving() -> bool:
+	for others in 60:
+		var leaving := ReactNativeRootView.new()
+		leaving.application_key = "GodotSceneLeavingApp"
+		leaving.size = Vector2(300, 120)
+		var leaves_itself := others % 2 == 1
+		leaving.initial_properties = {"others": others, "source": "res://smoke/tests/godot_scene/%s.tscn" % ("Leaves" if leaves_itself else "Replacement")}
+		if not leaves_itself:
+			leaving.scene_loaded.connect(func(_id: String, instance: Node):
+				remove_child(leaving)
+				if not is_instance_valid(instance):
+					fail("the scene was freed while its handler ran"))
+		add_child(leaving)
+		if not await wait_until(func(): return not leaving.is_inside_tree(), "the root to leave the tree"):
+			return false
+		await get_tree().process_frame
+		leaving.free()
+	return not failed
+
 func _run() -> void:
 	if not await wait_until(func(): return loaded.size() == 2 and (await js("__godotScenes.loads.length")) == 2, "both scenes to load"):
 		return
@@ -91,6 +112,8 @@ func _run() -> void:
 	var failure: String = await values.check()
 	if not failure.is_empty():
 		fail(failure)
+		return
+	if not await check_leaving():
 		return
 	print("RN_SMOKE_OK: godot-scene")
 	get_tree().quit(0)

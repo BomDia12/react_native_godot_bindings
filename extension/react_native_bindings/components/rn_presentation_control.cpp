@@ -49,23 +49,12 @@ std::shared_ptr<RNModalDomain> modal_domain(RNModalControl *p_modal, Control *p_
 	}
 	return domain;
 }
-void focusable_controls(Node *p_node, Vector<Control *> &r_controls) {
-	if (auto *control = Object::cast_to<Control>(p_node)) {
-		if (control->is_visible_in_tree() && (control->get_focus_mode() == Control::FOCUS_ALL || control->get_focus_mode() == Control::FOCUS_CLICK)) {
-			r_controls.push_back(control);
-		}
-	}
-	for (int i = 0; i < p_node->get_child_count(true); ++i) {
-		if (!Object::cast_to<Window>(p_node->get_child(i, true))) {
-			focusable_controls(p_node->get_child(i, true), r_controls);
-		}
-	}
-}
 } //namespace
 RNModalControl::RNModalControl() {
 	set_mouse_filter(MOUSE_FILTER_IGNORE);
 	overlay = memnew(RNModalOverlay);
 	overlay_id = overlay->get_instance_id();
+	// Tab stays inside a top-level control.
 	overlay->set_as_top_level(true);
 	overlay->set_mouse_filter(MOUSE_FILTER_STOP);
 	overlay->set_clip_contents(true);
@@ -116,14 +105,6 @@ void RNModalControl::_remove_presentation() {
 		if (target && target->is_inside_tree() && target->is_visible_in_tree() && target->get_focus_mode() != FOCUS_NONE && !target->get_viewport()->gui_get_focus_owner()) {
 			target->grab_focus();
 		}
-	}
-}
-void RNModalControl::_update_focus_cycle() {
-	Vector<Control *> controls;
-	focusable_controls(overlay, controls);
-	for (int i = 0; i < controls.size(); ++i) {
-		controls[i]->set_focus_next(controls[i]->get_path_to(controls[(i + 1) % controls.size()]));
-		controls[i]->set_focus_previous(controls[i]->get_path_to(controls[(i + controls.size() - 1) % controls.size()]));
 	}
 }
 void RNModalControl::request_presentation(bool p_visible, const Color &p_backdrop) {
@@ -214,7 +195,6 @@ void RNModalControl::present(bool p_visible, const Color &p_backdrop, const Size
 	} else {
 		overlay->show();
 	}
-	_update_focus_cycle();
 	if (callbacks.geometry_changed) {
 		callbacks.geometry_changed();
 	}

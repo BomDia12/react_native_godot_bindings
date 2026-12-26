@@ -37,7 +37,7 @@ class PackageAddonTests(unittest.TestCase):
         }.items():
             (self.root / file).parent.mkdir(parents=True, exist_ok=True)
             (self.root / file).write_text(text, encoding="utf-8")
-        for patch in (mock.patch.object(package_addon, "REPO_ROOT", self.root), mock.patch.object(package_addon, "write_sdk"), mock.patch.object(sys, "argv", ["package_addon.py"])):
+        for patch in (mock.patch.object(package_addon, "REPO_ROOT", self.root), mock.patch.object(package_addon, "write_sdk"), mock.patch.object(package_addon, "checkout_build", return_value="0123456789ab"), mock.patch.object(sys, "argv", ["package_addon.py"])):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -55,7 +55,7 @@ class PackageAddonTests(unittest.TestCase):
         package_addon.main()
         linux = self.archive("react_native-0.2.0-linux.zip")
         self.assertEqual(set(linux), {"react_native.gdextension", "LICENSE", "THIRD_PARTY_NOTICES.txt", "bin/libreact_native.linux.editor.x86_64.so"})
-        self.assertEqual(linux["react_native.gdextension"], '[configuration]\nversion = "0.2.0"\nentry_symbol = "react_native_library_init"\n\n[libraries]\nlinux.editor.x86_64 = "bin/libreact_native.linux.editor.x86_64.so"\n\n[dependencies]\n')
+        self.assertEqual(linux["react_native.gdextension"], '[configuration]\nversion = "0.2.0"\nbuild = "0123456789ab"\nentry_symbol = "react_native_library_init"\n\n[libraries]\nlinux.editor.x86_64 = "bin/libreact_native.linux.editor.x86_64.so"\n\n[dependencies]\n')
         self.assertIn("bin/libreact_native.ios.template_debug.xcframework/ios-arm64/libreact_native", self.archive("react_native-0.2.0-ios.zip"))
         self.assertIn("bin/libunwind.dll", self.archive("react_native-0.2.0-windows.zip"))
 

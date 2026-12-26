@@ -42,6 +42,7 @@ class RNTextInputControl : public Control {
 	uint64_t selection_revision = UINT64_MAX;
 	String observed_text;
 	Point2i observed_selection;
+	void _refuse_excess();
 	void _native_changed();
 	void _line_changed(const String &p_text);
 	void _selection_changed();

@@ -10,6 +10,7 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(dirname "$SCRIPT_DIR")
 RELEASE_DIR="$REPO_ROOT/artifacts/release"
 PACKAGE="$REPO_ROOT/packages/godot-react-native"
+BUILD=$(git -C "$REPO_ROOT" rev-parse HEAD | cut -c 1-12)
 VERSION=${1:-$(node -p "require('$PACKAGE/package.json').version")}
 RELEASE_URL=${2:-https://github.com/BomDia12/react_native_godot_bindings/releases/download/v$VERSION}
 
@@ -21,10 +22,10 @@ set -a
 # shellcheck source=../baseline.env
 source "$REPO_ROOT/baseline.env"
 set +a
-node - "$STAGING/package" "$RELEASE_DIR" "$VERSION" "$RELEASE_URL" <<'NODE'
+node - "$STAGING/package" "$RELEASE_DIR" "$VERSION" "$BUILD" "$RELEASE_URL" <<'NODE'
 const fs = require('fs');
 const path = require('path');
-const [packageDir, releaseDir, version, releaseUrl] = process.argv.slice(2);
+const [packageDir, releaseDir, version, build, releaseUrl] = process.argv.slice(2);
 const env = process.env;
 
 const addon = {};
@@ -50,6 +51,8 @@ const godot = (file, sha512) => ({url: `https://github.com/godotengine/godot/rel
 const macos = godot('macos.universal.zip', env.GODOT_RELEASE_MACOS_EDITOR_SHA512);
 const platform = {
   version,
+  // As in the addon, whose C++ this JavaScript was built with.
+  build,
   ...(preview ? {package: `${releaseUrl}/godot-react-native-${version}.tgz`} : {}),
   godot: env.GODOT_RELEASE_VERSION,
   editors: {

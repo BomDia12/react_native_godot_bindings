@@ -42,7 +42,6 @@ class RNModalControl : public Control {
 	Color requested_backdrop;
 	void _apply_request();
 	void _remove_presentation();
-	void _update_focus_cycle();
 
 protected:
 	static void _bind_methods() {}

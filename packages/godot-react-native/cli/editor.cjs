@@ -5,7 +5,7 @@ const os = require('os');
 const path = require('path');
 const {download, extractZip, withStaging} = require('./download.cjs');
 
-const PLATFORM_FILE = path.join(__dirname, '..', 'godot-platform.json');
+const PACKAGE_ROOT = path.join(__dirname, '..');
 
 // Where the official editor archive of each host keeps the editor.
 const EDITOR_BINARIES = {
@@ -25,9 +25,10 @@ function hostPlatform() {
   return `${process.platform}-${architectures[process.arch] ?? process.arch}`;
 }
 
-// The Godot release and addon archives this package was released with, which scripts/package_npm.sh records.
-function readPlatform() {
-  return fs.existsSync(PLATFORM_FILE) ? JSON.parse(fs.readFileSync(PLATFORM_FILE, 'utf8')) : null;
+// The Godot release and addon archives a copy of this package was released with, which scripts/package_npm.sh records.
+function readPlatform(packageRoot = PACKAGE_ROOT) {
+  const file = path.join(packageRoot, 'godot-platform.json');
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
 }
 
 // Downloads the official Godot editor once per machine.

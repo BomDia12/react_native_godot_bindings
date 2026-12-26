@@ -22,16 +22,25 @@ function findEntry(projectRoot, entry) {
   return entry + extension;
 }
 
-// Removes the assets that no bundle in the directory lists anymore.
-function removeStaleAssets(directory) {
-  const assets = path.join(directory, 'assets');
-  const manifests = fs.readdirSync(directory).filter(file => file.endsWith('.assets-manifest.json'));
-  const listed = new Set(
-    manifests.flatMap(file => JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8')).map(asset => asset.hash)),
-  );
-  for (const hash of fs.existsSync(assets) ? fs.readdirSync(assets) : []) {
-    if (!listed.has(hash)) {
-      fs.rmSync(path.join(assets, hash), {recursive: true, force: true});
+// The files of the assets that the bundles in a directory list.
+function listedAssets(directory) {
+  return fs
+    .readdirSync(directory)
+    .filter(file => file.endsWith('.assets-manifest.json'))
+    .flatMap(file => JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8')))
+    .flatMap(asset => asset.variants.map(variant => variant.path));
+}
+
+// Removes the files, which an earlier build wrote, that no bundle in the directory lists
+// anymore. The directory can also hold the game's own files.
+function removeStaleAssets(directory, written) {
+  const listed = new Set(listedAssets(directory));
+  for (const file of written.filter(written => !listed.has(written))) {
+    fs.rmSync(path.join(directory, file), {force: true});
+    fs.rmSync(path.join(directory, file + '.import'), {force: true}); // Godot's settings for it.
+    const folder = path.dirname(path.join(directory, file));
+    if (fs.existsSync(folder) && fs.readdirSync(folder).length === 0) {
+      fs.rmdirSync(folder);
     }
   }
 }
@@ -163,6 +172,7 @@ async function buildBundle({projectRoot, entry, out, dev = false, minify = false
     if (fs.existsSync(outputDirectory)) {
       fs.cpSync(outputDirectory, stagedOutput, {recursive: true});
     }
+    const written = listedAssets(stagedOutput);
     const bundleName = path.basename(output);
     const projectDependencies = dependencies.map(file => path.relative(projectRoot, file).replaceAll(path.sep, '/'));
     fs.renameSync(temporaryBundle, path.join(stagedOutput, bundleName));
@@ -176,7 +186,7 @@ async function buildBundle({projectRoot, entry, out, dev = false, minify = false
     fs.writeFileSync(path.join(stagedOutput, bundleName + '.dependencies.json'), JSON.stringify(projectDependencies, null, 2) + '\n');
     const manifest = stageAssets(result.assets ?? [], stagedOutput);
     fs.writeFileSync(path.join(stagedOutput, bundleName + '.assets-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-    removeStaleAssets(stagedOutput);
+    removeStaleAssets(stagedOutput, written);
     replaceDirectory(stagedOutput, outputDirectory);
   } finally {
     fs.rmSync(temporaryRoot, {recursive: true, force: true});

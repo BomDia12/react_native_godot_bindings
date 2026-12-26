@@ -85,7 +85,7 @@ function GameInventory({rootTag}) {
       parallelFetch: (base, count) => Promise.all(Array.from({length: count}, () => fetch(base + '/slow?seconds=1').then(response => response.text())))
         .then(() => {observations.parallelFetch = true;}).catch(error => {observations.networkError = error.message;}),
       testAlert: (title = 'Inventory alert') => alert(title, 'Local policy', [{text: 'OK', onPress: () => record('inventory-alert-button')}], {cancelable: true}).then(() => record('alert-settled')).catch(error => {observations.alertError = error.code;}),
-      ambientAlert: () => Alert.alert('Unattributed', 'Godot handler', [{text: 'OK', onPress: () => record('ambient-alert-button')}]),
+      ambientAlert: () => Alert.alert('Unattributed', 'Godot handler', [{text: 'OK', onPress: (...values) => record(['ambient-alert-button', ...values.filter(value => value !== undefined)].join(' '))}]),
       staleAlert: () => savedAlert?.(),
       lowFPSDownload: base => runLowFPSDownload(base).then(() => {observations.lowFPSDownload = true;}).catch(error => {observations.networkError = error.message;}),
       httpChecks: (base, https) => runHTTPChecks(base, https).then(evidence => {observations.httpEvidence = evidence;}).catch(error => {observations.networkError = error.message;}),
