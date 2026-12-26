@@ -109,8 +109,9 @@ def run_measures(run_dir: Path, lane: str, protocol: dict) -> dict:
         measures["M8"] = max(second["VmHWM"] for second in run["seconds"])
         measures["M9"] = run["startupMs"]
         measures["M13"] = statistics.median(draw_calls)
-        measures["M10"] = duration_measures(seconds)
     else:
+        # The unlimited lane's window can end before the second of the readings these compare.
+        measures["M10"] = duration_measures(seconds)
         period_ms = 1000.0 / run["refreshRate"]
         measures["refreshPeriodMs"] = period_ms
         measures["M4"] = sum(1 for value in frame_ms if value > 1.5 * period_ms) / len(frame_ms)
@@ -273,10 +274,10 @@ def compare(campaign: dict, protocol: dict) -> dict:
 
 def describe(campaign: dict) -> dict:
     """M10, M13 and the C - A differences: medians and intervals only."""
-    unlimited = campaign["measures"]["unlimited"]
+    unlimited, presented = campaign["measures"]["unlimited"], campaign["measures"]["presented"]
     description: dict = {"M10": {}, "M13": {}, "C-A": {}}
     for kind in DURATIONS:
-        values = [unlimited[slot]["C"]["M10"][kind] for slot in complete_slots(unlimited, ("C",)) if kind in unlimited[slot]["C"]["M10"]]
+        values = [presented[slot]["C"]["M10"][kind] for slot in complete_slots(presented, ("C",)) if kind in presented[slot]["C"]["M10"]]
         if values:
             description["M10"][kind] = {"p95MeanMs": statistics.median(v["p95MeanMs"] for v in values), "maxMs": max(v["maxMs"] for v in values)}
     slots = complete_slots(unlimited, ("B", "C"))
@@ -355,11 +356,11 @@ def budget_quantities(unlimited: dict, presented: dict) -> dict[str, dict[int, f
         quantities["M3"][slot] = math.log(c["M3"] / a["M3"])
         quantities["M8"][slot] = c["M8"] - a["M8"]
         quantities["M9"][slot] = c["M9"] - a["M9"]
+    for slot in complete_slots(presented, ("A", "C")):
+        a, c = presented[slot]["A"], presented[slot]["C"]
         for kind in DURATIONS:
             if kind in c["M10"]:
                 quantities[f"M10.{kind}"][slot] = c["M10"][kind]["p95MeanMs"]
-    for slot in complete_slots(presented, ("A", "C")):
-        a, c = presented[slot]["A"], presented[slot]["C"]
         quantities["M4"][slot] = c["M4"] - a["M4"]
         quantities["M16"][slot] = c["M16"] - a["M16"]
         if "M7" in c:
