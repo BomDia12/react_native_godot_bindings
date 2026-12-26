@@ -153,6 +153,11 @@ slot exceeds theirs, and so does a check in which no valid slot measured a budge
 as when a hidden window stops drawing. The campaigns ran under gamescope, so checks do too: on a
 display, V-Sync adds to the input latency.
 
+The budgets come from the official Godot 4.7.2 template. On the official 4.8 template, C exceeds its
+p95 frame time budget: a check of React Native 0.87 measured 0.841 and 0.847, and one of 0.89 measured
+0.863 and 0.857, against 0.820. Profiles put the extra time in the engine's canvas culling, whose source is the
+same in both versions; the two templates were built with different GCC releases.
+
 Pull requests that change the JS-thread split, layout, value conversion or mounting record the
 output of a check in their description, as they record negative controls:
 
