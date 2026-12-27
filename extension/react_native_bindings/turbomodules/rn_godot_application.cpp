@@ -79,7 +79,7 @@ RNApplicationSnapshot RNGodotApplication::_capture(const RNDisplayReadings::Valu
 	captured.screen = captured.window;
 	DisplayServer *display = DisplayServer::get_singleton();
 	if (!headless) {
-		const double screen_scale = finite_scale(display->screen_get_scale());
+		const double screen_scale = finite_scale(p_display.screen_scale);
 		const Size2 screen = p_display.screen_size / screen_scale;
 		captured.screen = { screen.x, screen.y, screen_scale, font_scale };
 	}

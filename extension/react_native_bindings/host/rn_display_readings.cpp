@@ -16,6 +16,7 @@ RNDisplayReadings::Values RNDisplayReadings::read_display_server() {
 	values.refresh_rate = display->screen_get_refresh_rate();
 	if (display->get_name() != "headless") {
 		values.screen_size = display->screen_get_size();
+		values.screen_scale = display->screen_get_scale();
 	}
 	if (display->is_dark_mode_supported()) {
 		values.dark_mode = display->is_dark_mode();

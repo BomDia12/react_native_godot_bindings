@@ -14,6 +14,7 @@ public:
 		bool can_draw = true;
 		double refresh_rate = -1;
 		Size2 screen_size;
+		double screen_scale = 1;
 		// Absent when the display server can't tell.
 		std::optional<bool> dark_mode;
 		// Empty except on phones, whose cutouts and system bars cover the window.
