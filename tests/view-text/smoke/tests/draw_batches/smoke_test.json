@@ -1,0 +1,5 @@
+{
+  "id": "draw-batches",
+  "scene": "res://smoke/tests/draw_batches/DrawBatches.tscn",
+  "timeout_seconds": 60
+}

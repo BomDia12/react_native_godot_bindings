@@ -11,6 +11,7 @@
 
 RNViewComponentView::RNViewComponentView(facebook::react::Tag p_tag) :
 		RNComponentView(p_tag, memnew(RNViewControl)), view(Object::cast_to<RNViewControl>(get_control())) {
+	bound_draw_reach();
 }
 
 RNViewComponentView::~RNViewComponentView() {
@@ -238,6 +239,7 @@ void RNViewComponentView::_restructure(bool p_effect, bool p_clip) {
 		container->add_child(child);
 		rn_inherit_clip(child);
 	}
+	forget_children_culling();
 	if (focused && focused->is_inside_tree()) {
 		focused->grab_focus();
 	}
@@ -260,6 +262,8 @@ void RNViewComponentView::_apply_style() {
 	// paint or let them take input inside its hit slop.
 	const bool clips_children = props->getClipsContentToBounds();
 	const bool painter_clips = clips_children && !skinned && !paint.reaches_outside_padding_box() && props->hitSlop == EdgeInsets();
+	// Only Godot knows how far a StyleBox or a shader draws.
+	raise_draw_reach(skinned || material.is_valid() ? INFINITY : paint.extent() + rn_filter_extent(stages));
 	_restructure(needs_effect, clips_children && !painter_clips);
 	if (effect) {
 		view->set_child_clip(std::nullopt);

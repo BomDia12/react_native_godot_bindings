@@ -26,11 +26,11 @@ def run(arm: str, lane: str, value: float, refresh_ms: float = 1000 / 60) -> dic
     """Synthetic per-run measures in which every measure scales with value."""
     measures = {"arm": arm, "lane": lane}
     if lane == "unlimited":
-        measures.update({"M1": 2.0 * value, "M2": 1.5 * value, "M3": 3.0 * value, "M8": 300e6 * value, "M9": 900 * value, "M13": 40 * value,
-                         "M10": {kind: {"p95MeanMs": 1.0 * value, "maxMs": 2.0 * value} for kind in analyze.DURATIONS}})
+        measures.update({"M1": 2.0 * value, "M2": 1.5 * value, "M3": 3.0 * value, "M8": 300e6 * value, "M9": 900 * value, "M13": 40 * value})
     else:
         measures.update({"refreshPeriodMs": refresh_ms, "M4": 0.002 * value, "M5": 400 * value, "M6": 250 * value, "M7": 20 * value,
-                         "M16": 0.003 * value, "M17": 0.01 * value})
+                         "M16": 0.003 * value, "M17": 0.01 * value,
+                         "M10": {kind: {"p95MeanMs": 1.0 * value, "maxMs": 2.0 * value} for kind in analyze.DURATIONS}})
     return measures
 
 
@@ -180,7 +180,8 @@ class RunMeasureTests(unittest.TestCase):
             rows = ["frame,scenario_frame,usec,frame_usec,draw_calls"]
             rows += [f"{n},{n},{n * 2000},{30000 if n % 10 == 0 else 22000 if n % 20 == 5 else 2000},{30}" for n in range(PROTOCOL["warmupFrames"] + PROTOCOL["windowFrames"])]
             (run_dir / "frames.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
-            seconds = [{"usec": second * 1_000_000, "scenarioFrame": 300 + second * 500, "processTicks": second * 50, "mainThreadTicks": second * 30, "VmRSS": 1, "VmHWM": 500 + second} for second in range(8)]
+            seconds = [{"usec": second * 1_000_000, "scenarioFrame": 300 + second * 500, "processTicks": second * 50, "mainThreadTicks": second * 30, "VmRSS": 1, "VmHWM": 500 + second,
+                        "telemetry": {kind: {"count": second * 10, "total_usec": second * 400, "max_usec": 90} for kind in analyze.DURATIONS}} for second in range(8)]
             (run_dir / "run.json").write_text(json.dumps({"arm": "B", "seconds": seconds, "startupMs": 800, "refreshRate": 60.0,
                                                           "latencies": [{"frame": 400, "ms": 16.0}, {"frame": 500, "ms": 20.0}, {"frame": 600, "ms": 12.0}, {"frame": 10, "ms": 99.0}]}),
                                                           encoding="utf-8")
@@ -188,12 +189,14 @@ class RunMeasureTests(unittest.TestCase):
             self.assertEqual(unlimited["M2"], 2.0)
             self.assertEqual(unlimited["M3"], 30.0)
             self.assertEqual(unlimited["M8"], 507)
+            self.assertNotIn("M10", unlimited)
             presented = analyze.run_measures(run_dir, "presented", PROTOCOL)
             self.assertAlmostEqual(presented["M4"], 0.1)
             self.assertAlmostEqual(presented["M16"], 0.15)
             self.assertAlmostEqual(presented["M17"], 1 / 3)
             self.assertAlmostEqual(presented["M5"], 500.0)
             self.assertEqual(presented["M7"], 16.0)
+            self.assertAlmostEqual(presented["M10"]["mount"]["p95MeanMs"], 0.04)
 
 
 def react_ui_campaign(scale: dict) -> dict:

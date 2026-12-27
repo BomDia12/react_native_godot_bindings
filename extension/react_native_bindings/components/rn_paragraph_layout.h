@@ -86,6 +86,10 @@ private:
 	Vector<Line> lines;
 	mutable LocalVector<LineGlyphs> line_glyphs;
 	Size2 size;
+	// How far the glyphs' ascents and descents reach, which a short line height
+	// lets past the lines' bounds.
+	float ink_top = 0;
+	float ink_bottom = 0;
 	HorizontalAlignment alignment = HORIZONTAL_ALIGNMENT_LEFT;
 	bool truncated = false;
 	// Characters a head or middle ellipsis hides, in the original text. Layout
@@ -99,7 +103,7 @@ private:
 	int _to_layout(int p_index) const;
 	int _to_original(int p_index) const;
 	const LineGlyphs &_copied_glyphs(int p_line) const;
-	void _draw_glyphs(RID p_canvas_item, int p_line, const Point2 &p_origin, GlyphPass p_pass) const;
+	void _draw_glyphs(RID p_canvas_item, int p_line, const Point2 &p_origin, float p_oversampling, GlyphPass p_pass) const;
 	void _draw_decoration(RID p_canvas_item, const Fragment &p_fragment, float p_x, float p_y, float p_width, float p_thickness) const;
 
 public:
@@ -115,6 +119,9 @@ public:
 	void align(float p_width);
 	Size2 get_size() const { return size; }
 	const Vector<Line> &get_lines() const { return lines; }
+	// Whether the text fits a box of this size at p_offset, by its lines' widths and
+	// its fonts' ascents and descents, which a glyph's own overhang can pass slightly.
+	bool draws_inside(const Point2 &p_offset, const Size2 &p_box) const;
 	RID get_line_rid(int p_line) const { return line_rids[p_line]; }
 	const Vector<Fragment> &get_fragments() const { return fragments; }
 	// The fragment drawn at a character of the shaped text.
@@ -131,5 +138,7 @@ public:
 	Vector<Rect2> get_range_rects(int p_from, int p_to) const;
 	// Where a view in the text goes, or nothing when truncation hides it.
 	std::optional<Rect2> get_object_rect(int p_object) const;
-	void draw(RID p_canvas_item, const Point2 &p_offset) const;
+	// p_oversampling is the one of the viewport that shows the item, or 0 when
+	// the item has its own.
+	void draw(RID p_canvas_item, const Point2 &p_offset, float p_oversampling) const;
 };

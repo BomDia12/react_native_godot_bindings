@@ -42,3 +42,5 @@ run_display view-text res://smoke/tests/glyph_offsets/GlyphOffsets.tscn glyph-of
 run_display view-text res://smoke/tests/text_layout/TextLayout.tscn text-layout
 # Only a display has a safe area.
 run_display view-text res://smoke/tests/safe_area/SafeArea.tscn safe-area
+# Draw calls, and rows that leave the renderer, need frames that draw.
+run_display view-text res://smoke/tests/draw_batches/DrawBatches.tscn draw-batches

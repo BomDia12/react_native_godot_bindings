@@ -40,6 +40,7 @@ class RNViewComponentView : public RNComponentView {
 
 protected:
 	Control *get_child_container() override;
+	Rect2 area_of_children(const Rect2 &p_area) override { return p_area; }
 	// _apply_style clips, as its paint decides how.
 	void apply_overflow(bool) override {}
 	void theme_changed() override;

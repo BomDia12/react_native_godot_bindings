@@ -62,6 +62,7 @@ public:
 
 RNImageComponentView::RNImageComponentView(Tag p_tag, std::shared_ptr<RNMainThreadQueue> p_main_thread) :
 		RNComponentView(p_tag, memnew(RNImageControl)), image(Object::cast_to<RNImageControl>(get_control())), main_thread(std::move(p_main_thread)) {
+	bound_draw_reach();
 }
 
 RNImageComponentView::~RNImageComponentView() {
@@ -71,9 +72,18 @@ RNImageComponentView::~RNImageComponentView() {
 void RNImageComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
 	RNComponentView::update_props(p_old, p_new);
 	const auto &image_props = static_cast<const ImageProps &>(*p_new);
-	image->set_stretch_mode(stretch_mode(image_props.resizeMode));
+	image->set_mode(stretch_mode(image_props.resizeMode));
 	theme_changed();
 	_apply_corners();
+}
+
+// Only an image drawn at its own size can be larger than the view, and a clip
+// breaks Godot's draw batches.
+void RNImageComponentView::apply_overflow(bool p_clips) {
+	image->set_clip_contents(p_clips && stretch_mode(static_cast<const ImageProps &>(*props).resizeMode) == TextureRect::STRETCH_KEEP_CENTERED);
+	if (!p_clips) {
+		raise_draw_reach(INFINITY);
+	}
 }
 
 void RNImageComponentView::theme_changed() {

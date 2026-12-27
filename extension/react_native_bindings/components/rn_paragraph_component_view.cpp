@@ -14,13 +14,23 @@ using namespace facebook::react;
 
 RNParagraphComponentView::RNParagraphComponentView(Tag p_tag, std::shared_ptr<const RNTextShaper> p_shaper) :
 		RNComponentView(p_tag, memnew(RNTextControl)), text(Object::cast_to<RNTextControl>(get_control())), shaper(std::move(p_shaper)) {
+	bound_draw_reach();
 	box.instantiate();
 	text->set_box(box);
 }
 
+void RNParagraphComponentView::apply_overflow(bool p_clips) {
+	text->set_overflow_hidden(p_clips);
+	if (!p_clips) {
+		raise_draw_reach(INFINITY);
+	}
+}
+
 void RNParagraphComponentView::_apply_box() {
 	if (props) {
-		box->set_paint(rn_view_paint(*props, layout_metrics, theme));
+		const RNStyleBox::Paint paint = rn_view_paint(*props, layout_metrics, theme);
+		box->set_paint(paint);
+		text->set_box_reaches_outside(paint.outline_width > 0 || !paint.shadows.empty());
 		text->queue_redraw();
 	}
 }

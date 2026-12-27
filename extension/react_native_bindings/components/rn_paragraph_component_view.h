@@ -23,6 +23,7 @@ class RNParagraphComponentView : public RNComponentView {
 	void _follow_text_colors();
 
 protected:
+	void apply_overflow(bool p_clips) override;
 	void theme_changed() override;
 
 public:
