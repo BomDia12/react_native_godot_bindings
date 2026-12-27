@@ -175,7 +175,8 @@ void RNComponentView::apply_view_props(const ViewProps *p_previous, const ViewPr
 	control->set_mouse_filter(branch_enabled && p_props.pointerEvents != PointerEventsMode::BoxNone ? Control::MOUSE_FILTER_PASS : Control::MOUSE_FILTER_IGNORE);
 	control->set_mouse_behavior_recursive(branch_enabled ? Control::MOUSE_BEHAVIOR_INHERITED : Control::MOUSE_BEHAVIOR_DISABLED);
 	if (!p_previous || p_previous->testId != p_props.testId) {
-		control->set_meta("react_native_test_id", rn_string(p_props.testId));
+		Control *native = Object::cast_to<Control>(get_native_node());
+		(native ? native : control)->set_meta("react_native_test_id", rn_string(p_props.testId));
 	}
 	Control *focus = get_focus_control();
 	if (focus && (!p_previous || p_previous->accessibilityLabel != p_props.accessibilityLabel || p_previous->accessibilityHint != p_props.accessibilityHint || p_previous->accessibilityLiveRegion != p_props.accessibilityLiveRegion)) {

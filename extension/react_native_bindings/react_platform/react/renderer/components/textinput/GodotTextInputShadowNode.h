@@ -3,13 +3,13 @@
 #include "GodotTextInputProps.h"
 
 #include <godot_cpp/variant/vector4.hpp>
-
 #include <react/renderer/components/textinput/BaseTextInputShadowNode.h>
 #include <react/renderer/components/textinput/TextInputEventEmitter.h>
 #include <react/renderer/components/textinput/TextInputState.h>
 
 #include <memory>
 
+class RNParagraphLayout;
 class RNTextShaper;
 struct RNThemeMetrics;
 
@@ -29,8 +29,12 @@ public:
 
 protected:
 	Size measureContent(const LayoutContext &layoutContext, const LayoutConstraints &layoutConstraints) const override;
+	Float baseline(const LayoutContext &layoutContext, Size size) const override;
 
 private:
+	// The text the editor shows, laid out as the editor lays it out.
+	void shapeText(Float maximumWidth, RNParagraphLayout &layout) const;
+
 	std::shared_ptr<const RNTextShaper> shaper_;
 };
 

@@ -211,7 +211,7 @@ React mounts internal controls, such as `RNViewControl` and `RNTextControl`. Bei
 internal, they don't appear in Create Node, and scripts can't use their names as types: use
 `node.is_class("RNTextControl")` instead of `node is RNTextControl`. Two metadata keys are
 meant for scripts: `_react_native_tag` (the React tag of a view's control) and
-`react_native_test_id` (its `testID`).
+`react_native_test_id` (its `testID`, on the control that `get_native_node` would return).
 
 ## Input
 

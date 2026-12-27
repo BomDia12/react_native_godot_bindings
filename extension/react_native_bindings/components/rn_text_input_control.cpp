@@ -5,7 +5,6 @@
 #include "rn_exact_rect.h"
 
 #include <godot_cpp/classes/input_event_key.hpp>
-#include <godot_cpp/classes/line_edit.hpp>
 #include <godot_cpp/classes/style_box_empty.hpp>
 #include <godot_cpp/classes/text_edit.hpp>
 
@@ -121,6 +120,12 @@ bool RNTextInputControl::is_composing() const {
 	}
 	return Object::cast_to<TextEdit>(editor)->has_ime_text();
 }
+void RNTextInputControl::_observe_text() {
+	observed_text = get_text();
+	if (text_callback) {
+		text_callback();
+	}
+}
 void RNTextInputControl::_set_text(const String &p_text) {
 	if (p_text == get_text()) {
 		return;
@@ -132,7 +137,7 @@ void RNTextInputControl::_set_text(const String &p_text) {
 	} else {
 		Object::cast_to<TextEdit>(editor)->set_text(p_text);
 	}
-	observed_text = get_text();
+	_observe_text();
 	if (editor->has_focus()) {
 		// Godot moves the caret to the start. As on iOS, it keeps its distance
 		// from the end, and JavaScript hears about the selection it leaves.
@@ -225,12 +230,18 @@ void RNTextInputControl::_configure_editor(Control *p_editor) {
 		line->set_editable(config.editable);
 		line->set_placeholder(config.placeholder);
 		line->set_secret(config.secure);
+		line->set_virtual_keyboard_type(config.keyboard_type);
+		line->set_virtual_keyboard_enabled(config.shows_keyboard);
+		line->set_select_all_on_focus(config.selects_on_focus);
+		line->set_context_menu_enabled(config.context_menu);
 		line->set_horizontal_alignment(config.alignment);
 		line->set_keep_editing_on_text_submit(_submit_behavior() == "submit");
 	} else {
 		auto *edit = Object::cast_to<TextEdit>(p_editor);
 		edit->set_editable(config.editable);
 		edit->set_placeholder(config.placeholder);
+		edit->set_virtual_keyboard_enabled(config.shows_keyboard);
+		edit->set_context_menu_enabled(config.context_menu);
 	}
 	_apply_box(p_editor);
 }
@@ -371,7 +382,7 @@ void RNTextInputControl::_native_changed() {
 			return;
 		}
 	}
-	observed_text = get_text();
+	_observe_text();
 	++event_count;
 	deferred_replacement.clear();
 	if (changing) {
@@ -405,6 +416,19 @@ void RNTextInputControl::_editor_redrawn() {
 		reconcile(pending["ack"], pending["text"], pending["start"], pending["end"]);
 	}
 	_selection_changed();
+	if (const Size2 content = _get_content_size(); content != observed_content_size) {
+		observed_content_size = content;
+		Dictionary event;
+		event["contentSize"] = content;
+		_emit("topContentSizeChange", event);
+	}
+}
+Size2 RNTextInputControl::_get_content_size() const {
+	const Size2 around(insets.x + insets.z, insets.y + insets.w);
+	if (auto *edit = Object::cast_to<TextEdit>(editor)) {
+		return Size2(get_size().x, edit->get_total_visible_line_count() * edit->get_line_height() + around.y);
+	}
+	return editor->get_theme_font("font")->get_string_size(get_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, config.font_size) + around;
 }
 void RNTextInputControl::_submitted(const String &) {
 	_emit("topSubmitEditing");
@@ -413,6 +437,11 @@ void RNTextInputControl::_submitted(const String &) {
 	}
 }
 void RNTextInputControl::_focus_entered() {
+	// LineEdit does this by itself. The click that gives a TextEdit focus moves
+	// its caret after this signal.
+	if (auto *edit = Object::cast_to<TextEdit>(editor); edit && config.selects_on_focus) {
+		callable_mp(edit, &TextEdit::select_all).call_deferred();
+	}
 	_emit("topFocus");
 }
 void RNTextInputControl::_focus_exited() {

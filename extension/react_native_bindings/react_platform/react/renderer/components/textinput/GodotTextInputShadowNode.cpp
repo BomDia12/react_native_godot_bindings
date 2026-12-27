@@ -26,14 +26,49 @@ godot::Vector4 themePadding(const GodotTextInputProps &props, const RNThemeMetri
 			missing({ Bottom, Vertical, All }) ? margins.size.y : 0);
 }
 
-Size GodotTextInputShadowNode::measureContent(const LayoutContext &layoutContext, const LayoutConstraints &layoutConstraints) const {
-	const godot::Vector4 padding = themePadding(getConcreteProps(), *shaper_->get_theme_metrics(getSurfaceId()), layoutConstraints.layoutDirection == LayoutDirection::RightToLeft);
-	const Size around{ .width = padding.x + padding.z, .height = padding.y + padding.w };
-	LayoutConstraints textConstraints = layoutConstraints;
-	textConstraints.minimumSize = { .width = std::max<Float>(0, layoutConstraints.minimumSize.width - around.width), .height = std::max<Float>(0, layoutConstraints.minimumSize.height - around.height) };
-	textConstraints.maximumSize = { .width = layoutConstraints.maximumSize.width - around.width, .height = layoutConstraints.maximumSize.height - around.height };
-	const Size text = BaseTextInputShadowNode::measureContent(layoutContext, textConstraints);
-	return layoutConstraints.clamp({ .width = text.width + around.width, .height = text.height + around.height });
+// A TextEdit wraps its text this far before its right edge.
+constexpr Float WRAP_MARGIN = 10;
+
+void GodotTextInputShadowNode::shapeText(Float maximumWidth, RNParagraphLayout &layout) const {
+	const auto &props = getConcreteProps();
+	const TextInputState &state = getStateData();
+	// The state holds what the user typed since JavaScript last changed the text.
+	std::string text = state.reactTreeAttributedString.getString() == props.text ? state.attributedStringBox.getValue().getString() : props.text;
+	if (text.empty()) {
+		text = props.placeholder;
+	}
+	// Gives an empty text, and an empty last line, the height of a line.
+	if (text.empty() || text.back() == '\n') {
+		text += "\u200B";
+	}
+	// Godot's editors apply neither.
+	TextAttributes attributes = props.textAttributes;
+	attributes.lineHeight = std::numeric_limits<Float>::quiet_NaN();
+	attributes.textTransform.reset();
+	AttributedString string;
+	string.appendFragment({ .string = text, .textAttributes = attributes, .parentShadowView = {} });
+	const Float width = props.multiline ? std::max<Float>(1, maximumWidth - WRAP_MARGIN) : std::numeric_limits<Float>::infinity();
+	shaper_->shape(string, props.paragraphAttributes, Size2(width, std::numeric_limits<Float>::infinity()), getSurfaceId(), layout);
+}
+
+Size GodotTextInputShadowNode::measureContent(const LayoutContext &, const LayoutConstraints &layoutConstraints) const {
+	const auto &props = getConcreteProps();
+	const std::shared_ptr<const RNThemeMetrics> theme = shaper_->get_theme_metrics(getSurfaceId());
+	const godot::Vector4 padding = themePadding(props, *theme, layoutConstraints.layoutDirection == LayoutDirection::RightToLeft);
+	RNParagraphLayout layout;
+	shapeText(layoutConstraints.maximumSize.width - padding.x - padding.z, layout);
+	Size2 text = layout.get_size().ceil();
+	if (props.multiline) {
+		text += Size2(WRAP_MARGIN, theme->text_edit_line_spacing * layout.get_lines().size());
+	}
+	return layoutConstraints.clamp({ .width = text.x + padding.x + padding.z, .height = text.y + padding.y + padding.w });
+}
+
+Float GodotTextInputShadowNode::baseline(const LayoutContext &, Size size) const {
+	const godot::Vector4 padding = themePadding(getConcreteProps(), *shaper_->get_theme_metrics(getSurfaceId()), getLayoutMetrics().layoutDirection == LayoutDirection::RightToLeft);
+	RNParagraphLayout layout;
+	shapeText(size.width, layout);
+	return YGNodeLayoutGetBorder(&yogaNode_, YGEdgeTop) + YGNodeLayoutGetPadding(&yogaNode_, YGEdgeTop) + padding.y + layout.get_lines()[0].baseline;
 }
 
 } // namespace facebook::react

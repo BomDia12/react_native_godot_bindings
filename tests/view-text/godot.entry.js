@@ -26,6 +26,7 @@ import './native_sizing.entry';
 import './glyph_offsets.entry';
 import './draw_batches.entry';
 import './touch_lists.entry';
+import './text_input.entry';
 import './phone.entry';
 import './accessibility.entry';
 

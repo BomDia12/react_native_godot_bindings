@@ -212,6 +212,7 @@ RNThemeMetrics RNThemeMetrics::capture(Control *p_theme_owner, uint64_t p_revisi
 	metrics.editor_font_size = p_theme_owner->get_theme_font_size(SNAME("font_size"), SNAME("LineEdit"));
 	metrics.line_edit_margins = content_margins(p_theme_owner, SNAME("LineEdit"));
 	metrics.text_edit_margins = content_margins(p_theme_owner, SNAME("TextEdit"));
+	metrics.text_edit_line_spacing = p_theme_owner->get_theme_constant(SNAME("line_spacing"), SNAME("TextEdit"));
 	metrics.switch_size = native_minimum_size<CheckButton>(p_theme_owner);
 	metrics.progress_bar_size = native_minimum_size<ProgressBar>(p_theme_owner);
 	capture_text_type(metrics, p_theme_owner);
@@ -224,7 +225,7 @@ RNThemeMetrics RNThemeMetrics::capture(Control *p_theme_owner, uint64_t p_revisi
 
 bool RNThemeMetrics::same_theme_as(const RNThemeMetrics &p_other) const {
 	const auto same_colors = [](const std::shared_ptr<const RNThemeColors> &p_a, const std::shared_ptr<const RNThemeColors> &p_b) { return *p_a == *p_b; };
-	return text_font == p_other.text_font && text_font_size == p_other.text_font_size && text_color == p_other.text_color && editor_font == p_other.editor_font && editor_font_size == p_other.editor_font_size && line_edit_margins == p_other.line_edit_margins && text_edit_margins == p_other.text_edit_margins && switch_size == p_other.switch_size && progress_bar_size == p_other.progress_bar_size && types == p_other.types && std::equal(colors.begin(), colors.end(), p_other.colors.begin(), p_other.colors.end(), same_colors);
+	return text_font == p_other.text_font && text_font_size == p_other.text_font_size && text_color == p_other.text_color && editor_font == p_other.editor_font && editor_font_size == p_other.editor_font_size && line_edit_margins == p_other.line_edit_margins && text_edit_margins == p_other.text_edit_margins && text_edit_line_spacing == p_other.text_edit_line_spacing && switch_size == p_other.switch_size && progress_bar_size == p_other.progress_bar_size && types == p_other.types && std::equal(colors.begin(), colors.end(), p_other.colors.begin(), p_other.colors.end(), same_colors);
 }
 
 void RNThemeMetricsStore::publish(RNThemeMetrics p_metrics) {

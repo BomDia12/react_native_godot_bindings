@@ -10,6 +10,8 @@ class RNTextInputComponentView : public RNBoxedComponentView {
 	facebook::react::SurfaceId surface;
 	std::shared_ptr<const RNTextShaper> shaper;
 	void _emit(const StringName &p_event, const Dictionary &p_payload);
+	// Yoga measures the text in the state.
+	void _publish_text();
 	void _configure();
 	void _apply_insets();
 
