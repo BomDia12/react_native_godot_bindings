@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../mounting/rn_component_view.h"
 #include "../rn_godot.h"
+#include "rn_framed_component_view.h"
 
 #include <godot_cpp/classes/control.hpp>
 #include <godot_cpp/classes/node.hpp>
@@ -39,7 +39,7 @@ public:
 	Node *get_instance() const { return Object::cast_to<Node>(ObjectDB::get_instance(instance)); }
 };
 
-class RNGodotSceneComponentView : public RNComponentView {
+class RNGodotSceneComponentView : public RNFramedComponentView {
 	RNGodotSceneHost *host;
 	facebook::react::EventEmitter::Shared emitter;
 

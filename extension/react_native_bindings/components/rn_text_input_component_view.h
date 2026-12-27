@@ -1,16 +1,17 @@
 #pragma once
 
-#include "../mounting/rn_component_view.h"
+#include "rn_boxed_component_view.h"
 #include "rn_text_input_control.h"
 
 class RNTextShaper;
 
-class RNTextInputComponentView : public RNComponentView {
+class RNTextInputComponentView : public RNBoxedComponentView {
 	RNTextInputControl *input;
 	facebook::react::SurfaceId surface;
 	std::shared_ptr<const RNTextShaper> shaper;
 	void _emit(const StringName &p_event, const Dictionary &p_payload);
 	void _configure();
+	void _apply_insets();
 
 protected:
 	void theme_changed() override;

@@ -90,8 +90,6 @@ void RNViewComponentView::_apply_material() {
 	if (painted_layout) {
 		_apply_style();
 	}
-	// The painter of a new effect host takes the view's drag props.
-	_apply_drag();
 }
 
 void RNViewComponentView::_apply_shader_parameters() {
@@ -154,6 +152,10 @@ RNAccessibility rn_view_accessibility(const facebook::react::ViewProps &p_props)
 	return result;
 }
 
+RNAccessibility RNViewComponentView::get_accessibility() const {
+	return rn_view_accessibility(*props);
+}
+
 RNStyleBox::Paint rn_view_paint(const facebook::react::ViewProps &p_props, const facebook::react::LayoutMetrics &p_layout, std::shared_ptr<const RNThemeMetrics> p_theme) {
 	using namespace facebook::react;
 	const BorderMetrics border = p_props.resolveBorderMetrics(p_layout);
@@ -189,7 +191,7 @@ RNViewControl *RNViewComponentView::_painter() const {
 	return effect ? effect->get_painter() : view;
 }
 
-Control *RNViewComponentView::get_child_container() {
+Control *RNViewComponentView::get_styled_container() const {
 	if (clip) {
 		return clip;
 	}
@@ -200,13 +202,13 @@ void RNViewComponentView::_restructure(bool p_effect, bool p_clip) {
 	if (p_effect == (effect != nullptr) && p_clip == (clip != nullptr)) {
 		return;
 	}
-	Control *previous = get_child_container();
+	Control *previous = get_styled_container();
 	Vector<Control *> children;
 	Control *focused = nullptr;
 	for (int i = 0; i < previous->get_child_count(); ++i) {
 		if (Control *child = Object::cast_to<Control>(previous->get_child(i))) {
 			children.push_back(child);
-			if (Control *owner = child->get_viewport()->gui_get_focus_owner(); owner && (owner == child || child->is_ancestor_of(owner))) {
+			if (Control *owner = child->is_inside_tree() ? child->get_viewport()->gui_get_focus_owner() : nullptr; owner && (owner == child || child->is_ancestor_of(owner))) {
 				focused = owner;
 			}
 		}
@@ -227,14 +229,14 @@ void RNViewComponentView::_restructure(bool p_effect, bool p_clip) {
 		} else {
 			effect = memnew(RNEffectHost);
 			view->add_child(effect, false, Node::INTERNAL_MODE_FRONT);
-			view->copy_drag_callbacks_to(effect->get_painter());
+			view->copy_drag_to(effect->get_painter());
 		}
 	}
 	if (p_clip) {
 		clip = memnew(RNClipControl);
 		_painter()->add_child(clip, false, Node::INTERNAL_MODE_FRONT);
 	}
-	Control *container = get_child_container();
+	Control *container = get_styled_container();
 	for (Control *child : children) {
 		container->add_child(child);
 		rn_inherit_clip(child);
@@ -295,7 +297,7 @@ static bool names_focus_neighbors(const facebook::react::ViewProps &p_props) {
 }
 
 // Whether anything rn_view_paint, filters, blending or clipping read differs.
-static bool paint_changed(const facebook::react::ViewProps &p_old, const facebook::react::ViewProps &p_new, const facebook::react::LayoutMetrics &p_layout) {
+bool rn_view_paint_changed(const facebook::react::ViewProps &p_old, const facebook::react::ViewProps &p_new, const facebook::react::LayoutMetrics &p_layout) {
 	return p_old.resolveBorderMetrics(p_layout) != p_new.resolveBorderMetrics(p_layout) || p_old.backgroundColor != p_new.backgroundColor || p_old.backgroundImage != p_new.backgroundImage ||
 			p_old.backgroundSize != p_new.backgroundSize || p_old.backgroundPosition != p_new.backgroundPosition || p_old.backgroundRepeat != p_new.backgroundRepeat ||
 			p_old.boxShadow != p_new.boxShadow || p_old.outlineColor != p_new.outlineColor || p_old.outlineWidth != p_new.outlineWidth || p_old.outlineOffset != p_new.outlineOffset ||
@@ -331,7 +333,7 @@ void RNViewComponentView::update_props(const facebook::react::Props::Shared &p_o
 		view->set_menu_entries(self_targetable ? Array(rn_variant_from_dynamic(props->godotContextMenu)) : Array());
 	}
 	if (first || accessibility_changed(*old, *props)) {
-		view->set_accessibility(rn_view_accessibility(*props));
+		view->set_accessibility(get_accessibility());
 	}
 	if (first || old->tooltip != props->tooltip) {
 		view->set_tooltip_text(rn_string(props->tooltip));
@@ -363,7 +365,7 @@ void RNViewComponentView::update_props(const facebook::react::Props::Shared &p_o
 		resolve_focus_references([](facebook::react::Tag) { return nullptr; });
 	}
 	// A new view paints once its first layout arrives.
-	if (painted_layout && (first || paint_changed(*old, *props, layout_metrics))) {
+	if (painted_layout && (first || rn_view_paint_changed(*old, *props, layout_metrics))) {
 		_apply_style();
 	}
 	if (first || old->godotDragData != props->godotDragData || old->godotDropTypes != props->godotDropTypes) {
@@ -376,18 +378,19 @@ bool RNViewComponentView::has_focus_references() const {
 }
 
 void RNViewComponentView::resolve_focus_references(const std::function<Control *(facebook::react::Tag p_tag)> &p_find_focus_control) {
+	Control *focus = get_focus_control();
 	const auto path_to = [&](const std::optional<int> &p_tag) {
 		Control *target = p_tag ? p_find_focus_control(*p_tag) : nullptr;
-		return target && view->is_inside_tree() && target->is_inside_tree() ? view->get_path_to(target) : NodePath();
+		return target && focus->is_inside_tree() && target->is_inside_tree() ? focus->get_path_to(target) : NodePath();
 	};
-	view->set_focus_neighbor(SIDE_TOP, path_to(props->nextFocusUp));
-	view->set_focus_neighbor(SIDE_BOTTOM, path_to(props->nextFocusDown));
-	view->set_focus_neighbor(SIDE_LEFT, path_to(props->nextFocusLeft));
-	view->set_focus_neighbor(SIDE_RIGHT, path_to(props->nextFocusRight));
-	view->set_focus_next(path_to(props->nextFocusForward));
-	if (preferred_focus_pending && view->is_visible_in_tree() && view->get_focus_mode() != Control::FOCUS_NONE) {
+	focus->set_focus_neighbor(SIDE_TOP, path_to(props->nextFocusUp));
+	focus->set_focus_neighbor(SIDE_BOTTOM, path_to(props->nextFocusDown));
+	focus->set_focus_neighbor(SIDE_LEFT, path_to(props->nextFocusLeft));
+	focus->set_focus_neighbor(SIDE_RIGHT, path_to(props->nextFocusRight));
+	focus->set_focus_next(path_to(props->nextFocusForward));
+	if (preferred_focus_pending && focus->is_visible_in_tree() && focus->get_focus_mode_with_override() != Control::FOCUS_NONE) {
 		preferred_focus_pending = false;
-		view->call_deferred("grab_focus");
+		focus->call_deferred("grab_focus");
 	}
 }
 

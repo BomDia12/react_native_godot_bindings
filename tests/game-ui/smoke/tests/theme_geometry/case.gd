@@ -61,9 +61,9 @@ func check_theme_colors(backdrop: Color, accent: Color, label: String) -> void:
 		"input cursor": [editor.get_theme_color("caret_color"), accent],
 		"input selection": [editor.get_theme_color("selection_color"), accent],
 		"switch": [target("theme-switch").self_modulate, accent],
-		"indicator": [target("theme-indicator").modulate, accent],
+		"indicator": [target("theme-indicator").self_modulate, accent],
 		"image": [target("theme-image").self_modulate, accent],
-		"image with a transparent tint": [target("transparent-tint").self_modulate, Color.WHITE],
+		"image with a transparent tint": [target("transparent-tint").self_modulate, Color(0, 0, 0, 0)],
 	}
 	for part in drawn:
 		check(drawn[part][0].is_equal_approx(drawn[part][1]), "%s: the %s is %s, not %s" % [label, part, drawn[part][0], drawn[part][1]])

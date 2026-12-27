@@ -1,7 +1,6 @@
 #pragma once
 
-#include "../mounting/rn_component_view.h"
-#include "rn_style_box.h"
+#include "rn_boxed_component_view.h"
 #include "rn_text_control.h"
 
 #include <react/renderer/attributedstring/AttributedString.h>
@@ -9,20 +8,20 @@
 
 class RNTextShaper;
 
-class RNParagraphComponentView : public RNComponentView {
+class RNParagraphComponentView : public RNBoxedComponentView {
 	RNTextControl *text;
 	std::shared_ptr<const RNTextShaper> shaper;
 	facebook::react::AttributedString attributed;
 	facebook::react::ParagraphAttributes paragraph_attributes;
 	// The paragraph's own attributes the drawn fragments were built from.
 	facebook::react::TextAttributes drawn_base;
-	Ref<RNStyleBox> box;
-	void _apply_box();
+	void _paint_text_box();
 	// Draws p_prepared when given, and otherwise shapes the text for its box.
 	void _set_content(std::shared_ptr<const RNParagraphLayout> p_prepared = nullptr);
 	void _follow_text_colors();
 
 protected:
+	bool needs_box() const override { return !props->boxShadow.empty() || props->outlineWidth > 0; }
 	void apply_overflow(bool p_clips) override;
 	void theme_changed() override;
 

@@ -52,6 +52,7 @@ Color RNTextControl::get_text_color() const {
 }
 
 RNTextControl::RNTextControl() {
+	box.instantiate();
 	set_focus_mode(FOCUS_ACCESSIBILITY);
 }
 
@@ -106,9 +107,7 @@ void RNTextControl::_notification(int p_what) {
 }
 
 void RNTextControl::_draw_paragraph() {
-	if (box.is_valid()) {
-		box->draw(get_canvas_item(), Rect2(Point2(), get_size()));
-	}
+	box->draw(get_canvas_item(), Rect2(Point2(), get_size()));
 	if (selection_to > selection_from) {
 		const Color color = has_selection_color ? selection_color : get_theme_color(SNAME("selection_color"), SNAME("RichTextLabel"));
 		for (const Rect2 &rect : layout->get_range_rects(selection_from, selection_to)) {
@@ -279,16 +278,11 @@ void RNTextControl::_shape() {
 }
 
 void RNTextControl::_update_clip() {
-	set_clip_contents(overflow_hidden && (box_reaches_outside || !layout->draws_inside(content_origin, get_size())));
+	set_clip_contents(overflow_hidden && !layout->draws_inside(content_origin, get_size()));
 }
 
 void RNTextControl::set_overflow_hidden(bool p_hidden) {
 	overflow_hidden = p_hidden;
-	_update_clip();
-}
-
-void RNTextControl::set_box_reaches_outside(bool p_reaches) {
-	box_reaches_outside = p_reaches;
 	_update_clip();
 }
 
@@ -322,8 +316,8 @@ void RNTextControl::set_content(const String &p_text, RNTextShapeFunction p_shap
 	_shape();
 }
 
-void RNTextControl::set_box(const Ref<RNStyleBox> &p_box) {
-	box = p_box;
+void RNTextControl::set_paint(const RNStyleBox::Paint &p_paint) {
+	box->set_paint(p_paint);
 	queue_redraw();
 }
 

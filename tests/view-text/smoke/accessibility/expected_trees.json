@@ -352,12 +352,29 @@
      "name": "Potion"
     },
     {
-     "role": "toggle button",
-     "name": "Music",
-     "states": [
-      "pressed"
-     ],
-     "clickable": true
+     "role": "panel",
+     "name": "",
+     "children": [
+      {
+       "role": "toggle button",
+       "name": "Music",
+       "states": [
+        "pressed"
+       ],
+       "clickable": true
+      }
+     ]
+    },
+    {
+     "role": "panel",
+     "name": "",
+     "children": [
+      {
+       "role": "toggle button",
+       "name": "Sounds",
+       "clickable": true
+      }
+     ]
     },
     {
      "role": "entry",
@@ -378,9 +395,15 @@
        "name": "",
        "children": [
         {
-         "role": "label",
-         "name": "row",
-         "text": "row"
+         "role": "panel",
+         "name": "",
+         "children": [
+          {
+           "role": "label",
+           "name": "row",
+           "text": "row"
+          }
+         ]
         }
        ]
       }
@@ -784,12 +807,29 @@
      "name": "Potion"
     },
     {
-     "role": "toggle button",
-     "name": "Music",
-     "states": [
-      "pressed"
-     ],
-     "clickable": true
+     "role": "panel",
+     "name": "",
+     "children": [
+      {
+       "role": "toggle button",
+       "name": "Music",
+       "states": [
+        "pressed"
+       ],
+       "clickable": true
+      }
+     ]
+    },
+    {
+     "role": "panel",
+     "name": "",
+     "children": [
+      {
+       "role": "toggle button",
+       "name": "Sounds",
+       "clickable": true
+      }
+     ]
     },
     {
      "role": "entry",
@@ -810,9 +850,15 @@
        "name": "",
        "children": [
         {
-         "role": "label",
-         "name": "row",
-         "text": "row"
+         "role": "panel",
+         "name": "",
+         "children": [
+          {
+           "role": "label",
+           "name": "row",
+           "text": "row"
+          }
+         ]
         }
        ]
       }

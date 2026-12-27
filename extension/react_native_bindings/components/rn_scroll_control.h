@@ -52,6 +52,7 @@ class RNScrollControl : public ScrollContainer {
 	RNScrollIndicators *indicators = nullptr;
 	RNScrollSettings settings;
 	RNScrollCallbacks callbacks;
+	Vector4 border;
 	Variant published_offset;
 	Ref<Tween> scroll_tween;
 	Point2 last_offset;
@@ -79,11 +80,14 @@ public:
 	void _gui_input(const Ref<InputEvent> &p_event) override;
 	RNScrollControl();
 	Control *get_content() const { return content; }
+	Rect2 get_padding_box() const { return Rect2(Point2(), get_size()).grow_individual(-border.x, -border.y, -border.z, -border.w); }
 	Rect2 usable_viewport() const;
 	void set_settings(const RNScrollSettings &p_settings) { settings = p_settings; }
 	void set_callbacks(RNScrollCallbacks p_callbacks) { callbacks = std::move(p_callbacks); }
 	bool maintains_visible_position() const { return settings.maintain_visible_position; }
 	void restore_visible_anchor();
+	// The width of each side's border, which the indicators stay inside of.
+	void set_border(real_t p_left, real_t p_top, real_t p_right, real_t p_bottom);
 	void set_overlay_indicators(bool p_horizontal, bool p_vertical);
 	void set_content_extent(const Size2 &p_extent);
 	void refresh_content();

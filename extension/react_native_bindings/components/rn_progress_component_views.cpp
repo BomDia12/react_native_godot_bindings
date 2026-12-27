@@ -28,11 +28,11 @@ void apply_range(Range *p_range, double p_minimum, double p_maximum, double p_st
 } // namespace
 
 RNProgressBarComponentView::RNProgressBarComponentView(Tag p_tag) :
-		RNComponentView(p_tag, memnew(RNProgressBarControl)), bar(Object::cast_to<RNProgressBarControl>(get_control())) {
+		RNFramedComponentView(p_tag, memnew(RNProgressBarControl)), bar(Object::cast_to<RNProgressBarControl>(get_native_node())) {
 }
 
 void RNProgressBarComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
-	RNComponentView::update_props(p_old, p_new);
+	RNFramedComponentView::update_props(p_old, p_new);
 	const auto &next = static_cast<const GodotProgressBarProps &>(*p_new);
 	apply_range(bar, next.minimumValue, next.maximumValue, next.step, next.value);
 	bar->set_fill_mode(int(next.fillMode));
@@ -41,8 +41,8 @@ void RNProgressBarComponentView::update_props(const Props::Shared &p_old, const 
 }
 
 RNTextureProgressBarComponentView::RNTextureProgressBarComponentView(Tag p_tag, std::shared_ptr<RNImageService> p_images) :
-		RNComponentView(p_tag, memnew(RNTextureProgressBarControl)),
-		bar(Object::cast_to<RNTextureProgressBarControl>(get_control())),
+		RNFramedComponentView(p_tag, memnew(RNTextureProgressBarControl)),
+		bar(Object::cast_to<RNTextureProgressBarControl>(get_native_node())),
 		sources(std::move(p_images), TEXTURE_COUNT, [this](int p_slot, const Ref<Texture2D> &p_texture) { _set_texture(p_slot, p_texture); }, [this](int, const String &p_message) { ERR_PRINT(vformat("E_RESOURCE: GodotTextureProgressBar on React tag %d: %s", get_tag(), p_message)); }) {
 }
 
@@ -65,7 +65,7 @@ void RNTextureProgressBarComponentView::_set_texture(int p_slot, const Ref<Textu
 }
 
 void RNTextureProgressBarComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
-	RNComponentView::update_props(p_old, p_new);
+	RNFramedComponentView::update_props(p_old, p_new);
 	const auto &next = static_cast<const GodotTextureProgressBarProps &>(*p_new);
 	apply_range(bar, next.minimumValue, next.maximumValue, next.step, next.value);
 	bar->set_fill_mode(int(next.fillMode));
@@ -84,6 +84,7 @@ void RNTextureProgressBarComponentView::update_props(const Props::Shared &p_old,
 }
 
 void RNTextureProgressBarComponentView::theme_changed() {
+	RNFramedComponentView::theme_changed();
 	const auto &current = static_cast<const GodotTextureProgressBarProps &>(*props);
 	const ::Color opaque(1, 1, 1);
 	bar->set_tint_under(rn_godot_color(current.underTint, theme.get(), opaque));

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../mounting/rn_component_view.h"
 #include "../rn_godot.h"
+#include "rn_boxed_component_view.h"
 #include "rn_texture_sources.h"
 
 #include <godot_cpp/classes/control.hpp>
@@ -20,6 +20,7 @@ class RNSliderHost : public Control {
 	std::function<void()> drag_ended;
 	std::function<void(double)> value_changed;
 	Slider *slider = nullptr;
+	Rect2 area;
 
 	void _drag_started();
 	void _drag_ended(bool p_changed);
@@ -31,11 +32,13 @@ protected:
 
 public:
 	void set_vertical(bool p_vertical);
+	// Where the slider lies, inside the border and padding.
+	void set_area(const Rect2 &p_area);
 	Slider *get_slider() const { return slider; }
 	void set_callbacks(std::function<void()> p_started, std::function<void()> p_ended, std::function<void(double)> p_changed);
 };
 
-class RNSliderComponentView : public RNComponentView {
+class RNSliderComponentView : public RNBoxedComponentView {
 	RNSliderHost *host;
 	RNTextureSources sources;
 	double lower_limit = 0;
@@ -59,7 +62,7 @@ class RNSliderComponentView : public RNComponentView {
 	double _clamped(double p_react_value) const;
 
 protected:
-	void theme_changed() override { _apply_appearance(); }
+	void theme_changed() override;
 
 public:
 	RNSliderComponentView(facebook::react::Tag p_tag, std::shared_ptr<RNImageService> p_images);
@@ -69,5 +72,6 @@ public:
 	bool owns_input_control(Control *p_control) const override { return p_control == host || p_control == host->get_slider(); }
 	Control *get_focus_control() const override { return host->get_slider(); }
 	void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) override;
+	void update_layout(const facebook::react::LayoutMetrics &p_metrics) override;
 	void update_event_emitter(const facebook::react::EventEmitter::Shared &p_emitter) override;
 };

@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Animated, AppRegistry, Easing, Image, LayoutAnimation, PlatformColor, ScrollView, Text, View} from 'react-native';
+import {ActivityIndicator, Animated, AppRegistry, Easing, FlatList, Image, LayoutAnimation, PlatformColor, ScrollView, Switch, Text, TextInput, View} from 'react-native';
+import Slider from '@react-native-community/slider';
 import GodotProgressBar from 'godot-react-native/GodotProgressBar';
 import GodotRichText from 'godot-react-native/GodotRichText';
 import GodotTextureProgressBar from 'godot-react-native/GodotTextureProgressBar';
@@ -261,6 +262,48 @@ function GameUIGallery() {
   </Screen>;
 }
 
+// The box styles that most screens use, on every component that draws one.
+function ComponentGallery() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 500);
+    return () => clearTimeout(timer);
+  }, []);
+  const box = {backgroundColor: '#ffffff', borderWidth: 3, borderColor: '#d1495b', borderRadius: 12, padding: 6, boxShadow: '3px 3px 4px rgba(0, 0, 0, 0.5)'};
+  const small = {...box, width: 100, height: 48};
+  const input = {width: 100, height: 40, color: ink, fontSize: 14};
+  const item = {width: 48, height: 48};
+  const picture = require('./assets/item.png');
+  const row = <View style={{height: 60, backgroundColor: '#00798c'}} />;
+  return <Screen name="ComponentGallery" ready={ready}>
+    <View style={small}><View style={{flex: 1, backgroundColor: '#00798c'}} /></View>
+    <Text style={{...small, color: ink}}>Text</Text>
+    <TextInput style={{...small, color: ink, fontSize: 14, textAlign: 'center'}} defaultValue="Input" />
+    <TextInput multiline style={{...small, color: ink, fontSize: 14}} defaultValue={'Lines'} />
+    <ScrollView style={small}>{row}</ScrollView>
+    <FlatList style={small} data={[1]} renderItem={() => row} />
+    <Image source={picture} style={small} />
+    <Image source={picture} resizeMode="contain" style={small} />
+    <GodotRichText bbcode="[color=#003d5b]Rich text[/color]" style={small} />
+    <GodotProgressBar value={60} style={small} />
+    <GodotTextureProgressBar value={0.6} maximumValue={1} step={0.01} fillMode="clockwise" underTexture={{uri: 'res://smoke/visual/assets/ring_bg.png'}} progressTexture={{uri: 'res://smoke/visual/assets/ring.png'}} style={small} />
+    <GodotViewportView viewport="gallery_viewport" resizeMode="stretch" style={small} />
+    <Switch value style={small} />
+    <Slider value={0.5} style={{width: 100, height: 48, backgroundColor: '#ffffff', borderRadius: 12}} />
+    <ActivityIndicator animating={false} hidesWhenStopped={false} color="#003d5b" style={small} />
+    <TextInput style={{...input, backgroundColor: 'transparent', borderWidth: 1, borderColor: 'transparent', borderBottomColor: ink}} defaultValue="Underline" />
+    <TextInput style={input} defaultValue="Theme" />
+    <TextInput style={{...input, paddingLeft: 30, textAlign: 'right'}} defaultValue="Right" />
+    <Image source={picture} tintColor="transparent" style={{...item, borderWidth: 2, borderColor: ink}} />
+    <Image source={picture} resizeMode="center" style={{...item, overflow: 'hidden', width: 20, height: 20}} />
+    <Image source={picture} resizeMode="repeat" style={{...item, borderRadius: 24, borderWidth: 2, borderColor: 'transparent', backgroundColor: '#edae49'}} />
+    <Image source={picture} resizeMode="cover" style={{...item, width: 24, borderRadius: 12}} />
+    <Image source={picture} style={{...item, borderRadius: 16, overlayColor: '#edae49'}} />
+    <Text style={{...line, width: 100, color: 'transparent', backgroundColor: '#edae49'}}>Unseen</Text>
+  </Screen>;
+}
+
+AppRegistry.registerComponent('ComponentGallery', () => ComponentGallery);
 AppRegistry.registerComponent('GameUIGallery', () => GameUIGallery);
 AppRegistry.registerComponent('StyleGallery', () => StyleGallery);
 AppRegistry.registerComponent('EffectsGallery', () => EffectsGallery);

@@ -115,6 +115,7 @@ function AccessibilityApp() {
       <Section name="Components">
         <Image source={PIXEL} accessibilityLabel="Potion" style={styles.box} />
         <Switch accessibilityLabel="Music" value />
+        <Switch accessible accessibilityLabel="Sounds" />
         <TextInput accessibilityLabel="Name" defaultValue="Ada" style={styles.box} />
         <ScrollView accessibilityLabel="Rows" style={styles.list}>
           <Text>row</Text>

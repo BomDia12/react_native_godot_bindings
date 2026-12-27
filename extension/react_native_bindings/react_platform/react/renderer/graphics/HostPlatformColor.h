@@ -13,15 +13,22 @@ struct Color {
 	int32_t argb = 0;
 	// The PlatformColor names it follows, from rn_theme_color_item(), or 0.
 	uint32_t theme_item = 0;
+	// Zero is also transparent, a color of its own, so no color says so apart.
+	bool undefined = false;
 
 	constexpr Color(int32_t p_argb = 0, uint32_t p_theme_item = 0) :
 			argb(p_argb), theme_item(p_theme_item) {}
+	static constexpr Color make_undefined() {
+		Color color;
+		color.undefined = true;
+		return color;
+	}
 	constexpr operator int32_t() const { return argb; }
 	constexpr bool operator==(const Color &) const = default;
 };
 
 namespace HostPlatformColor {
-constexpr facebook::react::Color UndefinedColor{};
+constexpr facebook::react::Color UndefinedColor = facebook::react::Color::make_undefined();
 }
 
 inline Color hostPlatformColorFromRGBA(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
@@ -69,6 +76,6 @@ inline ColorComponents colorComponentsFromHostPlatformColor(Color color) {
 template <>
 struct std::hash<facebook::react::Color> {
 	size_t operator()(const facebook::react::Color &p_color) const {
-		return facebook::react::hash_combine(p_color.argb, p_color.theme_item);
+		return facebook::react::hash_combine(p_color.argb, p_color.theme_item, p_color.undefined);
 	}
 };

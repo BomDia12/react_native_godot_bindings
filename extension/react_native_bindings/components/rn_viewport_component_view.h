@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../godot_compat.h"
-#include "../mounting/rn_component_view.h"
+#include "rn_framed_component_view.h"
 
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/sub_viewport.hpp>
@@ -43,11 +43,10 @@ public:
 	void set_forward_input(bool p_forward);
 };
 
-class RNViewportViewComponentView : public RNComponentView {
+class RNViewportViewComponentView : public RNFramedComponentView {
 	RNViewportViewControl *view;
 
 public:
-	bool has_native_minimum() const override { return true; }
 	explicit RNViewportViewComponentView(facebook::react::Tag p_tag);
 	~RNViewportViewComponentView() override;
 	void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) override;

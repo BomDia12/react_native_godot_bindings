@@ -24,12 +24,16 @@ struct RNTextInputConfig {
 	int max_length = 0;
 	bool auto_focus = false;
 	bool targetable = true;
+	HorizontalAlignment alignment = HORIZONTAL_ALIGNMENT_LEFT;
+	// Whether the theme draws the box behind the text.
+	bool themed_box = true;
 };
 class RNTextInputControl : public Control {
 	GDCLASS(RNTextInputControl, Control);
 	Control *editor = nullptr;
 	Control *staged_editor = nullptr;
 	RNTextInputConfig config;
+	Vector4 insets;
 	bool right_to_left = false;
 	std::function<void(const StringName &, const Dictionary &)> event_callback;
 	Dictionary deferred_replacement;
@@ -54,6 +58,7 @@ class RNTextInputControl : public Control {
 	void _auto_focus();
 	Control *_create_editor(bool p_multiline);
 	void _configure_editor(Control *p_editor);
+	void _apply_box(Control *p_editor);
 	void _swap_editor();
 	String _submit_behavior() const;
 	void _emit(const StringName &p_event, Dictionary p_payload = Dictionary());
@@ -74,6 +79,8 @@ public:
 	void configure(const RNTextInputConfig &p_config);
 	// The editor fills this control, so it mirrors in place.
 	void set_right_to_left(bool p_rtl);
+	// Left, top, right and bottom distances from the edges to the text.
+	void set_insets(const Vector4 &p_insets);
 	void reconcile(int p_ack, const Variant &p_text, int p_start, int p_end);
 	void focus();
 	void blur();

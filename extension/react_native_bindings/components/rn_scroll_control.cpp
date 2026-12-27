@@ -153,6 +153,15 @@ void RNScrollControl::_scroll_changed(double) {
 	}
 	_emit_scroll("topScroll");
 }
+void RNScrollControl::set_border(real_t p_left, real_t p_top, real_t p_right, real_t p_bottom) {
+	const Vector4 widths(p_left, p_top, p_right, p_bottom);
+	if (widths != border) {
+		border = widths;
+		if (indicators) {
+			indicators->follow_scroll();
+		}
+	}
+}
 void RNScrollControl::set_overlay_indicators(bool p_horizontal, bool p_vertical) {
 	set_horizontal_scroll_mode(settings.horizontal ? SCROLL_MODE_SHOW_NEVER : SCROLL_MODE_DISABLED);
 	set_vertical_scroll_mode(settings.horizontal ? SCROLL_MODE_DISABLED : SCROLL_MODE_SHOW_NEVER);
@@ -172,8 +181,9 @@ RNScrollIndicators::RNScrollIndicators(RNScrollControl *p_scroll) :
 }
 void RNScrollIndicators::follow_scroll() {
 	if (scroll && scroll->is_inside_tree()) {
-		set_position(Point2());
-		set_size(scroll->get_size());
+		const Rect2 area = scroll->get_padding_box();
+		set_position(area.position);
+		set_size(area.size);
 		set_visible(scroll->is_visible_in_tree());
 	}
 	queue_redraw();
@@ -195,7 +205,8 @@ void RNScrollIndicators::_notification(int p_what) {
 	constexpr real_t MINIMUM_LENGTH = 16;
 	const ::Color color(0.5, 0.5, 0.5, 0.75);
 	const Size2 viewport = get_size();
-	const Size2 extent = scroll->get_content()->get_custom_minimum_size();
+	const Size2 hidden = scroll->get_size() - viewport;
+	const Size2 extent = scroll->get_content()->get_custom_minimum_size() - hidden;
 	if (vertical && extent.y > viewport.y && viewport.y > 0) {
 		const real_t length = MAX(MINIMUM_LENGTH, viewport.y * viewport.y / extent.y);
 		const real_t travel = viewport.y - length - INSET * 2;

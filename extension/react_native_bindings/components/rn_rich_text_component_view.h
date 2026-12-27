@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../mounting/rn_component_view.h"
 #include "../rn_godot.h"
+#include "rn_boxed_component_view.h"
 
 #include <godot_cpp/classes/control.hpp>
 #include <godot_cpp/classes/node.hpp>
@@ -11,8 +11,7 @@
 #include <string>
 #include <vector>
 
-// A host, because Godot's RichTextLabel can't be subclassed from a module. The
-// label fills it.
+// A host, because Godot's RichTextLabel can't be subclassed from a module.
 class RNRichTextControl : public Control {
 	GDCLASS(RNRichTextControl, Control);
 	RichTextLabel *label = nullptr;
@@ -39,7 +38,7 @@ public:
 	void stop_reveal();
 };
 
-class RNRichTextComponentView : public RNComponentView {
+class RNRichTextComponentView : public RNBoxedComponentView {
 	RNRichTextControl *host;
 	RichTextLabel *label;
 	std::vector<std::string> effect_paths;
@@ -59,6 +58,7 @@ public:
 	Control *get_focus_control() const override { return label; }
 	Node *get_native_node() const override { return label; }
 	void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) override;
+	void update_layout(const facebook::react::LayoutMetrics &p_metrics) override;
 	void update_event_emitter(const facebook::react::EventEmitter::Shared &p_emitter) override;
 	void handle_command(const std::string &p_name, const folly::dynamic &p_args) override;
 };

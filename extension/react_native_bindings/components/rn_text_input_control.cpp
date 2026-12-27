@@ -6,6 +6,7 @@
 
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/line_edit.hpp>
+#include <godot_cpp/classes/style_box_empty.hpp>
 #include <godot_cpp/classes/text_edit.hpp>
 
 namespace {
@@ -224,11 +225,39 @@ void RNTextInputControl::_configure_editor(Control *p_editor) {
 		line->set_editable(config.editable);
 		line->set_placeholder(config.placeholder);
 		line->set_secret(config.secure);
+		line->set_horizontal_alignment(config.alignment);
 		line->set_keep_editing_on_text_submit(_submit_behavior() == "submit");
 	} else {
 		auto *edit = Object::cast_to<TextEdit>(p_editor);
 		edit->set_editable(config.editable);
 		edit->set_placeholder(config.placeholder);
+	}
+	_apply_box(p_editor);
+}
+
+// The editor lays its text out inside the margins of its own StyleBox, so the
+// padding goes there.
+void RNTextInputControl::_apply_box(Control *p_editor) {
+	const real_t margins[4] = { insets.x, insets.y, insets.z, insets.w };
+	for (const char *name : { "normal", "read_only" }) {
+		const Ref<StyleBox> themed = get_theme_stylebox(name, p_editor->get_class());
+		Ref<StyleBox> box = config.themed_box ? Ref<StyleBox>(themed->duplicate()) : Ref<StyleBox>(memnew(StyleBoxEmpty));
+		for (int side = 0; side < 4; ++side) {
+			box->set_content_margin(Side(side), margins[side]);
+		}
+		p_editor->add_theme_stylebox_override(name, box);
+	}
+	if (config.themed_box) {
+		p_editor->remove_theme_stylebox_override("focus");
+	} else {
+		p_editor->add_theme_stylebox_override("focus", memnew(StyleBoxEmpty));
+	}
+}
+
+void RNTextInputControl::set_insets(const Vector4 &p_insets) {
+	if (insets != p_insets) {
+		insets = p_insets;
+		_apply_box(editor);
 	}
 }
 void RNTextInputControl::_swap_editor() {
@@ -427,6 +456,9 @@ void RNTextInputControl::_notification(int p_what) {
 		if (staged_editor) {
 			rn_fill_exactly(staged_editor, this);
 		}
+	}
+	if (p_what == NOTIFICATION_THEME_CHANGED) {
+		_apply_box(editor);
 	}
 	if (p_what == NOTIFICATION_ENTER_TREE && auto_focus_pending) {
 		callable_mp(this, &RNTextInputControl::_auto_focus).call_deferred();

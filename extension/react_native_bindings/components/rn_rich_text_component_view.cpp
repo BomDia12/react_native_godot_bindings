@@ -27,20 +27,14 @@ RNRichTextControl::RNRichTextControl() {
 	label->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 	label->set_mouse_filter(MOUSE_FILTER_PASS);
 	add_child(label, false, INTERNAL_MODE_FRONT);
-	label->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
-	rn_fill_exactly(label, this);
 	label->connect("meta_clicked", callable_mp(this, &RNRichTextControl::_meta_clicked));
 	label->connect("meta_hover_started", callable_mp(this, &RNRichTextControl::_meta_hover_started));
 	label->connect("meta_hover_ended", callable_mp(this, &RNRichTextControl::_meta_hover_ended));
 }
 
-// Before the label enters the tree and lays itself out against this control.
 void RNRichTextControl::_notification(int p_what) {
 	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
 		rn_hide_inside_grouped_view(this);
-	}
-	if (p_what == NOTIFICATION_ENTER_TREE || p_what == NOTIFICATION_RESIZED) {
-		rn_fill_exactly(label, this);
 	}
 }
 
@@ -91,7 +85,7 @@ void RNRichTextControl::reveal(double p_ratio, double p_seconds) {
 }
 
 RNRichTextComponentView::RNRichTextComponentView(Tag p_tag) :
-		RNComponentView(p_tag, memnew(RNRichTextControl)), host(Object::cast_to<RNRichTextControl>(get_control())), label(host->get_label()) {
+		RNBoxedComponentView(p_tag, memnew(RNRichTextControl)), host(Object::cast_to<RNRichTextControl>(get_control())), label(host->get_label()) {
 }
 
 RNRichTextComponentView::~RNRichTextComponentView() {
@@ -152,7 +146,7 @@ void RNRichTextComponentView::_apply_text() {
 }
 
 void RNRichTextComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
-	RNComponentView::update_props(p_old, p_new);
+	RNBoxedComponentView::update_props(p_old, p_new);
 	const auto old = std::static_pointer_cast<const GodotRichTextProps>(p_old);
 	const auto &next = static_cast<const GodotRichTextProps &>(*p_new);
 	label->set_theme_type_variation(rn_string(next.godotThemeType));
@@ -176,8 +170,14 @@ void RNRichTextComponentView::update_props(const Props::Shared &p_old, const Pro
 	}
 }
 
+void RNRichTextComponentView::update_layout(const LayoutMetrics &p_metrics) {
+	RNBoxedComponentView::update_layout(p_metrics);
+	const Rect content = p_metrics.getContentFrame();
+	rn_set_exact_rect(label, Rect2(content.origin.x, content.origin.y, content.size.width, content.size.height));
+}
+
 void RNRichTextComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter) {
-	RNComponentView::update_event_emitter(p_emitter);
+	RNBoxedComponentView::update_event_emitter(p_emitter);
 	auto emitter = std::static_pointer_cast<const GodotRichTextEventEmitter>(p_emitter);
 	if (!emitter) {
 		host->set_callbacks(nullptr, nullptr, nullptr, nullptr);

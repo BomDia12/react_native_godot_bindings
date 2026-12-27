@@ -2,38 +2,16 @@
 
 #include "../rn_godot.h"
 #include "rn_accessibility.h"
-#include "rn_clip.h"
 #include "rn_paint_atlas.h"
-#include "rn_shader_cache.h"
+#include "rn_style_box.h"
 
-#include <godot_cpp/classes/material.hpp>
+#include <godot_cpp/classes/atlas_texture.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
 
-namespace {
-
-constexpr const char *ROUNDED_IMAGE_SHADER = R"(
-shader_type canvas_item;
-%s
-uniform vec4 image_rect;
-uniform vec4 image_radii_x;
-uniform vec4 image_radii_y;
-varying vec2 local_position;
-void vertex() {
-	local_position = VERTEX;
-	%s
-}
-void fragment() {
-	float coverage = clamp(0.5 - rn_rounded_distance(local_position, image_rect, image_radii_x, image_radii_y), 0.0, 1.0);
-	// Only the overlay color's rectangle has negative texture coordinates.
-	COLOR.a *= (UV.x < -0.5 ? 1.0 - coverage : coverage) * rn_clip_coverage();
-}
-)";
-
-} // namespace
-
-void RNImageControl::set_corners(const RNRoundedRect &p_corners) {
-	corners = p_corners;
+void RNImageControl::set_cut(const RNRoundedRect &p_border_box, const std::optional<RNRoundedRect> &p_cut) {
+	border_box = p_border_box;
+	cut = p_cut;
 	queue_redraw();
-	_update_rounding();
 }
 
 void RNImageControl::set_overlay_color(const Color &p_color) {
@@ -43,33 +21,69 @@ void RNImageControl::set_overlay_color(const Color &p_color) {
 	}
 }
 
-// Rounded corners and enclosing rounded clips both need this control's own
-// shader; without either, it draws with the default or inherited material.
-void RNImageControl::_update_rounding() {
-	const Vector<RNClip> stack = is_inside_tree() ? rn_clip_stack(get_parent()) : Vector<RNClip>();
-	if (!corners.has_radius() && stack.is_empty()) {
-		if (rounding.is_valid()) {
-			set_material(Ref<Material>());
-			rn_inherit_clip(this);
+// The rectangle that TextureRect's stretch modes draw the texture in.
+static Rect2 stretched_rect(TextureRect::StretchMode p_mode, const Size2 &p_box, const Size2 &p_texture) {
+	Size2 size = p_box;
+	switch (p_mode) {
+		case TextureRect::STRETCH_KEEP_ASPECT_COVERED:
+			size = p_texture * MAX(p_box.x / p_texture.x, p_box.y / p_texture.y);
+			break;
+		case TextureRect::STRETCH_KEEP_ASPECT_CENTERED:
+			size = p_texture * MIN(p_box.x / p_texture.x, p_box.y / p_texture.y);
+			break;
+		case TextureRect::STRETCH_KEEP_CENTERED:
+			size = p_texture;
+			break;
+		case TextureRect::STRETCH_TILE:
+			return Rect2(Point2(), p_texture);
+		default:
+			break;
+	}
+	return Rect2((p_box - size) / 2, size);
+}
+
+// A mesh instead of a shader, so that rounded images batch with what is drawn
+// around them.
+void RNImageControl::_draw_cut() {
+	RNStyleBox::Batch overlay;
+	if (border_box.has_radius() && overlay_color.a > 0) {
+		RNRoundedRect square;
+		square.rect = border_box.rect;
+		::Vector<Point2> edge = border_box.grown(0.5).contour();
+		for (Point2 &point : edge) {
+			point = point.clamp(square.rect.position, square.rect.get_end());
 		}
-		set_notify_transform(false);
+		overlay.ring(square.contour(), overlay_color, edge, overlay_color);
+		overlay.ring(edge, overlay_color, border_box.grown(-0.5).contour(), Color(overlay_color, 0));
+		RenderingServer::get_singleton()->canvas_item_add_triangle_array(get_canvas_item(), overlay.indices, overlay.points, overlay.colors);
+	}
+	Ref<Texture2D> texture = get_texture();
+	if (texture.is_null() || !texture->get_size().x || !texture->get_size().y) {
 		return;
 	}
-	if (rounding.is_null()) {
-		rounding.instantiate();
-		rounding->set_shader(rn_cached_shader(vformat(ROUNDED_IMAGE_SHADER, rn_clip_shader_code(), RN_CLIP_VERTEX)));
+	Rect2 pixels(Point2(), texture->get_size());
+	Rect2 area = stretched_rect(get_stretch_mode(), get_size(), pixels.size);
+	// Triangles read the whole texture that an AtlasTexture shows a region of.
+	if (const AtlasTexture *region = Object::cast_to<AtlasTexture>(*texture); region && region->get_atlas().is_valid()) {
+		const Rect2 margin = region->get_margin();
+		const Vector2 scale = area.size / pixels.size;
+		pixels = Rect2(region->get_region().position, pixels.size - margin.size);
+		area = Rect2(area.position + margin.position * scale, pixels.size * scale);
+		texture = region->get_atlas();
 	}
-	set_material(rounding);
-	set_use_parent_material(false);
-	set_notify_transform(true);
-	RNRoundedRect shape = corners;
-	if (!shape.rect.has_area()) {
-		shape.rect = Rect2(Point2(), get_size());
+	const Vector2 texel = Vector2(1, 1) / texture->get_size();
+	const bool tiles = get_stretch_mode() == STRETCH_TILE;
+	const ::Vector<Point2> inner = cut->grown(-0.5).contour();
+	const Color white(1, 1, 1);
+	RNStyleBox::Batch picture;
+	picture.convex(inner, white);
+	picture.ring(cut->grown(0.5).contour(), Color(1, 1, 1, 0), inner, white);
+	for (int i = 0; i < picture.points.size(); ++i) {
+		Point2 &point = picture.points[i];
+		point = tiles ? point : point.clamp(area.position, area.get_end());
+		picture.uvs[i] = (pixels.position + (point - area.position) / area.size * pixels.size) * texel;
 	}
-	rounding->set_shader_parameter("image_rect", Vector4(shape.rect.position.x, shape.rect.position.y, shape.rect.size.x, shape.rect.size.y));
-	rounding->set_shader_parameter("image_radii_x", Vector4(shape.radii[0].x, shape.radii[1].x, shape.radii[2].x, shape.radii[3].x));
-	rounding->set_shader_parameter("image_radii_y", Vector4(shape.radii[0].y, shape.radii[1].y, shape.radii[2].y, shape.radii[3].y));
-	rn_set_clip_uniforms(rounding.ptr(), stack);
+	RenderingServer::get_singleton()->canvas_item_add_triangle_array(get_canvas_item(), picture.indices, picture.points, picture.colors, picture.uvs, PackedInt32Array(), PackedFloat32Array(), texture->get_rid());
 }
 
 void RNImageControl::_notification(int p_what) {
@@ -81,16 +95,11 @@ void RNImageControl::_notification(int p_what) {
 			rn_hide_inside_grouped_view(this);
 		} break;
 		case NOTIFICATION_DRAW: {
-			if (corners.has_radius() && overlay_color.a > 0) {
-				const Point2 uv(-1, -1);
-				const Rect2 &box = corners.rect;
-				draw_colored_polygon({ box.position, box.position + Point2(box.size.x, 0), box.get_end(), box.position + Point2(0, box.size.y) }, overlay_color, { uv, uv, uv, uv });
+			if (cut) {
+				// In place of what TextureRect has drawn.
+				RenderingServer::get_singleton()->canvas_item_clear(get_canvas_item());
+				_draw_cut();
 			}
-		} break;
-		case NOTIFICATION_ENTER_TREE:
-		case NOTIFICATION_TRANSFORM_CHANGED:
-		case RN_NOTIFICATION_CLIP_CHANGED: {
-			_update_rounding();
 		} break;
 		case RN_NOTIFICATION_ATLAS_RENEWED: {
 			_show_texture();
@@ -112,6 +121,7 @@ void RNImageControl::set_mode(StretchMode p_mode) {
 		return;
 	}
 	set_stretch_mode(p_mode);
+	set_texture_repeat(p_mode == STRETCH_TILE ? TEXTURE_REPEAT_ENABLED : TEXTURE_REPEAT_PARENT_NODE);
 	_show_texture();
 }
 

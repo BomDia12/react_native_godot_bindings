@@ -22,6 +22,13 @@ mapping that a Godot `Control` doesn't have.
 
 `skewX` and `skewY` have no equivalent in a Godot `Control`'s transform.
 
+## Shadows of one platform
+
+`shadowColor`, `shadowOffset`, `shadowOpacity` and `shadowRadius`, which React Native draws only on
+iOS, and `elevation`, which it draws only on Android, are ignored. `boxShadow` draws in Godot, as it
+does on both.
+
+
 ## Font variation settings
 
 The `fontVariationSettings` style is ignored. A `FontVariation` resource with its own coordinates,

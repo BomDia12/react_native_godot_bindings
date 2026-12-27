@@ -72,7 +72,10 @@ public:
 	// Godot asks for these synchronously, so React declares them ahead of a drag.
 	void set_drag(const Dictionary &p_data, const Ref<Texture2D> &p_preview, const Array &p_drop_types);
 	void set_drag_callbacks(std::function<void(const Variant &, const Point2 &)> p_dropped, std::function<void(bool)> p_ended);
-	void copy_drag_callbacks_to(RNViewControl *p_other) const { p_other->set_drag_callbacks(dropped, drag_ended); }
+	void copy_drag_to(RNViewControl *p_other) const {
+		p_other->set_drag(drag_data, drag_preview, drop_types);
+		p_other->set_drag_callbacks(dropped, drag_ended);
+	}
 	Variant _get_drag_data(const Point2 &p_point) override;
 	bool _can_drop_data(const Point2 &p_point, const Variant &p_data) const override;
 	void _drop_data(const Point2 &p_point, const Variant &p_data) override;

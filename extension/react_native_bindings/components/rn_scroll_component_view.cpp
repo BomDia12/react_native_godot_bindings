@@ -1,5 +1,7 @@
 #include "rn_scroll_component_view.h"
 
+#include "rn_exact_rect.h"
+
 #include <react/renderer/components/scrollview/ScrollViewEventEmitter.h>
 #include <react/renderer/components/scrollview/ScrollViewProps.h>
 #include <react/renderer/components/scrollview/ScrollViewState.h>
@@ -19,11 +21,16 @@ std::shared_ptr<const ScrollViewState> scrolled_state(const ScrollViewState &p_c
 } //namespace
 
 RNScrollComponentView::RNScrollComponentView(Tag p_tag) :
-		RNComponentView(p_tag, memnew(RNScrollControl)), scroll(Object::cast_to<RNScrollControl>(get_control())) {
+		RNViewComponentView(p_tag), scroll(memnew(RNScrollControl)) {
+	// The View clips, to the padding box and its rounded corners.
+	scroll->set_clip_contents(false);
+	get_styled_container()->add_child(scroll);
+	raise_draw_reach(INFINITY);
 }
 
 void RNScrollComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
-	RNComponentView::update_props(p_old, p_new);
+	RNViewComponentView::update_props(p_old, p_new);
+	scroll->set_mouse_filter(get_control()->get_mouse_filter());
 	const auto &next = static_cast<const ScrollViewProps &>(*p_new);
 	RNScrollSettings settings;
 	settings.horizontal = next.horizontal;
@@ -50,10 +57,27 @@ void RNScrollComponentView::update_props(const Props::Shared &p_old, const Props
 }
 
 void RNScrollComponentView::update_state(const State::Shared &p_state) {
-	RNComponentView::update_state(p_state);
-	const ScrollViewState &data = std::static_pointer_cast<const ConcreteState<ScrollViewState>>(p_state)->getData();
-	const Size content = data.getContentSize();
-	scroll->set_content_extent(Size2(content.width, content.height));
+	RNViewComponentView::update_state(p_state);
+	_update_extent();
+}
+
+void RNScrollComponentView::update_layout(const LayoutMetrics &p_metrics) {
+	RNViewComponentView::update_layout(p_metrics);
+	rn_set_exact_rect(scroll, Rect2(Point2(), get_control()->get_size()));
+	const EdgeInsets &border = p_metrics.borderWidth;
+	scroll->set_border(border.left, border.top, border.right, border.bottom);
+	_update_extent();
+}
+
+// Yoga offsets the content by the start of the padding and border, and nothing
+// says that they also follow its end.
+void RNScrollComponentView::_update_extent() {
+	const auto concrete = std::static_pointer_cast<const ConcreteState<ScrollViewState>>(state);
+	if (concrete) {
+		const Size content = concrete->getData().getContentSize();
+		const EdgeInsets &insets = layout_metrics.contentInsets;
+		scroll->set_content_extent(Size2(content.width + insets.right, content.height + insets.bottom));
+	}
 }
 
 void RNScrollComponentView::mounting_did_finish() {
@@ -77,7 +101,7 @@ RNScrollComponentView *RNScrollComponentView::_outermost_list() {
 // Godot visits every item in the tree at each frame and draws those that the
 // ScrollContainer's clip cuts away, so the rows out of view leave the renderer.
 Rect2 RNScrollComponentView::area_of_children(const Rect2 &p_area) {
-	const Rect2 area = scroll->is_clipping_contents() ? p_area.intersection(Rect2(Point2(), scroll->get_size())) : p_area;
+	const Rect2 area = props->getClipsContentToBounds() ? p_area.intersection(Rect2(Point2(), scroll->get_size())) : p_area;
 	return Rect2(area.position - scroll->usable_viewport().position + Point2(scroll->get_h_scroll(), scroll->get_v_scroll()), area.size);
 }
 
@@ -118,7 +142,7 @@ RNScrollComponentView::~RNScrollComponentView() {
 }
 
 void RNScrollComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter) {
-	RNComponentView::update_event_emitter(p_emitter);
+	RNViewComponentView::update_event_emitter(p_emitter);
 	RNScrollCallbacks callbacks;
 	callbacks.event = [this](const StringName &p_event) {
 		if (p_event == StringName("topScroll")) {
@@ -141,9 +165,11 @@ void RNScrollComponentView::handle_command(const std::string &p_name, const foll
 	} else if (p_name == "flashScrollIndicators") {
 		scroll->get_h_scroll_bar()->queue_redraw();
 		scroll->get_v_scroll_bar()->queue_redraw();
+	} else {
+		RNViewComponentView::handle_command(p_name, p_args);
 	}
 }
 
 bool RNScrollComponentView::owns_input_control(Control *p_control) const {
-	return p_control == scroll || p_control == scroll->get_content() || p_control == scroll->get_h_scroll_bar() || p_control == scroll->get_v_scroll_bar();
+	return p_control == get_control() || p_control == scroll || p_control == scroll->get_content() || p_control == scroll->get_h_scroll_bar() || p_control == scroll->get_v_scroll_bar();
 }

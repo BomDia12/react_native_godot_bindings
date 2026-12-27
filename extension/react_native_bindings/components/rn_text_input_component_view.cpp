@@ -3,7 +3,7 @@
 #include "../godot_compat.h"
 #include "rn_text_shaper.h"
 
-#include <react/renderer/components/textinput/GodotTextInputProps.h>
+#include <react/renderer/components/textinput/GodotTextInputShadowNode.h>
 #include <react/renderer/components/textinput/TextInputEventEmitter.h>
 
 using namespace facebook::react;
@@ -27,14 +27,27 @@ String submit_behavior(SubmitBehavior p_behavior) {
 	}
 }
 
+// LineEdit swaps left and right in right-to-left layouts, as React Native does.
+HorizontalAlignment line_alignment(TextAlignment p_alignment) {
+	switch (p_alignment) {
+		case TextAlignment::Center:
+			return HORIZONTAL_ALIGNMENT_CENTER;
+		case TextAlignment::Right:
+		case TextAlignment::End:
+			return HORIZONTAL_ALIGNMENT_RIGHT;
+		default:
+			return HORIZONTAL_ALIGNMENT_LEFT;
+	}
+}
+
 } // namespace
 
 RNTextInputComponentView::RNTextInputComponentView(Tag p_tag, SurfaceId p_surface, std::shared_ptr<const RNTextShaper> p_shaper) :
-		RNComponentView(p_tag, memnew(RNTextInputControl)), input(Object::cast_to<RNTextInputControl>(get_control())), surface(p_surface), shaper(std::move(p_shaper)) {
+		RNBoxedComponentView(p_tag, memnew(RNTextInputControl)), input(Object::cast_to<RNTextInputControl>(get_control())), surface(p_surface), shaper(std::move(p_shaper)) {
 }
 
 void RNTextInputComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
-	RNComponentView::update_props(p_old, p_new);
+	RNBoxedComponentView::update_props(p_old, p_new);
 	const auto &next = static_cast<const GodotTextInputProps &>(*p_new);
 	_configure();
 
@@ -48,6 +61,7 @@ void RNTextInputComponentView::update_props(const Props::Shared &p_old, const Pr
 
 // Fonts and colors that props leave out come from the surface's theme.
 void RNTextInputComponentView::theme_changed() {
+	RNBoxedComponentView::theme_changed();
 	_configure();
 }
 
@@ -66,7 +80,17 @@ void RNTextInputComponentView::_configure() {
 	config.max_length = next.maxLength == std::numeric_limits<int>::max() ? 0 : next.maxLength;
 	config.auto_focus = next.autoFocus;
 	config.targetable = next.pointerEvents != PointerEventsMode::None && next.pointerEvents != PointerEventsMode::BoxNone;
+	config.alignment = line_alignment(next.textAttributes.alignment.value_or(TextAlignment::Natural));
+	// A background or border of its own replaces the theme's box.
+	config.themed_box = !next.backgroundColor && next.backgroundImage.empty() && layout_metrics.borderWidth == EdgeInsets{};
 	input->configure(config);
+	_apply_insets();
+}
+
+void RNTextInputComponentView::_apply_insets() {
+	const EdgeInsets &own = layout_metrics.contentInsets;
+	const bool right_to_left = layout_metrics.layoutDirection == LayoutDirection::RightToLeft;
+	input->set_insets(Vector4(own.left, own.top, own.right, own.bottom) + themePadding(static_cast<const GodotTextInputProps &>(*props), *shaper->get_theme_metrics(surface), right_to_left));
 }
 
 void RNTextInputComponentView::_emit(const StringName &p_event, const Dictionary &p_payload) {
@@ -104,12 +128,15 @@ RNTextInputComponentView::~RNTextInputComponentView() {
 }
 
 void RNTextInputComponentView::update_layout(const LayoutMetrics &p_metrics) {
-	RNComponentView::update_layout(p_metrics);
+	RNBoxedComponentView::update_layout(p_metrics);
 	input->set_right_to_left(p_metrics.layoutDirection == LayoutDirection::RightToLeft);
+	if (props) {
+		_configure();
+	}
 }
 
 void RNTextInputComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter) {
-	RNComponentView::update_event_emitter(p_emitter);
+	RNBoxedComponentView::update_event_emitter(p_emitter);
 	input->set_event_callback([this](const StringName &p_event, const Dictionary &p_payload) { _emit(p_event, p_payload); });
 }
 
