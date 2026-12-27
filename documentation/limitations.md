@@ -28,6 +28,11 @@ mapping that a Godot `Control` doesn't have.
 iOS, and `elevation`, which it draws only on Android, are ignored. `boxShadow` draws in Godot, as it
 does on both.
 
+## Focus of native controls
+
+A `Switch` and the other components that wrap a Godot control keep that control's own focus mode, so
+`focusable={false}` has no effect on them.
+
 
 ## Font variation settings
 

@@ -236,9 +236,60 @@ root, and any touch end releases it.
 ### Gamepads and focus
 
 Godot's `ui_*` actions move focus between focusable views, and `ui_accept` from a
-non-keyboard device presses the focused view. Godot binds no gamepad button to `ui_accept`
+non-keyboard device presses the focused view; press and release must reach the same view.
+Godot binds no gamepad button to `ui_accept`
 or `ui_cancel` by default; add them in the Input Map. `nextFocusUp`/`Down`/`Left`/`Right`/
 `Forward` take a view's React tag (`findNodeHandle`), and `hasTVPreferredFocus` takes focus.
+
+React Native draws nothing on a focused view, so a game for gamepads has to. A click also
+focuses a view; `useLastInputDevice` tells the two apart:
+
+```jsx
+import {useState} from 'react';
+import {Pressable, StyleSheet} from 'react-native';
+import {useLastInputDevice} from 'godot-react-native/input';
+
+function MenuButton({style, ...props}) {
+  const [focused, setFocused] = useState(false);
+  const device = useLastInputDevice();
+  const showsFocus = focused && (device === 'joypad' || device === 'keyboard');
+  return (
+    <Pressable
+      focusable
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={[styles.button, style, showsFocus && styles.focused]}
+      {...props}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {padding: 12, borderRadius: 8, backgroundColor: '#26324a'},
+  focused: {outlineWidth: 3, outlineColor: '#ffd166', outlineOffset: 2},
+});
+```
+
+An open `Modal` takes the focus of its root and keeps it inside. Other roots and the game's own
+controls can still take focus, and clicks where they are drawn above it. `ui_cancel` pressed in the
+`Modal`, by Escape or a gamepad, and Godot's back requests call its `onRequestClose` and reach
+neither `BackHandler` nor the game. Closing it returns focus to the view that had it:
+
+```jsx
+<Modal transparent visible={paused} onRequestClose={() => setPaused(false)}>
+  <View style={{flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12}}>
+    <MenuButton hasTVPreferredFocus onPress={() => setPaused(false)}>
+      <Text>Resume</Text>
+    </MenuButton>
+    <MenuButton onPress={quitToTitle}>
+      <Text>Quit to title</Text>
+    </MenuButton>
+  </View>
+</Modal>
+```
+
+A `Modal` that opens in a hidden root takes no focus. When the root shows, only a view in it with
+`hasTVPreferredFocus` does.
 
 `BackHandler` listeners receive `ui_cancel` pressed in a React view and Godot's back
 requests. Roots take `ui_cancel` from the game only while a listener exists; when none

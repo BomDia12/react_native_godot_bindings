@@ -175,6 +175,7 @@ public:
 	SubViewport *find_viewport(const String &p_name) const;
 	void send_message(std::optional<int> p_root_tag, const String &p_name, const Variant &p_payload);
 	bool handles_back_press() const;
+	void go_back();
 	void back_pressed(bool p_go_back_request);
 	void invoke_default_back_press();
 	bool is_default_back_press(const Ref<InputEvent> &p_event) const { return p_event.ptr() == default_back_press.ptr(); }

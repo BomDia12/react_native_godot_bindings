@@ -1,13 +1,14 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Animated, AppRegistry, BackHandler, Easing, findNodeHandle, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {Animated, AppRegistry, BackHandler, Easing, findNodeHandle, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View} from 'react-native';
 import GodotScene from 'godot-react-native/GodotScene';
+import GodotWindow from 'godot-react-native/GodotWindow';
 import {useGodotRootState} from 'godot-react-native/root';
 
 global.__godotEmbedding = {};
 global.__godotRootStates = {};
 global.__godotTimers = {fired: 0};
 global.__godotScenes = {loads: [], errors: []};
-global.__godotGamepad = {presses: [], backPresses: 0, handlesBack: true};
+global.__godotGamepad = {presses: [], backPresses: 0, handlesBack: true, closeRequests: 0, otherCloseRequests: 0};
 
 global.__godotStartTimer = delay => {
   global.__godotTimers.fired = 0;
@@ -111,9 +112,13 @@ function GamepadApp() {
   const lastRef = useRef(null);
   const [lastTag, setLastTag] = useState(null);
   const [late, setLate] = useState(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogWindow, setDialogWindow] = useState(null);
   useEffect(() => setLastTag(findNodeHandle(lastRef.current)), []);
   global.__godotGamepadClearNextFocus = () => setLastTag(null);
   global.__godotGamepadShowLate = setLate;
+  global.__godotGamepadOpenDialog = () => setDialogOpen(true);
+  global.__godotGamepadShowDialogWindow = setDialogWindow;
   const press = name => () => global.__godotGamepad.presses.push(name);
   return (
     <View style={styles.fill}>
@@ -130,6 +135,55 @@ function GamepadApp() {
       <Pressable nativeID="last" ref={lastRef} focusable onPress={press('last')} style={styles.button} />
       {late && <View nativeID="late" focusable={late === 'focusable'} hasTVPreferredFocus style={styles.button} />}
       {late && <View nativeID="sentinel" focusable hasTVPreferredFocus style={styles.button} />}
+      <Modal
+        transparent
+        visible={dialogOpen}
+        onRequestClose={() => {
+          global.__godotGamepad.closeRequests += 1;
+          setDialogOpen(false);
+        }}>
+        <Pressable nativeID="confirm" focusable hasTVPreferredFocus onPress={press('confirm')} style={styles.button} />
+        <Pressable nativeID="cancel" focusable onPress={press('cancel')} style={styles.button} />
+      </Modal>
+      {dialogWindow && (
+        <GodotWindow title="Dialog" width={200} height={100}>
+          <Pressable nativeID="windowButton" focusable style={styles.button} />
+          <View nativeID="windowSpace" style={styles.fill} />
+          <Modal
+            transparent
+            visible={dialogWindow === 'open'}
+            onRequestClose={() => {
+              global.__godotGamepad.closeRequests += 1;
+              setDialogWindow('closed');
+            }}>
+            <Pressable nativeID="windowConfirm" focusable hasTVPreferredFocus style={styles.button} />
+          </Modal>
+        </GodotWindow>
+      )}
+    </View>
+  );
+}
+
+// A second root beside the gamepad's, with a dialog and a native control of its own.
+function OtherRootApp() {
+  const aboveRef = useRef(null);
+  const [aboveTag, setAboveTag] = useState(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  useEffect(() => setAboveTag(findNodeHandle(aboveRef.current)), []);
+  global.__godotGamepadOpenOtherDialog = () => setDialogOpen(true);
+  return (
+    <View style={styles.fill}>
+      <View nativeID="above" ref={aboveRef} focusable style={styles.button} />
+      <Switch nativeID="switch" hasTVPreferredFocus nextFocusUp={aboveTag ?? undefined} />
+      <Modal
+        transparent
+        visible={dialogOpen}
+        onRequestClose={() => {
+          global.__godotGamepad.otherCloseRequests += 1;
+          setDialogOpen(false);
+        }}>
+        <View nativeID="otherDialog" style={styles.button} />
+      </Modal>
     </View>
   );
 }
@@ -164,6 +218,7 @@ const styles = StyleSheet.create({
 
 AppRegistry.registerComponent('GodotEmbeddingApp', () => EmbeddingApp);
 AppRegistry.registerComponent('GodotRootStateApp', () => RootStateApp);
+AppRegistry.registerComponent('GodotOtherRootApp', () => OtherRootApp);
 AppRegistry.registerComponent('GodotSceneApp', () => GodotSceneApp);
 AppRegistry.registerComponent('GodotSceneLeavingApp', () => GodotSceneLeavingApp);
 AppRegistry.registerComponent('GodotSceneNestedApp', () => GodotSceneNestedApp);

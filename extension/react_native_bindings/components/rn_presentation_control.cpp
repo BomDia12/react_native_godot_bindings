@@ -49,16 +49,30 @@ std::shared_ptr<RNModalDomain> modal_domain(RNModalControl *p_modal, Control *p_
 	}
 	return domain;
 }
+// Only the last modal opened can hold focus, whether Tab, a gamepad or the game moves it.
+void contain_focus(const RNModalDomain &p_domain) {
+	auto *container = Object::cast_to<Control>(ObjectDB::get_instance(p_domain.container));
+	if (!container) {
+		return;
+	}
+	container->set_focus_behavior_recursive(p_domain.stack.is_empty() ? Control::FOCUS_BEHAVIOR_INHERITED : Control::FOCUS_BEHAVIOR_DISABLED);
+	for (int i = 0; i < p_domain.stack.size(); ++i) {
+		if (auto *modal = Object::cast_to<RNModalControl>(ObjectDB::get_instance(p_domain.stack[i]))) {
+			modal->get_overlay()->set_focus_behavior_recursive(i == p_domain.stack.size() - 1 ? Control::FOCUS_BEHAVIOR_ENABLED : Control::FOCUS_BEHAVIOR_DISABLED);
+		}
+	}
+}
 } //namespace
+Vector<ObjectID> RNModalControl::open_modals;
 RNModalControl::RNModalControl() {
 	set_mouse_filter(MOUSE_FILTER_IGNORE);
 	overlay = memnew(RNModalOverlay);
 	overlay_id = overlay->get_instance_id();
-	// Tab stays inside a top-level control.
 	overlay->set_as_top_level(true);
 	overlay->set_mouse_filter(MOUSE_FILTER_STOP);
 	overlay->set_clip_contents(true);
-	overlay->set_focus_mode(FOCUS_ALL);
+	// Holds focus until something inside does, but Tab and the D-pad never move back to it.
+	overlay->set_focus_mode(FOCUS_CLICK);
 	overlay->hide();
 	add_child(overlay);
 	set_process_input(true);
@@ -79,12 +93,14 @@ void RNModalControl::_remove_presentation() {
 	const bool overlay_alive = ObjectDB::get_instance(overlay_id) != nullptr;
 	const bool top = is_top();
 	Control *focus_owner = is_inside_tree() ? get_viewport()->gui_get_focus_owner() : nullptr;
-	const bool owns_focus = overlay_alive && focus_owner && (focus_owner == overlay || overlay->is_ancestor_of(focus_owner));
+	const bool owns_focus = overlay_alive && (!focus_owner || focus_owner == overlay || overlay->is_ancestor_of(focus_owner));
 	domain->stack.erase(ObjectID(get_instance_id()));
+	open_modals.erase(ObjectID(get_instance_id()));
 	presented = false;
 	if (overlay_alive) {
 		overlay->hide();
 	}
+	contain_focus(*domain);
 	if (top && owns_focus) {
 		Control *target = nullptr;
 		if (!domain->stack.is_empty()) {
@@ -98,7 +114,7 @@ void RNModalControl::_remove_presentation() {
 		} else {
 			target = Object::cast_to<Control>(ObjectDB::get_instance(domain->saved_focus));
 			auto *container = Object::cast_to<Control>(ObjectDB::get_instance(domain->container));
-			if (!container || !target || (container != target && !container->is_ancestor_of(target))) {
+			if (!container || !target || (container != target && !container->is_ancestor_of(target) && !in_open_modal(target))) {
 				target = nullptr;
 			}
 		}
@@ -170,7 +186,7 @@ void RNModalControl::present(bool p_visible, const Color &p_backdrop, const Size
 	if (showing) {
 		domain = modal_domain(this, container);
 		Control *focus_owner = get_viewport()->gui_get_focus_owner();
-		const bool owns_focus = !focus_owner || focus_owner == container || container->is_ancestor_of(focus_owner);
+		const bool owns_focus = !focus_owner || focus_owner == container || container->is_ancestor_of(focus_owner) || in_open_modal(focus_owner);
 		if (domain->stack.is_empty()) {
 			domain->saved_focus = owns_focus && focus_owner ? focus_owner->get_instance_id() : ObjectID();
 		} else {
@@ -180,10 +196,12 @@ void RNModalControl::present(bool p_visible, const Color &p_backdrop, const Size
 			}
 		}
 		domain->stack.push_back(ObjectID(get_instance_id()));
+		open_modals.push_back(ObjectID(get_instance_id()));
 		presented = true;
 		container->move_child(overlay, container->get_child_count() - 1);
 		overlay->show();
-		if (owns_focus) {
+		contain_focus(*domain);
+		if (owns_focus && overlay->is_visible_in_tree()) {
 			overlay->grab_focus();
 		}
 		if (callbacks.presented) {
@@ -204,14 +222,49 @@ void RNModalControl::request_close() {
 		callbacks.request_close();
 	}
 }
-void RNModalControl::_input(const Ref<InputEvent> &p_event) {
-	Ref<InputEventKey> key = p_event;
-	if (key.is_valid() && key->is_pressed() && !key->is_echo() && key->get_keycode() == KEY_ESCAPE && is_top()) {
-		Control *focus_owner = get_viewport()->gui_get_focus_owner();
-		if (focus_owner && (focus_owner == overlay || overlay->is_ancestor_of(focus_owner))) {
-			request_close();
-			get_viewport()->set_input_as_handled();
+bool RNModalControl::in_open_modal(Control *p_control) {
+	for (const ObjectID &id : open_modals) {
+		auto *modal = Object::cast_to<RNModalControl>(ObjectDB::get_instance(id));
+		if (modal && (modal->overlay == p_control || modal->overlay->is_ancestor_of(p_control))) {
+			return true;
 		}
+	}
+	return false;
+}
+RNModalControl *RNModalControl::last_shown(const Viewport *p_viewport) {
+	for (int i = open_modals.size() - 1; i >= 0; --i) {
+		auto *modal = Object::cast_to<RNModalControl>(ObjectDB::get_instance(open_modals[i]));
+		if (modal && modal->overlay->is_visible_in_tree() && (!p_viewport || modal->get_viewport() == p_viewport)) {
+			return modal;
+		}
+	}
+	return nullptr;
+}
+// A modal reads input before the root does, so it closes before BackHandler
+// hears of the press, as on Android.
+void RNModalControl::_input(const Ref<InputEvent> &p_event) {
+	ReactNativeRootView *root = owning_root(this);
+	if (!root || !is_top() || !overlay->is_visible_in_tree() || !root->is_back_press(p_event)) {
+		return;
+	}
+	// With focus outside, the press belongs to a control of the game above the
+	// modal, or to the modal of another root.
+	Control *focus_owner = get_viewport()->gui_get_focus_owner();
+	const bool takes_press = focus_owner ? focus_owner == overlay || overlay->is_ancestor_of(focus_owner) : last_shown(get_viewport()) == this;
+	if (!takes_press) {
+		return;
+	}
+	root->take_back_press(get_viewport());
+	request_close();
+}
+RNWindowContent::RNWindowContent() {
+	set_mouse_filter(MOUSE_FILTER_PASS);
+	set_process_input(true);
+}
+// The window's input bypasses the root's viewport, so the root sees it here.
+void RNWindowContent::_input(const Ref<InputEvent> &p_event) {
+	if (ReactNativeRootView *root = owning_root(this)) {
+		root->_begin_input(p_event, get_viewport()->get_instance_id());
 	}
 }
 RNWindowControl::RNWindowControl() {
@@ -221,8 +274,7 @@ RNWindowControl::RNWindowControl() {
 	window->set_title("React Native");
 	window->set_transient(true);
 	add_child(window);
-	content = memnew(Control);
-	content->set_mouse_filter(MOUSE_FILTER_PASS);
+	content = memnew(RNWindowContent);
 	window->add_child(content);
 	window->connect("close_requested", callable_mp(this, &RNWindowControl::_close_requested));
 	window->connect("size_changed", callable_mp(this, &RNWindowControl::_resized));
@@ -248,18 +300,9 @@ void RNWindowControl::present(const String &p_title, const Size2 &p_size, const 
 		callbacks.geometry_changed();
 	}
 }
-// The window's input bypasses the root's viewport, so the root sees it here.
 void RNWindowControl::_notification(int p_what) {
 	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
 		rn_hide_inside_grouped_view(this);
-	}
-	if (p_what != NOTIFICATION_ENTER_TREE) {
-		return;
-	}
-	ReactNativeRootView *root = owning_root(this);
-	if (root && ObjectID(root->get_instance_id()) != observed_root) {
-		observed_root = root->get_instance_id();
-		window->connect("window_input", callable_mp(root, &ReactNativeRootView::_begin_input).bind(window->get_instance_id()));
 	}
 }
 void RNWindowControl::_close_requested() {

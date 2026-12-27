@@ -1,5 +1,6 @@
 #include "react_native_host.h"
 
+#include "../components/rn_presentation_control.h"
 #include "../components/rn_resource_requests.h"
 #include "../components/rn_theme_metrics.h"
 #include "../godot_compat.h"
@@ -40,8 +41,8 @@ void RNHostLifecycle::_notification(int p_what) {
 		host->notify_memory_pressure();
 	} else if (p_what == NOTIFICATION_PROCESS) {
 		host->drain_after_process();
-	} else if (p_what == NOTIFICATION_WM_GO_BACK_REQUEST && host->handles_back_press()) {
-		host->back_pressed(true);
+	} else if (p_what == NOTIFICATION_WM_GO_BACK_REQUEST) {
+		host->go_back();
 	}
 }
 
@@ -478,6 +479,14 @@ bool ReactNativeHost::handles_back_press() const {
 	return instance && instance->handles_back_press();
 }
 
+void ReactNativeHost::go_back() {
+	if (RNModalControl *modal = RNModalControl::last_shown()) {
+		modal->request_close();
+	} else if (handles_back_press()) {
+		back_pressed(true);
+	}
+}
+
 void ReactNativeHost::back_pressed(bool p_go_back_request) {
 	if (instance) {
 		back_press_quits = p_go_back_request && project_quits_on_go_back;
@@ -503,9 +512,9 @@ void ReactNativeHost::invoke_default_back_press() {
 }
 
 // SceneTree quits on Android's back button by itself, before JavaScript can
-// handle it, so it doesn't while BackHandler has listeners.
+// handle it, so it doesn't while a Modal is open or BackHandler has listeners.
 void ReactNativeHost::_sync_back_press() {
-	if (handles_back_press() == takes_back_press) {
+	if ((RNModalControl::last_shown() || handles_back_press()) == takes_back_press) {
 		return;
 	}
 	SceneTree *tree = SceneTree::get_singleton();
