@@ -153,8 +153,9 @@ function StressLifecycleApp({rootTag}) {
     const fixture = global.__godotStress.lifecycle.fixture;
     let socket = null;
     if (fixture) {
-      fetch(fixture.http + '/ping')
-        .then(response => response.json())
+      // A connection that stays open for the next request would count as a leak.
+      fetch(fixture.http + '/until-close')
+        .then(response => response.text())
         .then(() => setStatus('fetched'))
         .catch(error => setStatus('fetch failed: ' + error));
       socket = new WebSocket(fixture.websocket, ['fixture']);

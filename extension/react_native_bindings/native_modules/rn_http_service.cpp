@@ -24,6 +24,8 @@ constexpr int MAX_REDIRECTS = 8;
 constexpr std::chrono::microseconds SHORTEST_SLEEP(50);
 constexpr std::chrono::microseconds LONGEST_SLEEP(1000);
 constexpr int DECOMPRESSION_BYTES = 64 * 1024;
+constexpr std::chrono::seconds LONGEST_IDLE(30);
+constexpr double IMAGE_STALL_TIMEOUT_MS = 30000;
 
 RNError http_error(const String &p_message, const String &p_code = RNErrorCode::NATIVE) {
 	return RNError::make(p_code, p_message, "HTTP");
@@ -87,24 +89,33 @@ PackedStringArray without_headers(const PackedStringArray &p_headers, const Pack
 struct RNHTTPService::Transfer {
 	uint64_t request = 0;
 	RNHTTPRequest spec;
+	String host;
 	Ref<TLSOptions> tls_options;
 	RNHTTPResponse response;
 	// Its share of the buffer budget apart from the request body.
 	uint64_t reserved = 0;
 	std::atomic<bool> cancelled = false;
 
+	// A server can close an open connection just as a request goes out on it, and nothing tells whether
+	// it handled the request, so only requests that are safe to repeat use one.
+	bool can_reuse() const { return spec.method != "POST" && spec.method != "PATCH"; }
+	void reuse(const Ref<HTTPClient> &p_client);
 	// Takes the next step without waiting for the server. Returns whether the transfer has finished.
 	bool step(bool &r_progressed);
-	void disconnect();
+	// Ends the transfer. Returns the connection if the server leaves it open for another request.
+	Ref<HTTPClient> disconnect();
 
 private:
 	Ref<HTTPClient> client;
+	bool reused = false;
+	std::chrono::steady_clock::time_point last_progress = std::chrono::steady_clock::now();
 	Ref<StreamPeerGZIP> decompressor;
 	bool requested = false;
 	bool answered = false;
 	bool ends_with_connection = false;
 
 	bool fail(const String &p_message, const String &p_code = RNErrorCode::NATIVE);
+	bool advance(bool &r_progressed);
 	bool connect();
 	bool send();
 	bool receive_headers();
@@ -117,7 +128,30 @@ bool RNHTTPService::Transfer::fail(const String &p_message, const String &p_code
 	response.body = PackedByteArray();
 	return true;
 }
+void RNHTTPService::Transfer::reuse(const Ref<HTTPClient> &p_client) {
+	client = p_client;
+	reused = true;
+}
 bool RNHTTPService::Transfer::step(bool &r_progressed) {
+	bool advanced = false;
+	const bool ended = advance(advanced);
+	r_progressed |= advanced;
+	if (ended && reused && !answered && response.error.is_set()) {
+		client.unref();
+		reused = false;
+		requested = false;
+		response.error = RNError();
+		return false;
+	}
+	const auto now = std::chrono::steady_clock::now();
+	if (advanced) {
+		last_progress = now;
+	} else if (!ended && spec.stall_timeout_ms > 0 && now - last_progress > std::chrono::duration<double, std::milli>(spec.stall_timeout_ms)) {
+		return fail("The HTTP server stopped answering", "E_TIMEOUT");
+	}
+	return ended;
+}
+bool RNHTTPService::Transfer::advance(bool &r_progressed) {
 	if (client.is_null()) {
 		r_progressed = true;
 		return connect();
@@ -147,9 +181,12 @@ bool RNHTTPService::Transfer::step(bool &r_progressed) {
 			return fail("The HTTP connection was lost");
 	}
 }
-void RNHTTPService::Transfer::disconnect() {
+Ref<HTTPClient> RNHTTPService::Transfer::disconnect() {
+	const bool open = !cancelled && !response.error.is_set() && client->get_status() == HTTPClient::STATUS_CONNECTED && header_value(response.headers, "connection").to_lower() != "close";
+	const Ref<HTTPClient> connection = open ? client : Ref<HTTPClient>();
 	client.unref();
 	decompressor.unref();
+	return connection;
 }
 bool RNHTTPService::Transfer::connect() {
 	RNParsedURL url;
@@ -235,31 +272,62 @@ bool RNHTTPService::Transfer::store(const PackedByteArray &p_bytes) {
 	}
 	return false;
 }
-bool RNHTTPService::can_start_next() const {
-	return !waiting.empty() && active < settings.max_active_requests && buffered + waiting.front()->spec.response_limit <= buffer_budget();
+struct RNHTTPService::IdleConnection {
+	String host;
+	Ref<HTTPClient> client;
+	std::chrono::steady_clock::time_point since = std::chrono::steady_clock::now();
+};
+// Call with the mutex held.
+void RNHTTPService::wake_worker() {
+	changed = true;
+	worker_wake.notify_one();
+}
+// Starts waiting transfers, oldest first.
+void RNHTTPService::start_waiting(std::vector<std::shared_ptr<Transfer>> &r_transfers, std::vector<IdleConnection> &r_idle) {
+	while (!waiting.empty() && active < settings.max_active_requests && buffered + waiting.front()->spec.response_limit <= buffer_budget()) {
+		const std::shared_ptr<Transfer> transfer = waiting.front();
+		waiting.pop_front();
+		transfer->reserved = transfer->spec.response_limit;
+		buffered += transfer->reserved;
+		++active;
+		++started;
+		r_transfers.push_back(transfer);
+		// The server is the least likely to have closed the last connection used.
+		const auto open = std::find_if(r_idle.rbegin(), r_idle.rend(), [&](const IdleConnection &p_idle) { return p_idle.host == transfer->host; });
+		if (open != r_idle.rend() && transfer->can_reuse()) {
+			// Polling finds out whether the server has closed it.
+			open->client->poll();
+			if (open->client->get_status() == HTTPClient::STATUS_CONNECTED) {
+				transfer->reuse(open->client);
+			}
+			r_idle.erase(std::next(open).base());
+		}
+	}
 }
 void RNHTTPService::run_worker() {
 	std::vector<std::shared_ptr<Transfer>> transfers;
+	std::vector<IdleConnection> idle;
 	std::chrono::microseconds sleep = SHORTEST_SLEEP;
 	bool progressed = false;
 	std::unique_lock lock(mutex);
 	while (true) {
-		const auto has_news = [this] { return closed || can_start_next(); };
-		if (transfers.empty()) {
+		const auto has_news = [this] { return closed || changed; };
+		if (!transfers.empty()) {
+			if (!progressed) {
+				worker_wake.wait_for(lock, sleep, has_news);
+			}
+		} else if (!idle.empty()) {
+			worker_wake.wait_for(lock, LONGEST_IDLE, has_news);
+		} else {
 			worker_wake.wait(lock, has_news);
-		} else if (!progressed) {
-			worker_wake.wait_for(lock, sleep, has_news);
 		}
 		if (closed) {
 			return;
 		}
-		while (can_start_next()) {
-			const std::shared_ptr<Transfer> &transfer = transfers.emplace_back(std::move(waiting.front()));
-			waiting.pop_front();
-			transfer->reserved = transfer->spec.response_limit;
-			buffered += transfer->reserved;
-			++active;
-			++started;
+		std::erase_if(idle, [now = std::chrono::steady_clock::now()](const IdleConnection &p_idle) { return now - p_idle.since >= LONGEST_IDLE; });
+		if (changed) {
+			changed = false;
+			start_waiting(transfers, idle);
 		}
 		lock.unlock();
 		sleep = progressed ? SHORTEST_SLEEP : std::min(sleep * 2, LONGEST_SLEEP);
@@ -270,12 +338,18 @@ void RNHTTPService::run_worker() {
 				++it;
 				continue;
 			}
-			(*it)->disconnect();
+			if (const Ref<HTTPClient> connection = (*it)->disconnect(); connection.is_valid()) {
+				idle.push_back({ (*it)->host, connection });
+				if (idle.size() > size_t(settings.max_active_requests)) {
+					idle.erase(idle.begin());
+				}
+			}
 			ended.push_back(std::move(*it));
 			it = transfers.erase(it);
 		}
 		lock.lock();
 		for (std::shared_ptr<Transfer> &transfer : ended) {
+			changed = true;
 			--active;
 			buffered -= transfer->reserved;
 			if (!transfer->cancelled) {
@@ -334,18 +408,21 @@ uint64_t RNHTTPService::submit(const RNHTTPRequest &p_request, std::function<voi
 		}
 		buffered += body_size;
 		waiting.push_back(request.transfer);
+		wake_worker();
 	}
 	requests.emplace(id, std::move(request));
 	if (!worker.joinable()) {
 		worker = std::thread([this] { run_worker(); });
 	}
-	worker_wake.notify_one();
 	return id;
 }
 std::shared_ptr<RNHTTPService::Transfer> RNHTTPService::make_transfer(uint64_t p_request, const RNHTTPRequest &p_spec) const {
 	auto transfer = std::make_shared<Transfer>();
 	transfer->request = p_request;
 	transfer->spec = p_spec;
+	RNParsedURL url;
+	RNParsedURL::parse(p_spec.url, url);
+	transfer->host = url.origin();
 	transfer->tls_options = tls_options;
 	return transfer;
 }
@@ -358,8 +435,8 @@ void RNHTTPService::settle(uint64_t p_request, RNHTTPResponse p_response) {
 	{
 		std::lock_guard lock(mutex);
 		buffered -= found->second.spec.body.size();
+		wake_worker();
 	}
-	worker_wake.notify_one();
 	requests.erase(found);
 	if (callback) {
 		callback(std::move(p_response));
@@ -397,9 +474,9 @@ void RNHTTPService::process_requests() {
 		for (const auto &transfer : answered) {
 			buffered -= transfer->reserved;
 		}
-	}
-	if (!answered.empty()) {
-		worker_wake.notify_one();
+		if (!answered.empty()) {
+			wake_worker();
+		}
 	}
 	for (const auto &transfer : answered) {
 		if (!transfer->cancelled) {
@@ -466,8 +543,8 @@ bool RNHTTPService::follow_redirect(uint64_t p_request, Request &r_request, cons
 		std::lock_guard lock(mutex);
 		buffered -= dropped;
 		waiting.push_front(r_request.transfer);
+		wake_worker();
 	}
-	worker_wake.notify_one();
 	return true;
 }
 void RNHTTPService::shutdown() {
@@ -516,6 +593,7 @@ public:
 		RNHTTPRequest request;
 		request.url = p_source.uri;
 		request.response_limit = p_limit;
+		request.stall_timeout_ms = IMAGE_STALL_TIMEOUT_MS;
 		for (const Variant &key : p_source.headers.keys()) {
 			request.headers.push_back(String(key) + ": " + String(p_source.headers[key]));
 		}
@@ -527,6 +605,10 @@ public:
 			p_completion(std::move(response));
 		}
 		return id;
+	}
+	int64_t get_max_downloads() const override {
+		const auto owner = service.lock();
+		return owner ? owner->get_max_active_requests() : 0;
 	}
 	void cancel(uint64_t p_request) override {
 		if (auto owner = service.lock()) {

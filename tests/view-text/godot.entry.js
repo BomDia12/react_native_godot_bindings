@@ -27,6 +27,7 @@ import './glyph_offsets.entry';
 import './draw_batches.entry';
 import './touch_lists.entry';
 import './text_input.entry';
+import './uncaught_errors.entry';
 import './phone.entry';
 import './accessibility.entry';
 

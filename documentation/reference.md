@@ -77,7 +77,7 @@ All live under `react_native/`:
 | `audio/max_polyphony` | 8 | Voices per audio bus |
 | `images/cache_bytes`, `max_encoded_bytes`, `max_decoded_bytes`, `total_bytes` | 64 MiB, 8 MiB, 64 MiB, 256 MiB | [Image memory](#services); a cache of 0 disables caching |
 | `images/max_concurrent_decodes` | 2 | Image decodes at once |
-| `network/http/max_active_requests` | 8 | HTTP requests at once, and as many image downloads; more wait their turn |
+| `network/http/max_active_requests` | 8 | HTTP requests at once, and as many image downloads, three quarters of them from one host at most; more wait their turn |
 | `network/http/max_body_bytes` | 8 MiB | Largest response body |
 | `network/websocket/max_message_bytes` | 1 MiB | Largest WebSocket message |
 | `network/tls/trusted_certificates` | empty | PEM file of certificates that HTTPS and WebSockets trust besides those Godot does |
@@ -392,7 +392,8 @@ as a decimal string, valid while the Object lives. A freed Object fails with
 **Errors** reach JavaScript as thrown errors or rejections with a `code` and `message`:
 `E_VALIDATION`, `E_UNSUPPORTED`, `E_STALE_HANDLE`, `E_OBJECT_GONE`, `E_CANCELLED`,
 `E_NATIVE` or `E_LIMIT`. An unknown component name prints `E_UNKNOWN_COMPONENT` once and
-mounts a plain View. `ReactNativeHost.get_last_error()` returns the latest JavaScript error.
+mounts a plain View. `ReactNativeHost.get_last_error()` returns the latest uncaught JavaScript error with
+its stack. The game goes on after one, so each is reported.
 
 ### Schemas
 
@@ -518,7 +519,8 @@ dotted included), outline and box shadows.
   internal clip control for its children. Rounded clips use a shader material that
   descendants inherit, nest up to 8 deep (deeper ones report `E_UNSUPPORTED_STYLE`) and keep
   points outside the curve from reaching the children. Godot's `clip_children` isn't used: it
-  applies inherited opacity twice and can't nest.
+  applies inherited opacity twice and can't nest. A `Text` whose lines don't fit its box is cut at
+  the box together with its own shadow and outline.
 - **`filter`, `mixBlendMode`, `isolation: 'isolate'` and `godotMaterial`** render the subtree
   through an internal `SubViewport`. Godot maps input through it, but screen readers announce
   focus inside it as the window.
@@ -614,7 +616,7 @@ map to Godot's. An `accessible` View is one element. `AccessibilityInfo` announc
 
 | Service | Notes |
 |---|---|
-| fetch, XHR | Godot's `HTTPClient` on a thread of its own, at most `max_active_requests` at once: TLS, redirects, timeouts, cancellation, decompression, multipart, Blob and binary bodies. Images download on as many connections of their own, so a slow image server never keeps a fetch waiting. Responses arrive complete, not streamed. The game never waits for a server, not even to reload or quit |
+| fetch, XHR | Godot's `HTTPClient` on a thread of its own, at most `max_active_requests` at once: TLS, redirects, timeouts, cancellation, decompression, multipart, Blob and binary bodies. Up to that many unused connections stay open for 30 seconds, for later requests to the same server. Images download on as many connections of their own, so a slow image server never keeps a fetch waiting. Responses arrive complete, not streamed. The game never waits for a server, not even to reload or quit |
 | Cookies | None automatically, as in Godot: requests send only the `Cookie` headers JavaScript sets, and `clearCookies` reports `false` |
 | WebSocket | `WebSocketPeer`, text and binary, subprotocols, graceful close; no reconnect |
 | Blob, FileReader | Native Blob storage released when the last wrapper closes |
@@ -803,6 +805,6 @@ It uses the newest iPhone simulator that runs x86_64 apps, or the one whose iden
 React Native for Godot is MIT licensed ([LICENSE](../LICENSE)).
 [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt) holds the licenses of everything it
 ships, and every archive, the npm package and the addon include both files. The package's
-Alert, TextInput, TextInputState, Modal and TextNativeComponent are whole-file copies of
+Alert, ExceptionsManager, TextInput, TextInputState, Modal and TextNativeComponent are whole-file copies of
 React Native 0.89.1's, under its MIT license, checked against their originals by `overrides.json`. The sample fonts carry
 their SIL Open Font Licenses beside them in `samples/game-ui/assets/`.

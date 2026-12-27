@@ -1,0 +1,3 @@
+# The fixture throws two errors that nothing catches.
+^ERROR: \[Error: uncaught (first|second)\]$
+^ERROR: React Native JS error: Error: uncaught (first|second)$

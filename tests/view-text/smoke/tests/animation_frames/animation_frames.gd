@@ -59,8 +59,10 @@ func validate_smoke():
 	await js("__godotFrames.throwing()")
 	if (await result_of("thrown")).is_empty():
 		return "a throwing callback stopped the rest of its frame"
-	if not ReactNativeHost.get_last_error().contains("intentional frame callback failure"):
-		return "a frame callback's error did not reach the host: %s" % ReactNativeHost.get_last_error()
+	# The error is reported from a task of its own, after the frame.
+	var unreported := await wait_until(func(): return ReactNativeHost.get_last_error().contains("intentional frame callback failure"), "a frame callback's error to reach the host")
+	if not unreported.is_empty():
+		return unreported
 
 	# With no callback waiting, display frames don't wake JavaScript.
 	await get_tree().create_timer(0.2).timeout

@@ -39,11 +39,27 @@ func add_catalog(locale: String, greeting: String) -> void:
 	catalog.add_plural_message("ITEM", PackedStringArray(["%s item" % locale, "%s items" % locale]))
 	TranslationServer.add_translation(catalog)
 
+# Hermes reads these from the Unicode data that the library carries. Windows and Android builds have none.
+func check_unicode() -> bool:
+	for code: String in [
+		"['z', 'f', '\u00e9', 'a', 'e'].sort((a, b) => a.localeCompare(b)).join('') === 'ae\u00e9fz'",
+		"'e\u0301'.normalize('NFC') === '\u00e9'",
+		"'\ufb01'.normalize('NFKC') === 'fi'",
+		"/26/.test(new Date(2026, 0, 2).toLocaleDateString())",
+		"/45/.test(new Date(2026, 0, 2, 3, 45).toLocaleTimeString())",
+	]:
+		if not await js(code):
+			fail("JavaScript lacks Unicode data: %s" % code)
+			return false
+	return true
+
 func _run() -> void:
 	add_catalog("en", "Hello")
 	add_catalog("pt_BR", "Ola")
 	TranslationServer.set_locale("en")
 	if not await wait_until(func(): return await js("__godotI18n.greeting === 'Hello'"), "the English greeting"):
+		return
+	if OS.get_name() not in ["Windows", "Android"] and not await check_unicode():
 		return
 	if (await js("__godotI18n.items")) != "en items":
 		fail("the plural did not translate: %s" % (await js("__godotI18n.items")))

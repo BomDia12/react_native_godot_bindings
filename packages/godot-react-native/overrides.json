@@ -15,6 +15,11 @@
     "baseHash": "04adbe23cd51b8d4e4d8dc7c9c4da086724aa21dbccea73e4665cf252d42c2eb"
   },
   {
+    "file": "Libraries/Core/ExceptionsManager.godot.js",
+    "baseFile": "Libraries/Core/ExceptionsManager.js",
+    "baseHash": "1e2c8a758dd8df58e73d4a2e1588642074b44560aaa04ec7071a9ad185ce359b"
+  },
+  {
     "file": "Libraries/Modal/Modal.godot.js",
     "baseFile": "Libraries/Modal/Modal.js",
     "baseHash": "1faf9af5d36c2195f7de860e2848f439688eb5df8dcbff931aa1b612002511b2"

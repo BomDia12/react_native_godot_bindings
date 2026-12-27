@@ -21,6 +21,8 @@ struct RNHTTPRequest {
 	PackedStringArray headers;
 	PackedByteArray body;
 	double timeout_ms = 0;
+	// Fails the request once the server has sent nothing for this long. 0 waits forever.
+	double stall_timeout_ms = 0;
 	uint64_t response_limit = 0;
 	// Developer tools download bundles of any size, outside max_body_bytes and the buffer budget.
 	bool tooling = false;
@@ -32,11 +34,13 @@ struct RNHTTPResponse {
 	PackedByteArray body;
 	RNError error;
 };
-// Runs requests on Godot's HTTPClient. One thread polls every connection and never waits for a
-// server, so cancelling a request or shutting down never does either. Everything else, completions
-// included, happens on the main thread.
+// Runs requests on Godot's HTTPClient. One thread polls every connection, keeps the ones that
+// servers leave open for the next request, and never waits for a server, so cancelling a request
+// or shutting down never does either. Everything else, completions included, happens on the main
+// thread.
 class RNHTTPService {
 	struct Transfer;
+	struct IdleConnection;
 	struct Request {
 		RNHTTPRequest spec;
 		double deadline = 0;
@@ -61,6 +65,8 @@ class RNHTTPService {
 	uint64_t buffered = 0;
 	uint64_t started = 0;
 	int active = 0;
+	// Whether a waiting transfer may be able to start since the worker last looked.
+	bool changed = false;
 	bool closed = false;
 
 	static double now();
@@ -69,7 +75,8 @@ class RNHTTPService {
 	void complete(uint64_t p_request, RNHTTPResponse p_response);
 	void settle(uint64_t p_request, RNHTTPResponse p_response);
 	bool follow_redirect(uint64_t p_request, Request &r_request, const RNHTTPResponse &p_response, RNError &r_error);
-	bool can_start_next() const;
+	void wake_worker();
+	void start_waiting(std::vector<std::shared_ptr<Transfer>> &r_transfers, std::vector<IdleConnection> &r_idle);
 	void run_worker();
 
 public:
@@ -83,6 +90,7 @@ public:
 	void shutdown();
 	Dictionary stats() const;
 	// Every active request can buffer a response of the largest size at once.
+	int64_t get_max_active_requests() const { return settings.max_active_requests; }
 	uint64_t buffer_budget() const { return uint64_t(settings.max_active_requests) * uint64_t(settings.max_body_bytes); }
 };
 std::shared_ptr<RNImageTransport> rn_http_image_transport(const std::shared_ptr<RNHTTPService> &p_service);

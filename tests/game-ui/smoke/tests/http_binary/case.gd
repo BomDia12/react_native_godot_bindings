@@ -40,6 +40,7 @@ func run() -> void:
 		return
 	check(inventory.items[0].quantity == 4 and (await fixture()).inventory.items[0].quantity == 4, "HTTP inventory bypassed Godot authority")
 	check(target("remote-image") is TextureRect and target("remote-image").texture != null, "Shared HTTP image transport did not decode")
+	await check_connections()
 	if not await check_image_requests() or not await check_stalled_body():
 		return
 	var records := FileAccess.get_file_as_string(network.records)
@@ -81,6 +82,36 @@ func check_silent_reload() -> bool:
 	check(stopped < 1000, "Reloading waited %d ms for a silent server" % stopped)
 	check(http_active() == 0, "A reload kept a request of the old runtime")
 	return await wait_until(func(): return ReactNativeHost.get_generation() == generation + 1 and await game_ready(), "the reload while a server is silent")
+
+func fetch_in_order(requests: Array) -> void:
+	var statuses = await js_settled("(async () => {const statuses = []; for (const [url, method] of %s) {statuses.push((await fetch(url, {method})).status);} return statuses;})()" % JSON.stringify(requests))
+	check(statuses is Array and statuses.all(func(status): return status == 200), "%s answered %s" % [requests, statuses])
+
+func connection_of(path: String) -> int:
+	for line in FileAccess.get_file_as_string(network.records).split("\n", false):
+		var request: Dictionary = JSON.parse_string(line)
+		if request.get("path") == path:
+			return request.connection
+	return 0
+
+# Requests to one host share a connection, unless the server closes it.
+func check_connections() -> void:
+	for base in [network.http, network.https]:
+		var kind: String = base.get_slice(":", 0)
+		await fetch_in_order([[base + "/%s/first" % kind, "GET"], [base + "/%s/second" % kind, "GET"], [base + "/%s/hang-up-next" % kind, "GET"], [base + "/%s/repeated" % kind, "GET"], [base + "/%s/post" % kind, "POST"]])
+		var first := connection_of("/%s/first" % kind)
+		check(first != 0 and connection_of("/%s/second" % kind) == first, "The second %s request opened a connection of its own" % kind)
+		check(connection_of("/%s/post" % kind) not in [first, connection_of("/%s/repeated" % kind)], "A POST, which can't be repeated, went out on an open %s connection" % kind)
+		check(connection_of("/%s/hang-up-next" % kind) == first and connection_of("/%s/repeated" % kind) != first, "The request after the server hung up over %s did not go out again on a new connection" % kind)
+
+	# A POST leaves a connection open and takes none, so enough of them close the oldest.
+	await fetch_in_order([[network.http + "/before-posts", "GET"]])
+	var posts := []
+	for i in int(ProjectSettings.get_setting("react_native/network/http/max_active_requests")):
+		posts.append([network.https + "/post", "POST"])
+	await fetch_in_order(posts)
+	await fetch_in_order([[network.http + "/after-posts", "GET"]])
+	check(connection_of("/after-posts") != connection_of("/before-posts"), "%d POSTs left every connection open" % posts.size())
 
 # Aborting a request while its body arrives closes the connection at once.
 func check_stalled_body() -> bool:

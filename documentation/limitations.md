@@ -22,6 +22,13 @@ mapping that a Godot `Control` doesn't have.
 
 `skewX` and `skewY` have no equivalent in a Godot `Control`'s transform.
 
+## Text by language on Windows and Android
+
+Hermes is built without Unicode data on Windows and Android. There, `localeCompare` compares character
+codes, `normalize` returns the string unchanged, as `toUpperCase` and `toLowerCase` do when
+any character is outside ASCII, and `toLocaleString`, `toLocaleDateString` and `toLocaleTimeString` don't format a
+`Date`.
+
 ## Shadows of one platform
 
 `shadowColor`, `shadowOffset`, `shadowOpacity` and `shadowRadius`, which React Native draws only on

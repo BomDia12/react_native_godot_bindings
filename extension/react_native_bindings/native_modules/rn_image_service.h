@@ -71,6 +71,7 @@ public:
 	virtual ~RNImageTransport() = default;
 	virtual uint64_t start(const RNImageSource &p_source, uint64_t p_encoded_limit, std::function<void(RNImageTransportResponse)> p_completion) = 0;
 	virtual void cancel(uint64_t p_request) = 0;
+	virtual int64_t get_max_downloads() const = 0;
 };
 // Loads and caches images for one runtime generation, on the main thread.
 // Decoding runs on Godot's worker pool and imported textures load through
@@ -91,6 +92,8 @@ class RNImageService : public std::enable_shared_from_this<RNImageService> {
 	};
 	struct Pending {
 		RNImageSource source;
+		// Where it downloads from.
+		String host;
 		// Set while the image downloads.
 		uint64_t transport_id = 0;
 		std::map<uint64_t, Subscriber> subscribers;
@@ -119,7 +122,7 @@ class RNImageService : public std::enable_shared_from_this<RNImageService> {
 	std::map<String, std::weak_ptr<const RNImageResource>> live;
 	std::map<uint64_t, Pending> pending;
 	std::deque<uint64_t> queued_files;
-	std::deque<uint64_t> queued_downloads;
+	std::map<String, std::deque<uint64_t>> queued_downloads;
 	std::deque<std::shared_ptr<Decode>> queued_decodes;
 	std::vector<std::shared_ptr<Decode>> running_decodes;
 	size_t peak_decodes = 0;
@@ -133,6 +136,7 @@ class RNImageService : public std::enable_shared_from_this<RNImageService> {
 	void refuse_undisplayed();
 	uint64_t encoded_bytes() const;
 	uint64_t queued_decode_bytes() const;
+	int64_t downloads_from(const String &p_host) const;
 	void start_loads();
 	void load_imported(uint64_t p_pending);
 	void download(uint64_t p_pending);
