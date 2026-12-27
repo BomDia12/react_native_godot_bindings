@@ -14,7 +14,7 @@ func mounted(native_id: String) -> bool:
 	return get_native_node(native_id) != null
 
 func validate_smoke():
-	for check in [check_text_clips, check_pixels, check_draw_calls, check_rows_out_of_view, check_drawing_outside_rows, check_children_in_other_coordinates, check_full_textures]:
+	for check in [check_text_clips, check_pixels, check_draw_calls, check_rows_out_of_view, check_text_out_of_view, check_drawing_outside_rows, check_children_in_other_coordinates, check_full_textures]:
 		var failure: String = await check.call()
 		if not failure.is_empty():
 			return failure
@@ -160,6 +160,28 @@ func check_rows_out_of_view() -> String:
 		var frame := await drawn_frame()
 		return [LIST_TOP + 2, LIST_TOP + LIST_HEIGHT - 2].all(func(y): return frame.get_pixel(150, y).is_equal_approx(Color("#333333"))), "the rows that a touch scrolled in to show")
 
+# Drawing these large glyphs takes more shared textures, so texture memory tells whether they were drawn.
+func check_text_out_of_view() -> String:
+	if not draws():
+		return ""
+	await rendered_with("{rows: 2}")
+	var before := texture_memory()
+	await rendered_with("{section: true}")
+	if texture_memory() != before:
+		return "text out of view was drawn when it mounted"
+	for y in [100000, 0]:
+		await js("__drawBatches.scrollTo(%d)" % y)
+		await settle()
+	if texture_memory() != before:
+		return "text out of view was drawn when its section showed again"
+	for y in range(1000, 40000, 5000):
+		await js("__drawBatches.scrollTo(%d)" % y)
+		await settle()
+	return "" if texture_memory() > before else "text that a scroll brought in took no texture memory"
+
+func texture_memory() -> int:
+	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)
+
 func drag_down(from: int, distance: int) -> void:
 	const STEPS := 8
 	touch(from, true)
@@ -200,7 +222,7 @@ func check_children_in_other_coordinates() -> String:
 		for y in [LIST_TOP + 8, LIST_TOP + LIST_HEIGHT - 2]:
 			if not frame.get_pixel(150, y).is_equal_approx(Color("#333333")):
 				return "a list in a list has no row at %d %s" % [y, when]
-		await js("__drawBatches.scrollToStart()")
+		await js("__drawBatches.scrollTo(0)")
 		await settle()
 		visible = false
 		await drawn_frame()

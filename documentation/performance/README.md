@@ -149,6 +149,8 @@ that `run.py check-budgets` reads, from the two campaigns above. A protocol name
 The probe reads the commit, layout and mount durations once a second, and the unlimited lane's
 window can be too short for two readings, so they come from the presented lane, where they are
 longer than in reports whose budgets came from the unlimited one.
+Peak RSS includes the shared textures that Texts, Images and fills draw from, whose pages keep 1 MB
+each in memory besides the GPU's copy.
 Budgets are regression baselines on the reference machine, not targets. A check runs four
 slots of both lanes and compares the median of each budgeted quantity over them with its
 budget, which is the `1 − 0.025 / n` percentile, for n budgets besides draw calls, of 10,000

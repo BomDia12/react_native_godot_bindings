@@ -22,16 +22,23 @@ const Row = ({name = 'row', index, last}) => (
   </View>
 );
 
+const Glyphs = ({style}) =>
+  GLYPH_SIZES.map(fontSize => (
+    <Text key={fontSize} nativeID={`glyphs-${fontSize}`} style={[styles.glyphs, style, {fontSize}]}>
+      ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
+    </Text>
+  ));
+
 // Shows what the test asks for: panels, a list of rows, rows that draw outside
-// their own frame, a list or a modal inside a list, or texts that need a clip
-// and texts that don't.
+// their own frame, a list with a section of large texts, a list or a modal
+// inside a list, or texts that need a clip and texts that don't.
 function DrawBatchesApp() {
   const [show, setShow] = useState({});
   const list = useRef(null);
   const inner = useRef(null);
   global.__drawBatches = {
     show: setShow,
-    scrollToStart: () => list.current.scrollTo({y: 0, animated: false}),
+    scrollTo: y => list.current.scrollTo({y, animated: false}),
     scrollToEnd: () => list.current.scrollToEnd({animated: false}),
     scrollInnerToEnd: () => inner.current.scrollToEnd({animated: false}),
   };
@@ -43,6 +50,15 @@ function DrawBatchesApp() {
           {Array.from({length: show.rows}, (_, index) => (
             <Row key={index} index={index} last={index === show.rows - 1} />
           ))}
+        </ScrollView>
+      )}
+      {show.section && (
+        <ScrollView ref={list} nativeID="list" showsVerticalScrollIndicator={false} style={styles.list}>
+          <View nativeID="section">
+            <View style={styles.tall} />
+            <Glyphs />
+          </View>
+          <View style={styles.tall} />
         </ScrollView>
       )}
       {show.reaching && (
@@ -66,12 +82,7 @@ function DrawBatchesApp() {
           </ScrollView>
         </ScrollView>
       )}
-      {show.glyphs &&
-        GLYPH_SIZES.map(fontSize => (
-          <Text key={fontSize} nativeID={`glyphs-${fontSize}`} style={[styles.glyphs, {fontSize}]}>
-            ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
-          </Text>
-        ))}
+      {show.glyphs && <Glyphs style={styles.stacked} />}
       {show.modal && (
         <ScrollView style={styles.list}>
           <Modal transparent>
@@ -119,7 +130,8 @@ const styles = StyleSheet.create({
   tall: {height: 64},
   right: {width: 152, textAlign: 'right'},
   scaledIcon: {position: 'absolute', left: 0, top: 240, width: 40, height: 40},
-  glyphs: {position: 'absolute', left: 0, top: 0, color: '#ffffff'},
+  glyphs: {color: '#ffffff'},
+  stacked: {position: 'absolute', left: 0, top: 0},
   reaching: {position: 'absolute', left: 0, top: -20, width: 40, height: 10},
   inModal: {position: 'absolute', left: 0, top: 200, width: 40, height: 40, backgroundColor: '#00ffff'},
   movedChild: {position: 'absolute', left: 170, top: 0, width: 20, height: 32, backgroundColor: '#ff00ff', transform: [{translateY: -20}]},
