@@ -54,13 +54,18 @@ func _run() -> void:
 	print("RN_SMOKE_OK: %s" % TEST_ID)
 	get_tree().quit(0)
 
-func button(position: Vector2, pressed: bool) -> void:
+# Only an event through Input changes which buttons Input reports as pressed.
+func button(position: Vector2, pressed: bool, through_input := false) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = pressed
 	event.position = position
 	event.global_position = position
-	get_viewport().push_input(event)
+	if through_input:
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+	else:
+		get_viewport().push_input(event)
 
 func touch(position: Vector2, pressed: bool) -> void:
 	var event := InputEventScreenTouch.new()
@@ -80,8 +85,9 @@ func phases(scroller: String) -> Array:
 func is_snapped(offset: float) -> bool:
 	return is_equal_approx(fposmod(offset, SNAP_INTERVAL), 0.0)
 
-# A release with no drag speed ends the drag and snaps; motion before the
-# deferred end of the drag runs must not turn it into momentum.
+# A release with no drag speed ends the drag, then snaps with the momentum
+# events of a phone; motion before the deferred end of the drag runs must not
+# repeat them.
 func _check_snapping_release() -> bool:
 	var scroll: ScrollContainer = get_native_node("snapping")
 	var start := scroll.get_global_rect().get_center()
@@ -90,14 +96,14 @@ func _check_snapping_release() -> bool:
 	drag(start + Vector2(0, -70), Vector2(0, -40))
 	touch(start + Vector2(0, -70), false)
 	drag(start + Vector2(0, -60), Vector2(0, 10))
-	if not await wait_until(func(): return (await phases("snapping")).size() >= 2, "the snapping drag's phases"):
+	if not await wait_until(func(): return (await phases("snapping")).size() >= 4, "the snapping drag's phases"):
 		return false
 	if not await wait_until(func(): return scroll.scroll_vertical > 0 and is_snapped(scroll.scroll_vertical), "the release to snap"):
 		return false
 	for _frame in 10:
 		await get_tree().process_frame
 	var seen: Array = await phases("snapping")
-	if seen != ["beginDrag", "endDrag"]:
+	if seen != ["beginDrag", "endDrag", "momentumBegin", "momentumEnd"]:
 		fail("a release without speed should end the drag and snap, but sent %s" % [seen])
 		return false
 	return true
@@ -155,7 +161,7 @@ func _check_hidden_release() -> bool:
 	scroll.hide()
 	scroll.show()
 	touch(at + Vector2(0, -40), false)
-	return await expect_phases("snapping", ["beginDrag", "endDrag"], "a drag of a view hidden before the release")
+	return await expect_phases("snapping", ["beginDrag", "endDrag", "momentumBegin", "momentumEnd"], "a drag of a view hidden before the release")
 
 func _check_drag_during_momentum() -> bool:
 	await js("__inputOverrides.clearPhases()")
@@ -176,6 +182,33 @@ func _check_filtered_click() -> bool:
 	button(center, false)
 	if not await wait_until(func(): return await js("__inputOverrides.presses === 1"), "the click inside the filtered view"):
 		return false
+	var outside: Control = get_native_node("outside")
+	var input: LineEdit = get_native_node("inside_input").find_children("*", "LineEdit", true, false)[0]
+	# Godot gives focus with a click only on the control it knows to be under the
+	# mouse. A headless window learns that from events only inside its size, and
+	# only when it embeds other windows.
+	get_window().gui_embed_subwindows = true
+	get_window().size = Vector2i(480, 480)
+	await get_tree().process_frame
+	const ALWAYS := 2
+	for step: Array in [[outside, "filtered", 1], [input, "filtered", 1], [outside, "card", 1], [input, "card", 1], [outside, "card", ALWAYS]]:
+		var focused: Control = step[0]
+		focused.grab_focus()
+		ProjectSettings.set_setting("gui/common/show_focus_state_on_pointer_event", step[2])
+		var control: Control = get_native_node(step[1])
+		var corner := get_viewport().get_screen_transform().affine_inverse() * control.get_screen_transform() * Vector2(control.size.x - 3, 3)
+		var motion := InputEventMouseMotion.new()
+		motion.position = corner
+		motion.global_position = corner
+		get_viewport().push_input(motion)
+		button(corner, true, step[2] == ALWAYS)
+		button(corner, false, step[2] == ALWAYS)
+		await get_tree().process_frame
+		var owners := get_tree().root.find_children("*", "Control", true, false).filter(func(node: Control): return node.has_focus())
+		if not owners.is_empty():
+			fail("a click on empty space of %s moved focus from %s to %s, with focus shown at %d" % [step[1], focused, owners, step[2]])
+			return false
+	ProjectSettings.set_setting("gui/common/show_focus_state_on_pointer_event", 1)
 	return true
 
 # A key typed into an input inside the effect viewport arrives there once, and

@@ -52,6 +52,7 @@ function InputOverridesApp() {
           }}
         />
       </View>
+      <View nativeID="card" style={[styles.filtered, styles.button]} />
       <View nativeID="before_nested" focusable style={styles.button} />
       <View style={styles.filtered}>
         <View style={styles.filtered}>

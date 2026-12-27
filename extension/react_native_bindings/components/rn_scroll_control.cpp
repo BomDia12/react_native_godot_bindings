@@ -7,12 +7,16 @@
 #include <godot_cpp/classes/h_scroll_bar.hpp>
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/input_event_pan_gesture.hpp>
+#include <godot_cpp/classes/input_event_screen_drag.hpp>
 #include <godot_cpp/classes/input_event_screen_touch.hpp>
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/style_box.hpp>
 #include <godot_cpp/classes/v_scroll_bar.hpp>
 
 namespace {
+// How far a finger moves before Android takes it for a scroll.
+constexpr int TOUCH_SLOP = 8;
+
 Rect2 viewport_for(Control *p_control, bool p_horizontal, bool p_indicator, const Size2 &p_size) {
 	Ref<StyleBox> panel = p_control->get_theme_stylebox("panel", "ScrollContainer");
 	Point2 origin(panel->get_margin(SIDE_LEFT), panel->get_margin(SIDE_TOP));
@@ -42,6 +46,10 @@ RNScrollControl::RNScrollControl() {
 	get_v_scroll_bar()->connect("value_changed", callable_mp(this, &RNScrollControl::_scroll_changed));
 	connect("scroll_started", callable_mp(this, &RNScrollControl::_scroll_started));
 	connect("scroll_ended", callable_mp(this, &RNScrollControl::_scroll_ended));
+	// Without a deadzone, a tap that slips by a pixel scrolls instead.
+	if (get_deadzone() == 0) {
+		set_deadzone(TOUCH_SLOP);
+	}
 }
 void RNScrollControl::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("yield_to_responder", "responder", "blocks"), &RNScrollControl::yield_to_responder);
@@ -58,16 +66,14 @@ void RNScrollControl::yield_to_responder(Object *p_responder, bool p_blocks) {
 	}
 }
 void RNScrollControl::scroll_to(const Point2 &p_offset, bool p_animated) {
-	if (scroll_tween.is_valid()) {
-		scroll_tween->kill();
-		scroll_tween.unref();
-	}
+	_stop_animation();
 	Point2 end(MIN(p_offset.x, MAX(0.0, get_h_scroll_bar()->get_max() - get_h_scroll_bar()->get_page())), MIN(p_offset.y, MAX(0.0, get_v_scroll_bar()->get_max() - get_v_scroll_bar()->get_page())));
 	end = end.max(Point2());
 	if (p_animated && is_inside_tree()) {
 		scroll_tween = create_tween();
 		scroll_tween->tween_property(this, NodePath("scroll_horizontal"), end.x, 0.25);
 		scroll_tween->parallel()->tween_property(this, NodePath("scroll_vertical"), end.y, 0.25);
+		scroll_tween->connect("finished", callable_mp(this, &RNScrollControl::_stop_animation));
 	} else {
 		set_h_scroll(int(end.x));
 		set_v_scroll(int(end.y));
@@ -223,10 +229,7 @@ void RNScrollIndicators::_notification(int p_what) {
 void RNScrollControl::_scroll_started() {
 	dragging = true;
 	release_pending = false;
-	if (scroll_tween.is_valid()) {
-		scroll_tween->kill();
-		scroll_tween.unref();
-	}
+	_stop_animation();
 	if (callbacks.drag_started) {
 		callbacks.drag_started();
 	}
@@ -239,11 +242,26 @@ void RNScrollControl::_scroll_ended() {
 	if (dragging) {
 		dragging = false;
 		_emit_scroll("topScrollEndDrag");
-		_snap();
-	} else if (momentum) {
+		if (_snap()) {
+			momentum = true;
+			_emit_scroll("topMomentumScrollBegin");
+		}
+	} else if (momentum && !_snap()) {
+		_end_momentum();
+	}
+}
+void RNScrollControl::_end_momentum() {
+	if (momentum) {
 		momentum = false;
 		_emit_scroll("topMomentumScrollEnd");
-		_snap();
+	}
+}
+void RNScrollControl::_stop_animation() {
+	wheel_step = 0;
+	if (scroll_tween.is_valid()) {
+		scroll_tween->kill();
+		scroll_tween.unref();
+		_end_momentum();
 	}
 }
 // Without the scroll offset or the root's position, which would round the
@@ -276,53 +294,114 @@ void RNScrollControl::_capture_anchor() {
 		}
 	}
 }
-void RNScrollControl::_snap() {
-	const int axis = settings.horizontal ? 0 : 1;
-	Point2 offset(get_h_scroll(), get_v_scroll());
-	const double value = offset[axis];
-	double target = value;
+// The offset to rest at: the nearest one that the props allow, or the next one
+// after p_from in p_direction.
+double RNScrollControl::_snap_target(double p_from, int p_direction) const {
+	const double viewport = usable_viewport().size[settings.horizontal ? 0 : 1];
 	if (!settings.snap_offsets.is_empty()) {
-		target = settings.snap_offsets[0];
+		std::optional<double> nearest;
 		for (double candidate : settings.snap_offsets) {
-			if (Math::abs(candidate - value) < Math::abs(target - value)) {
-				target = candidate;
+			const double distance = candidate - p_from;
+			if (p_direction != 0 && distance * p_direction < 1) {
+				continue;
+			}
+			if (!nearest || Math::abs(distance) < Math::abs(*nearest - p_from)) {
+				nearest = candidate;
 			}
 		}
-	} else {
-		const double interval = settings.snap_interval > 0 ? settings.snap_interval : settings.paging ? usable_viewport().size[axis]
-																									  : 0.0;
-		if (interval <= 0) {
-			return;
-		}
-		const double free_space = usable_viewport().size[axis] - interval;
-		const double shift = settings.snap_alignment == HORIZONTAL_ALIGNMENT_CENTER ? free_space / 2 : settings.snap_alignment == HORIZONTAL_ALIGNMENT_RIGHT ? free_space
-																																							 : 0;
-		target = Math::round((value + shift) / interval) * interval - shift;
+		return nearest.value_or(p_from);
+	}
+	const double interval = settings.snap_interval > 0 ? settings.snap_interval : settings.paging ? viewport
+																								  : 0;
+	if (interval <= 0) {
+		return p_from;
+	}
+	const double free_space = viewport - interval;
+	const double shift = settings.snap_alignment == HORIZONTAL_ALIGNMENT_CENTER ? free_space / 2 : settings.snap_alignment == HORIZONTAL_ALIGNMENT_RIGHT ? free_space
+																																						 : 0;
+	// Scroll offsets are whole pixels, so one just short of a page is on it.
+	const double tolerance = 1 / interval;
+	const double page = (p_from + shift) / interval;
+	const double next = p_direction > 0 ? Math::floor(page + tolerance) + 1 : p_direction < 0 ? Math::ceil(page - tolerance) - 1
+																							  : Math::round(page);
+	return next * interval - shift;
+}
+// Returns whether it scrolls.
+bool RNScrollControl::_snap(int p_direction) {
+	const int axis = settings.horizontal ? 0 : 1;
+	const ScrollBar *bar = settings.horizontal ? static_cast<ScrollBar *>(get_h_scroll_bar()) : static_cast<ScrollBar *>(get_v_scroll_bar());
+	Point2 offset(get_h_scroll(), get_v_scroll());
+	const double target = CLAMP(_snap_target(offset[axis], p_direction), 0, MAX(0, bar->get_max() - bar->get_page()));
+	if (Math::abs(target - offset[axis]) < 1) {
+		return false;
 	}
 	offset[axis] = target;
 	scroll_to(offset, true);
+	return scroll_tween.is_valid();
+}
+// The way a wheel or a trackpad scrolls along the axis, or 0.
+int RNScrollControl::_wheel_direction(const Ref<InputEvent> &p_event) const {
+	if (Ref<InputEventPanGesture> pan = p_event; pan.is_valid()) {
+		return Math::sign(pan->get_delta()[settings.horizontal ? 0 : 1]);
+	}
+	Ref<InputEventMouseButton> button = p_event;
+	if (button.is_null() || !button->is_pressed() || (button->is_shift_pressed() && !settings.horizontal)) {
+		return 0;
+	}
+	switch (button->get_button_index()) {
+		case godot::MOUSE_BUTTON_WHEEL_UP:
+			return -1;
+		case godot::MOUSE_BUTTON_WHEEL_DOWN:
+			return 1;
+		case godot::MOUSE_BUTTON_WHEEL_LEFT:
+			return settings.horizontal ? -1 : 0;
+		case godot::MOUSE_BUTTON_WHEEL_RIGHT:
+			return settings.horizontal ? 1 : 0;
+		default:
+			return 0;
+	}
 }
 // ScrollContainer drags with touches only.
 void RNScrollControl::_gui_input(const Ref<InputEvent> &p_event) {
 	Ref<InputEventScreenTouch> touch = p_event;
 	Ref<InputEventMouseButton> button = p_event;
-	Ref<InputEventPanGesture> pan = p_event;
-	if (touch.is_valid()) {
-		if (touch->is_pressed()) {
-			add_to_group(PRESSED_GROUP);
-		} else if (is_in_group(PRESSED_GROUP)) {
-			remove_from_group(PRESSED_GROUP);
+	const int wheel_direction = _wheel_direction(p_event);
+	const bool scrolls = (settings.horizontal ? get_horizontal_scroll_mode() : get_vertical_scroll_mode()) != SCROLL_MODE_DISABLED;
+	if (wheel_direction != 0 && settings.snaps() && scrolls) {
+		// A wheel stops between pages, so each step goes to the next one, and
+		// steps the same way on the way there change nothing.
+		if (wheel_step != wheel_direction) {
+			_stop_animation();
+			wheel_step = _snap(wheel_direction) ? wheel_direction : 0;
 		}
-	}
-	if ((touch.is_valid() && touch->is_pressed()) || (button.is_valid() && button->is_pressed()) || pan.is_valid()) {
-		if (scroll_tween.is_valid()) {
-			scroll_tween->kill();
-			scroll_tween.unref();
+		if (wheel_step != 0) {
+			accept_event();
 		}
+		return;
 	}
-	if (dragging && touch.is_valid() && !touch->is_pressed()) {
+	if (Ref<InputEventScreenDrag> drag = p_event; drag.is_valid()) {
+		const real_t moved = drag->get_relative()[settings.horizontal ? 0 : 1];
+		drag_direction = moved == 0 ? drag_direction : -Math::sign(moved);
+	}
+	if ((touch.is_valid() && touch->is_pressed()) || (button.is_valid() && button->is_pressed()) || wheel_direction != 0) {
+		_stop_animation();
+	}
+	if (touch.is_null()) {
+		return;
+	}
+	if (touch->is_pressed()) {
+		add_to_group(PRESSED_GROUP);
+		return;
+	}
+	if (is_in_group(PRESSED_GROUP)) {
+		remove_from_group(PRESSED_GROUP);
+	}
+	if (dragging) {
 		release_pending = true;
 		callable_mp(this, &RNScrollControl::_begin_momentum).call_deferred();
+	} else {
+		// The press can have stopped the list between pages.
+		_snap();
 	}
 }
 
@@ -334,7 +413,14 @@ void RNScrollControl::_begin_momentum() {
 	}
 	release_pending = false;
 	dragging = false;
+	if (settings.paging) {
+		// Setting the offset stops ScrollContainer, whose momentum would pass pages.
+		set_v_scroll(get_v_scroll());
+	}
 	momentum = true;
 	_emit_scroll("topScrollEndDrag");
 	_emit_scroll("topMomentumScrollBegin");
+	if (settings.paging && !_snap(drag_direction)) {
+		_end_momentum();
+	}
 }

@@ -133,4 +133,7 @@ func _run() -> void:
 	if int(await js("__godotDrag.drops[1].data.id")) != 9:
 		fail("the React view received %s" % (await js("JSON.stringify(__godotDrag.drops[1])")))
 		return
+	await drag(center("source"), center("filtered"))
+	if not await wait_until(func(): return await js("__godotDrag.drops.length === 3"), "the drop on an empty view with a filter"):
+		return
 	done()

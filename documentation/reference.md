@@ -225,6 +225,10 @@ root accepts them.
 behind, `box-only` keeps presses on the view. Pointer moves reach JavaScript only over
 views that listen to them or to the events derived from them.
 
+A tap on a touch screen may slip by up to 8 units before a ScrollView around it takes the
+finger; `gui/common/default_scroll_deadzone` in the project settings changes the distance.
+Godot's emulated mouse events don't reach React, so one tap is one touch.
+
 Roots share one application: `TouchEvent.touches` lists every root's contacts and the first
 contact is the primary pointer. A touch in one root can't take the responder from another
 root, and any touch end releases it.

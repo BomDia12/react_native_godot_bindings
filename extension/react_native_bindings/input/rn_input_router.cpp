@@ -4,6 +4,7 @@
 #include "../mounting/rn_component_view_registry.h"
 #include "rn_touch_table.h"
 
+#include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/time.hpp>
 #include <react/renderer/components/view/HostPlatformViewEventEmitter.h>
@@ -368,6 +369,11 @@ Control *RNInputRouter::_screen_touch(const Ref<InputEventScreenTouch> &p_touch,
 			target.emitter->onTouchEnd(touch_event(ended, true));
 		}
 		target.emitter->onPointerUp(event);
+		if (primary && !target.owns_activation && p_target.tag == target.tag) {
+			PointerEvent click = event;
+			click.isPrimary = false;
+			target.emitter->onClick(click);
+		}
 	}
 	return nullptr;
 }
@@ -391,6 +397,11 @@ void RNInputRouter::_screen_drag(const Ref<InputEventScreenDrag> &p_drag, const 
 }
 
 Control *RNInputRouter::route_pointer(const Ref<InputEvent> &p_event, const Target &p_target, const Position &p_position) {
+	// Godot also sends each touch as a mouse, for its own controls, or a mouse as
+	// a touch. React hears of the press once.
+	if (p_event->get_device() == InputEvent::DEVICE_ID_EMULATION) {
+		return nullptr;
+	}
 	if (Ref<InputEventMouseMotion> motion = p_event; motion.is_valid()) {
 		_mouse_motion(motion, p_target, p_position);
 	} else if (Ref<InputEventMouseButton> button = p_event; button.is_valid()) {

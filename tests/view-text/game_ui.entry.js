@@ -293,6 +293,7 @@ function GameDragApp() {
         <View nativeID="target_child" style={styles.fill} />
       </View>
       <View nativeID="refuses" godotDropTypes={['spell']} style={styles.dropBox} />
+      <View nativeID="filtered" godotDropTypes={['item']} onGodotDrop={event => state.drops.push(event.nativeEvent)} style={[styles.dropBox, {filter: [{brightness: 0.5}]}]} />
     </View>
   );
 }

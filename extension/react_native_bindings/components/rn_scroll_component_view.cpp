@@ -34,7 +34,8 @@ void RNScrollComponentView::update_props(const Props::Shared &p_old, const Props
 	const auto &next = static_cast<const ScrollViewProps &>(*p_new);
 	RNScrollSettings settings;
 	settings.horizontal = next.horizontal;
-	settings.paging = next.pagingEnabled;
+	// ScrollView.godot.js asks for pages with a negative interval.
+	settings.paging = next.snapToInterval < 0;
 	settings.snap_interval = next.snapToInterval;
 	for (Float offset : next.snapToOffsets) {
 		settings.snap_offsets.push_back(offset);
