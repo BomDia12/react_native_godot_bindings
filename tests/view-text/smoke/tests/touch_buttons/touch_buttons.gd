@@ -105,7 +105,7 @@ func check_lifts() -> String:
 func check_moved_root() -> String:
 	position = Vector2(200, 150)
 	await js("__touchButtons.set({dialog: true})")
-	var failure := await wait_until(func(): return get_native_node("confirm") != null, "the dialog to open")
+	var failure := await wait_until(func(): return get_native_node("confirm") and (get_native_node("confirm") as Control).is_visible_in_tree(), "the dialog to open")
 	if failure.is_empty():
 		failure = await check_taps("confirm")
 	await js("__touchButtons.set({})")
