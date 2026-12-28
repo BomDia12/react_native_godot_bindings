@@ -52,6 +52,8 @@ private:
 	ObjectID root;
 	Target hover;
 	Target mouse_pressed;
+	// The focused view when Enter, Space or ui_accept went down.
+	facebook::react::Tag accept_pressed = 0;
 	int mouse_buttons = 0;
 	// Where this root last saw the mouse, for its hover events.
 	Position mouse_position;
@@ -84,8 +86,9 @@ public:
 	// Returns the pressed view's focus control after a primary press.
 	Control *route_pointer(const Ref<InputEvent> &p_event, const Target &p_target, const Position &p_position);
 	void route_key(const Ref<InputEventKey> &p_key, const Target &p_target);
-	// Presses the focused view, as Enter does, for ui_accept from a gamepad.
-	void activate(const Target &p_target);
+	// Clicks the focused view, for Enter, Space and a gamepad's ui_accept. Focus
+	// can move while the button is down, so both ends must reach the same view.
+	void route_accept(bool p_pressed, const Target &p_target);
 	void view_destroyed(facebook::react::Tag p_tag);
 	bool is_mouse_pressed() const { return mouse_buttons != 0; }
 	void cancel_mouse();

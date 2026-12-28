@@ -130,6 +130,7 @@ bool is_positional(const Ref<InputEvent> &p_event) {
 } // namespace
 
 RNEffectHost::RNEffectHost() {
+	add_to_group(GROUP);
 	set_stretch(true);
 	set_mouse_filter(MOUSE_FILTER_PASS);
 	set_focus_mode(FOCUS_ALL);
@@ -140,6 +141,8 @@ RNEffectHost::RNEffectHost() {
 	viewport->connect("gui_focus_changed", callable_mp(this, &RNEffectHost::_inner_focus_changed));
 	add_child(viewport);
 	painter = memnew(RNViewControl);
+	// Presses on the view's own area go on to its control outside.
+	painter->set_mouse_filter(MOUSE_FILTER_PASS);
 	viewport->add_child(painter);
 	filtered_material.instantiate();
 	filtered_material->set_shader(rn_cached_shader(vformat(COMPOSITE_SHADER, "blend_mix", rn_clip_shader_code(), RN_CLIP_VERTEX)));
@@ -214,6 +217,7 @@ void RNEffectHost::_arrange(bool p_grouped, bool p_filtered) {
 		filtered = memnew(SubViewportContainer);
 		filtered->set_stretch(true);
 		filtered->set_mouse_filter(MOUSE_FILTER_PASS);
+		filtered->set_focus_mode(FOCUS_NONE);
 		filtered_viewport = memnew(SubViewport);
 		filtered_viewport->set_transparent_background(true);
 		filtered_viewport->set_disable_3d(true);
@@ -285,6 +289,11 @@ Control *RNEffectHost::_focusable(bool p_last) const {
 // A window has one focused control, so focus moves on to a control inside;
 // keys then reach it through the container's unhandled input.
 void RNEffectHost::_enter_focus() {
+	// The click itself decides what takes focus. Godot hides the focus that a
+	// click gives, unless the project always shows it.
+	if (!has_focus(true) || Input::get_singleton()->is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) {
+		return;
+	}
 	const bool backwards = Input::get_singleton()->is_action_pressed(SNAME("ui_focus_prev"));
 	Control *target = _focusable(backwards);
 	if (!target) {

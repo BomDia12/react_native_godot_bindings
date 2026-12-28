@@ -20,12 +20,13 @@ func validate_smoke():
 			return failure
 	return ""
 
-# A clip starts a new draw call, so only text that can draw outside its box has one.
+# A clip starts a new draw call and cuts the outline of a box, so only text that
+# can draw outside its box has one.
 func check_text_clips() -> String:
 	var failure := await show_only("{texts: true}", mounted.bind("overflowing"))
 	if not failure.is_empty():
 		return failure
-	for clips in [["plain", false], ["cut", true], ["outlined", true], ["overflowing", false]]:
+	for clips in [["plain", false], ["cut", true], ["outlined", false], ["outlinedCut", true], ["overflowing", false]]:
 		if (get_native_node(clips[0]) as Control).clip_contents != clips[1]:
 			return "the %s text has clip_contents %s" % [clips[0], not clips[1]]
 	return ""

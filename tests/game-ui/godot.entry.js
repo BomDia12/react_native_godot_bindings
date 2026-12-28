@@ -75,6 +75,7 @@ function GameInventory({rootTag}) {
   useEffect(() => {
     actions.set(rootTag, {
       command, queued, refresh, requestImage: setRequested,
+      measureImages: uris => uris.forEach(uri => Image.getSize(uri).then(() => record('measured ' + uri), () => record('failed ' + uri))),
       timeoutRequest: base => {
         const request = new XMLHttpRequest();
         request.open('GET', base + '/slow?seconds=2');

@@ -61,6 +61,7 @@ protected:
 	void _notification(int p_what);
 
 public:
+	static constexpr const char *GROUP = "_rn_effect_hosts";
 	RNEffectHost();
 	void _input(const Ref<InputEvent> &p_event) override;
 	void _unhandled_input(const Ref<InputEvent> &p_event) override;

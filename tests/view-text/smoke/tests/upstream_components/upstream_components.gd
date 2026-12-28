@@ -484,8 +484,6 @@ func check_modal_focus() -> bool:
 	press_action(&"ui_focus_next")
 	if not node("upper_clipped").has_focus():
 		return fail("Tab did not reach the clipped view inside the Modal")
-	# The Modal's backdrop is the last stop.
-	press_action(&"ui_focus_next")
 	press_action(&"ui_focus_next")
 	if focused() != "upper_input":
 		return fail("Tab from the end of the Modal went to %s" % focused())

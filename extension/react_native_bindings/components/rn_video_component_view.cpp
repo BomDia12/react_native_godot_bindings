@@ -20,7 +20,7 @@ void RNVideoControl::_finished() {
 }
 
 RNVideoComponentView::RNVideoComponentView(Tag p_tag) :
-		RNComponentView(p_tag, memnew(RNVideoControl)), video(Object::cast_to<RNVideoControl>(get_control())) {
+		RNFramedComponentView(p_tag, memnew(RNVideoControl)), video(Object::cast_to<RNVideoControl>(RNFramedComponentView::get_native_node())) {
 }
 
 RNVideoComponentView::~RNVideoComponentView() {
@@ -66,7 +66,7 @@ void RNVideoComponentView::_loaded(const Ref<Resource> &p_resource, const String
 }
 
 void RNVideoComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
-	RNComponentView::update_props(p_old, p_new);
+	RNFramedComponentView::update_props(p_old, p_new);
 	const auto &next = static_cast<const GodotVideoProps &>(*p_new);
 	video->set_expand(next.expand);
 	video->set_autoplay(next.autoplay);
@@ -78,7 +78,7 @@ void RNVideoComponentView::update_props(const Props::Shared &p_old, const Props:
 }
 
 void RNVideoComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter) {
-	RNComponentView::update_event_emitter(p_emitter);
+	RNFramedComponentView::update_event_emitter(p_emitter);
 	auto emitter = std::static_pointer_cast<const GodotVideoEventEmitter>(p_emitter);
 	video->set_ended_callback(emitter ? std::function<void()>([emitter]() { emitter->onEnd({}); }) : nullptr);
 }
@@ -88,5 +88,7 @@ void RNVideoComponentView::handle_command(const std::string &p_name, const folly
 		video->play();
 	} else if (p_name == "seek" && p_args.size() == 1) {
 		video->set_stream_position(p_args[0].asDouble());
+	} else {
+		RNFramedComponentView::handle_command(p_name, p_args);
 	}
 }

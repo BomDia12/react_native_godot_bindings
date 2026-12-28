@@ -1,0 +1,5 @@
+{
+  "id": "text-input",
+  "scene": "res://smoke/tests/text_input/TextInput.tscn",
+  "timeout_seconds": 60
+}

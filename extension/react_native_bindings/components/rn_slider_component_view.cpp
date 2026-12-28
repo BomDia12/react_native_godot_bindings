@@ -84,14 +84,15 @@ void RNSliderHost::_value_changed(double p_value) {
 	}
 }
 
-// Before the slider enters the tree and lays itself out against this control.
 void RNSliderHost::_notification(int p_what) {
 	if (p_what == NOTIFICATION_ACCESSIBILITY_UPDATE) {
 		rn_hide_inside_grouped_view(this);
 	}
-	if ((p_what == NOTIFICATION_ENTER_TREE || p_what == NOTIFICATION_RESIZED) && slider) {
-		rn_fill_exactly(slider, this);
-	}
+}
+
+void RNSliderHost::set_area(const Rect2 &p_area) {
+	area = p_area;
+	rn_set_exact_rect(slider, area);
 }
 
 void RNSliderHost::set_vertical(bool p_vertical) {
@@ -105,8 +106,7 @@ void RNSliderHost::set_vertical(bool p_vertical) {
 	}
 	slider = p_vertical ? static_cast<Slider *>(memnew(VSlider)) : static_cast<Slider *>(memnew(HSlider));
 	add_child(slider, false, INTERNAL_MODE_FRONT);
-	slider->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
-	rn_fill_exactly(slider, this);
+	rn_set_exact_rect(slider, area);
 	slider->set_mouse_filter(MOUSE_FILTER_PASS);
 	slider->connect("drag_started", callable_mp(this, &RNSliderHost::_drag_started));
 	slider->connect("drag_ended", callable_mp(this, &RNSliderHost::_drag_ended));
@@ -114,7 +114,7 @@ void RNSliderHost::set_vertical(bool p_vertical) {
 }
 
 RNSliderComponentView::RNSliderComponentView(Tag p_tag, std::shared_ptr<RNImageService> p_images) :
-		RNComponentView(p_tag, memnew(RNSliderHost)),
+		RNBoxedComponentView(p_tag, memnew(RNSliderHost)),
 		host(Object::cast_to<RNSliderHost>(get_control())),
 		sources(std::move(p_images), TEXTURE_COUNT, [this](int p_slot, const Ref<Texture2D> &p_texture) { _set_texture(p_slot, p_texture); }, [this](int, const String &p_message) { ERR_PRINT(vformat("E_RESOURCE: Slider on React tag %d: %s", get_tag(), p_message)); }) {
 	host->set_vertical(false);
@@ -142,6 +142,11 @@ void RNSliderComponentView::_set_texture(int p_slot, const Ref<Texture2D> &p_tex
 			maximum_track_texture = p_texture;
 			break;
 	}
+	_apply_appearance();
+}
+
+void RNSliderComponentView::theme_changed() {
+	RNBoxedComponentView::theme_changed();
 	_apply_appearance();
 }
 
@@ -214,7 +219,7 @@ double RNSliderComponentView::_clamped(double p_react_value) const {
 }
 
 void RNSliderComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
-	RNComponentView::update_props(p_old, p_new);
+	RNBoxedComponentView::update_props(p_old, p_new);
 	const auto old = std::static_pointer_cast<const RNCSliderProps>(p_old);
 	const auto &next = static_cast<const RNCSliderProps &>(*p_new);
 	host->set_vertical(next.vertical);
@@ -237,8 +242,14 @@ void RNSliderComponentView::update_props(const Props::Shared &p_old, const Props
 	_apply_appearance();
 }
 
+void RNSliderComponentView::update_layout(const LayoutMetrics &p_metrics) {
+	RNBoxedComponentView::update_layout(p_metrics);
+	const Rect frame = p_metrics.getContentFrame();
+	host->set_area(Rect2(frame.origin.x, frame.origin.y, frame.size.width, frame.size.height));
+}
+
 void RNSliderComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter) {
-	RNComponentView::update_event_emitter(p_emitter);
+	RNBoxedComponentView::update_event_emitter(p_emitter);
 	auto emitter = std::static_pointer_cast<const RNCSliderEventEmitter>(p_emitter);
 	if (!emitter) {
 		host->set_callbacks(nullptr, nullptr, nullptr);

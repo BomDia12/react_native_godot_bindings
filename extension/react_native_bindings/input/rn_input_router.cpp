@@ -4,6 +4,7 @@
 #include "../mounting/rn_component_view_registry.h"
 #include "rn_touch_table.h"
 
+#include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/time.hpp>
 #include <react/renderer/components/view/HostPlatformViewEventEmitter.h>
@@ -368,6 +369,11 @@ Control *RNInputRouter::_screen_touch(const Ref<InputEventScreenTouch> &p_touch,
 			target.emitter->onTouchEnd(touch_event(ended, true));
 		}
 		target.emitter->onPointerUp(event);
+		if (primary && !target.owns_activation && p_target.tag == target.tag) {
+			PointerEvent click = event;
+			click.isPrimary = false;
+			target.emitter->onClick(click);
+		}
 	}
 	return nullptr;
 }
@@ -391,6 +397,11 @@ void RNInputRouter::_screen_drag(const Ref<InputEventScreenDrag> &p_drag, const 
 }
 
 Control *RNInputRouter::route_pointer(const Ref<InputEvent> &p_event, const Target &p_target, const Position &p_position) {
+	// Godot also sends each touch as a mouse, for its own controls, or a mouse as
+	// a touch. React hears of the press once.
+	if (p_event->get_device() == InputEvent::DEVICE_ID_EMULATION) {
+		return nullptr;
+	}
 	if (Ref<InputEventMouseMotion> motion = p_event; motion.is_valid()) {
 		_mouse_motion(motion, p_target, p_position);
 	} else if (Ref<InputEventMouseButton> button = p_event; button.is_valid()) {
@@ -404,8 +415,12 @@ Control *RNInputRouter::route_pointer(const Ref<InputEvent> &p_event, const Targ
 }
 
 void RNInputRouter::route_key(const Ref<InputEventKey> &p_key, const Target &p_target) {
+	const Key key = p_key->get_keycode();
+	if (!p_key->is_echo() && (key == KEY_ENTER || key == KEY_KP_ENTER || key == KEY_SPACE)) {
+		route_accept(p_key->is_pressed(), p_target);
+	}
 	auto emitter = view_emitter(p_target);
-	if (p_key.is_null() || !emitter) {
+	if (!emitter) {
 		return;
 	}
 	const GodotKeyEvent event{
@@ -422,17 +437,18 @@ void RNInputRouter::route_key(const Ref<InputEventKey> &p_key, const Target &p_t
 		return;
 	}
 	emitter->onKeyUp(event);
-	const Key key = p_key->get_keycode();
-	if (!p_target.owns_activation && !p_key->is_echo() && (key == KEY_ENTER || key == KEY_KP_ENTER || key == KEY_SPACE)) {
-		emitter->onKeyboardClick();
-	}
 }
 
-void RNInputRouter::activate(const Target &p_target) {
+void RNInputRouter::route_accept(bool p_pressed, const Target &p_target) {
+	if (p_pressed) {
+		accept_pressed = p_target.tag;
+		return;
+	}
 	auto emitter = view_emitter(p_target);
-	if (emitter && !p_target.owns_activation) {
+	if (emitter && !p_target.owns_activation && accept_pressed == p_target.tag) {
 		emitter->onKeyboardClick();
 	}
+	accept_pressed = 0;
 }
 
 void RNInputRouter::_cancel(const Target &p_target, const Position &p_position, int p_touch, int p_pointer, const char *p_type, bool p_primary) {

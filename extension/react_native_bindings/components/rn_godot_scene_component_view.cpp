@@ -120,7 +120,7 @@ void RNGodotSceneHost::_clear() {
 }
 
 RNGodotSceneComponentView::RNGodotSceneComponentView(Tag p_tag) :
-		RNComponentView(p_tag, memnew(RNGodotSceneHost)), host(Object::cast_to<RNGodotSceneHost>(get_control())) {
+		RNFramedComponentView(p_tag, memnew(RNGodotSceneHost)), host(Object::cast_to<RNGodotSceneHost>(RNFramedComponentView::get_native_node())) {
 	host->set_callbacks([this](Node *p_instance) { _loaded(p_instance); }, [this](const String &p_message) { _failed(p_message); });
 }
 
@@ -133,17 +133,16 @@ RNGodotSceneComponentView::~RNGodotSceneComponentView() {
 		// The scene's own code may be what unmounts this view, so its nodes live
 		// until the frame ends, as those of a scene that the game changes do.
 		host->queue_free();
-		owns_control = false;
 	}
 }
 
 void RNGodotSceneComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
-	RNComponentView::update_props(p_old, p_new);
+	RNFramedComponentView::update_props(p_old, p_new);
 	host->set_source(rn_string(static_cast<const GodotSceneProps &>(*p_new).source));
 }
 
 void RNGodotSceneComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter) {
-	RNComponentView::update_event_emitter(p_emitter);
+	RNFramedComponentView::update_event_emitter(p_emitter);
 	emitter = p_emitter;
 }
 

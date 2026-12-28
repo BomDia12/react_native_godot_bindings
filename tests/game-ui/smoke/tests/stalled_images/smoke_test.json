@@ -1,0 +1,9 @@
+{
+  "id": "game-stalled-images",
+  "scene": "res://smoke/tests/stalled_images/SmokeMain.tscn",
+  "timeout_seconds": 90,
+  "fixture": {
+    "kind": "local_network",
+    "config": "fixtures/network.json"
+  }
+}

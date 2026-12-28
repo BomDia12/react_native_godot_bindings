@@ -13,10 +13,8 @@
 using namespace facebook::react;
 
 RNParagraphComponentView::RNParagraphComponentView(Tag p_tag, std::shared_ptr<const RNTextShaper> p_shaper) :
-		RNComponentView(p_tag, memnew(RNTextControl)), text(Object::cast_to<RNTextControl>(get_control())), shaper(std::move(p_shaper)) {
+		RNBoxedComponentView(p_tag, memnew(RNTextControl)), text(Object::cast_to<RNTextControl>(get_control())), shaper(std::move(p_shaper)) {
 	bound_draw_reach();
-	box.instantiate();
-	text->set_box(box);
 }
 
 void RNParagraphComponentView::apply_overflow(bool p_clips) {
@@ -26,20 +24,19 @@ void RNParagraphComponentView::apply_overflow(bool p_clips) {
 	}
 }
 
-void RNParagraphComponentView::_apply_box() {
+// Text draws its own background and borders, which batch with it. Only
+// shadows and outlines need a control behind it.
+void RNParagraphComponentView::_paint_text_box() {
 	if (props) {
-		const RNStyleBox::Paint paint = rn_view_paint(*props, layout_metrics, theme);
-		box->set_paint(paint);
-		text->set_box_reaches_outside(paint.outline_width > 0 || !paint.shadows.empty());
-		text->queue_redraw();
+		text->set_paint(has_box() ? RNStyleBox::Paint() : rn_view_paint(*props, layout_metrics, theme));
 	}
 }
 
 void RNParagraphComponentView::update_layout(const LayoutMetrics &p_metrics) {
 	const EdgeInsets &insets = p_metrics.contentInsets;
 	text->set_content_insets(insets.left, insets.top, insets.right, insets.bottom);
-	RNComponentView::update_layout(p_metrics);
-	_apply_box();
+	RNBoxedComponentView::update_layout(p_metrics);
+	_paint_text_box();
 }
 
 void RNParagraphComponentView::_set_content(std::shared_ptr<const RNParagraphLayout> p_prepared) {
@@ -87,10 +84,10 @@ void RNParagraphComponentView::synchronously_update_props(const ComponentDescrip
 }
 
 void RNParagraphComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
-	RNComponentView::update_props(p_old, p_new);
+	RNBoxedComponentView::update_props(p_old, p_new);
 	const auto &paragraph = static_cast<const ParagraphProps &>(*p_new);
 	text->set_mouse_filter(paragraph.pointerEvents == PointerEventsMode::None || paragraph.pointerEvents == PointerEventsMode::BoxNone ? Control::MOUSE_FILTER_IGNORE : Control::MOUSE_FILTER_PASS);
-	_apply_box();
+	_paint_text_box();
 	const std::string role = paragraph.role.value_or(Role::None) != Role::None ? toString(*paragraph.role) : paragraph.accessibilityRole;
 	if (role == "link") {
 		text->set_accessibility_role(AccessibilityServer::ROLE_LINK);
@@ -114,7 +111,8 @@ void RNParagraphComponentView::update_state(const State::Shared &p_state) {
 }
 
 void RNParagraphComponentView::theme_changed() {
-	_apply_box();
+	RNBoxedComponentView::theme_changed();
+	_paint_text_box();
 	if (!attributed.isEmpty()) {
 		_set_content();
 	}

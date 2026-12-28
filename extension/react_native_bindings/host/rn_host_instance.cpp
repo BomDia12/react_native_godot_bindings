@@ -217,12 +217,10 @@ struct SegmentEvaluation {
 	String thrown;
 };
 
-// Metro hands what a module throws to ErrorUtils instead of rethrowing it, and
-// upstream reports only a runtime's first fatal error. A handler of its own
-// keeps a failure with the segment that caused it, and a broken segment from
-// hiding the game's later errors. Other errors, and every error once the segment
-// has run, go to the previous handler, so a handler the segment installs and
-// chains to ours still reaches upstream.
+// Metro hands what a module throws to ErrorUtils instead of rethrowing it. A
+// handler of its own keeps a failure with the segment that caused it. Other
+// errors, and every error once the segment has run, go to the previous handler,
+// so a handler the segment installs and chains to ours still reaches upstream.
 String evaluate_segment(jsi::Runtime &p_runtime, const std::shared_ptr<const jsi::Buffer> &p_script, const std::string &p_source_url) {
 	auto evaluation = std::make_shared<SegmentEvaluation>();
 	try {

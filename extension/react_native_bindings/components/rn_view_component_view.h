@@ -39,11 +39,15 @@ class RNViewComponentView : public RNComponentView {
 	RNViewControl *_painter() const;
 
 protected:
-	Control *get_child_container() override;
+	// The control whose children the overflow style clips.
+	Control *get_styled_container() const;
+	Control *get_child_container() override { return get_styled_container(); }
 	Rect2 area_of_children(const Rect2 &p_area) override { return p_area; }
 	// _apply_style clips, as its paint decides how.
 	void apply_overflow(bool) override {}
 	void theme_changed() override;
+	// What the view's own control publishes to screen readers.
+	virtual RNAccessibility get_accessibility() const;
 
 public:
 	explicit RNViewComponentView(facebook::react::Tag p_tag);
@@ -58,3 +62,4 @@ public:
 
 RNAccessibility rn_view_accessibility(const facebook::react::ViewProps &p_props);
 RNStyleBox::Paint rn_view_paint(const facebook::react::ViewProps &p_props, const facebook::react::LayoutMetrics &p_layout, std::shared_ptr<const RNThemeMetrics> p_theme);
+bool rn_view_paint_changed(const facebook::react::ViewProps &p_old, const facebook::react::ViewProps &p_new, const facebook::react::LayoutMetrics &p_layout);

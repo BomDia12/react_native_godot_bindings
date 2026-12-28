@@ -1,6 +1,7 @@
 #include "react_native_root_view.h"
 
 #include "../components/rn_clip.h"
+#include "../components/rn_effect_host.h"
 #include "../components/rn_style_box.h"
 #include "../editor/rn_contract_codegen.h"
 #include "../godot_compat.h"
@@ -12,6 +13,7 @@
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/font.hpp>
 #include <godot_cpp/classes/input_event_mouse.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/script.hpp>
 #include <godot_cpp/classes/sub_viewport_container.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -669,34 +671,41 @@ void ReactNativeRootView::_connect_input(RNComponentView *p_view) {
 // controls inside a GodotScene keep theirs.
 void ReactNativeRootView::_begin_input(const Ref<InputEvent> &p_event, uint64_t p_viewport_id) {
 	++input_serial;
+	Viewport *viewport = Object::cast_to<Viewport>(ObjectDB::get_instance(ObjectID(p_viewport_id)));
 	// The release of a back press the root took goes with it, wherever focus is now.
 	if (took_back_press && p_event->is_action_released(SNAME("ui_cancel"))) {
 		took_back_press = false;
-		get_viewport()->set_input_as_handled();
+		viewport->set_input_as_handled();
 		return;
 	}
 	if (Ref<InputEventMouseMotion>(p_event).is_valid()) {
 		callable_mp(this, &ReactNativeRootView::_route_unclaimed_motion).call_deferred(p_event, input_serial, p_viewport_id);
 		return;
 	}
-	Control *focus_owner = views && get_viewport() ? get_viewport()->gui_get_focus_owner() : nullptr;
+	Control *focus_owner = views ? viewport->gui_get_focus_owner() : nullptr;
 	RNComponentView *focused = focus_owner && container->is_ancestor_of(focus_owner) ? views->find_for_control(focus_owner) : nullptr;
-	if (!focused) {
-		return;
-	}
 	ReactNativeHost *host = ReactNativeHost::get_singleton();
-	if (host && host->handles_back_press() && p_event->is_action_pressed(SNAME("ui_cancel")) && !host->is_default_back_press(p_event)) {
-		get_viewport()->set_input_as_handled();
-		took_back_press = true;
+	if (focused && host && host->handles_back_press() && is_back_press(p_event)) {
+		take_back_press(viewport);
 		host->back_pressed(false);
 		return;
 	}
-	const RNInputRouter::Target target = RNInputRouter::target_for(views.get(), focused, Point2());
+	const RNInputRouter::Target target = focused ? RNInputRouter::target_for(views.get(), focused, Point2()) : RNInputRouter::Target();
 	if (Ref<InputEventKey> key = p_event; key.is_valid()) {
 		input_router.route_key(key, target);
-	} else if (p_event->is_action_released(SNAME("ui_accept"))) {
-		input_router.activate(target);
+	} else if (p_event->is_action(SNAME("ui_accept"))) {
+		input_router.route_accept(p_event->is_pressed(), target);
 	}
+}
+
+bool ReactNativeRootView::is_back_press(const Ref<InputEvent> &p_event) const {
+	ReactNativeHost *host = ReactNativeHost::get_singleton();
+	return p_event->is_action_pressed(SNAME("ui_cancel")) && host && !host->is_default_back_press(p_event);
+}
+
+void ReactNativeRootView::take_back_press(Viewport *p_viewport) {
+	p_viewport->set_input_as_handled();
+	took_back_press = true;
 }
 
 void ReactNativeRootView::_route_unclaimed_motion(const Ref<InputEvent> &p_event, uint64_t p_serial, uint64_t p_viewport_id) {
@@ -800,8 +809,25 @@ void ReactNativeRootView::_route(const Ref<InputEvent> &p_event, RNComponentView
 	}
 	if (Control *focus = _focusable_at(pressed, viewport_position)) {
 		focus->grab_focus();
-	} else if (Control *owner = get_viewport()->gui_get_focus_owner(); owner && container->is_ancestor_of(owner)) {
-		owner->release_focus();
+	} else {
+		_release_focus(p_viewport->get_window());
+	}
+}
+
+// A window focuses one control, in its own viewport or in that of a view with an effect.
+void ReactNativeRootView::_release_focus(Window *p_window) {
+	::Vector<Viewport *> viewports = { p_window == get_window() ? get_viewport() : p_window };
+	const TypedArray<Node> hosts = get_tree()->get_nodes_in_group(RNEffectHost::GROUP);
+	for (int i = 0; i < hosts.size(); ++i) {
+		RNEffectHost *host = Object::cast_to<RNEffectHost>(hosts[i]);
+		if (host->get_window() == p_window) {
+			viewports.push_back(host->get_effect_viewport());
+		}
+	}
+	for (Viewport *viewport : viewports) {
+		if (Control *owner = viewport->gui_get_focus_owner(); owner && container->is_ancestor_of(owner)) {
+			owner->release_focus();
+		}
 	}
 }
 

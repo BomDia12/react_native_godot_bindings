@@ -19,6 +19,8 @@ export default NativeComponentRegistry.get('GodotTextInput', () => ({
     allowFontScaling: true, maxFontSizeMultiplier: true,
     text: true, multiline: true, mostRecentEventCount: true, selection: true,
     editable: true, readOnly: true, placeholder: true, secureTextEntry: true,
+    keyboardType: true, showSoftInputOnFocus: true, selectTextOnFocus: true,
+    caretHidden: true, contextMenuHidden: true,
     submitBehavior: true, maxLength: true, autoFocus: true,
     selectionColor: colorAttribute, cursorColor: colorAttribute,
     placeholderTextColor: colorAttribute,

@@ -22,6 +22,46 @@ mapping that a Godot `Control` doesn't have.
 
 `skewX` and `skewY` have no equivalent in a Godot `Control`'s transform.
 
+## Text by language on Windows and Android
+
+Hermes is built without Unicode data on Windows and Android. There, `localeCompare` compares character
+codes, `normalize` returns the string unchanged, as `toUpperCase` and `toLowerCase` do when
+any character is outside ASCII, and `toLocaleString`, `toLocaleDateString` and `toLocaleTimeString` don't format a
+`Date`.
+
+## Shadows of one platform
+
+`shadowColor`, `shadowOffset`, `shadowOpacity` and `shadowRadius`, which React Native draws only on
+iOS, and `elevation`, which it draws only on Android, are ignored. `boxShadow` draws in Godot, as it
+does on both.
+
+## Phone keyboards
+
+Godot chooses a phone's keyboard by one type, which `keyboardType` and `inputMode` set: `number-pad`,
+`decimal-pad`, `phone-pad`, `email-address`, `url` or, for `secureTextEntry`, a password. `numeric`
+is `decimal-pad`, and the other types show the default keyboard. A `multiline` input always shows
+Godot's multiline keyboard.
+
+Godot has no counterpart for `returnKeyType`, `enterKeyHint`, `enablesReturnKeyAutomatically`,
+`autoCapitalize`, `autoCorrect`, `autoComplete`, `spellCheck`, `textContentType`, `importantForAutofill`,
+`keyboardAppearance` or `inputAccessoryViewID`, so they do nothing. The return key still submits a
+single line.
+
+## Focus of native controls
+
+A `Switch` and the other components that wrap a Godot control keep that control's own focus mode, so
+`focusable={false}` has no effect on them.
+
+## Text alignment of multiline inputs
+
+Godot's `TextEdit` always starts its lines at the edge where the layout direction does, so `textAlign`
+has no effect on a `TextInput` with `multiline`.
+
+## Line height and case of inputs
+
+Godot's `LineEdit` and `TextEdit` draw text as it was typed, with their font's line height, so
+`lineHeight` and `textTransform` have no effect on a `TextInput`.
+
 ## Font variation settings
 
 The `fontVariationSettings` style is ignored. A `FontVariation` resource with its own coordinates,

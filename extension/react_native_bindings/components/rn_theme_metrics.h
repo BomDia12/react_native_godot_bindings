@@ -72,6 +72,7 @@ struct RNThemeMetrics {
 	int editor_font_size = 16;
 	Rect2 line_edit_margins;
 	Rect2 text_edit_margins;
+	int text_edit_line_spacing = 0;
 	Size2 switch_size;
 	Size2 progress_bar_size;
 	uint64_t revision = 0;

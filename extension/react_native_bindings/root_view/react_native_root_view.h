@@ -101,6 +101,7 @@ private:
 	void _route(const Ref<InputEvent> &p_event, RNComponentView *p_view, Viewport *p_viewport);
 	RNComponentView *_view_inside_clips(RNComponentView *p_view, const Point2 &p_canvas_point) const;
 	void _cancel_mouse_taken_by_popup(uint64_t p_viewport_id);
+	void _release_focus(Window *p_window);
 	Control *_focusable_at(Control *p_pressed, const Point2 &p_viewport_position) const;
 	void _disconnect_scene_target();
 	void _scene_target_changed(bool p_available);
@@ -166,6 +167,10 @@ public:
 	std::shared_ptr<RNComponentViewRegistry> _attach_surface(facebook::react::SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories, std::shared_ptr<const RNThemeMetrics> p_theme);
 	void _detach_surface();
 	void _begin_input(const Ref<InputEvent> &p_event, uint64_t p_viewport_id);
+	// A press of ui_cancel, but not the one React Native returned to the game.
+	bool is_back_press(const Ref<InputEvent> &p_event) const;
+	// Keeps the press, and its release, from the game.
+	void take_back_press(Viewport *p_viewport);
 	void _on_host_gui_input(const Ref<InputEvent> &p_event, uint64_t p_control_id);
 	RNComponentView *_box_only_target(RNComponentView *p_view) const;
 };

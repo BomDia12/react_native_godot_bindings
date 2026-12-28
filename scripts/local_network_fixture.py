@@ -57,6 +57,7 @@ async def run(config, repo_root, records):
                 output.write(json.dumps(value) + "\n")
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+        hangs_up = False
         def log_message(self, *_args):
             pass
         def do_GET(self):
@@ -68,13 +69,16 @@ async def run(config, repo_root, records):
         def do_HEAD(self):
             self.respond()
         def respond(self):
+            if self.hangs_up:
+                self.close_connection = True
+                return
             length = int(self.headers.get("Content-Length", 0))
             if not 0 <= length <= 32 * 1024 * 1024:
                 self.send_error(413)
                 return
             body = self.rfile.read(length)
             parsed = urlsplit(self.path)
-            record({"path": parsed.path, "method": self.command, "headers": dict(self.headers), "body": base64.b64encode(body).decode()})
+            record({"path": parsed.path, "method": self.command, "headers": dict(self.headers), "connection": self.client_address[1], "body": base64.b64encode(body).decode()})
             status = 200
             headers = []
             content = b"fixture"
@@ -124,6 +128,9 @@ async def run(config, repo_root, records):
             elif parsed.path == "/until-close":
                 self.send_until_close(b"x" * 200000)
                 return
+            # Answers, then closes the connection when another request arrives on it.
+            elif parsed.path.endswith("/hang-up-next"):
+                self.hangs_up = True
             elif parsed.path == "/stalled":
                 self.stall()
                 return

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../mounting/rn_component_view.h"
 #include "../rn_godot.h"
 #include "rn_accessibility.h"
+#include "rn_framed_component_view.h"
 #include "rn_texture_sources.h"
 
 #include <godot_cpp/classes/progress_bar.hpp>
@@ -33,16 +33,15 @@ protected:
 	}
 };
 
-class RNProgressBarComponentView : public RNComponentView {
+class RNProgressBarComponentView : public RNFramedComponentView {
 	RNProgressBarControl *bar;
 
 public:
-	bool has_native_minimum() const override { return true; }
 	explicit RNProgressBarComponentView(facebook::react::Tag p_tag);
 	void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) override;
 };
 
-class RNTextureProgressBarComponentView : public RNComponentView {
+class RNTextureProgressBarComponentView : public RNFramedComponentView {
 	RNTextureProgressBarControl *bar;
 	RNTextureSources sources;
 
@@ -52,7 +51,6 @@ protected:
 	void theme_changed() override;
 
 public:
-	bool has_native_minimum() const override { return true; }
 	RNTextureProgressBarComponentView(facebook::react::Tag p_tag, std::shared_ptr<RNImageService> p_images);
 	~RNTextureProgressBarComponentView() override;
 	void update_props(const facebook::react::Props::Shared &p_old, const facebook::react::Props::Shared &p_new) override;

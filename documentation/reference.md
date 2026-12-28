@@ -77,7 +77,7 @@ All live under `react_native/`:
 | `audio/max_polyphony` | 8 | Voices per audio bus |
 | `images/cache_bytes`, `max_encoded_bytes`, `max_decoded_bytes`, `total_bytes` | 64 MiB, 8 MiB, 64 MiB, 256 MiB | [Image memory](#services); a cache of 0 disables caching |
 | `images/max_concurrent_decodes` | 2 | Image decodes at once |
-| `network/http/max_active_requests` | 8 | HTTP requests at once, and as many image downloads; more wait their turn |
+| `network/http/max_active_requests` | 8 | HTTP requests at once, and as many image downloads, three quarters of them from one host at most; more wait their turn |
 | `network/http/max_body_bytes` | 8 MiB | Largest response body |
 | `network/websocket/max_message_bytes` | 1 MiB | Largest WebSocket message |
 | `network/tls/trusted_certificates` | empty | PEM file of certificates that HTTPS and WebSockets trust besides those Godot does |
@@ -211,7 +211,7 @@ React mounts internal controls, such as `RNViewControl` and `RNTextControl`. Bei
 internal, they don't appear in Create Node, and scripts can't use their names as types: use
 `node.is_class("RNTextControl")` instead of `node is RNTextControl`. Two metadata keys are
 meant for scripts: `_react_native_tag` (the React tag of a view's control) and
-`react_native_test_id` (its `testID`).
+`react_native_test_id` (its `testID`, on the control that `get_native_node` would return).
 
 ## Input
 
@@ -225,6 +225,10 @@ root accepts them.
 behind, `box-only` keeps presses on the view. Pointer moves reach JavaScript only over
 views that listen to them or to the events derived from them.
 
+A tap on a touch screen may slip by up to 8 units before a ScrollView around it takes the
+finger; `gui/common/default_scroll_deadzone` in the project settings changes the distance.
+Godot's emulated mouse events don't reach React, so one tap is one touch.
+
 Roots share one application: `TouchEvent.touches` lists every root's contacts and the first
 contact is the primary pointer. A touch in one root can't take the responder from another
 root, and any touch end releases it.
@@ -232,9 +236,60 @@ root, and any touch end releases it.
 ### Gamepads and focus
 
 Godot's `ui_*` actions move focus between focusable views, and `ui_accept` from a
-non-keyboard device presses the focused view. Godot binds no gamepad button to `ui_accept`
+non-keyboard device presses the focused view; press and release must reach the same view.
+Godot binds no gamepad button to `ui_accept`
 or `ui_cancel` by default; add them in the Input Map. `nextFocusUp`/`Down`/`Left`/`Right`/
 `Forward` take a view's React tag (`findNodeHandle`), and `hasTVPreferredFocus` takes focus.
+
+React Native draws nothing on a focused view, so a game for gamepads has to. A click also
+focuses a view; `useLastInputDevice` tells the two apart:
+
+```jsx
+import {useState} from 'react';
+import {Pressable, StyleSheet} from 'react-native';
+import {useLastInputDevice} from 'godot-react-native/input';
+
+function MenuButton({style, ...props}) {
+  const [focused, setFocused] = useState(false);
+  const device = useLastInputDevice();
+  const showsFocus = focused && (device === 'joypad' || device === 'keyboard');
+  return (
+    <Pressable
+      focusable
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={[styles.button, style, showsFocus && styles.focused]}
+      {...props}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {padding: 12, borderRadius: 8, backgroundColor: '#26324a'},
+  focused: {outlineWidth: 3, outlineColor: '#ffd166', outlineOffset: 2},
+});
+```
+
+An open `Modal` takes the focus of its root and keeps it inside. Other roots and the game's own
+controls can still take focus, and clicks where they are drawn above it. `ui_cancel` pressed in the
+`Modal`, by Escape or a gamepad, and Godot's back requests call its `onRequestClose` and reach
+neither `BackHandler` nor the game. Closing it returns focus to the view that had it:
+
+```jsx
+<Modal transparent visible={paused} onRequestClose={() => setPaused(false)}>
+  <View style={{flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12}}>
+    <MenuButton hasTVPreferredFocus onPress={() => setPaused(false)}>
+      <Text>Resume</Text>
+    </MenuButton>
+    <MenuButton onPress={quitToTitle}>
+      <Text>Quit to title</Text>
+    </MenuButton>
+  </View>
+</Modal>
+```
+
+A `Modal` that opens in a hidden root takes no focus. When the root shows, only a view in it with
+`hasTVPreferredFocus` does.
 
 `BackHandler` listeners receive `ui_cancel` pressed in a React view and Godot's back
 requests. Roots take `ui_cancel` from the game only while a listener exists; when none
@@ -337,7 +392,8 @@ as a decimal string, valid while the Object lives. A freed Object fails with
 **Errors** reach JavaScript as thrown errors or rejections with a `code` and `message`:
 `E_VALIDATION`, `E_UNSUPPORTED`, `E_STALE_HANDLE`, `E_OBJECT_GONE`, `E_CANCELLED`,
 `E_NATIVE` or `E_LIMIT`. An unknown component name prints `E_UNKNOWN_COMPONENT` once and
-mounts a plain View. `ReactNativeHost.get_last_error()` returns the latest JavaScript error.
+mounts a plain View. `ReactNativeHost.get_last_error()` returns the latest uncaught JavaScript error with
+its stack. The game goes on after one, so each is reported.
 
 ### Schemas
 
@@ -463,7 +519,8 @@ dotted included), outline and box shadows.
   internal clip control for its children. Rounded clips use a shader material that
   descendants inherit, nest up to 8 deep (deeper ones report `E_UNSUPPORTED_STYLE`) and keep
   points outside the curve from reaching the children. Godot's `clip_children` isn't used: it
-  applies inherited opacity twice and can't nest.
+  applies inherited opacity twice and can't nest. A `Text` whose lines don't fit its box is cut at
+  the box together with its own shadow and outline.
 - **`filter`, `mixBlendMode`, `isolation: 'isolate'` and `godotMaterial`** render the subtree
   through an internal `SubViewport`. Godot maps input through it, but screen readers announce
   focus inside it as the window.
@@ -559,7 +616,7 @@ map to Godot's. An `accessible` View is one element. `AccessibilityInfo` announc
 
 | Service | Notes |
 |---|---|
-| fetch, XHR | Godot's `HTTPClient` on a thread of its own, at most `max_active_requests` at once: TLS, redirects, timeouts, cancellation, decompression, multipart, Blob and binary bodies. Images download on as many connections of their own, so a slow image server never keeps a fetch waiting. Responses arrive complete, not streamed. The game never waits for a server, not even to reload or quit |
+| fetch, XHR | Godot's `HTTPClient` on a thread of its own, at most `max_active_requests` at once: TLS, redirects, timeouts, cancellation, decompression, multipart, Blob and binary bodies. Up to that many unused connections stay open for 30 seconds, for later requests to the same server. Images download on as many connections of their own, so a slow image server never keeps a fetch waiting. Responses arrive complete, not streamed. The game never waits for a server, not even to reload or quit |
 | Cookies | None automatically, as in Godot: requests send only the `Cookie` headers JavaScript sets, and `clearCookies` reports `false` |
 | WebSocket | `WebSocketPeer`, text and binary, subprotocols, graceful close; no reconnect |
 | Blob, FileReader | Native Blob storage released when the last wrapper closes |
@@ -748,6 +805,6 @@ It uses the newest iPhone simulator that runs x86_64 apps, or the one whose iden
 React Native for Godot is MIT licensed ([LICENSE](../LICENSE)).
 [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt) holds the licenses of everything it
 ships, and every archive, the npm package and the addon include both files. The package's
-Alert, TextInput, TextInputState, Modal and TextNativeComponent are whole-file copies of
+Alert, ExceptionsManager, TextInput, TextInputState, Modal and TextNativeComponent are whole-file copies of
 React Native 0.89.1's, under its MIT license, checked against their originals by `overrides.json`. The sample fonts carry
 their SIL Open Font Licenses beside them in `samples/game-ui/assets/`.

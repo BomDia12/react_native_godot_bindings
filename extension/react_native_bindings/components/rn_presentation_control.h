@@ -40,6 +40,9 @@ class RNModalControl : public Control {
 	bool presented = false;
 	bool requested_visible = false;
 	Color requested_backdrop;
+	// Every presented modal, the last one shown at the end.
+	static Vector<ObjectID> open_modals;
+	static bool in_open_modal(Control *p_control);
 	void _apply_request();
 	void _remove_presentation();
 
@@ -59,14 +62,26 @@ public:
 	void request_presentation(bool p_visible, const Color &p_backdrop);
 	Size2 get_presentation_size() const;
 	void request_close();
+	// The one that a back press closes when focus names none, of every root or of
+	// those in one viewport. A modal in a hidden root doesn't count.
+	static RNModalControl *last_shown(const Viewport *p_viewport = nullptr);
 	void dismiss() { _remove_presentation(); }
+};
+class RNWindowContent : public Control {
+	GDCLASS(RNWindowContent, Control);
+
+protected:
+	static void _bind_methods() {}
+
+public:
+	RNWindowContent();
+	void _input(const Ref<InputEvent> &p_event) override;
 };
 class RNWindowControl : public Control {
 	GDCLASS(RNWindowControl, Control);
 	Window *window = nullptr;
-	Control *content = nullptr;
+	RNWindowContent *content = nullptr;
 	RNPresentationCallbacks callbacks;
-	ObjectID observed_root;
 	Size2 declared_size;
 	bool publishing = false;
 	void _close_requested();

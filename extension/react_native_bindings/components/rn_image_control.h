@@ -3,19 +3,19 @@
 #include "../rn_godot.h"
 #include "rn_rounded_rect.h"
 
-#include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/texture_rect.hpp>
 
 #include <memory>
+#include <optional>
 class RNImageControl : public TextureRect {
 	GDCLASS(RNImageControl, TextureRect);
 	std::shared_ptr<const RNImageResource> resource;
 	Ref<Texture2D> shown;
-	RNRoundedRect corners;
+	RNRoundedRect border_box;
+	std::optional<RNRoundedRect> cut;
 	Color overlay_color = Color(0, 0, 0, 0);
-	Ref<ShaderMaterial> rounding;
-	void _update_rounding();
 	void _show_texture();
+	void _draw_cut();
 
 protected:
 	static void _bind_methods() {}
@@ -28,8 +28,8 @@ public:
 	void set_mode(StretchMode p_mode);
 	// Keeps showing the texture without counting it in the memory for images.
 	void release_resource() { resource.reset(); }
-	// Rounds the image to p_corners, in local coordinates.
-	void set_corners(const RNRoundedRect &p_corners);
-	// Fills what the corners cut off.
+	// Cuts the picture to p_cut, in local coordinates, when given.
+	void set_cut(const RNRoundedRect &p_border_box, const std::optional<RNRoundedRect> &p_cut);
+	// Fills what the corners of the border box cut off.
 	void set_overlay_color(const Color &p_color);
 };

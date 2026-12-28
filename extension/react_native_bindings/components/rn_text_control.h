@@ -42,7 +42,6 @@ class RNTextControl : public Control {
 	Point2 content_origin;
 	Size2 content_inset;
 	bool overflow_hidden = true;
-	bool box_reaches_outside = false;
 	void _update_clip();
 	int selection_from = -1;
 	int selection_to = -1;
@@ -72,10 +71,8 @@ public:
 	// p_shape_function shapes the text for the content box, unless a p_prepared layout is given.
 	void set_content(const String &p_text, RNTextShapeFunction p_shape_function, bool p_selectable, std::shared_ptr<const RNParagraphLayout> p_prepared = nullptr);
 	void set_selection_color(const Color &p_color);
-	// The Text view's own background, borders and outline, drawn under the text.
-	void set_box(const Ref<RNStyleBox> &p_box);
-	// Whether the box's outline or shadows draw outside the control.
-	void set_box_reaches_outside(bool p_reaches);
+	// The Text view's own background and borders, drawn under the text.
+	void set_paint(const RNStyleBox::Paint &p_paint);
 	// Clips the text to the control where it doesn't fit. A clip breaks Godot's
 	// draw batches, so text that fits goes without one.
 	void set_overflow_hidden(bool p_hidden);

@@ -2,6 +2,7 @@
 
 #include "../godot_compat.h"
 #include "rn_image_probe.h"
+#include "rn_parsed_url.h"
 
 #include <godot_cpp/classes/config_file.hpp>
 #include <godot_cpp/classes/file_access.hpp>
@@ -431,12 +432,17 @@ uint64_t RNImageService::request(const RNImageSource &p_source, std::function<vo
 	}
 	Pending work;
 	work.source = p_source;
+	if (p_source.remote) {
+		RNParsedURL url;
+		RNParsedURL::parse(p_source.uri, url);
+		work.host = url.origin();
+	}
 	work.subscribers[subscription] = { std::move(p_completion), p_displayed };
 	pending[subscription] = std::move(work);
 	if (p_source.imported) {
 		load_imported(subscription);
 	} else {
-		(p_source.remote ? queued_downloads : queued_files).push_back(subscription);
+		(p_source.remote ? queued_downloads[pending[subscription].host] : queued_files).push_back(subscription);
 		start_loads();
 	}
 	return pending.contains(subscription) ? subscription : 0;
@@ -451,8 +457,13 @@ void RNImageService::load_imported(uint64_t p_pending) {
 	imported_loads.push_back({ p_pending, path });
 }
 
+int64_t RNImageService::downloads_from(const String &p_host) const {
+	return std::count_if(pending.begin(), pending.end(), [&](const auto &p_entry) { return p_entry.second.transport_id != 0 && p_entry.second.host == p_host; });
+}
+
 // Reads and downloads queued images, oldest first, while the encoded ones in
-// memory are few. A slow server only holds back other downloads.
+// memory are few. A slow server only holds back downloads, and one host gets
+// at most three quarters of them, so a server that stalls leaves room for others.
 void RNImageService::start_loads() {
 	const uint64_t maximum = limits.total_bytes / ENCODED_SHARE;
 	while (!queued_files.empty() && queued_decode_bytes() < maximum) {
@@ -463,9 +474,25 @@ void RNImageService::start_loads() {
 			complete(id, RNImageResult{ {}, error });
 		}
 	}
-	while (!queued_downloads.empty() && encoded_bytes() < maximum) {
-		const uint64_t id = queued_downloads.front();
-		queued_downloads.pop_front();
+	if (queued_downloads.empty()) {
+		return;
+	}
+	const int64_t host_share = MAX(1, MIN(transport->get_max_downloads(), int64_t(maximum / limits.encoded_bytes)) * 3 / 4);
+	while (encoded_bytes() < maximum) {
+		auto next = queued_downloads.end();
+		for (auto it = queued_downloads.begin(); it != queued_downloads.end(); ++it) {
+			if (downloads_from(it->first) < host_share && (next == queued_downloads.end() || it->second.front() < next->second.front())) {
+				next = it;
+			}
+		}
+		if (next == queued_downloads.end()) {
+			return;
+		}
+		const uint64_t id = next->second.front();
+		next->second.pop_front();
+		if (next->second.empty()) {
+			queued_downloads.erase(next);
+		}
 		download(id);
 	}
 }
@@ -548,7 +575,14 @@ void RNImageService::cancel(uint64_t p_subscription) {
 			pending.erase(it);
 			return;
 		}
-		if (std::erase(queued_files, id) || std::erase(queued_downloads, id)) {
+		if (auto downloads = queued_downloads.find(it->second.host); downloads != queued_downloads.end() && std::erase(downloads->second, id)) {
+			if (downloads->second.empty()) {
+				queued_downloads.erase(downloads);
+			}
+			pending.erase(it);
+			return;
+		}
+		if (std::erase(queued_files, id)) {
 			pending.erase(it);
 			return;
 		}

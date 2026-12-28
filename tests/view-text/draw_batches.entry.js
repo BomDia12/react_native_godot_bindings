@@ -108,6 +108,11 @@ function DrawBatchesApp() {
           <Text nativeID="outlined" style={[styles.text, {top: 120, outlineWidth: 2, outlineColor: '#ff0000'}]}>
             Quiz
           </Text>
+          <Text
+            nativeID="outlinedCut"
+            style={[styles.text, {top: 150, lineHeight: 8, outlineWidth: 2, outlineColor: '#ff0000'}]}>
+            Quiz
+          </Text>
           <Text nativeID="overflowing" style={[styles.text, {top: 180, lineHeight: 8, overflow: 'visible'}]}>
             Quiz
           </Text>

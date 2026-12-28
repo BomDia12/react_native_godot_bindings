@@ -157,7 +157,7 @@ void RNMountingManager::setIsJSResponder(const ShadowView &p_view, bool p_is_res
 		const std::shared_ptr<RNComponentViewRegistry> views = _views(surface);
 		RNComponentView *view = views ? views->find(tag) : nullptr;
 		Control *responder = view ? view->get_control() : nullptr;
-		if (!responder || !responder->is_inside_tree() || Object::cast_to<RNScrollControl>(responder)) {
+		if (!responder || !responder->is_inside_tree() || Object::cast_to<RNScrollControl>(view->get_native_node())) {
 			return;
 		}
 		responder->get_tree()->call_group(RNScrollControl::PRESSED_GROUP, "yield_to_responder", responder, p_block_native_responder);

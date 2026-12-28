@@ -81,6 +81,7 @@ void initialize_react_native_bindings_module(ModuleInitializationLevel p_level) 
 		ClassDB::register_internal_class<RNEffectHost>();
 		ClassDB::register_internal_class<RNImageControl>();
 		ClassDB::register_internal_class<RNModalControl>();
+		ClassDB::register_internal_class<RNWindowContent>();
 		ClassDB::register_internal_class<RNWindowControl>();
 		ClassDB::register_internal_class<RNSwitchControl>();
 		ClassDB::register_internal_class<RNActivityIndicatorControl>();

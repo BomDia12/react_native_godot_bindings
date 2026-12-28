@@ -61,7 +61,7 @@ public:
 };
 
 RNImageComponentView::RNImageComponentView(Tag p_tag, std::shared_ptr<RNMainThreadQueue> p_main_thread) :
-		RNComponentView(p_tag, memnew(RNImageControl)), image(Object::cast_to<RNImageControl>(get_control())), main_thread(std::move(p_main_thread)) {
+		RNBoxedComponentView(p_tag, memnew(RNImageControl)), image(Object::cast_to<RNImageControl>(get_control())), main_thread(std::move(p_main_thread)) {
 	bound_draw_reach();
 }
 
@@ -70,30 +70,29 @@ RNImageComponentView::~RNImageComponentView() {
 }
 
 void RNImageComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
-	RNComponentView::update_props(p_old, p_new);
+	RNBoxedComponentView::update_props(p_old, p_new);
 	const auto &image_props = static_cast<const ImageProps &>(*p_new);
 	image->set_mode(stretch_mode(image_props.resizeMode));
 	theme_changed();
-	_apply_corners();
+	_apply_cut();
 }
 
-// Only an image drawn at its own size can be larger than the view, and a clip
-// breaks Godot's draw batches.
+// _apply_cut cuts the picture instead, as a clip breaks Godot's draw batches.
 void RNImageComponentView::apply_overflow(bool p_clips) {
-	image->set_clip_contents(p_clips && stretch_mode(static_cast<const ImageProps &>(*props).resizeMode) == TextureRect::STRETCH_KEEP_CENTERED);
 	if (!p_clips) {
 		raise_draw_reach(INFINITY);
 	}
 }
 
 void RNImageComponentView::theme_changed() {
+	RNBoxedComponentView::theme_changed();
 	const auto &current = static_cast<const ImageProps &>(*props);
 	image->set_self_modulate(rn_godot_color(current.tintColor.value_or(SharedColor{}), theme.get(), ::Color(1, 1, 1)));
 	image->set_overlay_color(rn_godot_color(current.overlayColor, theme.get()));
 }
 
 void RNImageComponentView::update_state(const State::Shared &p_state) {
-	RNComponentView::update_state(p_state);
+	RNBoxedComponentView::update_state(p_state);
 	const ImageState &data = std::static_pointer_cast<const ConcreteState<ImageState>>(p_state)->getData();
 	const std::shared_ptr<const ImageResponseObserverCoordinator> &request = data.getImageRequest().getSharedObserverCoordinator();
 	if (request == coordinator) {
@@ -163,13 +162,20 @@ void RNImageComponentView::_loaded(const std::shared_ptr<const RNImageResource> 
 }
 
 void RNImageComponentView::update_layout(const LayoutMetrics &p_metrics) {
-	RNComponentView::update_layout(p_metrics);
-	_apply_corners();
+	RNBoxedComponentView::update_layout(p_metrics);
+	_apply_cut();
 }
 
-void RNImageComponentView::_apply_corners() {
-	if (props) {
-		const Rect2 rect(Point2(), Size2(layout_metrics.frame.size.width, layout_metrics.frame.size.height));
-		image->set_corners(rn_rounded_rect(rect, props->resolveBorderMetrics(layout_metrics).borderRadii));
+// Borders show around the picture, which would otherwise cover them.
+void RNImageComponentView::_apply_cut() {
+	if (!props) {
+		return;
 	}
+	const BorderMetrics border = props->resolveBorderMetrics(layout_metrics);
+	const RNRoundedRect border_box = rn_rounded_rect(Rect2(Point2(), Size2(layout_metrics.frame.size.width, layout_metrics.frame.size.height)), border.borderRadii);
+	const RNRoundedRect padding_box = border_box.inset(border.borderWidths.left, border.borderWidths.top, border.borderWidths.right, border.borderWidths.bottom);
+	// Only an image drawn at its own size can be larger than the view.
+	const bool overflows = image->get_stretch_mode() == TextureRect::STRETCH_KEEP_CENTERED && props->getClipsContentToBounds();
+	const bool cuts = overflows || border_box.has_radius() || padding_box.rect != border_box.rect;
+	image->set_cut(border_box, cuts ? std::optional(padding_box) : std::nullopt);
 }

@@ -40,8 +40,16 @@ apple_minimum() {
 	sed -n "s/^$1 = \"\(.*\)\"$/\1/p" "$REPO_ROOT/extension/godot_cpp_options.py"
 }
 
+# ICU's data for services that Hermes doesn't call: character set conversion, word and line
+# breaks, spelled-out numbers, transliteration, and the names of languages, regions, units and
+# time zones. Hermes compares and normalizes strings and formats dates, whose numbers need the
+# currencies.
+ICU_UNUSED_DATA='\.cnv$|^cnvalias\.icu$|^(brkitr|lang|rbnf|region|translit|unit|zone)/'
+
 build_icu() {
-	if [[ -f "$ICU_PREFIX/lib/libicuuc.a" && $(icu_version "$ICU_PREFIX/include") == "$ICU_VERSION" ]]; then
+	local unused_data="$ICU_PREFIX/unused_data.txt"
+	if [[ -f "$ICU_PREFIX/lib/libicuuc.a" && $(icu_version "$ICU_PREFIX/include") == "$ICU_VERSION" &&
+		$(cat "$unused_data" 2>/dev/null) == "$ICU_UNUSED_DATA" ]]; then
 		return
 	fi
 	if [[ $(icu_version "$ICU_SOURCE_DIR/source/common") != "$ICU_VERSION" ]]; then
@@ -49,14 +57,20 @@ build_icu() {
 		exit 1
 	fi
 	rm -rf "$ICU_PREFIX" "$ICU_BUILD_DIR"
-	mkdir -p "$ICU_BUILD_DIR"
+	mkdir -p "$ICU_BUILD_DIR" "$ICU_PREFIX"
 	(
 		cd "$ICU_BUILD_DIR"
 		CFLAGS="-O2 -fPIC" CXXFLAGS="-O2 -fPIC" "$ICU_SOURCE_DIR/source/runConfigureICU" Linux \
 			--prefix="$ICU_PREFIX" --enable-static --disable-shared --with-data-packaging=static \
 			--disable-tests --disable-samples --disable-extras --disable-icuio --disable-layoutex
 		make -j"$(nproc)"
-		make install
+		local archive
+		archive=$(echo "$ICU_SOURCE_DIR"/source/data/in/icudt*l.dat)
+		bin/icupkg --list "$archive" | grep -E "$ICU_UNUSED_DATA" > unused_items.txt
+		bin/icupkg --remove unused_items.txt "$archive" "$(basename "$archive")"
+		make -C data clean
+		make install ICUDATA_SOURCE_ARCHIVE="$PWD/$(basename "$archive")"
+		echo "$ICU_UNUSED_DATA" > "$unused_data"
 	)
 }
 

@@ -21,6 +21,11 @@ public:
 	void setProp(const PropsParserContext &context, RawPropsPropNameHash hash, const char *propName, const RawValue &value);
 
 	bool secureTextEntry{ false };
+	std::string keyboardType{};
+	bool showSoftInputOnFocus{ true };
+	bool selectTextOnFocus{ false };
+	bool caretHidden{ false };
+	bool contextMenuHidden{ false };
 	std::optional<GodotTextInputSelection> selection{};
 };
 

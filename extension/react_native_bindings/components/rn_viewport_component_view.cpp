@@ -176,7 +176,7 @@ void RNViewportViewControl::_notification(int p_what) {
 }
 
 RNViewportViewComponentView::RNViewportViewComponentView(Tag p_tag) :
-		RNComponentView(p_tag, memnew(RNViewportViewControl)), view(Object::cast_to<RNViewportViewControl>(get_control())) {
+		RNFramedComponentView(p_tag, memnew(RNViewportViewControl)), view(Object::cast_to<RNViewportViewControl>(RNFramedComponentView::get_native_node())) {
 	view->set_expand_mode(TextureRect::EXPAND_IGNORE_SIZE);
 }
 
@@ -187,7 +187,7 @@ RNViewportViewComponentView::~RNViewportViewComponentView() {
 }
 
 void RNViewportViewComponentView::update_props(const Props::Shared &p_old, const Props::Shared &p_new) {
-	RNComponentView::update_props(p_old, p_new);
+	RNFramedComponentView::update_props(p_old, p_new);
 	const auto &next = static_cast<const GodotViewportViewProps &>(*p_new);
 	view->set_stretch_mode(stretch_mode(next.resizeMode));
 	view->set_match_size(next.matchSize);
@@ -196,7 +196,7 @@ void RNViewportViewComponentView::update_props(const Props::Shared &p_old, const
 }
 
 void RNViewportViewComponentView::update_event_emitter(const EventEmitter::Shared &p_emitter) {
-	RNComponentView::update_event_emitter(p_emitter);
+	RNFramedComponentView::update_event_emitter(p_emitter);
 	auto emitter = std::static_pointer_cast<const GodotViewportViewEventEmitter>(p_emitter);
 	if (!emitter) {
 		view->set_callbacks(nullptr, nullptr);
