@@ -95,6 +95,15 @@ const RNContractProperty *RNCompiledContract::find_property(const StringName &p_
 	return nullptr;
 }
 
+const RNContractEvent *RNCompiledContract::find_event(const StringName &p_name) const {
+	for (const RNContractEvent &event : events) {
+		if (event.name == p_name) {
+			return &event;
+		}
+	}
+	return nullptr;
+}
+
 void RNComponentContract::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_component", "component"), &RNComponentContract::set_component);
 	ClassDB::bind_method(D_METHOD("get_component"), &RNComponentContract::get_component);

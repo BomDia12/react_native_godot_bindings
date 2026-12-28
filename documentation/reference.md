@@ -524,7 +524,8 @@ Values save with the scene in `contract_values`.
 From React, the build writes `godot/contracts.ts` (a `<Component>Props` type per contract),
 `godot/registry.ts` (registers each contract component with `withGodotContract`) and, once,
 `components/<Component>.tsx`. Props arrive in camelCase (`max_health_2` becomes
-`maxHealth_2`), and each event is an `on<Event>` prop. `build-godot` and `run-godot`
+`maxHealth_2`), and each event is an `on<Event>` prop. An event sends as many arguments as its
+contract declares and leaves out the rest, so one without any can be an `onPress`. `build-godot` and `run-godot`
 regenerate the files with `godot --headless --editor --react-native-generate-contracts`,
 writing only files that changed.
 
@@ -608,6 +609,14 @@ text, and is hidden when an ellipsis or `numberOfLines` removes it. Copied text 
   to the click.
 
 ### Godot components
+
+Each is the default export of its own path:
+
+```jsx
+import GodotScene from 'godot-react-native/GodotScene';
+
+<GodotScene source="res://ui/minimap.tscn" style={{width: 200, height: 200}} />;
+```
 
 | Import from `godot-react-native/` | Wraps |
 |---|---|

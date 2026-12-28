@@ -16,3 +16,5 @@
 ^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*Unknown.*$
 ^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at properties\[2\]\.value: contract values can't be dynamic, void, int64, Uint8Array or Object$
 ^ERROR: The contract of 'EnemyRoster' is invalid: E_VALIDATION .*at component: component must be a PascalCase name$
+# The fixture intentionally sends an integer where the contract declares a string.
+^ERROR: (\[|React Native JS error: )Error: EnemyRoster's mark event, sent by onMark, failed: .*$

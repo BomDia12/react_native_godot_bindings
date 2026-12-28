@@ -12,6 +12,7 @@ const ALLOWED_MISSES := 2
 
 var marks: Array = []
 var heals: Array = []
+var clears := 0
 var frame_bar: ReactNativeRootView
 var frame_rounds_left := 0
 var frame_round_pending := false
@@ -105,7 +106,8 @@ func run() -> void:
 		return
 
 	var roster := add_root("EnemyRoster")
-	roster.connect("mark", func(enemy_id): marks.append(enemy_id))
+	roster.mark.connect(func(enemy_id): marks.append(enemy_id))
+	roster.clear.connect(func(): clears += 1)
 	roster.connect("heal", func(enemy_id, amount): heals.append([enemy_id, amount]))
 	roster.set("enemies", [{"id": "e1", "name": "Goblin", "health": 3, "max_health": 5}, {"id": "e2", "name": "Orc", "health": 7, "max_health": 9}])
 	if not await wait_until(func(): return (await props("EnemyRoster")).get("enemies", []).size() == 2, "the roster"):
@@ -132,6 +134,8 @@ func run() -> void:
 		return
 	if heals[0][0] != "e1" or typeof(heals[0][1]) != TYPE_INT or heals[0][1] != 4:
 		fail("the heal signal arguments were %s" % [heals[0]])
+		return
+	if not await check_event_arguments(roster):
 		return
 
 	var shadowing := GDScript.new()
@@ -163,6 +167,28 @@ func run() -> void:
 		await check_contract_edits(roster)
 	if not failed:
 		check_contract_rejections(roster)
+
+# A handler such as onPress passes the event its view sent. A contract event
+# leaves out what its contract doesn't declare, and names itself when it fails.
+func check_event_arguments(roster: ReactNativeRootView) -> bool:
+	var button: Control = roster.get_native_node("clear")
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = button.get_global_rect().get_center()
+		event.global_position = event.position
+		get_viewport().push_input(event)
+	if not await wait_until(func(): return clears == 1, "an event passed to onPress"):
+		return false
+	var errors := ContractErrors.new("event, sent by")
+	OS.add_logger(errors)
+	await js("__godotRosterEvents.onMark(7)")
+	await wait_until(func(): return not errors.last.is_empty(), "the error of an event with a wrong argument")
+	OS.remove_logger(errors)
+	if not errors.last.contains("EnemyRoster's mark event, sent by onMark, failed"):
+		fail("a failed event reported: %s" % errors.last)
+	return not failed
 
 func listed_properties(root: ReactNativeRootView) -> Dictionary:
 	var listed := {}
@@ -251,10 +277,14 @@ func check_contract_edits(roster: ReactNativeRootView) -> void:
 class ContractErrors extends Logger:
 	var mutex := Mutex.new()
 	var last := ""
+	var pattern := ""
+
+	func _init(p_pattern: String) -> void:
+		pattern = p_pattern
 
 	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
 		var message := rationale if not rationale.is_empty() else code
-		if message.contains("is invalid"):
+		if message.contains(pattern):
 			mutex.lock()
 			last = message
 			mutex.unlock()
@@ -294,7 +324,7 @@ func check_contract_rejections(roster: ReactNativeRootView) -> void:
 	for type in ["dynamic", "void", "int64", "Uint8Array"]:
 		invalid_edits.append([{"name": "loot", "value": {"type": type}, "default": null}, "Uint8Array or Object"])
 	invalid_edits.append([{"name": "loot", "value": {"type": "Object"}, "default": null}, "Uint8Array or Object"])
-	var errors := ContractErrors.new()
+	var errors := ContractErrors.new("is invalid")
 	OS.add_logger(errors)
 	var accepted := []
 	for invalid in invalid_edits:

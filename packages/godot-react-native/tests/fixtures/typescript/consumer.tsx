@@ -49,6 +49,20 @@ function Scoreboard({score, tint, onReset}: {score: number; tint: GodotColor; on
 }
 
 GodotAppRegistry.registerComponent('Scoreboard', () => withGodotContract(Scoreboard, {reset: 'onReset'}));
+GodotAppRegistry.registerComponent('Scores', () => withGodotContract(Scoreboard, {reset: {prop: 'onReset', arguments: 1}}));
+function Controls() {
+  const [thumb, setThumb] = useState({dx: 0, dy: 0});
+  const finger = useFinger({onMove: setThumb, onEnd: (_finger, canceled: boolean) => setThumb({dx: 0, dy: canceled ? 1 : 0})});
+  return (
+    <View {...finger} style={{left: thumb.dx}}>
+      <TouchButton onPressIn={() => {}} onPress={() => {}} hitSlop={8} style={({pressed}) => pressed && {opacity: 0.5}}>
+        {({pressed}) => <View collapsable={!pressed} />}
+      </TouchButton>
+    </View>
+  );
+}
+
+GodotAppRegistry.registerComponent('Controls', () => Controls);
 postGodotMessage('ready');
 const total: number = getGodotModule('Scores').call<number>('total', 1, 2);
 

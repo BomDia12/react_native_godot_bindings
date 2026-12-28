@@ -609,11 +609,19 @@ bool ReactNativeRootView::_set(const StringName &p_name, const Variant &p_value)
 }
 
 bool ReactNativeRootView::_get(const StringName &p_name, Variant &r_value) const {
-	if (!contract || !contract->find_property(p_name)) {
+	if (!contract) {
 		return false;
 	}
-	r_value = contract_values[p_name];
-	return true;
+	if (contract->find_property(p_name)) {
+		r_value = contract_values[p_name];
+		return true;
+	}
+	// Godot resolves $Root.event.connect() only for signals its class or script declares.
+	if (contract->find_event(p_name)) {
+		r_value = Signal(const_cast<ReactNativeRootView *>(this), p_name);
+		return true;
+	}
+	return false;
 }
 
 void ReactNativeRootView::_get_property_list(List<PropertyInfo> *p_list) const {
