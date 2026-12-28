@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../godot_compat.h"
+#include "../host/rn_held_messages.h"
 #include "../input/rn_input_router.h"
 #include "../interop/rn_component_contract.h"
 #include "../interop/rn_scene_binding.h"
@@ -80,6 +81,7 @@ private:
 	HashMap<StringName, Vector<StringName>> contract_signals;
 	bool contract_flush_pending = false;
 	facebook::react::SurfaceId surface_id = 0;
+	RNHeldMessages held_messages;
 	RNRootContainer *container = nullptr;
 	std::shared_ptr<RNComponentViewRegistry> views;
 	RNInputRouter input_router;
@@ -156,6 +158,8 @@ public:
 	// A contract component starts with its contract values as props.
 	Dictionary get_surface_properties() const { return contract ? contract_values : initial_properties; }
 	void post_message(const String &p_name, const Variant &p_payload);
+	// The host calls this once the first effects of the root's components have run.
+	void release_messages();
 	void theme_metrics_changed(std::shared_ptr<const RNThemeMetrics> p_theme);
 	int get_root_tag() const { return surface_id; }
 	void flush_pending_updates();

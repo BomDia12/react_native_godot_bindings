@@ -116,6 +116,7 @@ void ReactNativeRootView::_notification(int p_what) {
 			ProjectSettings::get_singleton()->disconnect("settings_changed", callable_mp(this, &ReactNativeRootView::_surface_changed));
 			_connect_window(false);
 			host->unregister_root(this);
+			held_messages.clear();
 		} break;
 		case NOTIFICATION_TRANSFORM_CHANGED: {
 			_surface_moved();
@@ -354,11 +355,19 @@ Node *ReactNativeRootView::get_native_node(const String &p_native_id) const {
 }
 
 void ReactNativeRootView::post_message(const String &p_name, const Variant &p_payload) {
-	if (surface_id == 0) {
+	if (!is_inside_tree() || !_is_running() || !ReactNativeHost::get_singleton()) {
 		WARN_PRINT(vformat("The message '%s' was dropped because the root is not running.", p_name));
-		return;
+	} else if (held_messages.is_holding()) {
+		held_messages.add(p_name, p_payload);
+	} else {
+		ReactNativeHost::get_singleton()->send_message(surface_id, p_name, p_payload);
 	}
-	ReactNativeHost::get_singleton()->send_message(surface_id, p_name, p_payload);
+}
+
+void ReactNativeRootView::release_messages() {
+	held_messages.release([this](const String &p_name, const Variant &p_payload) {
+		ReactNativeHost::get_singleton()->send_message(surface_id, p_name, p_payload);
+	});
 }
 
 void ReactNativeRootView::set_application_key(const String &p_key) {
@@ -636,6 +645,8 @@ void ReactNativeRootView::_get_property_list(List<PropertyInfo> *p_list) const {
 
 void ReactNativeRootView::reload() {
 	if (is_inside_tree() && _is_running() && ReactNativeHost::get_singleton()) {
+		// The root may restart only after the host's work in this frame.
+		held_messages.hold();
 		ReactNativeHost::get_singleton()->restart_root(this);
 	}
 }
@@ -661,6 +672,7 @@ void ReactNativeRootView::_detach_surface() {
 	}
 	input_router.cancel_all();
 	surface_id = 0;
+	held_messages.hold();
 	// A scene that leaves with its view can take this root out of the tree, which
 	// detaches it again.
 	const std::shared_ptr<RNComponentViewRegistry> closing = std::move(views);

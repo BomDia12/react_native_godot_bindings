@@ -530,8 +530,11 @@ A module uses the binding grammar, serves every root and survives hard reloads.
 | One root to Godot | signal `root.message_received(name, payload)` | `usePostGodotMessage()(name, payload)` |
 | The application to Godot | signal `ReactNativeHost.message_received(name, payload)` | `postGodotMessage(name, payload)` |
 
-Messages arrive in order and return nothing. They can't carry Objects. A message for a root
-that isn't running is dropped with a warning.
+Messages arrive in order and return nothing. They can't carry Objects. A scene can post to its
+root from `_ready()`: messages wait until the root's first components have run their effects,
+where `useGodotMessage` starts to listen, and those for the application until the bundle and the
+components of the first roots have. A component that mounts later only gets the messages posted
+after that. A message for a root outside the tree is dropped with a warning.
 
 ### Viewports
 
