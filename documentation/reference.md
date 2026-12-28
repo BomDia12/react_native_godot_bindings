@@ -599,6 +599,9 @@ dotted included), outline and box shadows.
 - **`filter`, `mixBlendMode`, `isolation: 'isolate'` and `godotMaterial`** render the subtree
   through an internal `SubViewport`. Godot maps input through it, but screen readers announce
   focus inside it as the window.
+- **`opacity`** fades every view of the subtree by itself, so views that overlap show through each
+  other, as on Android. To fade a panel and its contents as one picture, add
+  `isolation: 'isolate'` to it; each such view draws into its own viewport.
 - Transforms pivot at the view's center; skew is ignored with a one-time warning. `cursor`
   sets the Godot cursor shape, inherited where descendants use `auto`.
 - Views that only lay out are flattened away, as upstream does.
