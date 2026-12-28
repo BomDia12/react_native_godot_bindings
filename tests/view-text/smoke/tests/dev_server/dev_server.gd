@@ -1,22 +1,10 @@
-extends "res://smoke/support/smoke_case.gd"
-
-const WAIT_SECONDS := 30
-
-var metro: Dictionary
+extends "res://smoke/support/dev_server_case.gd"
 
 func smoke_id() -> String:
 	return "dev-server"
 
-# The root starts the runtime when it enters the tree, so the developer server
-# settings have to be in place before that.
 func _init() -> void:
-	# Frame-based timeouts then cover the Metro download and the Fast Refresh round trip.
-	Engine.max_fps = 60
-	metro = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("GODOT_SMOKE_NETWORK_FIXTURE")))
-	ProjectSettings.set_setting("react_native/dev_server/enabled", true)
-	ProjectSettings.set_setting("react_native/dev_server/host", metro.host)
-	ProjectSettings.set_setting("react_native/dev_server/port", int(metro.port))
-	ProjectSettings.set_setting("react_native/dev_server/entry", metro.entry)
+	super()
 	# Far below the Metro bundle's size, which developer server downloads ignore.
 	ProjectSettings.set_setting("react_native/network/http/max_body_bytes", 65536)
 
@@ -28,13 +16,6 @@ func find_text(node: Node, prefix: String) -> Control:
 		if found != null:
 			return found
 	return null
-
-func wait_for(condition: Callable) -> bool:
-	for i in WAIT_SECONDS * 60:
-		if condition.call():
-			return true
-		await get_tree().process_frame
-	return condition.call()
 
 func shows(text: String) -> bool:
 	return get_root_tag() != 0 and find_text(mount_container(), text) != null

@@ -865,8 +865,8 @@ Control *ReactNativeRootView::_focusable_at(Control *p_pressed, const Point2 &p_
 		if (control && focusable(control)) {
 			return control;
 		}
-		for (int i = node->get_index() - 1; i >= 0; --i) {
-			Control *sibling = Object::cast_to<Control>(node->get_parent()->get_child(i));
+		for (int i = node->get_index(true) - 1; i >= 0; --i) {
+			Control *sibling = Object::cast_to<Control>(node->get_parent()->get_child(i, true));
 			if (sibling && sibling->has_meta(RNComponentView::TAG_META) && focusable(sibling)) {
 				return sibling;
 			}

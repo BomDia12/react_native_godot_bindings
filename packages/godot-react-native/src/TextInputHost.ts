@@ -8,8 +8,9 @@ export const NativeCommands = {
   setTextAndSelection: (ref: unknown, count: number, text: string | null, start: number, end: number) =>
     dispatchCommand(ref, 'setTextAndSelection', [count, text, start, end]),
 };
+// Focus and blur bubble, as the base view declares them.
 const directEventTypes: Record<string, {registrationName: string}> = {};
-for (const name of ['Change', 'SelectionChange', 'SubmitEditing', 'EndEditing', 'Focus', 'Blur', 'KeyPress', 'ContentSizeChange']) {
+for (const name of ['Change', 'SelectionChange', 'SubmitEditing', 'EndEditing', 'KeyPress', 'ContentSizeChange']) {
   directEventTypes['top' + name] = {registrationName: 'on' + name};
 }
 export default NativeComponentRegistry.get('GodotTextInput', () => ({

@@ -73,6 +73,21 @@ test('every react-native export has exactly one matrix row or out-of-scope entry
   assert.deepEqual(problems, []);
 });
 
+test('the dev-components smoke mounts every supported component', () => {
+  const app = path.resolve(packageRoot, '../../tests/view-text/smoke/tests/dev_components/app/components.js');
+  const [, literal] = /^export default {\n(.*)^};/ms.exec(fs.readFileSync(app, 'utf8'));
+  const mounted = [...literal.matchAll(/^ {2}(\w+):/gm)].map(match => match[1]);
+  const supported = [];
+  for (const line of fs.readFileSync(path.join(compatibilityRoot, 'components.md'), 'utf8').split('\n')) {
+    const [id, surface, status] = cells(line);
+    const component = /^`([A-Z]\w+|experimental_\w+)`(?: from `[^`]+`)?$/.exec(surface)?.[1];
+    if (id?.startsWith('COMP-') && component && /^(supported|adapted)/.test(status)) {
+      supported.push(component);
+    }
+  }
+  assert.deepEqual(supported.filter(name => !mounted.includes(name)), []);
+});
+
 test('the release documentation lists every export of the package', () => {
   const documentation = fs.readFileSync(path.resolve(compatibilityRoot, '../releases.md'), 'utf8');
   const [, paragraph] = /^Package exports: `godot-react-native`(.*?)\n\n/ms.exec(documentation);
