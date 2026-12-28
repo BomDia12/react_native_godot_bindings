@@ -1,0 +1,3285 @@
+{
+  "campaign": "rounded",
+  "rehearsal": false,
+  "attempts": [
+    {
+      "lane": "unlimited",
+      "slot": 0,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot00/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.00",
+        "governor": "powersave"
+      },
+      "seconds": 2.7538635139353573
+    },
+    {
+      "lane": "unlimited",
+      "slot": 0,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot00/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.00",
+        "governor": "powersave"
+      },
+      "seconds": 4.42472802917473
+    },
+    {
+      "lane": "unlimited",
+      "slot": 0,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot00/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.08",
+        "governor": "powersave"
+      },
+      "seconds": 3.2993152940180153
+    },
+    {
+      "lane": "unlimited",
+      "slot": 1,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot01/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.08",
+        "governor": "powersave"
+      },
+      "seconds": 2.7617811639793217
+    },
+    {
+      "lane": "unlimited",
+      "slot": 1,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot01/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.15",
+        "governor": "powersave"
+      },
+      "seconds": 3.34876329312101
+    },
+    {
+      "lane": "unlimited",
+      "slot": 1,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot01/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.22",
+        "governor": "powersave"
+      },
+      "seconds": 4.482123507885262
+    },
+    {
+      "lane": "unlimited",
+      "slot": 2,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot02/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.28",
+        "governor": "powersave"
+      },
+      "seconds": 4.417990663088858
+    },
+    {
+      "lane": "unlimited",
+      "slot": 2,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot02/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.28",
+        "governor": "powersave"
+      },
+      "seconds": 2.8836307481396943
+    },
+    {
+      "lane": "unlimited",
+      "slot": 2,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot02/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.86",
+        "governor": "powersave"
+      },
+      "seconds": 3.343901182990521
+    },
+    {
+      "lane": "unlimited",
+      "slot": 3,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot03/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.79",
+        "governor": "powersave"
+      },
+      "seconds": 4.552177737932652
+    },
+    {
+      "lane": "unlimited",
+      "slot": 3,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot03/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.65",
+        "governor": "powersave"
+      },
+      "seconds": 3.2541437591426075
+    },
+    {
+      "lane": "unlimited",
+      "slot": 3,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot03/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.65",
+        "governor": "powersave"
+      },
+      "seconds": 2.746430889936164
+    },
+    {
+      "lane": "unlimited",
+      "slot": 4,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot04/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.68",
+        "governor": "powersave"
+      },
+      "seconds": 3.206884943880141
+    },
+    {
+      "lane": "unlimited",
+      "slot": 4,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot04/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.68",
+        "governor": "powersave"
+      },
+      "seconds": 2.752429084153846
+    },
+    {
+      "lane": "unlimited",
+      "slot": 4,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot04/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.62",
+        "governor": "powersave"
+      },
+      "seconds": 4.395540163852274
+    },
+    {
+      "lane": "unlimited",
+      "slot": 5,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot05/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.49",
+        "governor": "powersave"
+      },
+      "seconds": 3.2401412820909172
+    },
+    {
+      "lane": "unlimited",
+      "slot": 5,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot05/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.37",
+        "governor": "powersave"
+      },
+      "seconds": 4.4019359280355275
+    },
+    {
+      "lane": "unlimited",
+      "slot": 5,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot05/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.37",
+        "governor": "powersave"
+      },
+      "seconds": 2.720421429956332
+    },
+    {
+      "lane": "unlimited",
+      "slot": 6,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot06/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.26",
+        "governor": "powersave"
+      },
+      "seconds": 3.1992736209649593
+    },
+    {
+      "lane": "unlimited",
+      "slot": 6,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot06/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.16",
+        "governor": "powersave"
+      },
+      "seconds": 4.4169951600488275
+    },
+    {
+      "lane": "unlimited",
+      "slot": 6,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot06/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.16",
+        "governor": "powersave"
+      },
+      "seconds": 2.7558784841094166
+    },
+    {
+      "lane": "unlimited",
+      "slot": 7,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot07/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.07",
+        "governor": "powersave"
+      },
+      "seconds": 3.1949497798923403
+    },
+    {
+      "lane": "unlimited",
+      "slot": 7,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot07/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.22",
+        "governor": "powersave"
+      },
+      "seconds": 2.755970833124593
+    },
+    {
+      "lane": "unlimited",
+      "slot": 7,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot07/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.22",
+        "governor": "powersave"
+      },
+      "seconds": 4.446862247074023
+    },
+    {
+      "lane": "unlimited",
+      "slot": 8,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot08/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.12",
+        "governor": "powersave"
+      },
+      "seconds": 4.424054041039199
+    },
+    {
+      "lane": "unlimited",
+      "slot": 8,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot08/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.03",
+        "governor": "powersave"
+      },
+      "seconds": 3.209733213065192
+    },
+    {
+      "lane": "unlimited",
+      "slot": 8,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot08/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.11",
+        "governor": "powersave"
+      },
+      "seconds": 2.766656285850331
+    },
+    {
+      "lane": "unlimited",
+      "slot": 9,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot09/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.11",
+        "governor": "powersave"
+      },
+      "seconds": 4.4541698070243
+    },
+    {
+      "lane": "unlimited",
+      "slot": 9,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot09/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.02",
+        "governor": "powersave"
+      },
+      "seconds": 2.7843371930066496
+    },
+    {
+      "lane": "unlimited",
+      "slot": 9,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot09/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.10",
+        "governor": "powersave"
+      },
+      "seconds": 3.319103437010199
+    },
+    {
+      "lane": "unlimited",
+      "slot": 10,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot10/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.10",
+        "governor": "powersave"
+      },
+      "seconds": 2.809921690961346
+    },
+    {
+      "lane": "unlimited",
+      "slot": 10,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot10/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "2.17",
+        "governor": "powersave"
+      },
+      "seconds": 3.489458743017167
+    },
+    {
+      "lane": "unlimited",
+      "slot": 10,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot10/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "3.44",
+        "governor": "powersave"
+      },
+      "seconds": 4.569720564875752
+    },
+    {
+      "lane": "unlimited",
+      "slot": 11,
+      "export": "A",
+      "attempt": 1,
+      "dir": "unlimited/slot11/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "3.44",
+        "governor": "powersave"
+      },
+      "seconds": 2.7592698431108147
+    },
+    {
+      "lane": "unlimited",
+      "slot": 11,
+      "export": "B",
+      "attempt": 1,
+      "dir": "unlimited/slot11/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "3.32",
+        "governor": "powersave"
+      },
+      "seconds": 4.463126483140513
+    },
+    {
+      "lane": "unlimited",
+      "slot": 11,
+      "export": "C",
+      "attempt": 1,
+      "dir": "unlimited/slot11/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "3.14",
+        "governor": "powersave"
+      },
+      "seconds": 3.243769927881658
+    },
+    {
+      "lane": "presented",
+      "slot": 0,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot00/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.39",
+        "governor": "powersave"
+      },
+      "seconds": 66.55189433298074
+    },
+    {
+      "lane": "presented",
+      "slot": 0,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot00/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.13",
+        "governor": "powersave"
+      },
+      "seconds": 66.75178010505624
+    },
+    {
+      "lane": "presented",
+      "slot": 0,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot00/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.11",
+        "governor": "powersave"
+      },
+      "seconds": 66.67208990314975
+    },
+    {
+      "lane": "presented",
+      "slot": 1,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot01/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.26",
+        "governor": "powersave"
+      },
+      "seconds": 66.60338221094571
+    },
+    {
+      "lane": "presented",
+      "slot": 1,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot01/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.72",
+        "governor": "powersave"
+      },
+      "seconds": 66.73971988679841
+    },
+    {
+      "lane": "presented",
+      "slot": 1,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot01/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.28",
+        "governor": "powersave"
+      },
+      "seconds": 66.63309247000143
+    },
+    {
+      "lane": "presented",
+      "slot": 2,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot02/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.29",
+        "governor": "powersave"
+      },
+      "seconds": 66.77581380004995
+    },
+    {
+      "lane": "presented",
+      "slot": 2,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot02/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.30",
+        "governor": "powersave"
+      },
+      "seconds": 66.6192066820804
+    },
+    {
+      "lane": "presented",
+      "slot": 2,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot02/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.38",
+        "governor": "powersave"
+      },
+      "seconds": 66.77411063900217
+    },
+    {
+      "lane": "presented",
+      "slot": 3,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot03/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.33",
+        "governor": "powersave"
+      },
+      "seconds": 66.66241598501801
+    },
+    {
+      "lane": "presented",
+      "slot": 3,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot03/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.30",
+        "governor": "powersave"
+      },
+      "seconds": 66.73044443200342
+    },
+    {
+      "lane": "presented",
+      "slot": 3,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot03/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.36",
+        "governor": "powersave"
+      },
+      "seconds": 66.62935225502588
+    },
+    {
+      "lane": "presented",
+      "slot": 4,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot04/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.27",
+        "governor": "powersave"
+      },
+      "seconds": 66.77790239895694
+    },
+    {
+      "lane": "presented",
+      "slot": 4,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot04/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.24",
+        "governor": "powersave"
+      },
+      "seconds": 66.60254024411552
+    },
+    {
+      "lane": "presented",
+      "slot": 4,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot04/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.18",
+        "governor": "powersave"
+      },
+      "seconds": 66.6885857549496
+    },
+    {
+      "lane": "presented",
+      "slot": 5,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot05/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.50",
+        "governor": "powersave"
+      },
+      "seconds": 66.77227800316177
+    },
+    {
+      "lane": "presented",
+      "slot": 5,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot05/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.38",
+        "governor": "powersave"
+      },
+      "seconds": 66.75041893799789
+    },
+    {
+      "lane": "presented",
+      "slot": 5,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot05/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.37",
+        "governor": "powersave"
+      },
+      "seconds": 66.59826709702611
+    },
+    {
+      "lane": "presented",
+      "slot": 6,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot06/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.30",
+        "governor": "powersave"
+      },
+      "seconds": 66.76796691282652
+    },
+    {
+      "lane": "presented",
+      "slot": 6,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot06/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.17",
+        "governor": "powersave"
+      },
+      "seconds": 66.72896136599593
+    },
+    {
+      "lane": "presented",
+      "slot": 6,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot06/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.09",
+        "governor": "powersave"
+      },
+      "seconds": 66.62667574221268
+    },
+    {
+      "lane": "presented",
+      "slot": 7,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot07/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.17",
+        "governor": "powersave"
+      },
+      "seconds": 66.84117211983539
+    },
+    {
+      "lane": "presented",
+      "slot": 7,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot07/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.22",
+        "governor": "powersave"
+      },
+      "seconds": 66.6070751240477
+    },
+    {
+      "lane": "presented",
+      "slot": 7,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot07/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.07",
+        "governor": "powersave"
+      },
+      "seconds": 66.69154763990082
+    },
+    {
+      "lane": "presented",
+      "slot": 8,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot08/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.24",
+        "governor": "powersave"
+      },
+      "seconds": 66.64979170798324
+    },
+    {
+      "lane": "presented",
+      "slot": 8,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot08/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.19",
+        "governor": "powersave"
+      },
+      "seconds": 66.76951550808735
+    },
+    {
+      "lane": "presented",
+      "slot": 8,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot08/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.12",
+        "governor": "powersave"
+      },
+      "seconds": 66.63044396205805
+    },
+    {
+      "lane": "presented",
+      "slot": 9,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot09/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.09",
+        "governor": "powersave"
+      },
+      "seconds": 66.65909051313065
+    },
+    {
+      "lane": "presented",
+      "slot": 9,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot09/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.42",
+        "governor": "powersave"
+      },
+      "seconds": 66.59657919802703
+    },
+    {
+      "lane": "presented",
+      "slot": 9,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot09/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.35",
+        "governor": "powersave"
+      },
+      "seconds": 66.66929992893711
+    },
+    {
+      "lane": "presented",
+      "slot": 10,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot10/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "1.01",
+        "governor": "powersave"
+      },
+      "seconds": 66.59535394096747
+    },
+    {
+      "lane": "presented",
+      "slot": 10,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot10/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.70",
+        "governor": "powersave"
+      },
+      "seconds": 66.73730423604138
+    },
+    {
+      "lane": "presented",
+      "slot": 10,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot10/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.41",
+        "governor": "powersave"
+      },
+      "seconds": 66.64810838806443
+    },
+    {
+      "lane": "presented",
+      "slot": 11,
+      "export": "A",
+      "attempt": 1,
+      "dir": "presented/slot11/A-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.35",
+        "governor": "powersave"
+      },
+      "seconds": 66.60521089704707
+    },
+    {
+      "lane": "presented",
+      "slot": 11,
+      "export": "B",
+      "attempt": 1,
+      "dir": "presented/slot11/B-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.12",
+        "governor": "powersave"
+      },
+      "seconds": 66.69582307501696
+    },
+    {
+      "lane": "presented",
+      "slot": 11,
+      "export": "C",
+      "attempt": 1,
+      "dir": "presented/slot11/C-attempt1",
+      "valid": true,
+      "reason": "",
+      "exitCode": 0,
+      "host": {
+        "load": "0.04",
+        "governor": "powersave"
+      },
+      "seconds": 66.78314474201761
+    }
+  ],
+  "runs": {
+    "unlimited": {
+      "0": {
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.371,
+          "M2": 0.317,
+          "M3": 0.401,
+          "M8": 208453632,
+          "M9": 640.000000130385,
+          "M13": 6.0
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.872,
+          "M2": 0.721,
+          "M3": 1.109,
+          "M8": 231342080,
+          "M9": 670.000000158325,
+          "M13": 159.0
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 0.574,
+          "M2": 0.407,
+          "M3": 0.87,
+          "M8": 274501632,
+          "M9": 689.999999944121,
+          "M13": 18.0
+        }
+      },
+      "1": {
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.381,
+          "M2": 0.318,
+          "M3": 0.46,
+          "M8": 208728064,
+          "M9": 620.000000111759,
+          "M13": 6.0
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 0.576,
+          "M2": 0.409,
+          "M3": 0.871,
+          "M8": 275034112,
+          "M9": 729.999999981374,
+          "M13": 18.0
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.893,
+          "M2": 0.722,
+          "M3": 1.141,
+          "M8": 231141376,
+          "M9": 649.999999906868,
+          "M13": 159.0
+        }
+      },
+      "2": {
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.908,
+          "M2": 0.725,
+          "M3": 1.162,
+          "M8": 230805504,
+          "M9": 659.999999916181,
+          "M13": 159.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.394,
+          "M2": 0.32,
+          "M3": 0.545,
+          "M8": 208572416,
+          "M9": 620.000000111759,
+          "M13": 6.0
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 0.659,
+          "M2": 0.408,
+          "M3": 0.882,
+          "M8": 274595840,
+          "M9": 699.999999953434,
+          "M13": 18.0
+        }
+      },
+      "3": {
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.915,
+          "M2": 0.727,
+          "M3": 1.177,
+          "M8": 231358464,
+          "M9": 689.999999944121,
+          "M13": 159.0
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 0.616,
+          "M2": 0.403,
+          "M3": 0.859,
+          "M8": 274391040,
+          "M9": 729.999999981374,
+          "M13": 18.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.377,
+          "M2": 0.32,
+          "M3": 0.441,
+          "M8": 207826944,
+          "M9": 619.999999878928,
+          "M13": 6.0
+        }
+      },
+      "4": {
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 0.561,
+          "M2": 0.403,
+          "M3": 0.866,
+          "M8": 274296832,
+          "M9": 689.999999944121,
+          "M13": 18.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.374,
+          "M2": 0.319,
+          "M3": 0.41,
+          "M8": 207978496,
+          "M9": 620.000000111759,
+          "M13": 6.0
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.889,
+          "M2": 0.733,
+          "M3": 1.138,
+          "M8": 231145472,
+          "M9": 659.999999916181,
+          "M13": 159.0
+        }
+      },
+      "5": {
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 0.555,
+          "M2": 0.406,
+          "M3": 0.839,
+          "M8": 274288640,
+          "M9": 710.000000195578,
+          "M13": 18.0
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.88,
+          "M2": 0.726,
+          "M3": 1.117,
+          "M8": 235716608,
+          "M9": 669.999999925494,
+          "M13": 159.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.364,
+          "M2": 0.313,
+          "M3": 0.402,
+          "M8": 208580608,
+          "M9": 609.999999869615,
+          "M13": 6.0
+        }
+      },
+      "6": {
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 0.572,
+          "M2": 0.403,
+          "M3": 0.862,
+          "M8": 272961536,
+          "M9": 689.999999944121,
+          "M13": 18.0
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.863,
+          "M2": 0.714,
+          "M3": 1.093,
+          "M8": 230993920,
+          "M9": 679.999999934807,
+          "M13": 159.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.37,
+          "M2": 0.317,
+          "M3": 0.403,
+          "M8": 209256448,
+          "M9": 640.000000130385,
+          "M13": 6.0
+        }
+      },
+      "7": {
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 0.552,
+          "M2": 0.405,
+          "M3": 0.841,
+          "M8": 272637952,
+          "M9": 680.000000167638,
+          "M13": 18.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.368,
+          "M2": 0.315,
+          "M3": 0.397,
+          "M8": 210599936,
+          "M9": 639.999999897555,
+          "M13": 6.0
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.878,
+          "M2": 0.722,
+          "M3": 1.118,
+          "M8": 230453248,
+          "M9": 669.999999925494,
+          "M13": 159.0
+        }
+      },
+      "8": {
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.88,
+          "M2": 0.727,
+          "M3": 1.116,
+          "M8": 230965248,
+          "M9": 659.999999916181,
+          "M13": 159.0
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 0.55,
+          "M2": 0.404,
+          "M3": 0.833,
+          "M8": 279154688,
+          "M9": 699.999999953434,
+          "M13": 18.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.374,
+          "M2": 0.321,
+          "M3": 0.408,
+          "M8": 210497536,
+          "M9": 630.000000121072,
+          "M13": 6.0
+        }
+      },
+      "9": {
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.907,
+          "M2": 0.726,
+          "M3": 1.132,
+          "M8": 231743488,
+          "M9": 679.999999934807,
+          "M13": 159.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.381,
+          "M2": 0.321,
+          "M3": 0.443,
+          "M8": 207843328,
+          "M9": 640.000000130385,
+          "M13": 6.0
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 0.563,
+          "M2": 0.404,
+          "M3": 0.853,
+          "M8": 274993152,
+          "M9": 689.999999944121,
+          "M13": 18.0
+        }
+      },
+      "10": {
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.38,
+          "M2": 0.318,
+          "M3": 0.437,
+          "M8": 208449536,
+          "M9": 659.999999916181,
+          "M13": 6.0
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 0.639,
+          "M2": 0.432,
+          "M3": 0.961,
+          "M8": 274771968,
+          "M9": 720.000000204891,
+          "M13": 18.0
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.938,
+          "M2": 0.7264999999999999,
+          "M3": 1.268,
+          "M8": 230584320,
+          "M9": 700.000000186265,
+          "M13": 159.0
+        }
+      },
+      "11": {
+        "A": {
+          "arm": "A",
+          "lane": "unlimited",
+          "M1": 0.371,
+          "M2": 0.316,
+          "M3": 0.399,
+          "M8": 208375808,
+          "M9": 620.000000111759,
+          "M13": 6.0
+        },
+        "B": {
+          "arm": "B",
+          "lane": "unlimited",
+          "M1": 0.878,
+          "M2": 0.721,
+          "M3": 1.113,
+          "M8": 231817216,
+          "M9": 649.999999906868,
+          "M13": 159.0
+        },
+        "C": {
+          "arm": "C",
+          "lane": "unlimited",
+          "M1": 0.559,
+          "M2": 0.409,
+          "M3": 0.841,
+          "M8": 272224256,
+          "M9": 709.999999962747,
+          "M13": 18.0
+        }
+      }
+    },
+    "presented": {
+      "0": {
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 35.64497261014844,
+          "M6": 20.708031706848143
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 56.570774447276776,
+          "M6": 43.659726825676074,
+          "M7": 1.069,
+          "M17": 0.0
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.07557142857142857,
+              "maxMs": 0.244
+            },
+            "layout": {
+              "p95MeanMs": 0.06671428571428571,
+              "maxMs": 0.221
+            },
+            "mount": {
+              "p95MeanMs": 0.022571428571428572,
+              "maxMs": 0.058
+            }
+          },
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 41.58259134292532,
+          "M6": 25.717747256267064,
+          "M7": 1.4585,
+          "M17": 0.0
+        }
+      },
+      "1": {
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 34.956142259145565,
+          "M6": 20.702181337940576
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.07728571428571429,
+              "maxMs": 0.262
+            },
+            "layout": {
+              "p95MeanMs": 0.06683333333333333,
+              "maxMs": 0.239
+            },
+            "mount": {
+              "p95MeanMs": 0.027,
+              "maxMs": 0.071
+            }
+          },
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 41.40407426441781,
+          "M6": 25.54364259054808,
+          "M7": 1.4655,
+          "M17": 0.0
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 55.89124657458009,
+          "M6": 43.319963150510404,
+          "M7": 1.0630000000000002,
+          "M17": 0.0
+        }
+      },
+      "2": {
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 56.20520050327073,
+          "M6": 43.324842054604524,
+          "M7": 1.0785,
+          "M17": 0.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 35.1158995174312,
+          "M6": 20.696327251819355
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.0757142857142857,
+              "maxMs": 0.233
+            },
+            "layout": {
+              "p95MeanMs": 0.06714285714285714,
+              "maxMs": 0.209
+            },
+            "mount": {
+              "p95MeanMs": 0.0255,
+              "maxMs": 0.069
+            }
+          },
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 41.616794064475776,
+          "M6": 25.404629308435013,
+          "M7": 1.4715,
+          "M17": 0.0
+        }
+      },
+      "3": {
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 58.18010135207714,
+          "M6": 44.97254960835848,
+          "M7": 1.1244999999999998,
+          "M17": 0.0
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.07516666666666667,
+              "maxMs": 0.281
+            },
+            "layout": {
+              "p95MeanMs": 0.06683333333333333,
+              "maxMs": 0.258
+            },
+            "mount": {
+              "p95MeanMs": 0.026,
+              "maxMs": 0.055
+            }
+          },
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 41.963349077168274,
+          "M6": 25.74643728240603,
+          "M7": 1.4725000000000001,
+          "M17": 0.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 35.305437353064455,
+          "M6": 20.877734588591
+        }
+      },
+      "4": {
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.073,
+              "maxMs": 0.313
+            },
+            "layout": {
+              "p95MeanMs": 0.06442857142857143,
+              "maxMs": 0.269
+            },
+            "mount": {
+              "p95MeanMs": 0.024166666666666666,
+              "maxMs": 0.051
+            }
+          },
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 41.40408255940672,
+          "M6": 25.710599653825142,
+          "M7": 1.4615,
+          "M17": 0.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 34.96604271064775,
+          "M6": 20.53830664072028
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 56.32538973743376,
+          "M6": 43.28865264687046,
+          "M7": 1.0670000000000002,
+          "M17": 0.0
+        }
+      },
+      "5": {
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.0757142857142857,
+              "maxMs": 0.26
+            },
+            "layout": {
+              "p95MeanMs": 0.06716666666666667,
+              "maxMs": 0.233
+            },
+            "mount": {
+              "p95MeanMs": 0.024333333333333332,
+              "maxMs": 0.066
+            }
+          },
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 41.585928435301945,
+          "M6": 25.460772511409356,
+          "M7": 1.484,
+          "M17": 0.0
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 56.84264106224452,
+          "M6": 43.80227046561195,
+          "M7": 1.0645,
+          "M17": 0.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 35.115908453132015,
+          "M6": 20.86597458809294
+        }
+      },
+      "6": {
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.07066666666666667,
+              "maxMs": 0.241
+            },
+            "layout": {
+              "p95MeanMs": 0.06285714285714285,
+              "maxMs": 0.219
+            },
+            "mount": {
+              "p95MeanMs": 0.0242,
+              "maxMs": 0.082
+            }
+          },
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 41.58261911984191,
+          "M6": 25.550765965204064,
+          "M7": 1.471,
+          "M17": 0.0
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 56.278346355146255,
+          "M6": 43.41949570426714,
+          "M7": 1.0659999999999998,
+          "M17": 0.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 35.11590666599149,
+          "M6": 20.865973526168858
+        }
+      },
+      "7": {
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.07383333333333333,
+              "maxMs": 0.264
+            },
+            "layout": {
+              "p95MeanMs": 0.063,
+              "maxMs": 0.248
+            },
+            "mount": {
+              "p95MeanMs": 0.023399999999999997,
+              "maxMs": 0.051
+            }
+          },
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 41.43808466756447,
+          "M6": 25.397535763991126,
+          "M7": 1.444,
+          "M17": 0.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 34.44707573344018,
+          "M6": 20.53249341746927
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 56.69125645734733,
+          "M6": 43.81448139181416,
+          "M7": 1.0805,
+          "M17": 0.0
+        }
+      },
+      "8": {
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 56.36865453217056,
+          "M6": 43.63477173122842,
+          "M7": 1.0635,
+          "M17": 0.0
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.0735,
+              "maxMs": 0.233
+            },
+            "layout": {
+              "p95MeanMs": 0.06416666666666668,
+              "maxMs": 0.214
+            },
+            "mount": {
+              "p95MeanMs": 0.028399999999999998,
+              "maxMs": 0.073
+            }
+          },
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 41.08828747294689,
+          "M6": 25.29816046888052,
+          "M7": 1.468,
+          "M17": 0.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 34.975906015190276,
+          "M6": 20.713886086666083
+        }
+      },
+      "9": {
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 56.87429385964046,
+          "M6": 43.99393907378071,
+          "M7": 1.069,
+          "M17": 0.0
+        },
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 35.11593287740412,
+          "M6": 20.526704725439124
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.1065,
+              "maxMs": 0.261
+            },
+            "layout": {
+              "p95MeanMs": 0.0915,
+              "maxMs": 0.237
+            },
+            "mount": {
+              "p95MeanMs": 0.0322,
+              "maxMs": 0.067
+            }
+          },
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0022222222222222222,
+          "M5": 44.254579125676145,
+          "M6": 26.886744298995694,
+          "M7": 1.5945,
+          "M17": 0.0
+        }
+      },
+      "10": {
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 34.97583416048634,
+          "M6": 20.71384353193851
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.08083333333333333,
+              "maxMs": 0.264
+            },
+            "layout": {
+              "p95MeanMs": 0.07057142857142856,
+              "maxMs": 0.247
+            },
+            "mount": {
+              "p95MeanMs": 0.0254,
+              "maxMs": 0.057
+            }
+          },
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 41.4271298789967,
+          "M6": 25.390821538739914,
+          "M7": 1.4735,
+          "M17": 0.0
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 55.89125227153771,
+          "M6": 43.31996756608546,
+          "M7": 1.059,
+          "M17": 0.0
+        }
+      },
+      "11": {
+        "A": {
+          "arm": "A",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 34.466545234632534,
+          "M6": 20.54409839108639
+        },
+        "B": {
+          "arm": "B",
+          "lane": "presented",
+          "M10": {},
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 56.02909954479583,
+          "M6": 43.29521328461496,
+          "M7": 1.0575,
+          "M17": 0.0
+        },
+        "C": {
+          "arm": "C",
+          "lane": "presented",
+          "M10": {
+            "commit": {
+              "p95MeanMs": 0.07433333333333333,
+              "maxMs": 0.254
+            },
+            "layout": {
+              "p95MeanMs": 0.0645,
+              "maxMs": 0.231
+            },
+            "mount": {
+              "p95MeanMs": 0.023,
+              "maxMs": 0.052
+            }
+          },
+          "refreshPeriodMs": 16.666666666666668,
+          "M4": 0.0,
+          "M16": 0.0,
+          "M5": 40.91461703918451,
+          "M6": 25.383762407983863,
+          "M7": 1.4415,
+          "M17": 0.0
+        }
+      }
+    }
+  },
+  "comparisons": {
+    "level": 0.95,
+    "results": {
+      "C \u2212 B": {
+        "M1": {
+          "name": "p95 frame time (ms)",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            -0.41816002758941323,
+            -0.4384789201806078,
+            -0.320520844098786,
+            -0.39567710174200155,
+            -0.46037632999120814,
+            -0.4609537937258176,
+            -0.4112756997036302,
+            -0.4640985473580213,
+            -0.4700036292457356,
+            -0.4768628219754464,
+            -0.38384549462868983,
+            -0.4514971204800174
+          ],
+          "estimate": -0.4353272944410672,
+          "interval": [
+            -0.4609537937258176,
+            -0.39567710174200155
+          ],
+          "medians": {
+            "C": 0.5674999999999999,
+            "B": 0.8845000000000001
+          }
+        },
+        "M2": {
+          "name": "median frame time (ms)",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            -0.5718259518423542,
+            -0.5683099828500244,
+            -0.574904480450513,
+            -0.5899899155868362,
+            -0.5982091399399685,
+            -0.5811968552230633,
+            -0.5719464003929012,
+            -0.578138071786287,
+            -0.5875115995723692,
+            -0.5861351368636459,
+            -0.5198128947662272,
+            -0.5669239812421474
+          ],
+          "estimate": -0.5775666755340161,
+          "interval": [
+            -0.5855933854049498,
+            -0.5676169820460859
+          ],
+          "medians": {
+            "C": 0.4055,
+            "B": 0.7255
+          }
+        },
+        "M3": {
+          "name": "p99 frame time (ms)",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            -0.24272077570173767,
+            -0.2700183730095729,
+            -0.27570588140506525,
+            -0.31495518527602134,
+            -0.273142706123841,
+            -0.2861910926019946,
+            -0.2374262175128454,
+            -0.28470499374209657,
+            -0.2924725007744137,
+            -0.2829817112714491,
+            -0.2772217260268788,
+            -0.2802226913025968
+          ],
+          "estimate": -0.2784134707352608,
+          "interval": [
+            -0.2877271060229314,
+            -0.261065605627471
+          ],
+          "medians": {
+            "C": 0.8605,
+            "B": 1.125
+          }
+        },
+        "M4": {
+          "name": "share of long frames",
+          "scale": "difference",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "medians": {
+            "C": 0.0,
+            "B": 0.0
+          }
+        },
+        "M5": {
+          "name": "process CPU ms per second",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            -0.30781089698403824,
+            -0.3000284889316908,
+            -0.3005054989900026,
+            -0.32674679881806346,
+            -0.3077659172185114,
+            -0.3125249157244056,
+            -0.3026275790131529,
+            -0.3134196142700875,
+            -0.31619012873863933,
+            -0.2508846123733034,
+            -0.2994719017385403,
+            -0.3143838064771235
+          ],
+          "estimate": -0.30751045005117117,
+          "interval": [
+            -0.3139017103736055,
+            -0.2997501953351156
+          ],
+          "medians": {
+            "C": 41.51033800524489,
+            "B": 56.34702213480216
+          }
+        },
+        "M6": {
+          "name": "main-thread CPU ms per second",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            -0.5292447859498929,
+            -0.528225108097292,
+            -0.5337947763447675,
+            -0.5577560353635831,
+            -0.5209871923170404,
+            -0.5425467183237663,
+            -0.5302412547485911,
+            -0.5453122359694399,
+            -0.5451226649285981,
+            -0.49241848794262016,
+            -0.5342259214503003,
+            -0.5339323868734742
+          ],
+          "estimate": -0.5338979842412975,
+          "interval": [
+            -0.543500410656738,
+            -0.5250872616531016
+          ],
+          "medians": {
+            "C": 25.502207550978717,
+            "B": 43.52713371774778
+          }
+        },
+        "M7": {
+          "name": "median input latency (ms)",
+          "scale": "difference",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            0.38949999999999996,
+            0.40249999999999986,
+            0.393,
+            0.3480000000000003,
+            0.39449999999999985,
+            0.4195,
+            0.40500000000000025,
+            0.36349999999999993,
+            0.4045000000000001,
+            0.5255000000000001,
+            0.4145000000000001,
+            0.3839999999999999
+          ],
+          "estimate": 0.39862499999999995,
+          "interval": [
+            0.3789999999999999,
+            0.41700000000000004
+          ],
+          "medians": {
+            "C": 1.4695,
+            "B": 1.0665
+          }
+        },
+        "M8": {
+          "name": "peak RSS (bytes)",
+          "scale": "difference",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            43159552,
+            43892736,
+            43790336,
+            43032576,
+            43151360,
+            38572032,
+            41967616,
+            42184704,
+            48189440,
+            43249664,
+            44187648,
+            40407040
+          ],
+          "estimate": 43094016.0,
+          "interval": [
+            41379840.0,
+            43988992.0
+          ],
+          "medians": {
+            "C": 274446336.0,
+            "B": 231143424.0
+          }
+        },
+        "M9": {
+          "name": "startup (ms)",
+          "scale": "difference",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            19.999999785796035,
+            80.00000007450603,
+            40.00000003725302,
+            40.00000003725302,
+            30.00000002794002,
+            40.000000270084,
+            10.000000009314022,
+            10.000000242143983,
+            40.00000003725302,
+            10.000000009314022,
+            20.000000018625997,
+            60.00000005587901
+          ],
+          "estimate": 30.00000002794002,
+          "interval": [
+            19.999999902211016,
+            49.999999930151034
+          ],
+          "medians": {
+            "C": 699.999999953434,
+            "B": 669.999999925494
+          }
+        },
+        "M13": {
+          "name": "median draw calls per frame",
+          "scale": "difference",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            -141.0,
+            -141.0,
+            -141.0,
+            -141.0,
+            -141.0,
+            -141.0,
+            -141.0,
+            -141.0,
+            -141.0,
+            -141.0,
+            -141.0,
+            -141.0
+          ],
+          "estimate": -141.0,
+          "interval": [
+            -141.0,
+            -141.0
+          ],
+          "medians": {
+            "C": 18.0,
+            "B": 159.0
+          }
+        }
+      },
+      "C \u2212 A": {
+        "M1": {
+          "name": "p95 frame time (ms)",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            0.4364273337121312,
+            0.41330828556919014,
+            0.5143726252045735,
+            0.49100177608550905,
+            0.40546510810816455,
+            0.4218142461096939,
+            0.43563598574152773,
+            0.40546510810816455,
+            0.38566248081198473,
+            0.3904802530129892,
+            0.5197332016571033,
+            0.40994741054766415
+          ],
+          "estimate": 0.42466997264800976,
+          "interval": [
+            0.40546510810816455,
+            0.46484030610238375
+          ],
+          "medians": {
+            "C": 0.5674999999999999,
+            "A": 0.374
+          }
+        },
+        "M2": {
+          "name": "median frame time (ms)",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            0.2499114115653142,
+            0.2516637732626248,
+            0.2429461786103894,
+            0.23061556615291084,
+            0.23374545916183845,
+            0.26014996906157956,
+            0.24003478806940243,
+            0.25131442828090617,
+            0.2299737548311343,
+            0.2299737548311343,
+            0.3063742054639334,
+            0.25797294245588964
+          ],
+          "estimate": 0.24522231477680106,
+          "interval": [
+            0.23645996672076186,
+            0.2590614557587346
+          ],
+          "medians": {
+            "C": 0.4055,
+            "A": 0.318
+          }
+        },
+        "M3": {
+          "name": "p99 frame time (ms)",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            0.77453178434206,
+            0.638415487369362,
+            0.4814062613435472,
+            0.6667240465374094,
+            0.7477277488640817,
+            0.735758617848185,
+            0.7603187087170101,
+            0.7506553792857577,
+            0.7137664677626809,
+            0.6551897774465435,
+            0.7880412138747024,
+            0.7456302430830846
+          ],
+          "estimate": 0.7143136243284913,
+          "interval": [
+            0.6468026324079528,
+            0.7554870440013839
+          ],
+          "medians": {
+            "C": 0.8605,
+            "A": 0.409
+          }
+        },
+        "M4": {
+          "name": "share of long frames",
+          "scale": "difference",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "medians": {
+            "C": 0.0,
+            "A": 0.0
+          }
+        },
+        "M5": {
+          "name": "process CPU ms per second",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            0.15407348618487196,
+            0.16928509075293144,
+            0.1698497836608869,
+            0.17275961154858582,
+            0.16900210624990367,
+            0.16910759120198035,
+            0.16902806115783808,
+            0.18477626798462438,
+            0.16106367969375163,
+            0.2313038935572787,
+            0.16927860683585508,
+            0.17149823379627427
+          ],
+          "estimate": 0.16956581622764008,
+          "interval": [
+            0.16508563544786597,
+            0.1787679397666051
+          ],
+          "medians": {
+            "C": 41.51033800524489,
+            "A": 35.04590276631074
+          }
+        },
+        "M6": {
+          "name": "main-thread CPU ms per second",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            0.2166596781180056,
+            0.2101493900367093,
+            0.20497515657456822,
+            0.2096129991593314,
+            0.22461158569139078,
+            0.1990191126464606,
+            0.20254752397851744,
+            0.21264347611096499,
+            0.199927383538849,
+            0.2699066802241473,
+            0.20358550557347393,
+            0.2115359775428698
+          ],
+          "estimate": 0.20974709687867588,
+          "interval": [
+            0.20428033107402108,
+            0.2206356319046982
+          ],
+          "medians": {
+            "C": 25.502207550978717,
+            "A": 20.70510652239436
+          }
+        },
+        "M8": {
+          "name": "peak RSS (bytes)",
+          "scale": "difference",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            66048000,
+            66306048,
+            66023424,
+            66564096,
+            66318336,
+            65708032,
+            63705088,
+            62038016,
+            68657152,
+            67149824,
+            66322432,
+            63848448
+          ],
+          "estimate": 66041856.0,
+          "interval": [
+            64593920.0,
+            66727936.0
+          ],
+          "medians": {
+            "C": 274446336.0,
+            "A": 208513024.0
+          }
+        },
+        "M9": {
+          "name": "startup (ms)",
+          "scale": "difference",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            49.99999981373594,
+            109.99999986961495,
+            79.99999984167493,
+            110.00000010244605,
+            69.99999983236194,
+            100.00000032596301,
+            49.99999981373594,
+            40.00000027008298,
+            69.99999983236194,
+            49.99999981373594,
+            60.00000028871,
+            89.99999985098793
+          ],
+          "estimate": 74.99999983701844,
+          "interval": [
+            55.00000005122297,
+            89.999999967404
+          ],
+          "medians": {
+            "C": 699.999999953434,
+            "A": 625.0000001164155
+          }
+        },
+        "M13": {
+          "name": "median draw calls per frame",
+          "scale": "difference",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            12.0,
+            12.0,
+            12.0,
+            12.0,
+            12.0,
+            12.0,
+            12.0,
+            12.0,
+            12.0,
+            12.0,
+            12.0,
+            12.0
+          ],
+          "estimate": 12.0,
+          "interval": [
+            12.0,
+            12.0
+          ],
+          "medians": {
+            "C": 18.0,
+            "A": 6.0
+          }
+        }
+      },
+      "B \u2212 A": {
+        "M1": {
+          "name": "p95 frame time (ms)",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            0.8545873613015446,
+            0.851787205749798,
+            0.8348934693033595,
+            0.8866788778275106,
+            0.8658414380993726,
+            0.8827680398355117,
+            0.8469116854451578,
+            0.8695636554661856,
+            0.8556661100577203,
+            0.8673430749884357,
+            0.9035786962857931,
+            0.8614445310276816
+          ],
+          "estimate": 0.8640183937857929,
+          "interval": [
+            0.8522285623847725,
+            0.8776829510177956
+          ],
+          "medians": {
+            "B": 0.8845000000000001,
+            "A": 0.374
+          }
+        },
+        "M2": {
+          "name": "median frame time (ms)",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            0.8217373634076685,
+            0.8199737561126492,
+            0.8178506590609026,
+            0.8206054817397471,
+            0.8319545991018069,
+            0.8413468242846427,
+            0.8119811884623037,
+            0.8294525000671931,
+            0.8174853544035035,
+            0.8161088916947803,
+            0.8261871002301606,
+            0.8248969236980368
+          ],
+          "estimate": 0.8225932713121175,
+          "interval": [
+            0.8180413239037148,
+            0.8290708496659838
+          ],
+          "medians": {
+            "B": 0.7255,
+            "A": 0.318
+          }
+        },
+        "M3": {
+          "name": "p99 frame time (ms)",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            1.0172525600437978,
+            0.9084338603789349,
+            0.7571121427486123,
+            0.9816792318134309,
+            1.0208704549879226,
+            1.0219497104501796,
+            0.9977449262298556,
+            1.0353603730278542,
+            1.0062389685370947,
+            0.9381714887179925,
+            1.0652629399015812,
+            1.0258529343856813
+          ],
+          "estimate": 1.001765842720796,
+          "interval": [
+            0.9233026745484637,
+            1.0258529343856813
+          ],
+          "medians": {
+            "B": 1.125,
+            "A": 0.409
+          }
+        },
+        "M4": {
+          "name": "share of long frames",
+          "scale": "difference",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "estimate": 0.0,
+          "interval": [
+            0.0,
+            0.0
+          ],
+          "medians": {
+            "B": 0.0,
+            "A": 0.0
+          }
+        },
+        "M5": {
+          "name": "process CPU ms per second",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            0.4618843831689102,
+            0.4693135796846223,
+            0.4703552826508895,
+            0.4995064103666493,
+            0.47676802346841496,
+            0.48163250692638593,
+            0.47165564017099115,
+            0.4981958822547119,
+            0.477253808432391,
+            0.4821885059305821,
+            0.4687505085743955,
+            0.4858820402733977
+          ],
+          "estimate": 0.47728504142814376,
+          "interval": [
+            0.4703552826508895,
+            0.4858820402733977
+          ],
+          "medians": {
+            "B": 56.34702213480216,
+            "A": 35.04590276631074
+          }
+        },
+        "M6": {
+          "name": "main-thread CPU ms per second",
+          "scale": "log ratio",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            0.7459044640678983,
+            0.7383744981340011,
+            0.7387699329193356,
+            0.7673690345229144,
+            0.7455987780084312,
+            0.741565830970227,
+            0.7327887787271086,
+            0.7579557120804049,
+            0.745050048467447,
+            0.7623251681667674,
+            0.7378114270237744,
+            0.7454683644163441
+          ],
+          "estimate": 0.7454203049100505,
+          "interval": [
+            0.7391937783677699,
+            0.7538967662915558
+          ],
+          "medians": {
+            "B": 43.52713371774778,
+            "A": 20.70510652239436
+          }
+        },
+        "M8": {
+          "name": "peak RSS (bytes)",
+          "scale": "difference",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            22888448,
+            22413312,
+            22233088,
+            23531520,
+            23166976,
+            27136000,
+            21737472,
+            19853312,
+            20467712,
+            23900160,
+            22134784,
+            23441408
+          ],
+          "estimate": 22675456.0,
+          "interval": [
+            21647360.0,
+            23670784.0
+          ],
+          "medians": {
+            "B": 231143424.0,
+            "A": 208513024.0
+          }
+        },
+        "M9": {
+          "name": "startup (ms)",
+          "scale": "difference",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            30.000000027939905,
+            29.99999979510892,
+            39.99999980442192,
+            70.00000006519303,
+            39.99999980442192,
+            60.00000005587901,
+            39.99999980442192,
+            30.000000027938995,
+            29.99999979510892,
+            39.99999980442192,
+            40.000000270084,
+            29.99999979510892
+          ],
+          "estimate": 35.000000149011726,
+          "interval": [
+            30.00000002793945,
+            49.99999993015098
+          ],
+          "medians": {
+            "B": 669.999999925494,
+            "A": 625.0000001164155
+          }
+        },
+        "M13": {
+          "name": "median draw calls per frame",
+          "scale": "difference",
+          "slots": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "values": [
+            153.0,
+            153.0,
+            153.0,
+            153.0,
+            153.0,
+            153.0,
+            153.0,
+            153.0,
+            153.0,
+            153.0,
+            153.0,
+            153.0
+          ],
+          "estimate": 153.0,
+          "interval": [
+            153.0,
+            153.0
+          ],
+          "medians": {
+            "B": 159.0,
+            "A": 6.0
+          }
+        }
+      }
+    }
+  },
+  "description": {
+    "M12": {
+      "A": {
+        "arm": "A",
+        "editor": {
+          "sha256": "282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a"
+        },
+        "template": {
+          "file": "official_template_release.x86_64",
+          "sha256": "b82e14a8372e07ac58abf333459175bbe2c156e2c66258390dcc7adb4900a535"
+        },
+        "binary": {
+          "bytes": 75827976,
+          "sha256": "b82e14a8372e07ac58abf333459175bbe2c156e2c66258390dcc7adb4900a535"
+        },
+        "pck": {
+          "bytes": 42024,
+          "sha256": "12aed56bbbb03fb788cd9e1391148fba7f6d1f637ce3230b3acfe54492ac99c8"
+        }
+      },
+      "B": {
+        "arm": "B",
+        "editor": {
+          "sha256": "282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a"
+        },
+        "template": {
+          "file": "official_template_release.x86_64",
+          "sha256": "b82e14a8372e07ac58abf333459175bbe2c156e2c66258390dcc7adb4900a535"
+        },
+        "binary": {
+          "bytes": 75827976,
+          "sha256": "b82e14a8372e07ac58abf333459175bbe2c156e2c66258390dcc7adb4900a535"
+        },
+        "pck": {
+          "bytes": 42024,
+          "sha256": "91c287b367184f1b4858bedba45bcf1e441011179da7feb1ae358052aad51522"
+        }
+      },
+      "C": {
+        "arm": "C",
+        "editor": {
+          "sha256": "282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a"
+        },
+        "template": {
+          "file": "official_template_release.x86_64",
+          "sha256": "b82e14a8372e07ac58abf333459175bbe2c156e2c66258390dcc7adb4900a535"
+        },
+        "binary": {
+          "bytes": 75827976,
+          "sha256": "b82e14a8372e07ac58abf333459175bbe2c156e2c66258390dcc7adb4900a535"
+        },
+        "pck": {
+          "bytes": 968160,
+          "sha256": "ffa295c7940b7c8160854af2a447c5246b1b8cee29ea2cff007e14cab2af52c7"
+        },
+        "library": {
+          "bytes": 43055216,
+          "sha256": "fb0655219e30700af45b614ff8b298ea718d31069f5a0f093bf87a6c69e4614e"
+        }
+      }
+    }
+  }
+}

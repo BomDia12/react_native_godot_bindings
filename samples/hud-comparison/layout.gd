@@ -8,6 +8,12 @@ const INVENTORY := Rect2(16, 112, 600, 256)
 const ROW_HEIGHT := 32.0
 # The inventory's rows: 100, or as many as a run's --rows argument asks for.
 static var row_count := _row_count()
+# Whether a run's --rounded argument asks for rounded panels, slots and bars with borders.
+static var rounded := OS.get_cmdline_user_args().has("--rounded")
+const RADIUS := 8
+const BAR_RADIUS := 4
+const BORDER_WIDTH := 2
+const BORDER_COLOR := Color("#5a5a5a")
 const HUD := Rect2(960, 16, 304, 688)
 const SLOT_SIZE := 88.0
 const SLOT_STEP := 100.0
