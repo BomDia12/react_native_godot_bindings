@@ -8,6 +8,7 @@
 #include <godot_cpp/classes/gradient_texture1_d.hpp>
 #include <godot_cpp/classes/gradient_texture2d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/viewport.hpp>
 
 #include <algorithm>
 #include <variant>
@@ -329,6 +330,127 @@ void background_image(RNStyleBox::Batch &r_batch, const RNStyleBox::Paint &p_pai
 	}
 }
 
+// The part of a rect between these edges, which may leave nothing.
+void fill_between(const RID &p_canvas_item, real_t p_left, real_t p_top, real_t p_right, real_t p_bottom, const ::Color &p_color) {
+	if (p_right > p_left && p_bottom > p_top) {
+		RNPaintAtlas::draw_fill(p_canvas_item, Rect2(p_left, p_top, p_right - p_left, p_bottom - p_top), p_color);
+	}
+}
+
+// Draws parts of a corner's texture, mirrored for the corners that aren't at the top left.
+struct CornerPainter {
+	RID canvas_item;
+	Rect2 box;
+	::Color color;
+	// How many pixels of the texture make one unit.
+	float scale;
+
+	// p_rect is where the part would be at the top left of the box.
+	void draw(int p_corner, const RNPaintAtlas::Corner &p_texture, const Rect2 &p_rect, const Rect2 &p_source) const {
+		const bool right = p_corner == 1 || p_corner == 2;
+		const bool bottom = p_corner >= 2;
+		const Point2 offset(right ? box.size.x - p_rect.get_end().x : p_rect.position.x, bottom ? box.size.y - p_rect.get_end().y : p_rect.position.y);
+		// A region with a negative size mirrors. Without clip_uv its outer half pixels filter too.
+		const Rect2 source(p_texture.region.position + p_source.position, p_source.size * Vector2(right ? -1 : 1, bottom ? -1 : 1));
+		RenderingServer::get_singleton()->canvas_item_add_texture_rect_region(canvas_item, Rect2(box.position + offset, p_rect.size), p_texture.page, source, color, false, false);
+	}
+	void draw_corner(int p_corner, const RNPaintAtlas::Corner &p_texture) const {
+		draw(p_corner, p_texture, Rect2(Point2(), p_texture.extent / scale), Rect2(Point2(), p_texture.extent));
+	}
+	// The edge from p_corner to p_next, which the texture's last row or column has across.
+	void draw_edge(int p_corner, const RNPaintAtlas::Corner &p_texture, const RNPaintAtlas::Corner &p_next, real_t p_width) const {
+		const bool vertical = p_corner == 1 || p_corner == 3;
+		const int along = vertical ? Vector2::AXIS_Y : Vector2::AXIS_X;
+		const int across = 1 - along;
+		Rect2 rect;
+		rect.position[along] = p_texture.extent[along] / scale;
+		rect.size[along] = box.size[along] - (p_texture.extent[along] + p_next.extent[along]) / scale;
+		rect.size[across] = p_width + 0.5f / scale;
+		if (p_width <= 0 || rect.size[along] <= 0) {
+			return;
+		}
+		Rect2 source;
+		source.position[along] = p_texture.region.size[along] - 0.5f;
+		source.size[along] = 0;
+		source.size[across] = rect.size[across] * scale;
+		draw(p_corner, p_texture, rect, source);
+	}
+};
+
+// Both draw from the paint atlas, or return false without drawing when it can't.
+bool fill_from_atlas(const RID &p_canvas_item, const RNRoundedRect &p_box, const ::Color &p_color, float p_scale) {
+	RNPaintAtlas::Corner corners[4];
+	Vector2 radii[4];
+	for (int i = 0; i < 4; ++i) {
+		if (p_box.radii[i].x <= 0 || p_box.radii[i].y <= 0) {
+			continue;
+		}
+		radii[i] = p_box.radii[i];
+		if (!RNPaintAtlas::find_corner(radii[i] * p_scale, nullptr, corners[i])) {
+			return false;
+		}
+	}
+	const CornerPainter painter{ p_canvas_item, p_box.rect, p_color, p_scale };
+	for (int i = 0; i < 4; ++i) {
+		if (radii[i].x > 0) {
+			painter.draw_corner(i, corners[i]);
+		}
+	}
+	// Full height between the corners, and what the corners leave beside it.
+	const Point2 start = p_box.rect.position;
+	const Point2 end = p_box.rect.get_end();
+	const real_t left = start.x + MAX(radii[0].x, radii[3].x);
+	const real_t right = end.x - MAX(radii[1].x, radii[2].x);
+	fill_between(p_canvas_item, left, start.y, right, end.y, p_color);
+	fill_between(p_canvas_item, start.x, start.y + radii[0].y, left, end.y - radii[3].y, p_color);
+	fill_between(p_canvas_item, right, start.y + radii[1].y, end.x, end.y - radii[2].y, p_color);
+	fill_between(p_canvas_item, start.x + radii[0].x, start.y, left, start.y + radii[0].y, p_color);
+	fill_between(p_canvas_item, right, start.y, end.x - radii[1].x, start.y + radii[1].y, p_color);
+	fill_between(p_canvas_item, right, end.y - radii[2].y, end.x - radii[2].x, end.y, p_color);
+	fill_between(p_canvas_item, start.x + radii[3].x, end.y - radii[3].y, left, end.y, p_color);
+	return true;
+}
+
+bool band_from_atlas(const RID &p_canvas_item, const Band &p_band, const ::Color &p_color, float p_scale) {
+	const Rect2 &rect = p_band.outer.rect;
+	RNPaintAtlas::Corner corners[4];
+	for (int i = 0; i < 4; ++i) {
+		const Vector2 border = Vector2(p_band.widths[i == 1 || i == 2 ? SIDE_RIGHT : SIDE_LEFT], p_band.widths[i < 2 ? SIDE_TOP : SIDE_BOTTOM]) * p_scale;
+		if (!RNPaintAtlas::find_corner(p_band.outer.radii[i] * p_scale, &border, corners[i])) {
+			return false;
+		}
+	}
+	for (int i = 0; i < 4; ++i) {
+		// Wide borders that fade into each other would draw twice there.
+		const int axis = i % 2 == 0 ? Vector2::AXIS_X : Vector2::AXIS_Y;
+		if ((corners[i].extent[axis] + corners[(i + 1) % 4].extent[axis]) / p_scale > rect.size[axis] + 0.01f) {
+			return false;
+		}
+	}
+	const CornerPainter painter{ p_canvas_item, rect, p_color, p_scale };
+	constexpr Side EDGES[4] = { SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM, SIDE_LEFT };
+	for (int i = 0; i < 4; ++i) {
+		painter.draw_corner(i, corners[i]);
+		painter.draw_edge(i, corners[i], corners[(i + 1) % 4], p_band.widths[EDGES[i]]);
+	}
+	return true;
+}
+
+// The one color of a band's edges when they are all solid and share it.
+std::optional<::Color> plain_color(const Band &p_band) {
+	std::optional<::Color> color;
+	for (int side = 0; side < 4; ++side) {
+		if (p_band.widths[side] <= 0) {
+			continue;
+		}
+		if (p_band.styles[side] != BorderStyle::Solid || (color && *color != p_band.colors[side])) {
+			return std::nullopt;
+		}
+		color = p_band.colors[side];
+	}
+	return color;
+}
+
 } // namespace
 
 bool rn_is_rotated(const CanvasItem *p_item) {
@@ -460,39 +582,57 @@ void RNStyleBox::_bind_methods() {
 
 void RNStyleBox::set_paint(const Paint &p_paint) {
 	paint = p_paint;
-	_build();
-	emit_changed();
-}
-
-void RNStyleBox::set_rotated(bool p_rotated) {
-	if (rotated == p_rotated) {
-		return;
-	}
-	rotated = p_rotated;
-	if (!paint.border_box.has_radius()) {
-		_build();
-		emit_changed();
-	}
-}
-
-void RNStyleBox::_build() {
-	batches.clear();
-	if (!_fills_rect()) {
-		Batch shapes;
-		fill(shapes, paint.border_box, paint.background);
-		batches.push_back(shapes);
-	}
-
+	images.clear();
 	const ::Vector<Point2> clip = paint.images.empty() ? ::Vector<Point2>() : paint.border_box.contour();
 	for (size_t i = paint.images.size(); i-- > 0;) {
 		Batch image;
 		background_image(image, paint, i, clip);
 		if (!image.indices.is_empty()) {
-			batches.push_back(image);
+			images.push_back(image);
 		}
 	}
+	emit_changed();
+}
 
-	Batch lines;
+void RNStyleBox::_draw(const RID &p_canvas_item, const Rect2 &p_rect) const {
+	const CanvasItem *item = get_current_item_drawn();
+	const bool rotated = item && rn_is_rotated(item);
+	const float raster_scale = item && item->is_inside_tree() ? item->get_viewport()->get_oversampling() : 1;
+	const auto draw_mesh = [&](const Batch &p_batch, const Vector2 &p_offset = Vector2()) {
+		if (p_batch.indices.is_empty()) {
+			return;
+		}
+		PackedVector2Array points = p_batch.points;
+		if (p_offset != Vector2()) {
+			for (Point2 &point : points) {
+				point += p_offset;
+			}
+		}
+		RenderingServer::get_singleton()->canvas_item_add_triangle_array(p_canvas_item, p_batch.indices, points, p_batch.colors, p_batch.uvs, PackedInt32Array(), PackedFloat32Array(), p_batch.texture.is_valid() ? p_batch.texture->get_rid() : RID());
+	};
+	const auto draw_band = [&](Band &p_band) {
+		p_band.outer = p_band.outer.translated(p_rect.position);
+		p_band.inner = p_band.inner.translated(p_rect.position);
+		const std::optional<::Color> color = plain_color(p_band);
+		if (color && color->a <= 0) {
+			return;
+		}
+		if (rotated || !color || !band_from_atlas(p_canvas_item, p_band, *color, raster_scale)) {
+			Batch lines;
+			band(lines, p_band);
+			draw_mesh(lines);
+		}
+	};
+
+	const RNRoundedRect box = paint.border_box.translated(p_rect.position);
+	if (paint.background.a > 0 && box.rect.has_area() && (rotated || !fill_from_atlas(p_canvas_item, box, paint.background, raster_scale))) {
+		Batch background;
+		fill(background, box, paint.background);
+		draw_mesh(background);
+	}
+	for (const Batch &image : images) {
+		draw_mesh(image, p_rect.position);
+	}
 	Band border;
 	border.outer = paint.border_box;
 	border.inner = paint.padding_box();
@@ -501,7 +641,7 @@ void RNStyleBox::_build() {
 		border.colors[side] = paint.colors[side];
 		border.styles[side] = paint.styles[side];
 	}
-	band(lines, border);
+	draw_band(border);
 	if (paint.outline_width > 0 && paint.outline_color.a > 0) {
 		Band outline;
 		outline.inner = paint.border_box.grown(paint.outline_offset);
@@ -511,27 +651,7 @@ void RNStyleBox::_build() {
 			outline.colors[side] = paint.outline_color;
 			outline.styles[side] = BorderStyle(paint.outline_style);
 		}
-		band(lines, outline);
-	}
-	batches.push_back(lines);
-}
-
-void RNStyleBox::_draw(const RID &p_canvas_item, const Rect2 &p_rect) const {
-	if (_fills_rect() && paint.background.a > 0 && paint.border_box.rect.has_area()) {
-		RNPaintAtlas::draw_fill(p_canvas_item, Rect2(p_rect.position + paint.border_box.rect.position, paint.border_box.rect.size), paint.background);
-	}
-	const bool offset = p_rect.position != Point2();
-	for (const Batch &batch : batches) {
-		if (batch.indices.is_empty()) {
-			continue;
-		}
-		PackedVector2Array points = batch.points;
-		if (offset) {
-			for (Point2 &point : points) {
-				point += p_rect.position;
-			}
-		}
-		RenderingServer::get_singleton()->canvas_item_add_triangle_array(p_canvas_item, batch.indices, points, batch.colors, batch.uvs, PackedInt32Array(), PackedFloat32Array(), batch.texture.is_valid() ? batch.texture->get_rid() : RID());
+		draw_band(outline);
 	}
 }
 

@@ -14,7 +14,7 @@ func mounted(native_id: String) -> bool:
 	return get_native_node(native_id) != null
 
 func validate_smoke():
-	for check in [check_text_clips, check_pixels, check_draw_calls, check_rows_out_of_view, check_text_out_of_view, check_drawing_outside_rows, check_children_in_other_coordinates, check_full_textures]:
+	for check in [check_text_clips, check_pixels, check_shapes, check_draw_calls, check_rows_out_of_view, check_text_out_of_view, check_drawing_outside_rows, check_children_in_other_coordinates, check_full_textures]:
 		var failure: String = await check.call()
 		if not failure.is_empty():
 			return failure
@@ -115,15 +115,44 @@ func image_reference() -> Control:
 func pixels_of(frame: Image, control: Control) -> Image:
 	return frame.get_region(Rect2i(control.get_viewport().get_final_transform() * control.get_global_rect()))
 
-# Backgrounds, icons, texts and bars alternate in each panel, and still draw together.
+# At a corner, the shared textures and meshes draw what the edges beside it do.
+func check_shapes() -> String:
+	if not draws():
+		return ""
+	await js("__drawBatches.show({shapes: true})")
+	await settle()
+	var frame := await drawn_frame()
+	for shape in [["bordered", Color.RED, Color.GREEN], ["translucent", Color(0.5, 0, 0), Color.BLACK]]:
+		var pixels := pixels_of(frame, get_native_node(shape[0]))
+		for x in 40:
+			var expected: Color = shape[1] if x < 3 or x > 36 else shape[2]
+			if not is_near(pixels.get_pixel(x, 20), expected):
+				return "%s has %s in column %d of its middle, not %s" % [shape[0], pixels.get_pixel(x, 20), x, expected]
+			for y in 40:
+				for mirrored in [pixels.get_pixel(39 - x, y), pixels.get_pixel(x, 39 - y), pixels.get_pixel(y, x)]:
+					if not is_near(mirrored, pixels.get_pixel(x, y)):
+						return "the corners of %s differ at %s" % [shape[0], Vector2i(x, y)]
+				if pixels.get_pixel(x, y).r > shape[1].r + 0.02:
+					return "%s covers %s twice" % [shape[0], Vector2i(x, y)]
+		if not is_near(pixels.get_pixel(0, 0), Color.BLACK):
+			return "%s has no rounded corner" % shape[0]
+	return ""
+
+func is_near(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.02 and absf(a.g - b.g) < 0.02 and absf(a.b - b.b) < 0.02
+
+# Backgrounds, borders, icons, texts and bars alternate in each panel, and still draw together.
 func check_draw_calls() -> String:
 	if not draws():
 		return ""
-	var one := await rendered_with("{panels: 1}")
-	var many := await rendered_with("{panels: 12}")
-	if many.objects < one.objects * 6:
-		return "12 panels drew %d objects and one panel %d" % [many.objects, one.objects]
-	return "" if many.draws == one.draws else "12 panels took %d draw calls and one panel %d" % [many.draws, one.draws]
+	for look in ["panel", "rounded", "outlined", "squareBorder"]:
+		var one := await rendered_with("{panels: 1, look: '%s'}" % look)
+		var many := await rendered_with("{panels: 12, look: '%s'}" % look)
+		if many.objects < one.objects * 6:
+			return "12 %s panels drew %d objects and one panel %d" % [look, many.objects, one.objects]
+		if many.draws != one.draws:
+			return "12 %s panels took %d draw calls and one panel %d" % [look, many.draws, one.draws]
+	return ""
 
 # The window shows more than the list above and below it, so rows past it would be drawn if they weren't culled.
 func check_rows_out_of_view() -> String:

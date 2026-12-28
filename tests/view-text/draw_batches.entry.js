@@ -6,8 +6,8 @@ const ICON = {uri: 'res://assets/draw_batches_icon.png'};
 // More glyphs than the shared textures hold.
 const GLYPH_SIZES = Array.from({length: 24}, (_, index) => 72 + index);
 
-const Panel = ({fontSize = 14}) => (
-  <View style={styles.panel}>
+const Panel = ({fontSize = 14, look}) => (
+  <View style={[styles.panel, look]}>
     <Image source={ICON} style={styles.icon} />
     <Text style={[styles.label, {fontSize}]}>panel</Text>
     <View style={styles.track}>
@@ -29,7 +29,7 @@ const Glyphs = ({style}) =>
     </Text>
   ));
 
-// Shows what the test asks for: panels, a list of rows, rows that draw outside
+// Shows what the test asks for: panels, rounded shapes, a list of rows, rows that draw outside
 // their own frame, a list with a section of large texts, a list or a modal
 // inside a list, or texts that need a clip and texts that don't.
 function DrawBatchesApp() {
@@ -44,7 +44,13 @@ function DrawBatchesApp() {
   };
   return (
     <View nativeID="screen" style={styles.fill}>
-      {show.panels && Array.from({length: show.panels}, (_, index) => <Panel key={index} fontSize={show.fontSize} />)}
+      {show.panels && Array.from({length: show.panels}, (_, index) => <Panel key={index} fontSize={show.fontSize} look={styles[show.look]} />)}
+      {show.shapes && (
+        <>
+          <View nativeID="bordered" style={[styles.shape, styles.bordered]} />
+          <View nativeID="translucent" style={[styles.shape, styles.translucent, {left: 60}]} />
+        </>
+      )}
       {show.rows && (
         <ScrollView ref={list} nativeID="list" showsVerticalScrollIndicator={false} style={styles.list}>
           {Array.from({length: show.rows}, (_, index) => (
@@ -125,6 +131,12 @@ function DrawBatchesApp() {
 const styles = StyleSheet.create({
   fill: {flex: 1, backgroundColor: '#000000'},
   panel: {width: 200, height: 40, backgroundColor: '#222222'},
+  rounded: {borderRadius: 8},
+  outlined: {borderRadius: 8, borderWidth: 2, borderColor: '#aaaaaa', outlineWidth: 1, outlineColor: '#ffff00'},
+  squareBorder: {borderWidth: 1, borderColor: '#aaaaaa'},
+  shape: {position: 'absolute', left: 0, top: 10, width: 40, height: 40},
+  bordered: {borderRadius: 12, borderWidth: 3, borderColor: '#ff0000', backgroundColor: '#00ff00'},
+  translucent: {borderRadius: 12, borderWidth: 3, borderColor: 'rgba(255, 0, 0, 0.5)'},
   icon: {width: 16, height: 16},
   label: {color: '#ffffff', fontSize: 14},
   track: {height: 4, backgroundColor: '#444444'},

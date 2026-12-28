@@ -2,6 +2,7 @@
 
 #include "../godot_compat.h"
 #include "../host/react_native_host.h"
+#include "rn_rounded_rect.h"
 
 #include <godot_cpp/classes/atlas_texture.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -18,6 +19,9 @@ constexpr int PAGE_SIZE = 512;
 constexpr int MAX_PAGES = 8;
 constexpr int MAX_GLYPH_SIZE = 96;
 constexpr int MAX_IMAGE_SIZE = 64;
+constexpr int MAX_CORNER_SIZE = 96;
+// An animated radius asks for a new corner at each step, so sizes round to quarters of a pixel.
+constexpr int CORNER_STEPS = 4;
 // Content that fills new pages sooner than the first interval is larger than
 // they are, so each renewal it causes waits twice as long as the one before.
 constexpr uint64_t RENEWAL_INTERVAL_MSEC = 1000;
@@ -60,6 +64,14 @@ struct StrikeKey {
 	static uint32_t hash(const StrikeKey &p_key) { return godot::hash_murmur3_one_32(p_key.size.y, godot::hash_murmur3_one_32(p_key.size.x, godot::hash_one_uint64(p_key.font.get_id()))); }
 };
 
+struct CornerKey {
+	Vector2i radius;
+	Vector2i border;
+
+	bool operator==(const CornerKey &p_other) const { return radius == p_other.radius && border == p_other.border; }
+	static uint32_t hash(const CornerKey &p_key) { return godot::hash_murmur3_one_64(uint64_t(godot::HashMapHasherDefault::hash(p_key.radius)) << 32 | godot::HashMapHasherDefault::hash(p_key.border)); }
+};
+
 struct ImageRegion {
 	// The AtlasTexture that views show, which frees its slot when they let it go.
 	ObjectID texture;
@@ -89,6 +101,7 @@ struct Atlas {
 	Slot white;
 	HashMap<StrikeKey, RNPaintAtlas::Strike, StrikeKey> strikes;
 	HashMap<ObjectID, ImageRegion> images;
+	HashMap<CornerKey, Slot, CornerKey> corners;
 	bool upload_queued = false;
 	// What isn't in the pages yet draws from its own texture until they are renewed.
 	bool full = false;
@@ -234,6 +247,21 @@ Ref<Image> with_repeated_edges(const Ref<Image> &p_image) {
 	return result;
 }
 
+// The distance from p_point to the edge of a box near its top-left corner,
+// negative inside. The corner has the same straight segments as in the meshes.
+float corner_distance(const Point2 &p_point, const Vector2 &p_radius) {
+	float distance = -MIN(p_point.x, p_point.y);
+	if (p_radius.x <= 0 || p_radius.y <= 0) {
+		return distance;
+	}
+	for (int step = 0; step < RNRoundedRect::CORNER_SEGMENTS; ++step) {
+		const Vector2 from = p_radius - p_radius * Vector2::from_angle(Math::PI * 0.5f * step / RNRoundedRect::CORNER_SEGMENTS);
+		const Vector2 to = p_radius - p_radius * Vector2::from_angle(Math::PI * 0.5f * (step + 1) / RNRoundedRect::CORNER_SEGMENTS);
+		distance = MAX(distance, (p_point - from).dot((to - from).orthogonal().normalized()));
+	}
+	return distance;
+}
+
 int subpixel_steps(RID p_font, int p_raster_size) {
 	switch (rn_text_server()->font_get_subpixel_positioning(p_font)) {
 		case TextServer::SUBPIXEL_POSITIONING_ONE_QUARTER:
@@ -350,6 +378,43 @@ bool RNPaintAtlas::draw_glyph(Strike *p_strike, RID p_canvas_item, const Vector2
 		const Rect2 rect(origin + glyph->offset / p_strike->oversampling, glyph->size / p_strike->oversampling);
 		RenderingServer::get_singleton()->canvas_item_add_texture_rect_region(p_canvas_item, rect, atlas().pages[glyph->slot.page].rid, glyph->slot.rect, p_color, false, false);
 	}
+	return true;
+}
+
+bool RNPaintAtlas::find_corner(const Vector2 &p_radius, const Vector2 *p_border, Corner &r_corner) {
+	r_corner.extent = p_border ? p_radius.max(*p_border + Vector2(0.5, 0.5)) : p_radius;
+	if (MAX(r_corner.extent.x, r_corner.extent.y) > MAX_CORNER_SIZE) {
+		return false;
+	}
+	const CornerKey key{ (p_radius * CORNER_STEPS).round(), p_border ? Vector2i((*p_border * CORNER_STEPS).round()) : Vector2i(-1, -1) };
+	const Slot *slot = atlas().corners.getptr(key);
+	if (!slot) {
+		if (!has_room()) {
+			return false;
+		}
+		const Vector2 radius = Vector2(key.radius) / CORNER_STEPS;
+		const Vector2 border = Vector2(key.border) / CORNER_STEPS;
+		// One more pixel has the edges that the corner joins.
+		const Size2i size = Size2i((p_border ? radius.max(border + Vector2(0.5, 0.5)) : radius).ceil()) + Size2i(1, 1);
+		const Ref<Image> pixels = Image::create_empty(size.x, size.y, false, Image::FORMAT_RGBA8);
+		for (int y = 0; y < size.y; ++y) {
+			for (int x = 0; x < size.x; ++x) {
+				const Point2 center(x + 0.5f, y + 0.5f);
+				const float distance = corner_distance(center, radius);
+				// As in the meshes, a border fades outside its edges and covers those of the background.
+				const float coverage = p_border ? CLAMP(1 - 2 * distance, 0.0f, 1.0f) * CLAMP(1 + 2 * corner_distance(center - border, (radius - border).maxf(0)), 0.0f, 1.0f) : CLAMP(0.5f - distance, 0.0f, 1.0f);
+				pixels->set_pixel(x, y, Color(1, 1, 1, coverage));
+			}
+		}
+		const Slot reserved = reserve(size + Size2i(2, 2));
+		if (reserved.page < 0) {
+			return false;
+		}
+		copy_to(reserved, with_repeated_edges(pixels));
+		slot = &atlas().corners.insert(key, reserved)->value;
+	}
+	r_corner.page = atlas().pages[slot->page].rid;
+	r_corner.region = Rect2(slot->rect.grow(-1));
 	return true;
 }
 

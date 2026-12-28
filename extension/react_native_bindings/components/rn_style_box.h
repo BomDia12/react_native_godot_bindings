@@ -24,7 +24,10 @@ bool rn_is_rotated(const CanvasItem *p_item);
 
 // Paints a React Native view box in CSS order: background color, background
 // images, borders and outline. Box shadows extend past the box and are drawn
-// by RNBoxShadows; they still count towards the draw rectangle.
+// by RNBoxShadows; they still count towards the draw rectangle. Backgrounds,
+// plain borders and outlines draw from the paint atlas, which Godot batches with
+// what other views draw. Boxes that the canvas rotates need the smooth edges of
+// a mesh, and have to draw again when that changes.
 class RNStyleBox : public StyleBox {
 	GDCLASS(RNStyleBox, StyleBox);
 
@@ -71,19 +74,14 @@ public:
 
 private:
 	Paint paint;
-	bool rotated = false;
-	Vector<Batch> batches;
-	bool _fills_rect() const { return !rotated && !paint.border_box.has_radius(); }
-	void _build();
+	// Meshes of the background images, the first one behind the others.
+	Vector<Batch> images;
 
 protected:
 	static void _bind_methods();
 
 public:
 	void set_paint(const Paint &p_paint);
-	// Square backgrounds draw as rectangles, which Godot batches with other views'.
-	// Rotated ones need the mesh's smooth edges.
-	void set_rotated(bool p_rotated);
 	// Read by scripts, with StyleBoxFlat's names.
 	::Color get_bg_color() const { return paint.background; }
 	::Color get_border_color(Side p_side) const { return paint.colors[p_side]; }
