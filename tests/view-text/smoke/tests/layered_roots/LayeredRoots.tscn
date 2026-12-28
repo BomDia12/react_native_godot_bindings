@@ -1,0 +1,39 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://smoke/tests/layered_roots/layered_roots.gd" id="1"]
+[ext_resource type="Script" path="res://smoke/tests/game_drag/catcher.gd" id="2"]
+
+[node name="LayeredRootsSmoke" type="Node"]
+script = ExtResource("1")
+
+[node name="Host" type="SubViewport" parent="."]
+size = Vector2i(400, 400)
+render_target_update_mode = 4
+
+[node name="Button" type="Button" parent="Host"]
+offset_left = 160.0
+offset_top = 20.0
+offset_right = 260.0
+offset_bottom = 80.0
+
+[node name="Slot" type="Control" parent="Host"]
+offset_left = 160.0
+offset_top = 220.0
+offset_right = 260.0
+offset_bottom = 260.0
+script = ExtResource("2")
+
+[node name="Menu" type="ReactNativeRootView" parent="Host"]
+offset_right = 400.0
+offset_bottom = 400.0
+application_key = "LayeredMenuApp"
+
+[node name="Hud" type="ReactNativeRootView" parent="Host"]
+offset_right = 400.0
+offset_bottom = 400.0
+application_key = "LayeredHudApp"
+
+[node name="Empty" type="ReactNativeRootView" parent="Host"]
+offset_right = 400.0
+offset_bottom = 400.0
+application_key = "LayeredEmptyApp"

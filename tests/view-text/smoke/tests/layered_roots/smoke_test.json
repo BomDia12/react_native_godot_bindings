@@ -1,0 +1,5 @@
+{
+  "id": "layered-roots",
+  "scene": "res://smoke/tests/layered_roots/LayeredRoots.tscn",
+  "timeout_seconds": 60
+}

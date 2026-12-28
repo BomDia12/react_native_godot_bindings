@@ -34,7 +34,8 @@ struct RNRootState {
 
 // Holds a root's views and reads the input of the root's viewport. Godot calls a
 // script's virtual methods instead of an extension class's own, and a script on
-// the root can't replace this internal child's.
+// the root can't replace this internal child's. Only its views are under the
+// pointer, so what lies behind the root gets the input between them.
 class RNRootContainer : public Control {
 	GDCLASS(RNRootContainer, Control);
 
@@ -43,7 +44,9 @@ protected:
 
 public:
 	RNRootContainer();
+	bool _has_point(const Point2 &p_point) const override { return false; }
 	void _input(const Ref<InputEvent> &p_event) override;
+	void _gui_input(const Ref<InputEvent> &p_event) override;
 };
 
 // Hosts one React Native surface. The surface restarts with a new id whenever
@@ -167,6 +170,8 @@ public:
 	std::shared_ptr<RNComponentViewRegistry> _attach_surface(facebook::react::SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories, std::shared_ptr<const RNThemeMetrics> p_theme);
 	void _detach_surface();
 	void _begin_input(const Ref<InputEvent> &p_event, uint64_t p_viewport_id);
+	// Whether React took this press for a view, which keeps it from the game.
+	bool claims_press(const Ref<InputEvent> &p_event) const;
 	// A press of ui_cancel, but not the one React Native returned to the game.
 	bool is_back_press(const Ref<InputEvent> &p_event) const;
 	// Keeps the press, and its release, from the game.

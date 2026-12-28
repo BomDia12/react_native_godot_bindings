@@ -34,13 +34,22 @@ void RNRootContainer::_input(const Ref<InputEvent> &p_event) {
 	Object::cast_to<ReactNativeRootView>(get_parent())->_begin_input(p_event, get_viewport()->get_instance_id());
 }
 
+// A root that ignores the mouse hears no gui_input, so its container accepts
+// the presses of its views.
+void RNRootContainer::_gui_input(const Ref<InputEvent> &p_event) {
+	const ReactNativeRootView *root = Object::cast_to<ReactNativeRootView>(get_parent());
+	if (root->get_mouse_filter_with_override() == MOUSE_FILTER_IGNORE && root->claims_press(p_event)) {
+		accept_event();
+	}
+}
+
 // Without the host, as when ClassDB builds a default instance, a root keeps
 // its contacts to itself.
 ReactNativeRootView::ReactNativeRootView() :
 		input_router(ReactNativeHost::get_singleton() ? ReactNativeHost::get_singleton()->get_touch_table() : std::make_shared<RNTouchTable>(), ObjectID(get_instance_id())) {
 	container = memnew(RNRootContainer);
 	add_child(container, false, INTERNAL_MODE_FRONT);
-	set_mouse_filter(MOUSE_FILTER_PASS);
+	set_mouse_filter(MOUSE_FILTER_IGNORE);
 	set_notify_transform(true);
 	connect(SNAME("script_changed"), callable_mp(this, &ReactNativeRootView::_apply_contract));
 	connect(SNAME("gui_input"), callable_mp(this, &ReactNativeRootView::_accept_claimed_press));
@@ -738,6 +747,11 @@ void ReactNativeRootView::_on_host_gui_input(const Ref<InputEvent> &p_event, uin
 	_route(p_event->xformed_by(control->get_global_transform_with_canvas()), view, control->get_viewport());
 }
 
+bool ReactNativeRootView::claims_press(const Ref<InputEvent> &p_event) const {
+	const bool pointer = Ref<InputEventMouseButton>(p_event).is_valid() || Ref<InputEventScreenTouch>(p_event).is_valid() || Ref<InputEventScreenDrag>(p_event).is_valid();
+	return pointer && claimed_input_serial == input_serial && claimed_target_valid;
+}
+
 // Godot emits this after the event has bubbled through every React and native
 // control under the pointer, so a native control that handles the event, such
 // as a scrolling ScrollContainer, accepts it first. A press React claims for a
@@ -745,8 +759,7 @@ void ReactNativeRootView::_on_host_gui_input(const Ref<InputEvent> &p_event, uin
 // on, so game cursors and hover keep working. A script on the root can replace
 // _gui_input but not this handler of the root's own signal.
 void ReactNativeRootView::_accept_claimed_press(const Ref<InputEvent> &p_event) {
-	const bool pointer = Ref<InputEventMouseButton>(p_event).is_valid() || Ref<InputEventScreenTouch>(p_event).is_valid() || Ref<InputEventScreenDrag>(p_event).is_valid();
-	if (pointer && claimed_input_serial == input_serial && claimed_target_valid) {
+	if (claims_press(p_event)) {
 		accept_event();
 	}
 }

@@ -14,6 +14,7 @@ import './upstream_components.entry';
 import './animation_frames.entry';
 import './multi_touch.entry';
 import './world_input.entry';
+import './layered_roots.entry';
 import './instrumentation.entry';
 import './image_budget.entry';
 import './stress.entry';

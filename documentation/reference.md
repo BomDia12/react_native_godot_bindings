@@ -200,8 +200,9 @@ A root's script can override any of Control's virtual methods:
 
 - **`_input`** sees every event React leaves unhandled. React reads events in an internal
   child just before it.
-- **`_gui_input`** doesn't see presses React claims; the root accepts them in the handler
-  of its own `gui_input` signal, which connected handlers still see.
+- **`_gui_input`** needs a [`mouse_filter`](#input) other than `MOUSE_FILTER_IGNORE`, and doesn't
+  see presses React claims; the root accepts them in the handler of its own `gui_input` signal,
+  which connected handlers still see.
 - **`_get_minimum_size`** replaces the size `fit_content` sets.
 - **`_get_configuration_warnings`**: replaces the root's own warnings.
 
@@ -216,14 +217,34 @@ meant for scripts: `_react_native_tag` (the React tag of a view's control) and
 ## Input
 
 A pointer press, wheel, touch or drag that React claims for a view doesn't reach the game's
-`_unhandled_input`. Over a root's empty area, a `box-none` view or a
-`pointerEvents="none"` subtree, it does. Mouse motion always reaches the game. Native
-controls inside React, such as a ScrollContainer or a LineEdit, handle events before the
-root accepts them.
+`_unhandled_input`. Mouse motion always reaches the game. Native controls inside React, such as
+a ScrollContainer or a LineEdit, handle events before the root accepts them.
 
-`pointerEvents` resolves in Godot: `box-none` lets the mouse through to children or what's
-behind, `box-only` keeps presses on the view. Pointer moves reach JavaScript only over
-views that listen to them or to the events derived from them.
+Where no view is under the pointer, input goes on to what is behind the root: another root, a
+Godot control, then the game's `_unhandled_input`. The same goes for a `box-none` view, which
+only its children cover, and a `pointerEvents="none"` subtree. `box-only` keeps presses on the
+view. A view that only lays out children isn't there at all, but one with a background, a
+handler or a `nativeID` is, even where it draws nothing. Pointer moves reach JavaScript only
+over views that listen to them or to the events derived from them.
+
+To layer a HUD and a menu, give each a root that fills the window, in the order they draw.
+Godot's own controls can go behind, between and above them:
+
+```jsx
+function Hud() {
+  return (
+    <View pointerEvents="box-none" style={{flex: 1, padding: 16}}>
+      <HealthBar />
+      <PauseButton />
+    </View>
+  );
+}
+```
+
+A root's `mouse_filter` starts as `MOUSE_FILTER_IGNORE`. With `MOUSE_FILTER_STOP` or
+`MOUSE_FILTER_PASS` the whole root is under the pointer: it hears `gui_input` and can take drops
+over its empty area, and hides what is behind it from the mouse, as any Godot control does. An
+open `Modal` covers its window whatever the filter is.
 
 A tap on a touch screen may slip by up to 8 units before a ScrollView around it takes the
 finger; `gui/common/default_scroll_deadzone` in the project settings changes the distance.
