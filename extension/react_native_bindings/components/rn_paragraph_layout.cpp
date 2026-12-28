@@ -418,17 +418,14 @@ const RNParagraphLayout::LineGlyphs &RNParagraphLayout::_copied_glyphs(int p_lin
 void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2 &p_origin, float p_oversampling, GlyphPass p_pass) const {
 	const RID line = line_rids[p_line];
 	const LineGlyphs &copy = _copied_glyphs(p_line);
-	// The atlas only has a font's plain glyphs.
-	const bool from_atlas = p_pass != PASS_SHADOW_OUTLINE && !copy.glyphs.is_empty() && RNPaintAtlas::find_strike(copy.glyphs[0].font_rid, copy.glyphs[0].font_size, p_oversampling);
+	const bool from_atlas = !copy.glyphs.is_empty() && RNPaintAtlas::find_strike(copy.glyphs[0].font_rid, copy.glyphs[0].font_size, p_oversampling);
 	if (copy.fragment >= 0 && !from_atlas) {
 		const Fragment &fragment = fragments[copy.fragment];
 		switch (p_pass) {
-			case PASS_SHADOW_OUTLINE: {
+			case PASS_SHADOW: {
 				if (fragment.shadow_radius > 0) {
 					rn_text_server()->shaped_text_draw_outline(line, p_canvas_item, p_origin + fragment.shadow_offset, -1, -1, int(Math::ceil(fragment.shadow_radius)), fragment.shadow_color);
 				}
-			} break;
-			case PASS_SHADOW: {
 				rn_text_server()->shaped_text_draw(line, p_canvas_item, p_origin + fragment.shadow_offset, -1, -1, fragment.shadow_color);
 			} break;
 			case PASS_TEXT: {
@@ -438,9 +435,8 @@ void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2
 		return;
 	}
 
-	const bool outline = p_pass == PASS_SHADOW_OUTLINE;
 	const bool rtl = rn_text_server()->shaped_text_get_inferred_direction(line) == TextServer::DIRECTION_RTL;
-	const bool hex_codes = !outline && (rn_text_server()->shaped_text_get_preserve_control(line) || rn_text_server()->shaped_text_get_preserve_invalid(line));
+	const bool hex_codes = rn_text_server()->shaped_text_get_preserve_control(line) || rn_text_server()->shaped_text_get_preserve_invalid(line);
 	const int trim = rn_text_server()->shaped_text_get_trim_pos(line);
 	const int ellipsis_position = rn_text_server()->shaped_text_get_ellipsis_pos(line);
 	const Fragment *ellipsis_fragment = fragments.is_empty() ? nullptr : &fragments[fragments.size() - 1];
@@ -452,24 +448,25 @@ void RNParagraphLayout::_draw_glyphs(RID p_canvas_item, int p_line, const Point2
 	auto draw_glyph = [&](const Glyph &p_glyph, const Fragment &p_fragment) {
 		Vector2 position = offset + Vector2(p_glyph.x_off, p_glyph.y_off);
 		Color color = p_fragment.color;
+		float blur = 0;
 		if (p_pass != PASS_TEXT) {
-			if (p_fragment.shadow_color.a <= 0 || (outline && p_fragment.shadow_radius <= 0)) {
+			if (p_fragment.shadow_color.a <= 0) {
 				return;
 			}
+			blur = p_fragment.shadow_radius;
 			position += p_fragment.shadow_offset;
 			color = p_fragment.shadow_color;
 		}
 		if (p_glyph.font_rid.is_valid()) {
-			if (outline) {
-				rn_text_server()->font_draw_glyph_outline(p_glyph.font_rid, p_canvas_item, p_glyph.font_size, int(Math::ceil(p_fragment.shadow_radius)), position, p_glyph.index, color);
-				return;
-			}
 			if (p_glyph.font_rid != strike_font || p_glyph.font_size != strike_size) {
 				strike_font = p_glyph.font_rid;
 				strike_size = p_glyph.font_size;
 				strike = RNPaintAtlas::find_strike(strike_font, strike_size, p_oversampling);
 			}
-			if (!strike || !RNPaintAtlas::draw_glyph(strike, p_canvas_item, position, p_glyph.index, color)) {
+			if (!strike || !RNPaintAtlas::draw_glyph(strike, p_canvas_item, position, p_glyph.index, color, blur)) {
+				if (blur > 0) {
+					rn_text_server()->font_draw_glyph_outline(p_glyph.font_rid, p_canvas_item, p_glyph.font_size, int(Math::ceil(blur)), position, p_glyph.index, color);
+				}
 				rn_text_server()->font_draw_glyph(p_glyph.font_rid, p_canvas_item, p_glyph.font_size, position, p_glyph.index, color);
 			}
 		} else if (hex_codes && !(p_glyph.flags & TextServer::GRAPHEME_IS_VIRTUAL) && !(p_glyph.flags & TextServer::GRAPHEME_IS_EMBEDDED_OBJECT)) {
@@ -556,7 +553,6 @@ void RNParagraphLayout::draw(RID p_canvas_item, const Point2 &p_offset, float p_
 			}
 		});
 		if (line_glyphs[i].shadowed) {
-			_draw_glyphs(p_canvas_item, i, origin, p_oversampling, PASS_SHADOW_OUTLINE);
 			_draw_glyphs(p_canvas_item, i, origin, p_oversampling, PASS_SHADOW);
 		}
 		for_each_segment([&](const Fragment &p_fragment, float p_x, float p_width) {

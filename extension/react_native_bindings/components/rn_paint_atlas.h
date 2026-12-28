@@ -26,7 +26,9 @@ public:
 	static Strike *find_strike(RID p_font, int p_font_size, float p_oversampling);
 	// Draws what TextServer::font_draw_glyph() would, or returns false without
 	// drawing when only it can draw this glyph, as for color emoji.
-	static bool draw_glyph(Strike *p_strike, RID p_canvas_item, const Vector2 &p_position, int64_t p_index, const Color &p_color);
+	// p_blur softens it by a Gaussian of half that many of the item's pixels, as
+	// blurred box shadows do.
+	static bool draw_glyph(Strike *p_strike, RID p_canvas_item, const Vector2 &p_position, int64_t p_index, const Color &p_color, float p_blur = 0);
 
 	// The top-left corner of a rounded box, white where the box covers it, on
 	// a page of the atlas. The others are its mirror images. Sizes are in

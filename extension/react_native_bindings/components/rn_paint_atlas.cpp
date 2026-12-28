@@ -11,6 +11,7 @@
 #include <godot_cpp/classes/time.hpp>
 
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -29,6 +30,9 @@ constexpr uint64_t MAX_RENEWAL_INTERVAL_MSEC = 64000;
 // Bits of a glyph index under those that select its subpixel shift.
 constexpr int64_t GLYPH_INDEX_MASK = 0xffffff;
 constexpr int SUBPIXEL_SHIFT_BIT = 27;
+// Above a glyph index, in this atlas alone, is how many pixels blur it.
+constexpr int BLUR_BIT = 32;
+constexpr int MAX_BLUR = 32;
 
 struct Page {
 	struct Shelf {
@@ -282,10 +286,41 @@ ObjectID first_texture(const RNPaintAtlas::Strike &p_strike) {
 	return first.is_valid() ? ObjectID(first->get_instance_id()) : ObjectID();
 }
 
+// The image with p_radius more pixels on each side, over which its opacity fades.
+Ref<Image> blurred(const Ref<Image> &p_image, int p_radius) {
+	const Size2i size = p_image->get_size() + Size2i(2, 2) * p_radius;
+	std::vector<float> weights(2 * p_radius + 1);
+	float total = 0;
+	for (int i = -p_radius; i <= p_radius; ++i) {
+		const float deviations = i / (p_radius / 2.0f);
+		total += weights[i + p_radius] = Math::exp(-deviations * deviations / 2);
+	}
+	std::vector<float> rows(size.x * size.y);
+	for (int y = 0; y < p_image->get_height(); ++y) {
+		for (int x = 0; x < p_image->get_width(); ++x) {
+			const float alpha = p_image->get_pixel(x, y).a / total;
+			for (size_t i = 0; alpha > 0 && i < weights.size(); ++i) {
+				rows[(y + p_radius) * size.x + x + i] += alpha * weights[i];
+			}
+		}
+	}
+	const Ref<Image> result = Image::create_empty(size.x, size.y, false, Image::FORMAT_RGBA8);
+	for (int y = 0; y < size.y; ++y) {
+		for (int x = 0; x < size.x; ++x) {
+			float alpha = 0;
+			for (int from = MAX(0, y - p_radius); from <= MIN(size.y - 1, y + p_radius); ++from) {
+				alpha += rows[from * size.x + x] * weights[from - y + p_radius] / total;
+			}
+			result->set_pixel(x, y, Color(1, 1, 1, alpha));
+		}
+	}
+	return result;
+}
+
 // Reading a glyph makes Godot keep the font's own cache for this size until the
 // font goes, where it frees the ones that only an old oversampling used. Labels
 // may draw from the same cache, so it isn't removed here.
-AtlasGlyph rasterize(RNPaintAtlas::Strike &p_strike, int64_t p_index) {
+AtlasGlyph rasterize(RNPaintAtlas::Strike &p_strike, int64_t p_index, int p_blur) {
 	const Ref<TextServer> server = rn_text_server();
 	AtlasGlyph glyph;
 	const int64_t texture = server->font_get_glyph_texture_idx(p_strike.font, p_strike.size, p_index);
@@ -297,19 +332,22 @@ AtlasGlyph rasterize(RNPaintAtlas::Strike &p_strike, int64_t p_index) {
 	}
 	const Rect2i source = server->font_get_glyph_uv_rect(p_strike.font, p_strike.size, p_index);
 	const Ref<Image> image = server->font_get_texture_image(p_strike.font, p_strike.size, texture);
-	if (image.is_null() || image->get_format() != Image::FORMAT_LA8 || MAX(source.size.x, source.size.y) > MAX_GLYPH_SIZE) {
+	if (image.is_null() || image->get_format() != Image::FORMAT_LA8 || MAX(source.size.x, source.size.y) + 2 * p_blur > MAX_GLYPH_SIZE) {
 		glyph.drawable = false;
 		return glyph;
 	}
-	glyph.slot = reserve(source.size);
+	glyph.slot = reserve(source.size + Size2i(2, 2) * p_blur);
 	if (glyph.slot.page < 0) {
 		return glyph;
 	}
-	const Ref<Image> pixels = image->get_region(source);
+	Ref<Image> pixels = image->get_region(source);
 	pixels->convert(Image::FORMAT_RGBA8);
+	if (p_blur > 0) {
+		pixels = blurred(pixels, p_blur);
+	}
 	copy_to(glyph.slot, pixels);
-	glyph.offset = server->font_get_glyph_offset(p_strike.font, p_strike.size, p_index);
-	glyph.size = server->font_get_glyph_size(p_strike.font, p_strike.size, p_index);
+	glyph.offset = server->font_get_glyph_offset(p_strike.font, p_strike.size, p_index) - Vector2(p_blur, p_blur);
+	glyph.size = server->font_get_glyph_size(p_strike.font, p_strike.size, p_index) + Vector2(2, 2) * p_blur;
 	return glyph;
 }
 
@@ -348,24 +386,29 @@ RNPaintAtlas::Strike *RNPaintAtlas::find_strike(RID p_font, int p_font_size, flo
 	return &strike;
 }
 
-bool RNPaintAtlas::draw_glyph(Strike *p_strike, RID p_canvas_item, const Vector2 &p_position, int64_t p_index, const Color &p_color) {
+bool RNPaintAtlas::draw_glyph(Strike *p_strike, RID p_canvas_item, const Vector2 &p_position, int64_t p_index, const Color &p_color, float p_blur) {
 	if (p_index == 0) {
 		return true;
+	}
+	const int blur = Math::ceil(p_blur * p_strike->oversampling);
+	if (blur > MAX_BLUR) {
+		return false;
 	}
 	const int steps = p_strike->steps;
 	const double x = steps > 1 ? p_position.x + 0.5 / steps : p_position.x;
 	const int64_t shift = int64_t(Math::floor(steps * x) - steps * Math::floor(x));
 	const int64_t index = (p_index & GLYPH_INDEX_MASK) | (shift << SUBPIXEL_SHIFT_BIT);
-	const AtlasGlyph *glyph = p_strike->glyphs.getptr(index);
+	const int64_t key = index | int64_t(blur) << BLUR_BIT;
+	const AtlasGlyph *glyph = p_strike->glyphs.getptr(key);
 	if (!glyph) {
 		if (!has_room()) {
 			return false;
 		}
-		const AtlasGlyph rasterized = rasterize(*p_strike, index);
+		const AtlasGlyph rasterized = rasterize(*p_strike, index, blur);
 		if (atlas().full) {
 			return false;
 		}
-		glyph = &p_strike->glyphs.insert(index, rasterized)->value;
+		glyph = &p_strike->glyphs.insert(key, rasterized)->value;
 	}
 	if (!glyph->drawable) {
 		return false;

@@ -14,7 +14,7 @@ func mounted(native_id: String) -> bool:
 	return get_native_node(native_id) != null
 
 func validate_smoke():
-	for check in [check_text_clips, check_pixels, check_shapes, check_draw_calls, check_rows_out_of_view, check_text_out_of_view, check_drawing_outside_rows, check_children_in_other_coordinates, check_full_textures]:
+	for check in [check_text_clips, check_pixels, check_shapes, check_fading, check_draw_calls, check_rows_out_of_view, check_text_out_of_view, check_drawing_outside_rows, check_children_in_other_coordinates, check_full_textures]:
 		var failure: String = await check.call()
 		if not failure.is_empty():
 			return failure
@@ -142,6 +142,29 @@ func check_shapes() -> String:
 		for x in 40:
 			if absf(solid.get_pixel(x, y).r - gradient.get_pixel(x, y).r) > 0.1:
 				return "a gradient's edge has %s at %s, and a color's %s" % [gradient.get_pixel(x, y), Vector2i(x, y), solid.get_pixel(x, y)]
+	return ""
+
+func check_fading() -> String:
+	if not draws():
+		return ""
+	await js("__drawBatches.show({faded: true})")
+	await settle()
+	var frame := await drawn_frame()
+	# The shadow of one stem fades to both sides of it, without steps.
+	var glow := pixels_of(frame, get_native_node("glow"))
+	var levels: Array[float] = []
+	for x in range(30, 45):
+		levels.append(glow.get_pixel(x, 30).r)
+	for i in levels.size() - 1:
+		if levels[i + 1] > levels[i] + 0.02 and i > 4:
+			return "a blurred shadow gets brighter away from the glyph: %s" % [levels]
+	if levels.filter(func(level): return level > 0.03 and level < 0.7).size() < 5:
+		return "a blurred shadow doesn't fade: %s" % [levels]
+	# Children fade one by one, unless the view isolates them.
+	for view in [["faded", Color(0.25, 0, 0.5)], ["group", Color(0, 0, 0.5)]]:
+		var pixels := pixels_of(frame, get_native_node(view[0]))
+		if not is_near(pixels.get_pixel(30, 20), Color(0.5, 0, 0)) or not is_near(pixels.get_pixel(10, 20), view[1]):
+			return "a %s view shows %s beside its child and %s on it" % [view[0], pixels.get_pixel(30, 20), pixels.get_pixel(10, 20)]
 	return ""
 
 func is_near(a: Color, b: Color) -> bool:
