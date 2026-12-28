@@ -28,7 +28,9 @@ func settle() -> void:
 	for i in 12:
 		await get_tree().process_frame
 
+# Waits for the expected events, and then for any that shouldn't come.
 func expect(label: String, expected: Array) -> String:
+	await wait_until(func(): return await js("__touchButtons.events.length") >= expected.size(), label)
 	await settle()
 	var seen: Array = await js("__touchButtons.events.splice(0)")
 	return "" if seen == expected else "%s: %s instead of %s" % [label, seen, expected]
@@ -104,7 +106,6 @@ func check_moved_root() -> String:
 	position = Vector2(200, 150)
 	await js("__touchButtons.set({dialog: true})")
 	var failure := await wait_until(func(): return get_native_node("confirm") != null, "the dialog to open")
-	await settle()
 	if failure.is_empty():
 		failure = await check_taps("confirm")
 	await js("__touchButtons.set({})")
