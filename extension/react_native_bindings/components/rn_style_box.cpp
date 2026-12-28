@@ -413,7 +413,17 @@ bool fill_from_atlas(const RID &p_canvas_item, const RNRoundedRect &p_box, const
 			continue;
 		}
 		radii[i] = p_box.radii[i];
-		if (!RNPaintAtlas::find_corner(radii[i] * p_scale, nullptr, corners[i])) {
+	}
+	const Point2 start = p_box.rect.position;
+	const Point2 end = p_box.rect.get_end();
+	const real_t left = start.x + MAX(radii[0].x, radii[3].x);
+	const real_t right = end.x - MAX(radii[1].x, radii[2].x);
+	// Opposite corners that reach past each other would draw twice there.
+	if (left > right + 0.01f) {
+		return false;
+	}
+	for (int i = 0; i < 4; ++i) {
+		if (radii[i].x > 0 && !RNPaintAtlas::find_corner(radii[i] * p_scale, nullptr, corners[i])) {
 			return false;
 		}
 	}
@@ -424,10 +434,6 @@ bool fill_from_atlas(const RID &p_canvas_item, const RNRoundedRect &p_box, const
 		}
 	}
 	// Full height between the corners, and what the corners leave beside it.
-	const Point2 start = p_box.rect.position;
-	const Point2 end = p_box.rect.get_end();
-	const real_t left = start.x + MAX(radii[0].x, radii[3].x);
-	const real_t right = end.x - MAX(radii[1].x, radii[2].x);
 	fill_between(p_canvas_item, left, start.y, right, end.y, p_color);
 	fill_between(p_canvas_item, start.x, start.y + radii[0].y, left, end.y - radii[3].y, p_color);
 	fill_between(p_canvas_item, right, start.y + radii[1].y, end.x, end.y - radii[2].y, p_color);

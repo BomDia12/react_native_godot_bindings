@@ -1,5 +1,5 @@
 import React, {useRef, useState} from 'react';
-import {AppRegistry, PanResponder, StyleSheet, View} from 'react-native';
+import {AppRegistry, Modal, PanResponder, StyleSheet, View} from 'react-native';
 import {TouchButton, useFinger} from 'godot-react-native/touch';
 
 const fixture = (global.__touchButtons = {events: [], stick: null, pan: null, set: () => {}});
@@ -50,7 +50,12 @@ function TouchButtonsApp() {
       <Stick />
       <Pan />
       <Button name="fire" hitSlop={10} />
-      {jump && <Button name="jump" {...jump} />}
+      {jump && <Button name="jump" disabled={jump.disabled} />}
+      {jump?.dialog && (
+        <Modal transparent>
+          <Button name="confirm" />
+        </Modal>
+      )}
     </View>
   );
 }

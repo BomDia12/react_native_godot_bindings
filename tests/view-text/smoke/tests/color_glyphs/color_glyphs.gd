@@ -25,6 +25,10 @@ func validate_smoke():
 		var width := editor(name).get_theme_font("font").get_string_size("💰💰", HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
 		if not is_equal_approx(width, WIDTH):
 			return "the glyphs of the %s field are %s wide" % [name, width]
+	var failure := await check_drawing()
+	return failure if not failure.is_empty() else await check_remount()
+
+func check_drawing() -> String:
 	# Only a display run draws.
 	if DisplayServer.get_name() == "headless":
 		return ""
@@ -38,6 +42,19 @@ func validate_smoke():
 			if not pixel.is_equal_approx(Color.GREEN):
 				return "the %s glyphs drew %s at %d" % [name, pixel, x]
 	return ""
+
+# Mounting the same text again adds no variations to its font.
+func check_remount() -> String:
+	var font: FontFile = load("res://assets/color_font/color.ttf")
+	var counts: Array[int] = []
+	for i in 3:
+		var before := get_native_node("bold").get_instance_id()
+		ReactNativeHost.reload()
+		var failure := await wait_until(func(): return get_native_node("bold") and get_native_node("bold").get_instance_id() != before, "the text to mount again")
+		if not failure.is_empty():
+			return failure
+		counts.append(font.get_cache_count())
+	return "" if counts[0] == counts[2] else "each mount added variations to the font: %s" % [counts]
 
 func editor(name: String) -> Control:
 	return get_native_node(name).find_children("*", "LineEdit", true, false).front() if name != "lines" else get_native_node(name).find_children("*", "TextEdit", true, false).front()

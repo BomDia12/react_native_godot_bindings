@@ -49,6 +49,8 @@ function DrawBatchesApp() {
         <>
           <View nativeID="bordered" style={[styles.shape, styles.bordered]} />
           <View nativeID="translucent" style={[styles.shape, styles.translucent, {left: 60}]} />
+          <View nativeID="leaf" style={[styles.shape, styles.leaf, {left: 240, backgroundColor: 'rgba(255, 0, 0, 0.5)'}]} />
+          <View nativeID="leafBorder" style={[styles.shape, styles.leaf, {top: 60, borderWidth: 16, borderColor: 'rgba(255, 0, 0, 0.5)'}]} />
           <View nativeID="solid" style={[styles.shape, styles.pill, {left: 120, backgroundColor: '#ffffff'}]} />
           <View
             nativeID="gradient"
@@ -158,6 +160,7 @@ const styles = StyleSheet.create({
   glow: {width: 60, height: 60, textAlign: 'center', fontSize: 40, color: '#000000', textShadowColor: '#ffffff', textShadowOffset: {width: 0, height: 0}, textShadowRadius: 10},
   faded: {opacity: 0.5, backgroundColor: '#ff0000'},
   half: {width: 20, height: 40, backgroundColor: '#0000ff'},
+  leaf: {borderTopLeftRadius: 32, borderBottomRightRadius: 32},
   pill: {borderRadius: 20},
   icon: {width: 16, height: 16},
   label: {color: '#ffffff', fontSize: 14},

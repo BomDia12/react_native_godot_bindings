@@ -21,7 +21,7 @@ function ColorGlyphsApp() {
       </Text>
       <TextInput nativeID="line" defaultValue="💰💰" style={[styles.text, styles.field, {fontWeight: '600'}]} />
       <TextInput nativeID="lines" multiline defaultValue="💰💰" style={[styles.text, styles.field, {fontWeight: '800'}]} />
-      <TextInput nativeID="typed" autoFocus style={[styles.text, styles.field, {fontWeight: '700', fontStyle: 'italic'}]} />
+      <TextInput nativeID="typed" autoFocus style={[styles.text, styles.field, {fontFamily: 'res://assets/color_font/bold.tres'}]} />
     </View>
   );
 }

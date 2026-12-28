@@ -40,9 +40,21 @@ namespace {
 // Follows a character that has a plain form too, to ask for its emoji.
 constexpr char32_t EMOJI_VARIATION = 0xfe0f;
 constexpr char32_t ZERO_WIDTH_JOINER = 0x200d;
+constexpr int PROBE_SIZE = 16;
 
 bool may_be_emoji(char32_t p_character) {
 	return p_character == EMOJI_VARIATION || p_character == ZERO_WIDTH_JOINER || (p_character >= 0x2190 && p_character < 0x2c00) || (p_character >= 0x1f000 && p_character < 0x20000);
+}
+
+// A font of bitmaps scales the nearest one to the size, so its scale isn't 1.
+bool draws_bitmaps(const Ref<Font> &p_font) {
+	const TypedArray<RID> rids = p_font->get_rids();
+	if (rids.is_empty()) {
+		return false;
+	}
+	const RID font = rids[0];
+	const Ref<TextServer> server = rn_text_server();
+	return server->font_get_fixed_size(font) == 0 && !server->font_is_multichannel_signed_distance_field(font) && server->font_get_scale(font, PROBE_SIZE) != 1;
 }
 
 Ref<Font> styled_font(const Ref<Font> &p_base, const RNFontStyle &p_style, bool p_top_level) {
@@ -71,11 +83,16 @@ Ref<Font> styled_font(const Ref<Font> &p_base, const RNFontStyle &p_style, bool 
 		coordinates[weight_tag] = p_style.weight;
 	}
 	variation->set_variation_opentype(coordinates);
-	if (p_style.weight > 400 && !variable) {
-		variation->set_variation_embolden(variation->get_variation_embolden() + (p_style.weight - 400) / 250.0f);
-	}
-	if (p_style.italic) {
-		variation->set_variation_transform(variation->get_variation_transform() * Transform2D(1, 0.2, 0, 1, 0, 0));
+	if (draws_bitmaps(p_base)) {
+		variation->set_variation_embolden(0);
+		variation->set_variation_transform(Transform2D());
+	} else {
+		if (p_style.weight > 400 && !variable) {
+			variation->set_variation_embolden(variation->get_variation_embolden() + (p_style.weight - 400) / 250.0f);
+		}
+		if (p_style.italic) {
+			variation->set_variation_transform(variation->get_variation_transform() * Transform2D(1, 0.2, 0, 1, 0, 0));
+		}
 	}
 	variation->set_spacing(TextServer::SPACING_GLYPH, variation->get_spacing(TextServer::SPACING_GLYPH) + int(Math::round(p_style.letter_spacing)));
 	Dictionary features = Dictionary(p_base->get_opentype_features()).duplicate();
@@ -121,13 +138,12 @@ bool rn_keep_color_glyphs(const Ref<Font> &p_font, const String &p_text) {
 	if (emoji.is_empty()) {
 		return false;
 	}
-	constexpr int SIZE = 16;
 	const Ref<TextServer> server = rn_text_server();
 	const auto draws = [&](const Glyph &p_glyph) {
-		return server->font_get_glyph_texture_idx(p_glyph.font_rid, Vector2i(SIZE, 0), p_glyph.index) >= 0;
+		return server->font_get_glyph_texture_idx(p_glyph.font_rid, Vector2i(PROBE_SIZE, 0), p_glyph.index) >= 0;
 	};
 	const RID shaped = server->create_shaped_text();
-	server->shaped_text_add_string(shaped, emoji, p_font->get_rids(), SIZE);
+	server->shaped_text_add_string(shaped, emoji, p_font->get_rids(), PROBE_SIZE);
 	LocalVector<Glyph> glyphs;
 	LocalVector<Glyph> ellipsis;
 	rn_copy_glyphs(shaped, glyphs, ellipsis);

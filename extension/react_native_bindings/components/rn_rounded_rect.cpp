@@ -51,7 +51,8 @@ RNRoundedRect RNRoundedRect::inset(real_t p_left, real_t p_top, real_t p_right, 
 	result.radii[1] = (radii[1] - Vector2(p_right, p_top)).maxf(0);
 	result.radii[2] = (radii[2] - Vector2(p_right, p_bottom)).maxf(0);
 	result.radii[3] = (radii[3] - Vector2(p_left, p_bottom)).maxf(0);
-	return result;
+	// A corner can reach into the border across from it.
+	return normalized(result.rect, result.radii);
 }
 
 RNRoundedRect RNRoundedRect::translated(const Vector2 &p_offset) const {

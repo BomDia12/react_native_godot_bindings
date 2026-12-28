@@ -34,7 +34,7 @@ func expect(label: String, expected: Array) -> String:
 	return "" if seen == expected else "%s: %s instead of %s" % [label, seen, expected]
 
 func validate_smoke():
-	for check: Callable in [check_sticks, check_buttons_together, check_lifts, check_unmount, check_other_input]:
+	for check: Callable in [check_sticks, check_buttons_together, check_lifts, check_moved_root, check_unmount, check_other_input]:
 		var failure: String = await check.call()
 		if not failure.is_empty():
 			return failure
@@ -98,6 +98,32 @@ func check_lifts() -> String:
 	touch(0, over + Vector2(0, 45), true)
 	touch(0, over + Vector2(0, 45), false)
 	return await expect("a tap in the hit slop", ["fire in", "fire press", "fire out"])
+
+# Where the root is changes nothing, nor whether a Modal takes the button out of it.
+func check_moved_root() -> String:
+	position = Vector2(200, 150)
+	await js("__touchButtons.set({dialog: true})")
+	var failure := await wait_until(func(): return get_native_node("confirm") != null, "the dialog to open")
+	if failure.is_empty():
+		failure = await check_taps("confirm")
+	await js("__touchButtons.set({})")
+	await settle()
+	if failure.is_empty():
+		failure = await check_taps("fire")
+	position = Vector2.ZERO
+	await settle()
+	return failure
+
+func check_taps(button: String) -> String:
+	var over := center(button)
+	touch(0, over, true)
+	touch(0, over, false)
+	var failure := await expect("a tap on %s in a moved root" % button, [button + " in", button + " press", button + " out"])
+	if not failure.is_empty():
+		return failure
+	touch(0, over, true)
+	touch(0, over + Vector2(60, 0), false)
+	return await expect("a finger that lifted beside %s in a moved root" % button, [button + " in", button + " out"])
 
 func check_unmount() -> String:
 	touch(0, center("jump"), true)

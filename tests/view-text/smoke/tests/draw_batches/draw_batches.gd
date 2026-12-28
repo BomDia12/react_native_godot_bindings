@@ -136,6 +136,15 @@ func check_shapes() -> String:
 					return "%s covers %s twice" % [shape[0], Vector2i(x, y)]
 		if not is_near(pixels.get_pixel(0, 0), Color.BLACK):
 			return "%s has no rounded corner" % shape[0]
+	# Corners that reach past each other cover no pixel twice.
+	for id: String in ["leaf", "leafBorder"]:
+		var pixels := pixels_of(frame, get_native_node(id))
+		if not is_near(pixels.get_pixel(12, 28), Color(0.5, 0, 0)):
+			return "%s has %s beside its middle" % [id, pixels.get_pixel(12, 28)]
+		for y in 40:
+			for x in 40:
+				if pixels.get_pixel(x, y).r > 0.52:
+					return "%s covers %s twice" % [id, Vector2i(x, y)]
 	var solid := pixels_of(frame, get_native_node("solid"))
 	var gradient := pixels_of(frame, get_native_node("gradient"))
 	for y in 40:

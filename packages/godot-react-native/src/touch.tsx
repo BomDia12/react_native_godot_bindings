@@ -83,10 +83,10 @@ export type TouchButtonProps = Omit<ViewProps, 'children' | 'style' | 'pointerEv
 };
 
 function isOver(event: GestureResponderEvent, hitSlop: ViewProps['hitSlop']): boolean {
-  const {left, top, right, bottom} = (event.currentTarget as HostInstance).getBoundingClientRect();
+  const {offsetWidth, offsetHeight} = event.currentTarget as HostInstance;
   const slop = typeof hitSlop === 'number' ? {left: hitSlop, top: hitSlop, right: hitSlop, bottom: hitSlop} : hitSlop;
-  const [{pageX, pageY}] = event.nativeEvent.changedTouches;
-  return pageX >= left - (slop?.left ?? 0) && pageX <= right + (slop?.right ?? 0) && pageY >= top - (slop?.top ?? 0) && pageY <= bottom + (slop?.bottom ?? 0);
+  const [{locationX, locationY}] = event.nativeEvent.changedTouches;
+  return locationX >= -(slop?.left ?? 0) && locationX <= offsetWidth + (slop?.right ?? 0) && locationY >= -(slop?.top ?? 0) && locationY <= offsetHeight + (slop?.bottom ?? 0);
 }
 
 /**
