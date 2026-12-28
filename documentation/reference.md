@@ -306,8 +306,8 @@ const Controls = ({move, fire}) => (
 
 ### Gamepads and focus
 
-Godot's `ui_*` actions move focus between focusable views, and `ui_accept` from a
-non-keyboard device presses the focused view; press and release must reach the same view.
+Godot's `ui_*` actions move focus between focusable views, and `ui_accept`, by default Enter and
+Space, presses the focused view; press and release must reach the same view.
 Godot binds no gamepad button to `ui_accept`
 or `ui_cancel` by default; add them in the Input Map. `nextFocusUp`/`Down`/`Left`/`Right`/
 `Forward` take a view's React tag (`findNodeHandle`), and `hasTVPreferredFocus` takes focus.

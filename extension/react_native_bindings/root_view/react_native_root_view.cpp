@@ -708,10 +708,11 @@ void ReactNativeRootView::_begin_input(const Ref<InputEvent> &p_event, uint64_t 
 		return;
 	}
 	const RNInputRouter::Target target = focused ? RNInputRouter::target_for(views.get(), focused, Point2()) : RNInputRouter::Target();
+	if (p_event->is_action(SNAME("ui_accept"), true) && !p_event->is_echo()) {
+		input_router.route_accept(p_event->is_pressed(), target);
+	}
 	if (Ref<InputEventKey> key = p_event; key.is_valid()) {
 		input_router.route_key(key, target);
-	} else if (p_event->is_action(SNAME("ui_accept"))) {
-		input_router.route_accept(p_event->is_pressed(), target);
 	}
 }
 
