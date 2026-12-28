@@ -49,6 +49,11 @@ function DrawBatchesApp() {
         <>
           <View nativeID="bordered" style={[styles.shape, styles.bordered]} />
           <View nativeID="translucent" style={[styles.shape, styles.translucent, {left: 60}]} />
+          <View nativeID="solid" style={[styles.shape, styles.pill, {left: 120, backgroundColor: '#ffffff'}]} />
+          <View
+            nativeID="gradient"
+            style={[styles.shape, styles.pill, {left: 180, experimental_backgroundImage: 'linear-gradient(90deg, #ffffff, #ffffff)'}]}
+          />
         </>
       )}
       {show.rows && (
@@ -137,6 +142,7 @@ const styles = StyleSheet.create({
   shape: {position: 'absolute', left: 0, top: 10, width: 40, height: 40},
   bordered: {borderRadius: 12, borderWidth: 3, borderColor: '#ff0000', backgroundColor: '#00ff00'},
   translucent: {borderRadius: 12, borderWidth: 3, borderColor: 'rgba(255, 0, 0, 0.5)'},
+  pill: {borderRadius: 20},
   icon: {width: 16, height: 16},
   label: {color: '#ffffff', fontSize: 14},
   track: {height: 4, backgroundColor: '#444444'},

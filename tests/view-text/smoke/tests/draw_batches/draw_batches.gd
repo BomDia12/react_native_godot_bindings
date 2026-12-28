@@ -136,6 +136,12 @@ func check_shapes() -> String:
 					return "%s covers %s twice" % [shape[0], Vector2i(x, y)]
 		if not is_near(pixels.get_pixel(0, 0), Color.BLACK):
 			return "%s has no rounded corner" % shape[0]
+	var solid := pixels_of(frame, get_native_node("solid"))
+	var gradient := pixels_of(frame, get_native_node("gradient"))
+	for y in 40:
+		for x in 40:
+			if absf(solid.get_pixel(x, y).r - gradient.get_pixel(x, y).r) > 0.1:
+				return "a gradient's edge has %s at %s, and a color's %s" % [gradient.get_pixel(x, y), Vector2i(x, y), solid.get_pixel(x, y)]
 	return ""
 
 func is_near(a: Color, b: Color) -> bool:

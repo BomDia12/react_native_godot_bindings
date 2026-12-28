@@ -269,7 +269,19 @@ void tile_positions(const Axis &p_axis, real_t p_clip_start, real_t p_clip_end, 
 	}
 }
 
-void background_image(RNStyleBox::Batch &r_batch, const RNStyleBox::Paint &p_paint, size_t p_index, const ::Vector<Point2> &p_clip) {
+// One piece of a background image, a convex polygon inside a tile. With p_edge
+// its opacity falls over half a unit on both sides of that box's edge.
+void image_piece(RNStyleBox::Batch &r_batch, const ::Vector<Point2> &p_polygon, const RNRoundedRect *p_edge, const Transform2D &p_to_uv) {
+	const int first = r_batch.points.size();
+	for (const Point2 &point : p_polygon) {
+		r_batch.add(point, ::Color(1, 1, 1, p_edge ? CLAMP(0.5f - p_edge->signed_distance(point), 0.0f, 1.0f) : 1), p_to_uv.xform(point));
+	}
+	for (int i = 1; i + 1 < p_polygon.size(); ++i) {
+		r_batch.triangle(first, first + i, first + i + 1);
+	}
+}
+
+void background_image(RNStyleBox::Batch &r_batch, const RNStyleBox::Paint &p_paint, size_t p_index) {
 	const Rect2 area = p_paint.padding_box().rect;
 	Size2 tile = area.size;
 	if (!p_paint.sizes.empty()) {
@@ -309,21 +321,36 @@ void background_image(RNStyleBox::Batch &r_batch, const RNStyleBox::Paint &p_pai
 	const GradientMapping mapping = std::holds_alternative<LinearGradient>(image) ? linear_gradient(std::get<LinearGradient>(image), tile, p_paint.theme.get()) : radial_gradient(std::get<RadialGradient>(image), tile, p_paint.theme.get());
 	r_batch.texture = mapping.texture;
 
-	const Rect2 clip_bounds = p_paint.border_box.rect;
+	const RNRoundedRect &box = p_paint.border_box;
+	const Rect2 bounds = box.rect;
+	const ::Vector<Point2> inner = box.grown(-0.5).contour();
+	const ::Vector<Point2> outer = box.grown(0.5).contour();
 	::Vector<real_t> xs, ys;
-	tile_positions(x_axis, clip_bounds.position.x, clip_bounds.get_end().x, xs);
-	tile_positions(y_axis, clip_bounds.position.y, clip_bounds.get_end().y, ys);
+	tile_positions(x_axis, bounds.position.x, bounds.get_end().x, xs);
+	tile_positions(y_axis, bounds.position.y, bounds.get_end().y, ys);
 	for (real_t y : ys) {
 		for (real_t x : xs) {
 			const Rect2 rect(x, y, tile.x, tile.y);
-			const ::Vector<Point2> tile_polygon = { rect.position, Point2(rect.get_end().x, rect.position.y), rect.get_end(), Point2(rect.position.x, rect.get_end().y) };
-			for (const ::Vector<Point2> &polygon : rn_intersect_polygons(tile_polygon, p_clip)) {
-				const int first = r_batch.points.size();
-				for (const Point2 &point : polygon) {
-					r_batch.add(point, ::Color(1, 1, 1), mapping.tile_to_uv.xform(point - rect.position));
+			const Transform2D to_uv = mapping.tile_to_uv * Transform2D(0, -rect.position);
+			// A tile that ends at the box's edge also covers the edge's outer half.
+			const auto ends_at = [](real_t p_a, real_t p_b) { return Math::is_equal_approx(p_a, p_b) ? 0.5f : 0.0f; };
+			const Rect2 covered = rect.grow_individual(ends_at(rect.position.x, bounds.position.x), ends_at(rect.position.y, bounds.position.y), ends_at(rect.get_end().x, bounds.get_end().x), ends_at(rect.get_end().y, bounds.get_end().y));
+			const ::Vector<Point2> corners = { covered.position, Point2(covered.get_end().x, covered.position.y), covered.get_end(), Point2(covered.position.x, covered.get_end().y) };
+			for (const ::Vector<Point2> &polygon : rn_intersect_polygons(corners, inner)) {
+				image_piece(r_batch, polygon, nullptr, to_uv);
+			}
+			for (int i = 0; i < inner.size(); ++i) {
+				const int next = (i + 1) % inner.size();
+				const ::Vector<Point2> edge = { inner[i], inner[next], outer[next], outer[i] };
+				Rect2 edge_bounds(edge[0], Size2());
+				for (const Point2 &point : edge) {
+					edge_bounds.expand_to(point);
 				}
-				for (int i = 1; i + 1 < polygon.size(); ++i) {
-					r_batch.triangle(first, first + i, first + i + 1);
+				if (!covered.intersects(edge_bounds)) {
+					continue;
+				}
+				for (const ::Vector<Point2> &polygon : rn_intersect_polygons(corners, edge)) {
+					image_piece(r_batch, polygon, &box, to_uv);
 				}
 			}
 		}
@@ -583,10 +610,9 @@ void RNStyleBox::_bind_methods() {
 void RNStyleBox::set_paint(const Paint &p_paint) {
 	paint = p_paint;
 	images.clear();
-	const ::Vector<Point2> clip = paint.images.empty() ? ::Vector<Point2>() : paint.border_box.contour();
 	for (size_t i = paint.images.size(); i-- > 0;) {
 		Batch image;
-		background_image(image, paint, i, clip);
+		background_image(image, paint, i);
 		if (!image.indices.is_empty()) {
 			images.push_back(image);
 		}

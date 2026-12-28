@@ -87,8 +87,13 @@ real_t RNRoundedRect::signed_distance(const Point2 &p_point) const {
 	const Vector2 radius = radii[corner];
 	const Vector2 into_corner = q.abs() - (half - radius);
 	if (into_corner.x > 0 && into_corner.y > 0 && radius.x > 0 && radius.y > 0) {
-		return ((into_corner / radius).length() - 1) * MIN(radius.x, radius.y);
+		return ellipse_distance(into_corner, radius);
 	}
 	const Vector2 edge = q.abs() - half;
 	return edge.maxf(0).length() + MIN(MAX(edge.x, edge.y), 0);
+}
+
+real_t RNRoundedRect::ellipse_distance(const Vector2 &p_offset, const Vector2 &p_radius) {
+	const Vector2 scaled = p_offset / p_radius;
+	return (scaled.length() - 1) * scaled.length() / (scaled / p_radius).length();
 }
