@@ -1,4 +1,4 @@
-import React, {useRef} from 'react';
+import React, {useRef, useState} from 'react';
 import {type HostInstance, Platform, View} from 'react-native';
 import type {GodotColor} from 'godot-react-native';
 import {GodotAppRegistry, useGodotAlert} from 'godot-react-native/app-registry';
@@ -11,6 +11,7 @@ import {getGodotModule, useGodotModule} from 'godot-react-native/modules';
 import {useGodotRootState} from 'godot-react-native/root';
 import {call, onChanged, useGodotScene} from 'godot-react-native/scene';
 import 'godot-react-native/setup';
+import {TouchButton, useFinger} from 'godot-react-native/touch';
 import {color, int64} from 'godot-react-native/values';
 
 type Enemy = {health: number};

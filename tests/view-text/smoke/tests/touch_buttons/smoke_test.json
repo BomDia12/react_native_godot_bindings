@@ -1,0 +1,5 @@
+{
+  "id": "touch-buttons",
+  "scene": "res://smoke/tests/touch_buttons/TouchButtons.tscn",
+  "timeout_seconds": 60
+}

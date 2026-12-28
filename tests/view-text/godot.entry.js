@@ -13,6 +13,7 @@ import './game_ui.entry';
 import './upstream_components.entry';
 import './animation_frames.entry';
 import './multi_touch.entry';
+import './touch_buttons.entry';
 import './world_input.entry';
 import './layered_roots.entry';
 import './instrumentation.entry';

@@ -251,8 +251,58 @@ finger; `gui/common/default_scroll_deadzone` in the project settings changes the
 Godot's emulated mouse events don't reach React, so one tap is one touch.
 
 Roots share one application: `TouchEvent.touches` lists every root's contacts and the first
-contact is the primary pointer. A touch in one root can't take the responder from another
-root, and any touch end releases it.
+contact is the primary pointer.
+
+### Several fingers
+
+React Native has one responder per application: while a finger holds a `Pressable` or a
+`PanResponder` view, in any root, no other one answers. The responder is released when the last
+touch that started inside it ends, and `PanResponder` averages the movement of every finger on
+the screen. For on-screen game controls, `godot-react-native/touch` follows each finger on its own,
+as Godot's `TouchScreenButton` does:
+
+- **`TouchButton`** is pressed from the touch until that finger lifts, wherever it is by then.
+  `onPressIn` and `onPressOut` report both, and `onPress` a lift over the button. `style` and
+  `children` can be functions of `{pressed}`, as in `Pressable`. A mouse, `ui_accept` on a
+  `focusable` one and screen readers press it too.
+- **`useFinger({onStart, onMove, onEnd}, disabled)`** returns handlers to spread on a `View`. Each
+  call gets `{x, y, dx, dy}`: where in the root the first finger on the view is, and how far it
+  moved. `onEnd` also gets whether the touch was canceled.
+
+A stick to hold while another finger fires:
+
+```jsx
+import {useState} from 'react';
+import {View} from 'react-native';
+import {TouchButton, useFinger} from 'godot-react-native/touch';
+
+function Stick({onMove}) {
+  const [thumb, setThumb] = useState({x: 0, y: 0});
+  const move = (x, y) => {
+    setThumb({x, y});
+    onMove(x / 50, y / 50);
+  };
+  const finger = useFinger({
+    onMove: ({dx, dy}) => {
+      const scale = Math.min(1, 50 / Math.hypot(dx, dy));
+      move(dx * scale, dy * scale);
+    },
+    onEnd: () => move(0, 0),
+  });
+  return (
+    <View {...finger} pointerEvents="box-only" style={{width: 150, height: 150, borderRadius: 75, backgroundColor: '#ffffff33'}}>
+      <View style={{margin: 50, width: 50, height: 50, borderRadius: 25, backgroundColor: 'white', transform: [{translateX: thumb.x}, {translateY: thumb.y}]}} />
+    </View>
+  );
+}
+
+const Controls = ({move, fire}) => (
+  <View pointerEvents="box-none" style={{flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', padding: 24}}>
+    <Stick onMove={move} />
+    <TouchButton onPressIn={() => fire(true)} onPressOut={() => fire(false)} style={({pressed}) => ({width: 80, height: 80, borderRadius: 40, backgroundColor: pressed ? 'red' : 'darkred'})} />
+  </View>
+);
+```
 
 ### Gamepads and focus
 

@@ -51,6 +51,10 @@
       "types": "./lib/root.d.ts",
       "default": "./lib/root.js"
     },
+    "./touch": {
+      "types": "./lib/touch.d.ts",
+      "default": "./lib/touch.js"
+    },
     "./GodotWindow": {
       "types": "./lib/GodotWindow.d.ts",
       "default": "./lib/GodotWindow.js"
