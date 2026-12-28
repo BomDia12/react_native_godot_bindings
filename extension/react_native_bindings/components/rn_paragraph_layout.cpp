@@ -1,6 +1,7 @@
 #include "rn_paragraph_layout.h"
 
 #include "../godot_compat.h"
+#include "rn_font.h"
 #include "rn_paint_atlas.h"
 
 #include <functional>
@@ -250,6 +251,7 @@ void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attrib
 	paragraph = rn_text_server()->create_shaped_text(p_attributes.direction);
 	int offset = 0;
 	for (const Fragment &fragment : fragments) {
+		rn_keep_color_glyphs(fragment.font, fragment.text);
 		const bool shaped = fragment.object >= 0
 				? rn_text_server()->shaped_text_add_object(paragraph, fragment.object, fragment.object_size, InlineAlignment(INLINE_ALIGNMENT_BOTTOM_TO | INLINE_ALIGNMENT_TO_BASELINE))
 				: fragment.font.is_valid() && !fragment.text.is_empty() && rn_text_server()->shaped_text_add_string(paragraph, fragment.text, fragment.font->get_rids(), fragment.font_size, fragment.font->get_opentype_features());

@@ -20,3 +20,9 @@ struct RNFontStyle {
 // p_base with p_style applied, including to every font in its fallback chain,
 // so fallback glyphs match the requested weight, style and features.
 Ref<Font> rn_font_variation(const Ref<Font> &p_base, const RNFontStyle &p_style);
+
+// Godot draws no glyph of a color bitmap font, such as most systems' emoji, when
+// it emboldens or slants the font, and measures it wrong. This keeps the fonts of
+// the emoji in p_text as they are. Returns whether that changed one, after which
+// text that was already shaped with it has to be shaped again.
+bool rn_keep_color_glyphs(const Ref<Font> &p_font, const String &p_text);

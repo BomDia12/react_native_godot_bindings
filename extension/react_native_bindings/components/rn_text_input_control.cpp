@@ -3,6 +3,7 @@
 #include "../godot_compat.h"
 #include "rn_accessibility.h"
 #include "rn_exact_rect.h"
+#include "rn_font.h"
 
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/style_box_empty.hpp>
@@ -132,6 +133,7 @@ void RNTextInputControl::_set_text(const String &p_text) {
 	}
 	const String previous = get_text();
 	const int after_caret = utf16_offset(previous, previous.length()) - get_selection().y;
+	rn_keep_color_glyphs(config.font, p_text);
 	if (auto *line = Object::cast_to<LineEdit>(editor)) {
 		line->set_text(p_text);
 	} else {
@@ -212,6 +214,7 @@ void RNTextInputControl::_configure_editor(Control *p_editor) {
 	p_editor->set_layout_direction(right_to_left ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
 	p_editor->set_mouse_filter(get_mouse_filter() == MOUSE_FILTER_IGNORE ? MOUSE_FILTER_IGNORE : MOUSE_FILTER_STOP);
 	if (config.font.is_valid()) {
+		rn_keep_color_glyphs(config.font, get_text() + config.placeholder);
 		p_editor->add_theme_font_override("font", config.font);
 	} else {
 		p_editor->remove_theme_font_override("font");
@@ -381,6 +384,10 @@ void RNTextInputControl::_native_changed() {
 			_selection_changed();
 			return;
 		}
+	}
+	if (rn_keep_color_glyphs(config.font, get_text())) {
+		editor->remove_theme_font_override("font");
+		editor->add_theme_font_override("font", config.font);
 	}
 	_observe_text();
 	++event_count;

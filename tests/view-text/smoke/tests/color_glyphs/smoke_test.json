@@ -1,0 +1,5 @@
+{
+  "id": "color-glyphs",
+  "scene": "res://smoke/tests/color_glyphs/ColorGlyphs.tscn",
+  "timeout_seconds": 60
+}

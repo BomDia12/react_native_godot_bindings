@@ -26,6 +26,7 @@ import './root_script.entry';
 import './frame_drain.entry';
 import './native_sizing.entry';
 import './glyph_offsets.entry';
+import './color_glyphs.entry';
 import './draw_batches.entry';
 import './touch_lists.entry';
 import './text_input.entry';
