@@ -34,13 +34,22 @@ void RNRootContainer::_input(const Ref<InputEvent> &p_event) {
 	Object::cast_to<ReactNativeRootView>(get_parent())->_begin_input(p_event, get_viewport()->get_instance_id());
 }
 
+// A root that ignores the mouse hears no gui_input, so its container accepts
+// the presses of its views.
+void RNRootContainer::_gui_input(const Ref<InputEvent> &p_event) {
+	const ReactNativeRootView *root = Object::cast_to<ReactNativeRootView>(get_parent());
+	if (root->get_mouse_filter_with_override() == MOUSE_FILTER_IGNORE && root->claims_press(p_event)) {
+		accept_event();
+	}
+}
+
 // Without the host, as when ClassDB builds a default instance, a root keeps
 // its contacts to itself.
 ReactNativeRootView::ReactNativeRootView() :
 		input_router(ReactNativeHost::get_singleton() ? ReactNativeHost::get_singleton()->get_touch_table() : std::make_shared<RNTouchTable>(), ObjectID(get_instance_id())) {
 	container = memnew(RNRootContainer);
 	add_child(container, false, INTERNAL_MODE_FRONT);
-	set_mouse_filter(MOUSE_FILTER_PASS);
+	set_mouse_filter(MOUSE_FILTER_IGNORE);
 	set_notify_transform(true);
 	connect(SNAME("script_changed"), callable_mp(this, &ReactNativeRootView::_apply_contract));
 	connect(SNAME("gui_input"), callable_mp(this, &ReactNativeRootView::_accept_claimed_press));
@@ -107,6 +116,7 @@ void ReactNativeRootView::_notification(int p_what) {
 			ProjectSettings::get_singleton()->disconnect("settings_changed", callable_mp(this, &ReactNativeRootView::_surface_changed));
 			_connect_window(false);
 			host->unregister_root(this);
+			held_messages.clear();
 		} break;
 		case NOTIFICATION_TRANSFORM_CHANGED: {
 			_surface_moved();
@@ -345,11 +355,19 @@ Node *ReactNativeRootView::get_native_node(const String &p_native_id) const {
 }
 
 void ReactNativeRootView::post_message(const String &p_name, const Variant &p_payload) {
-	if (surface_id == 0) {
+	if (!is_inside_tree() || !_is_running() || !ReactNativeHost::get_singleton()) {
 		WARN_PRINT(vformat("The message '%s' was dropped because the root is not running.", p_name));
-		return;
+	} else if (held_messages.is_holding()) {
+		held_messages.add(p_name, p_payload);
+	} else {
+		ReactNativeHost::get_singleton()->send_message(surface_id, p_name, p_payload);
 	}
-	ReactNativeHost::get_singleton()->send_message(surface_id, p_name, p_payload);
+}
+
+void ReactNativeRootView::release_messages() {
+	held_messages.release([this](const String &p_name, const Variant &p_payload) {
+		ReactNativeHost::get_singleton()->send_message(surface_id, p_name, p_payload);
+	});
 }
 
 void ReactNativeRootView::set_application_key(const String &p_key) {
@@ -600,11 +618,19 @@ bool ReactNativeRootView::_set(const StringName &p_name, const Variant &p_value)
 }
 
 bool ReactNativeRootView::_get(const StringName &p_name, Variant &r_value) const {
-	if (!contract || !contract->find_property(p_name)) {
+	if (!contract) {
 		return false;
 	}
-	r_value = contract_values[p_name];
-	return true;
+	if (contract->find_property(p_name)) {
+		r_value = contract_values[p_name];
+		return true;
+	}
+	// Godot resolves $Root.event.connect() only for signals its class or script declares.
+	if (contract->find_event(p_name)) {
+		r_value = Signal(const_cast<ReactNativeRootView *>(this), p_name);
+		return true;
+	}
+	return false;
 }
 
 void ReactNativeRootView::_get_property_list(List<PropertyInfo> *p_list) const {
@@ -619,6 +645,8 @@ void ReactNativeRootView::_get_property_list(List<PropertyInfo> *p_list) const {
 
 void ReactNativeRootView::reload() {
 	if (is_inside_tree() && _is_running() && ReactNativeHost::get_singleton()) {
+		// The root may restart only after the host's work in this frame.
+		held_messages.hold();
 		ReactNativeHost::get_singleton()->restart_root(this);
 	}
 }
@@ -644,6 +672,7 @@ void ReactNativeRootView::_detach_surface() {
 	}
 	input_router.cancel_all();
 	surface_id = 0;
+	held_messages.hold();
 	// A scene that leaves with its view can take this root out of the tree, which
 	// detaches it again.
 	const std::shared_ptr<RNComponentViewRegistry> closing = std::move(views);
@@ -691,10 +720,11 @@ void ReactNativeRootView::_begin_input(const Ref<InputEvent> &p_event, uint64_t 
 		return;
 	}
 	const RNInputRouter::Target target = focused ? RNInputRouter::target_for(views.get(), focused, Point2()) : RNInputRouter::Target();
+	if (p_event->is_action(SNAME("ui_accept"), true) && !p_event->is_echo()) {
+		input_router.route_accept(p_event->is_pressed(), target);
+	}
 	if (Ref<InputEventKey> key = p_event; key.is_valid()) {
 		input_router.route_key(key, target);
-	} else if (p_event->is_action(SNAME("ui_accept"))) {
-		input_router.route_accept(p_event->is_pressed(), target);
 	}
 }
 
@@ -738,6 +768,11 @@ void ReactNativeRootView::_on_host_gui_input(const Ref<InputEvent> &p_event, uin
 	_route(p_event->xformed_by(control->get_global_transform_with_canvas()), view, control->get_viewport());
 }
 
+bool ReactNativeRootView::claims_press(const Ref<InputEvent> &p_event) const {
+	const bool pointer = Ref<InputEventMouseButton>(p_event).is_valid() || Ref<InputEventScreenTouch>(p_event).is_valid() || Ref<InputEventScreenDrag>(p_event).is_valid();
+	return pointer && claimed_input_serial == input_serial && claimed_target_valid;
+}
+
 // Godot emits this after the event has bubbled through every React and native
 // control under the pointer, so a native control that handles the event, such
 // as a scrolling ScrollContainer, accepts it first. A press React claims for a
@@ -745,8 +780,7 @@ void ReactNativeRootView::_on_host_gui_input(const Ref<InputEvent> &p_event, uin
 // on, so game cursors and hover keep working. A script on the root can replace
 // _gui_input but not this handler of the root's own signal.
 void ReactNativeRootView::_accept_claimed_press(const Ref<InputEvent> &p_event) {
-	const bool pointer = Ref<InputEventMouseButton>(p_event).is_valid() || Ref<InputEventScreenTouch>(p_event).is_valid() || Ref<InputEventScreenDrag>(p_event).is_valid();
-	if (pointer && claimed_input_serial == input_serial && claimed_target_valid) {
+	if (claims_press(p_event)) {
 		accept_event();
 	}
 }
@@ -865,8 +899,8 @@ Control *ReactNativeRootView::_focusable_at(Control *p_pressed, const Point2 &p_
 		if (control && focusable(control)) {
 			return control;
 		}
-		for (int i = node->get_index() - 1; i >= 0; --i) {
-			Control *sibling = Object::cast_to<Control>(node->get_parent()->get_child(i));
+		for (int i = node->get_index(true) - 1; i >= 0; --i) {
+			Control *sibling = Object::cast_to<Control>(node->get_parent()->get_child(i, true));
 			if (sibling && sibling->has_meta(RNComponentView::TAG_META) && focusable(sibling)) {
 				return sibling;
 			}

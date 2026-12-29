@@ -41,6 +41,9 @@ events = [{
 }
 }],
 "name": "heal"
+}, {
+"arguments": [],
+"name": "clear"
 }]
 types = {
 "RosterEnemy": {

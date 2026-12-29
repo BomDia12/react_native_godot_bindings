@@ -2,6 +2,7 @@
 
 #include "../godot_compat.h"
 #include "../host/react_native_host.h"
+#include "rn_rounded_rect.h"
 
 #include <godot_cpp/classes/atlas_texture.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -10,6 +11,7 @@
 #include <godot_cpp/classes/time.hpp>
 
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -18,6 +20,9 @@ constexpr int PAGE_SIZE = 512;
 constexpr int MAX_PAGES = 8;
 constexpr int MAX_GLYPH_SIZE = 96;
 constexpr int MAX_IMAGE_SIZE = 64;
+constexpr int MAX_CORNER_SIZE = 96;
+// An animated radius asks for a new corner at each step, so sizes round to quarters of a pixel.
+constexpr int CORNER_STEPS = 4;
 // Content that fills new pages sooner than the first interval is larger than
 // they are, so each renewal it causes waits twice as long as the one before.
 constexpr uint64_t RENEWAL_INTERVAL_MSEC = 1000;
@@ -25,6 +30,9 @@ constexpr uint64_t MAX_RENEWAL_INTERVAL_MSEC = 64000;
 // Bits of a glyph index under those that select its subpixel shift.
 constexpr int64_t GLYPH_INDEX_MASK = 0xffffff;
 constexpr int SUBPIXEL_SHIFT_BIT = 27;
+// Above a glyph index, in this atlas alone, is how many pixels blur it.
+constexpr int BLUR_BIT = 32;
+constexpr int MAX_BLUR = 32;
 
 struct Page {
 	struct Shelf {
@@ -60,6 +68,14 @@ struct StrikeKey {
 	static uint32_t hash(const StrikeKey &p_key) { return godot::hash_murmur3_one_32(p_key.size.y, godot::hash_murmur3_one_32(p_key.size.x, godot::hash_one_uint64(p_key.font.get_id()))); }
 };
 
+struct CornerKey {
+	Vector2i radius;
+	Vector2i border;
+
+	bool operator==(const CornerKey &p_other) const { return radius == p_other.radius && border == p_other.border; }
+	static uint32_t hash(const CornerKey &p_key) { return godot::hash_murmur3_one_64(uint64_t(godot::HashMapHasherDefault::hash(p_key.radius)) << 32 | godot::HashMapHasherDefault::hash(p_key.border)); }
+};
+
 struct ImageRegion {
 	// The AtlasTexture that views show, which frees its slot when they let it go.
 	ObjectID texture;
@@ -89,6 +105,7 @@ struct Atlas {
 	Slot white;
 	HashMap<StrikeKey, RNPaintAtlas::Strike, StrikeKey> strikes;
 	HashMap<ObjectID, ImageRegion> images;
+	HashMap<CornerKey, Slot, CornerKey> corners;
 	bool upload_queued = false;
 	// What isn't in the pages yet draws from its own texture until they are renewed.
 	bool full = false;
@@ -234,6 +251,21 @@ Ref<Image> with_repeated_edges(const Ref<Image> &p_image) {
 	return result;
 }
 
+// The distance from p_point to the edge of a box near its top-left corner,
+// negative inside. The corner has the same straight segments as in the meshes.
+float corner_distance(const Point2 &p_point, const Vector2 &p_radius) {
+	float distance = -MIN(p_point.x, p_point.y);
+	if (p_radius.x <= 0 || p_radius.y <= 0) {
+		return distance;
+	}
+	for (int step = 0; step < RNRoundedRect::CORNER_SEGMENTS; ++step) {
+		const Vector2 from = p_radius - p_radius * Vector2::from_angle(Math::PI * 0.5f * step / RNRoundedRect::CORNER_SEGMENTS);
+		const Vector2 to = p_radius - p_radius * Vector2::from_angle(Math::PI * 0.5f * (step + 1) / RNRoundedRect::CORNER_SEGMENTS);
+		distance = MAX(distance, (p_point - from).dot((to - from).orthogonal().normalized()));
+	}
+	return distance;
+}
+
 int subpixel_steps(RID p_font, int p_raster_size) {
 	switch (rn_text_server()->font_get_subpixel_positioning(p_font)) {
 		case TextServer::SUBPIXEL_POSITIONING_ONE_QUARTER:
@@ -254,10 +286,41 @@ ObjectID first_texture(const RNPaintAtlas::Strike &p_strike) {
 	return first.is_valid() ? ObjectID(first->get_instance_id()) : ObjectID();
 }
 
+// The image with p_radius more pixels on each side, over which its opacity fades.
+Ref<Image> blurred(const Ref<Image> &p_image, int p_radius) {
+	const Size2i size = p_image->get_size() + Size2i(2, 2) * p_radius;
+	std::vector<float> weights(2 * p_radius + 1);
+	float total = 0;
+	for (int i = -p_radius; i <= p_radius; ++i) {
+		const float deviations = i / (p_radius / 2.0f);
+		total += weights[i + p_radius] = Math::exp(-deviations * deviations / 2);
+	}
+	std::vector<float> rows(size.x * size.y);
+	for (int y = 0; y < p_image->get_height(); ++y) {
+		for (int x = 0; x < p_image->get_width(); ++x) {
+			const float alpha = p_image->get_pixel(x, y).a / total;
+			for (size_t i = 0; alpha > 0 && i < weights.size(); ++i) {
+				rows[(y + p_radius) * size.x + x + i] += alpha * weights[i];
+			}
+		}
+	}
+	const Ref<Image> result = Image::create_empty(size.x, size.y, false, Image::FORMAT_RGBA8);
+	for (int y = 0; y < size.y; ++y) {
+		for (int x = 0; x < size.x; ++x) {
+			float alpha = 0;
+			for (int from = MAX(0, y - p_radius); from <= MIN(size.y - 1, y + p_radius); ++from) {
+				alpha += rows[from * size.x + x] * weights[from - y + p_radius] / total;
+			}
+			result->set_pixel(x, y, Color(1, 1, 1, alpha));
+		}
+	}
+	return result;
+}
+
 // Reading a glyph makes Godot keep the font's own cache for this size until the
 // font goes, where it frees the ones that only an old oversampling used. Labels
 // may draw from the same cache, so it isn't removed here.
-AtlasGlyph rasterize(RNPaintAtlas::Strike &p_strike, int64_t p_index) {
+AtlasGlyph rasterize(RNPaintAtlas::Strike &p_strike, int64_t p_index, int p_blur) {
 	const Ref<TextServer> server = rn_text_server();
 	AtlasGlyph glyph;
 	const int64_t texture = server->font_get_glyph_texture_idx(p_strike.font, p_strike.size, p_index);
@@ -269,19 +332,22 @@ AtlasGlyph rasterize(RNPaintAtlas::Strike &p_strike, int64_t p_index) {
 	}
 	const Rect2i source = server->font_get_glyph_uv_rect(p_strike.font, p_strike.size, p_index);
 	const Ref<Image> image = server->font_get_texture_image(p_strike.font, p_strike.size, texture);
-	if (image.is_null() || image->get_format() != Image::FORMAT_LA8 || MAX(source.size.x, source.size.y) > MAX_GLYPH_SIZE) {
+	if (image.is_null() || image->get_format() != Image::FORMAT_LA8 || MAX(source.size.x, source.size.y) + 2 * p_blur > MAX_GLYPH_SIZE) {
 		glyph.drawable = false;
 		return glyph;
 	}
-	glyph.slot = reserve(source.size);
+	glyph.slot = reserve(source.size + Size2i(2, 2) * p_blur);
 	if (glyph.slot.page < 0) {
 		return glyph;
 	}
-	const Ref<Image> pixels = image->get_region(source);
+	Ref<Image> pixels = image->get_region(source);
 	pixels->convert(Image::FORMAT_RGBA8);
+	if (p_blur > 0) {
+		pixels = blurred(pixels, p_blur);
+	}
 	copy_to(glyph.slot, pixels);
-	glyph.offset = server->font_get_glyph_offset(p_strike.font, p_strike.size, p_index);
-	glyph.size = server->font_get_glyph_size(p_strike.font, p_strike.size, p_index);
+	glyph.offset = server->font_get_glyph_offset(p_strike.font, p_strike.size, p_index) - Vector2(p_blur, p_blur);
+	glyph.size = server->font_get_glyph_size(p_strike.font, p_strike.size, p_index) + Vector2(2, 2) * p_blur;
 	return glyph;
 }
 
@@ -320,24 +386,29 @@ RNPaintAtlas::Strike *RNPaintAtlas::find_strike(RID p_font, int p_font_size, flo
 	return &strike;
 }
 
-bool RNPaintAtlas::draw_glyph(Strike *p_strike, RID p_canvas_item, const Vector2 &p_position, int64_t p_index, const Color &p_color) {
+bool RNPaintAtlas::draw_glyph(Strike *p_strike, RID p_canvas_item, const Vector2 &p_position, int64_t p_index, const Color &p_color, float p_blur) {
 	if (p_index == 0) {
 		return true;
+	}
+	const int blur = Math::ceil(p_blur * p_strike->oversampling);
+	if (blur > MAX_BLUR) {
+		return false;
 	}
 	const int steps = p_strike->steps;
 	const double x = steps > 1 ? p_position.x + 0.5 / steps : p_position.x;
 	const int64_t shift = int64_t(Math::floor(steps * x) - steps * Math::floor(x));
 	const int64_t index = (p_index & GLYPH_INDEX_MASK) | (shift << SUBPIXEL_SHIFT_BIT);
-	const AtlasGlyph *glyph = p_strike->glyphs.getptr(index);
+	const int64_t key = index | int64_t(blur) << BLUR_BIT;
+	const AtlasGlyph *glyph = p_strike->glyphs.getptr(key);
 	if (!glyph) {
 		if (!has_room()) {
 			return false;
 		}
-		const AtlasGlyph rasterized = rasterize(*p_strike, index);
+		const AtlasGlyph rasterized = rasterize(*p_strike, index, blur);
 		if (atlas().full) {
 			return false;
 		}
-		glyph = &p_strike->glyphs.insert(index, rasterized)->value;
+		glyph = &p_strike->glyphs.insert(key, rasterized)->value;
 	}
 	if (!glyph->drawable) {
 		return false;
@@ -350,6 +421,43 @@ bool RNPaintAtlas::draw_glyph(Strike *p_strike, RID p_canvas_item, const Vector2
 		const Rect2 rect(origin + glyph->offset / p_strike->oversampling, glyph->size / p_strike->oversampling);
 		RenderingServer::get_singleton()->canvas_item_add_texture_rect_region(p_canvas_item, rect, atlas().pages[glyph->slot.page].rid, glyph->slot.rect, p_color, false, false);
 	}
+	return true;
+}
+
+bool RNPaintAtlas::find_corner(const Vector2 &p_radius, const Vector2 *p_border, Corner &r_corner) {
+	r_corner.extent = p_border ? p_radius.max(*p_border + Vector2(0.5, 0.5)) : p_radius;
+	if (MAX(r_corner.extent.x, r_corner.extent.y) > MAX_CORNER_SIZE) {
+		return false;
+	}
+	const CornerKey key{ (p_radius * CORNER_STEPS).round(), p_border ? Vector2i((*p_border * CORNER_STEPS).round()) : Vector2i(-1, -1) };
+	const Slot *slot = atlas().corners.getptr(key);
+	if (!slot) {
+		if (!has_room()) {
+			return false;
+		}
+		const Vector2 radius = Vector2(key.radius) / CORNER_STEPS;
+		const Vector2 border = Vector2(key.border) / CORNER_STEPS;
+		// One more pixel has the edges that the corner joins.
+		const Size2i size = Size2i((p_border ? radius.max(border + Vector2(0.5, 0.5)) : radius).ceil()) + Size2i(1, 1);
+		const Ref<Image> pixels = Image::create_empty(size.x, size.y, false, Image::FORMAT_RGBA8);
+		for (int y = 0; y < size.y; ++y) {
+			for (int x = 0; x < size.x; ++x) {
+				const Point2 center(x + 0.5f, y + 0.5f);
+				const float distance = corner_distance(center, radius);
+				// As in the meshes, a border fades outside its edges and covers those of the background.
+				const float coverage = p_border ? CLAMP(1 - 2 * distance, 0.0f, 1.0f) * CLAMP(1 + 2 * corner_distance(center - border, (radius - border).maxf(0)), 0.0f, 1.0f) : CLAMP(0.5f - distance, 0.0f, 1.0f);
+				pixels->set_pixel(x, y, Color(1, 1, 1, coverage));
+			}
+		}
+		const Slot reserved = reserve(size + Size2i(2, 2));
+		if (reserved.page < 0) {
+			return false;
+		}
+		copy_to(reserved, with_repeated_edges(pixels));
+		slot = &atlas().corners.insert(key, reserved)->value;
+	}
+	r_corner.page = atlas().pages[slot->page].rid;
+	r_corner.region = Rect2(slot->rect.grow(-1));
 	return true;
 }
 

@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://smoke/tests/color_glyphs/color_glyphs.gd" id="1"]
+
+[node name="ColorGlyphs" type="ReactNativeRootView"]
+offset_right = 640.0
+offset_bottom = 640.0
+application_key = "ColorGlyphsApp"
+script = ExtResource("1")

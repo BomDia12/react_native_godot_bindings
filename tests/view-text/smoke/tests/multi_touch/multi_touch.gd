@@ -83,6 +83,13 @@ func _run() -> void:
 		fail("only the application's first contact should be primary: %s %s" % [await first("left", "pointerDown"), await first("right", "pointerDown")])
 		return
 
+	touch(2, left_point, true)
+	touch(2, left_point, false)
+	await get_tree().create_timer(0.2).timeout
+	if await has("right", "release") or await has("right", "terminate"):
+		fail("a finger lifted in one root released the responder of the other")
+		return
+
 	# Unmounting the right root cancels its contact only.
 	remove_child(right)
 	if not await wait_until(func(): return await has("right", "touchCancel") and await has("right", "pointerCancel"), "the right root's contact to be cancelled"):

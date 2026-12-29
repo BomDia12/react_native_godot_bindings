@@ -252,9 +252,11 @@ void RNViewControl::_notification(int p_what) {
 		case NOTIFICATION_TRANSFORM_CHANGED:
 		case RN_NOTIFICATION_CLIP_CHANGED:
 		case RN_NOTIFICATION_ROTATION_CHANGED: {
-			style->set_rotated(rn_is_rotated(this));
 			child_clip.update(this);
 			_update_shadow_clip();
+			if (p_what == RN_NOTIFICATION_ROTATION_CHANGED) {
+				queue_redraw();
+			}
 		} break;
 		case RN_NOTIFICATION_ATLAS_RENEWED: {
 			queue_redraw();

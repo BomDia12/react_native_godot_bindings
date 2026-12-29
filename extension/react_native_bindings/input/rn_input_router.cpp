@@ -415,10 +415,6 @@ Control *RNInputRouter::route_pointer(const Ref<InputEvent> &p_event, const Targ
 }
 
 void RNInputRouter::route_key(const Ref<InputEventKey> &p_key, const Target &p_target) {
-	const Key key = p_key->get_keycode();
-	if (!p_key->is_echo() && (key == KEY_ENTER || key == KEY_KP_ENTER || key == KEY_SPACE)) {
-		route_accept(p_key->is_pressed(), p_target);
-	}
 	auto emitter = view_emitter(p_target);
 	if (!emitter) {
 		return;

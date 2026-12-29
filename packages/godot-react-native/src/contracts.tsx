@@ -70,26 +70,37 @@ function useContract(rootTag: number, initial: Values): {props: Values; handle: 
   return contract;
 }
 
+/** A contract event's prop, and how many arguments the contract gives it. */
+export type GodotContractEvent = {prop: string; arguments: number};
+
 /**
  * Wraps a component whose props a Godot contract declares. events maps each
- * contract event to the prop the component calls, such as {mark: 'onMark'}.
+ * contract event to the prop the component calls: {mark: {prop: 'onMark',
+ * arguments: 1}} leaves out what a caller such as onPress passes beyond the
+ * contract's arguments, and {mark: 'onMark'} sends everything.
  */
-export function withGodotContract<P extends object>(Component: ComponentType<P>, events: Record<string, string> = {}): ComponentType<{rootTag: number}> {
+export function withGodotContract<P extends object>(Component: ComponentType<P>, events: Record<string, string | GodotContractEvent> = {}): ComponentType<{rootTag: number}> {
+  const component = Component.displayName || Component.name;
   return function GodotContractRoot({rootTag, ...initial}: {rootTag: number}) {
     const {props, handle} = useContract(rootTag, initial);
     const handlers = useMemo(
       () =>
         Object.fromEntries(
-          Object.entries(events).map(([event, prop]) => [
-            prop,
-            (...args: unknown[]) => {
+          Object.entries(events).map(([event, target]) => {
+            const {prop, arguments: count} = typeof target === 'string' ? {prop: target, arguments: undefined} : target;
+            const emit = async (...args: unknown[]) => {
               if (handle == null) {
-                console.warn(`The ${event} event was dropped because the root's contract is not connected.`);
+                console.warn(`${component}'s ${event} event was dropped because the root's contract is not connected.`);
                 return;
               }
-              callAsync(rootTag, handle, event, renameKeys(args, snakeCase) as unknown[]).catch(error => console.error(error));
-            },
-          ]),
+              try {
+                await callAsync(rootTag, handle, event, renameKeys(args.slice(0, count), snakeCase) as unknown[]);
+              } catch (error) {
+                console.error(new Error(`${component}'s ${event} event, sent by ${prop}, failed: ${(error as Error).message}`, {cause: error}));
+              }
+            };
+            return [prop, (...args: unknown[]) => void emit(...args)];
+          }),
         ),
       [rootTag, handle],
     );

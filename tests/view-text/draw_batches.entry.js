@@ -6,8 +6,8 @@ const ICON = {uri: 'res://assets/draw_batches_icon.png'};
 // More glyphs than the shared textures hold.
 const GLYPH_SIZES = Array.from({length: 24}, (_, index) => 72 + index);
 
-const Panel = ({fontSize = 14}) => (
-  <View style={styles.panel}>
+const Panel = ({fontSize = 14, look}) => (
+  <View style={[styles.panel, look]}>
     <Image source={ICON} style={styles.icon} />
     <Text style={[styles.label, {fontSize}]}>panel</Text>
     <View style={styles.track}>
@@ -29,7 +29,7 @@ const Glyphs = ({style}) =>
     </Text>
   ));
 
-// Shows what the test asks for: panels, a list of rows, rows that draw outside
+// Shows what the test asks for: panels, rounded shapes, a list of rows, rows that draw outside
 // their own frame, a list with a section of large texts, a list or a modal
 // inside a list, or texts that need a clip and texts that don't.
 function DrawBatchesApp() {
@@ -44,7 +44,33 @@ function DrawBatchesApp() {
   };
   return (
     <View nativeID="screen" style={styles.fill}>
-      {show.panels && Array.from({length: show.panels}, (_, index) => <Panel key={index} fontSize={show.fontSize} />)}
+      {show.panels && Array.from({length: show.panels}, (_, index) => <Panel key={index} fontSize={show.fontSize} look={styles[show.look]} />)}
+      {show.shapes && (
+        <>
+          <View nativeID="bordered" style={[styles.shape, styles.bordered]} />
+          <View nativeID="translucent" style={[styles.shape, styles.translucent, {left: 60}]} />
+          <View nativeID="leaf" style={[styles.shape, styles.leaf, {left: 240, backgroundColor: 'rgba(255, 0, 0, 0.5)'}]} />
+          <View nativeID="leafBorder" style={[styles.shape, styles.leaf, {top: 60, borderWidth: 16, borderColor: 'rgba(255, 0, 0, 0.5)'}]} />
+          <View nativeID="solid" style={[styles.shape, styles.pill, {left: 120, backgroundColor: '#ffffff'}]} />
+          <View
+            nativeID="gradient"
+            style={[styles.shape, styles.pill, {left: 180, experimental_backgroundImage: 'linear-gradient(90deg, #ffffff, #ffffff)'}]}
+          />
+        </>
+      )}
+      {show.faded && (
+        <>
+          <Text nativeID="glow" style={[styles.shape, styles.glow]}>
+            I
+          </Text>
+          <View nativeID="faded" style={[styles.shape, styles.faded, {left: 120}]}>
+            <View style={styles.half} />
+          </View>
+          <View nativeID="group" style={[styles.shape, styles.faded, {left: 180, isolation: 'isolate'}]}>
+            <View style={styles.half} />
+          </View>
+        </>
+      )}
       {show.rows && (
         <ScrollView ref={list} nativeID="list" showsVerticalScrollIndicator={false} style={styles.list}>
           {Array.from({length: show.rows}, (_, index) => (
@@ -125,6 +151,17 @@ function DrawBatchesApp() {
 const styles = StyleSheet.create({
   fill: {flex: 1, backgroundColor: '#000000'},
   panel: {width: 200, height: 40, backgroundColor: '#222222'},
+  rounded: {borderRadius: 8},
+  outlined: {borderRadius: 8, borderWidth: 2, borderColor: '#aaaaaa', outlineWidth: 1, outlineColor: '#ffff00'},
+  squareBorder: {borderWidth: 1, borderColor: '#aaaaaa'},
+  shape: {position: 'absolute', left: 0, top: 10, width: 40, height: 40},
+  bordered: {borderRadius: 12, borderWidth: 3, borderColor: '#ff0000', backgroundColor: '#00ff00'},
+  translucent: {borderRadius: 12, borderWidth: 3, borderColor: 'rgba(255, 0, 0, 0.5)'},
+  glow: {width: 60, height: 60, textAlign: 'center', fontSize: 40, color: '#000000', textShadowColor: '#ffffff', textShadowOffset: {width: 0, height: 0}, textShadowRadius: 10},
+  faded: {opacity: 0.5, backgroundColor: '#ff0000'},
+  half: {width: 20, height: 40, backgroundColor: '#0000ff'},
+  leaf: {borderTopLeftRadius: 32, borderBottomRightRadius: 32},
+  pill: {borderRadius: 20},
   icon: {width: 16, height: 16},
   label: {color: '#ffffff', fontSize: 14},
   track: {height: 4, backgroundColor: '#444444'},

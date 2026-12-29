@@ -1,0 +1,2 @@
+# React Native deprecates ImageBackground, which it still exports.
+^WARNING: ImageBackground is deprecated and will be removed in a future release\..*$

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../godot_compat.h"
+#include "../host/rn_held_messages.h"
 #include "../input/rn_input_router.h"
 #include "../interop/rn_component_contract.h"
 #include "../interop/rn_scene_binding.h"
@@ -34,7 +35,8 @@ struct RNRootState {
 
 // Holds a root's views and reads the input of the root's viewport. Godot calls a
 // script's virtual methods instead of an extension class's own, and a script on
-// the root can't replace this internal child's.
+// the root can't replace this internal child's. Only its views are under the
+// pointer, so what lies behind the root gets the input between them.
 class RNRootContainer : public Control {
 	GDCLASS(RNRootContainer, Control);
 
@@ -43,7 +45,9 @@ protected:
 
 public:
 	RNRootContainer();
+	bool _has_point(const Point2 &p_point) const override { return false; }
 	void _input(const Ref<InputEvent> &p_event) override;
+	void _gui_input(const Ref<InputEvent> &p_event) override;
 };
 
 // Hosts one React Native surface. The surface restarts with a new id whenever
@@ -77,6 +81,7 @@ private:
 	HashMap<StringName, Vector<StringName>> contract_signals;
 	bool contract_flush_pending = false;
 	facebook::react::SurfaceId surface_id = 0;
+	RNHeldMessages held_messages;
 	RNRootContainer *container = nullptr;
 	std::shared_ptr<RNComponentViewRegistry> views;
 	RNInputRouter input_router;
@@ -153,6 +158,8 @@ public:
 	// A contract component starts with its contract values as props.
 	Dictionary get_surface_properties() const { return contract ? contract_values : initial_properties; }
 	void post_message(const String &p_name, const Variant &p_payload);
+	// The host calls this once the first effects of the root's components have run.
+	void release_messages();
 	void theme_metrics_changed(std::shared_ptr<const RNThemeMetrics> p_theme);
 	int get_root_tag() const { return surface_id; }
 	void flush_pending_updates();
@@ -167,6 +174,8 @@ public:
 	std::shared_ptr<RNComponentViewRegistry> _attach_surface(facebook::react::SurfaceId p_surface, std::shared_ptr<const RNComponentViewFactories> p_factories, std::shared_ptr<const RNThemeMetrics> p_theme);
 	void _detach_surface();
 	void _begin_input(const Ref<InputEvent> &p_event, uint64_t p_viewport_id);
+	// Whether React took this press for a view, which keeps it from the game.
+	bool claims_press(const Ref<InputEvent> &p_event) const;
 	// A press of ui_cancel, but not the one React Native returned to the game.
 	bool is_back_press(const Ref<InputEvent> &p_event) const;
 	// Keeps the press, and its release, from the game.

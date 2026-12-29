@@ -97,6 +97,44 @@ S=artifacts/hud-comparison/campaigns/stress
 python3 scripts/hud_comparison/analyze.py $S --protocol $P --exports $S/exports.json
 ```
 
+### Rounded shapes
+
+The HUD above draws flat rectangles only. [`protocol-rounded.json`](../../samples/hud-comparison/protocol-rounded.json)
+runs the same arms with `--rounded`, where both HUDs round their panels, slots and bars and put
+a border on the enemy panels and the slots: B through its theme's `StyleBoxFlat`s, C through
+`borderRadius` and `borderWidth`. Its analysis is descriptive, like the long list's.
+[`hud-comparison-rounded/`](hud-comparison-rounded/report.md) holds its latest campaign, run like the
+ones above; all 72 runs were valid, and C's checkpoint frames differed from B's in at most 0.40%
+of their pixels.
+
+| Measure | B (GDScript) | C (React Native) | C − B |
+|---|---|---|---|
+| p95 frame time | 0.885 ms | 0.568 ms | −35.3% (−36.9 to −32.7) |
+| median frame time | 0.726 ms | 0.406 ms | −43.9% (−44.3 to −43.3) |
+| p99 frame time | 1.13 ms | 0.861 ms | −24.3% (−25.0 to −23.0) |
+| share of long frames | 0 | 0 | 0 (0 to 0) |
+| process CPU | 56.4 ms/s | 41.5 ms/s | −26.5% (−26.9 to −25.9) |
+| main-thread CPU | 43.5 ms/s | 25.5 ms/s | −41.4% (−41.9 to −40.9) |
+| median input latency | 1.07 ms | 1.47 ms | +0.40 ms (0.38 to 0.42) |
+| peak RSS | 231 MB | 274 MB | +43.1 MB (41.4 to 44.0) |
+| startup | 670 ms | 700 ms | +30 ms (20 to 50) |
+| draw calls | 159 | 18 | −141 in every slot |
+
+Rounded shapes take as many draw calls as flat ones, but more rectangles each: up to seven for a
+background and eight for a border. In a scene of 1,000 cells with a label each, in the editor on the
+reference machine, the median frame takes 0.59 ms with square cells and 0.89 ms with
+`borderRadius: 4`. Rounded cells took 5.0 ms and 2,000 draw calls before they drew from the
+shared textures. What still draws on its own is listed under
+[rendering](../reference.md#rendering).
+
+```sh
+P=samples/hud-comparison/protocol-rounded.json
+python3 scripts/hud_comparison/run.py --protocol $P parity
+python3 scripts/hud_comparison/run.py --output gamescope --protocol $P campaign rounded
+S=artifacts/hud-comparison/campaigns/rounded
+python3 scripts/hud_comparison/analyze.py $S --protocol $P --exports $S/exports.json
+```
+
 ### godot-react-ui
 
 [`protocol-react-ui.json`](../../samples/hud-comparison/protocol-react-ui.json) adds arm D, the

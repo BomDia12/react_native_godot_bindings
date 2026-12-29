@@ -99,7 +99,7 @@ func mouse_button(position: Vector2, button: MouseButton, pressed: bool, cancele
 
 func key_event(keycode: Key, pressed: bool, echo := false) -> void:
 	var event := InputEventKey.new()
-	event.device = 1
+	event.device = InputEvent.DEVICE_ID_KEYBOARD
 	event.keycode = keycode
 	event.physical_keycode = keycode
 	event.pressed = pressed

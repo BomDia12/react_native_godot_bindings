@@ -1,4 +1,4 @@
-import React, {useRef} from 'react';
+import React, {useRef, useState} from 'react';
 import {type HostInstance, Platform, View} from 'react-native';
 import type {GodotColor} from 'godot-react-native';
 import {GodotAppRegistry, useGodotAlert} from 'godot-react-native/app-registry';
@@ -11,6 +11,7 @@ import {getGodotModule, useGodotModule} from 'godot-react-native/modules';
 import {useGodotRootState} from 'godot-react-native/root';
 import {call, onChanged, useGodotScene} from 'godot-react-native/scene';
 import 'godot-react-native/setup';
+import {TouchButton, useFinger} from 'godot-react-native/touch';
 import {color, int64} from 'godot-react-native/values';
 
 type Enemy = {health: number};
@@ -49,6 +50,20 @@ function Scoreboard({score, tint, onReset}: {score: number; tint: GodotColor; on
 }
 
 GodotAppRegistry.registerComponent('Scoreboard', () => withGodotContract(Scoreboard, {reset: 'onReset'}));
+GodotAppRegistry.registerComponent('Scores', () => withGodotContract(Scoreboard, {reset: {prop: 'onReset', arguments: 1}}));
+function Controls() {
+  const [thumb, setThumb] = useState({dx: 0, dy: 0});
+  const finger = useFinger({onMove: setThumb, onEnd: (_finger, canceled: boolean) => setThumb({dx: 0, dy: canceled ? 1 : 0})});
+  return (
+    <View {...finger} style={{left: thumb.dx}}>
+      <TouchButton onPressIn={() => {}} onPress={() => {}} hitSlop={8} style={({pressed}) => pressed && {opacity: 0.5}}>
+        {({pressed}) => <View collapsable={!pressed} />}
+      </TouchButton>
+    </View>
+  );
+}
+
+GodotAppRegistry.registerComponent('Controls', () => Controls);
 postGodotMessage('ready');
 const total: number = getGodotModule('Scores').call<number>('total', 1, 2);
 

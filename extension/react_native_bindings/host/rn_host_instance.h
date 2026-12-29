@@ -2,6 +2,7 @@
 
 #include "../rn_godot.h"
 #include "rn_frame_clock.h"
+#include "rn_held_messages.h"
 #include "rn_host_teardown.h"
 #include "rn_service_settings.h"
 
@@ -131,6 +132,9 @@ private:
 		facebook::react::SchedulerPriority priority;
 	};
 	std::vector<SurfaceWork> waiting_surface_work;
+	std::function<ReactNativeRootView *(facebook::react::SurfaceId)> find_root;
+	// Messages for the application.
+	RNHeldMessages held_messages;
 	RNHostRuntime runtime;
 	std::unique_ptr<RNHostTeardown> teardown;
 	std::shared_ptr<RNRuntimeTelemetry> telemetry;
@@ -169,6 +173,7 @@ private:
 
 	void _on_js_thread(std::function<void()> p_task, facebook::react::SchedulerPriority p_priority = facebook::react::SchedulerPriority::ImmediatePriority);
 	void _on_js_thread_after_segments(std::function<void()> p_task, facebook::react::SchedulerPriority p_priority = facebook::react::SchedulerPriority::ImmediatePriority);
+	void _after_effects(std::function<void()> p_task);
 	void _report_error(const String &p_error);
 	std::vector<Segment> _segment_files(const String &p_bundle) const;
 	void _download_segments(const String &p_bundle, std::vector<Segment> p_downloaded, std::function<void(std::vector<Segment>)> p_done);

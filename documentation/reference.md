@@ -200,8 +200,9 @@ A root's script can override any of Control's virtual methods:
 
 - **`_input`** sees every event React leaves unhandled. React reads events in an internal
   child just before it.
-- **`_gui_input`** doesn't see presses React claims; the root accepts them in the handler
-  of its own `gui_input` signal, which connected handlers still see.
+- **`_gui_input`** needs a [`mouse_filter`](#input) other than `MOUSE_FILTER_IGNORE`, and doesn't
+  see presses React claims; the root accepts them in the handler of its own `gui_input` signal,
+  which connected handlers still see.
 - **`_get_minimum_size`** replaces the size `fit_content` sets.
 - **`_get_configuration_warnings`**: replaces the root's own warnings.
 
@@ -216,27 +217,97 @@ meant for scripts: `_react_native_tag` (the React tag of a view's control) and
 ## Input
 
 A pointer press, wheel, touch or drag that React claims for a view doesn't reach the game's
-`_unhandled_input`. Over a root's empty area, a `box-none` view or a
-`pointerEvents="none"` subtree, it does. Mouse motion always reaches the game. Native
-controls inside React, such as a ScrollContainer or a LineEdit, handle events before the
-root accepts them.
+`_unhandled_input`. Mouse motion always reaches the game. Native controls inside React, such as
+a ScrollContainer or a LineEdit, handle events before the root accepts them.
 
-`pointerEvents` resolves in Godot: `box-none` lets the mouse through to children or what's
-behind, `box-only` keeps presses on the view. Pointer moves reach JavaScript only over
-views that listen to them or to the events derived from them.
+Where no view is under the pointer, input goes on to what is behind the root: another root, a
+Godot control, then the game's `_unhandled_input`. The same goes for a `box-none` view, which
+only its children cover, and a `pointerEvents="none"` subtree. `box-only` keeps presses on the
+view. A view that only lays out children isn't there at all, but one with a background, a
+handler or a `nativeID` is, even where it draws nothing. Pointer moves reach JavaScript only
+over views that listen to them or to the events derived from them.
+
+To layer a HUD and a menu, give each a root that fills the window, in the order they draw.
+Godot's own controls can go behind, between and above them:
+
+```jsx
+function Hud() {
+  return (
+    <View pointerEvents="box-none" style={{flex: 1, padding: 16}}>
+      <HealthBar />
+      <PauseButton />
+    </View>
+  );
+}
+```
+
+A root's `mouse_filter` starts as `MOUSE_FILTER_IGNORE`. With `MOUSE_FILTER_STOP` or
+`MOUSE_FILTER_PASS` the whole root is under the pointer: it hears `gui_input` and can take drops
+over its empty area, and hides what is behind it from the mouse, as any Godot control does. An
+open `Modal` covers its window whatever the filter is.
 
 A tap on a touch screen may slip by up to 8 units before a ScrollView around it takes the
 finger; `gui/common/default_scroll_deadzone` in the project settings changes the distance.
 Godot's emulated mouse events don't reach React, so one tap is one touch.
 
 Roots share one application: `TouchEvent.touches` lists every root's contacts and the first
-contact is the primary pointer. A touch in one root can't take the responder from another
-root, and any touch end releases it.
+contact is the primary pointer.
+
+### Several fingers
+
+React Native has one responder per application: while a finger holds a `Pressable` or a
+`PanResponder` view, in any root, no other one answers. The responder is released when the last
+touch that started inside it ends, and `PanResponder` averages the movement of every finger on
+the screen. For on-screen game controls, `godot-react-native/touch` follows each finger on its own,
+as Godot's `TouchScreenButton` does:
+
+- **`TouchButton`** is pressed from the touch until that finger lifts, wherever it is by then.
+  `onPressIn` and `onPressOut` report both, and `onPress` a lift over the button. `style` and
+  `children` can be functions of `{pressed}`, as in `Pressable`. A mouse, `ui_accept` on a
+  `focusable` one and screen readers press it too.
+- **`useFinger({onStart, onMove, onEnd}, disabled)`** returns handlers to spread on a `View`. Each
+  call gets `{x, y, dx, dy}`: where in the root the first finger on the view is, and how far it
+  moved. `onEnd` also gets whether the touch was canceled.
+
+A stick to hold while another finger fires:
+
+```jsx
+import {useState} from 'react';
+import {View} from 'react-native';
+import {TouchButton, useFinger} from 'godot-react-native/touch';
+
+function Stick({onMove}) {
+  const [thumb, setThumb] = useState({x: 0, y: 0});
+  const move = (x, y) => {
+    setThumb({x, y});
+    onMove(x / 50, y / 50);
+  };
+  const finger = useFinger({
+    onMove: ({dx, dy}) => {
+      const scale = Math.min(1, 50 / Math.hypot(dx, dy));
+      move(dx * scale, dy * scale);
+    },
+    onEnd: () => move(0, 0),
+  });
+  return (
+    <View {...finger} pointerEvents="box-only" style={{width: 150, height: 150, borderRadius: 75, backgroundColor: '#ffffff33'}}>
+      <View style={{margin: 50, width: 50, height: 50, borderRadius: 25, backgroundColor: 'white', transform: [{translateX: thumb.x}, {translateY: thumb.y}]}} />
+    </View>
+  );
+}
+
+const Controls = ({move, fire}) => (
+  <View pointerEvents="box-none" style={{flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', padding: 24}}>
+    <Stick onMove={move} />
+    <TouchButton onPressIn={() => fire(true)} onPressOut={() => fire(false)} style={({pressed}) => ({width: 80, height: 80, borderRadius: 40, backgroundColor: pressed ? 'red' : 'darkred'})} />
+  </View>
+);
+```
 
 ### Gamepads and focus
 
-Godot's `ui_*` actions move focus between focusable views, and `ui_accept` from a
-non-keyboard device presses the focused view; press and release must reach the same view.
+Godot's `ui_*` actions move focus between focusable views, and `ui_accept`, by default Enter and
+Space, presses the focused view; press and release must reach the same view.
 Godot binds no gamepad button to `ui_accept`
 or `ui_cancel` by default; add them in the Input Map. `nextFocusUp`/`Down`/`Left`/`Right`/
 `Forward` take a view's React tag (`findNodeHandle`), and `hasTVPreferredFocus` takes focus.
@@ -459,8 +530,11 @@ A module uses the binding grammar, serves every root and survives hard reloads.
 | One root to Godot | signal `root.message_received(name, payload)` | `usePostGodotMessage()(name, payload)` |
 | The application to Godot | signal `ReactNativeHost.message_received(name, payload)` | `postGodotMessage(name, payload)` |
 
-Messages arrive in order and return nothing. They can't carry Objects. A message for a root
-that isn't running is dropped with a warning.
+Messages arrive in order and return nothing. They can't carry Objects. A scene can post to its
+root from `_ready()`: messages wait until the root's first components have run their effects,
+where `useGodotMessage` starts to listen, and those for the application until the bundle and the
+components of the first roots have. A component that mounts later only gets the messages posted
+after that. A message for a root outside the tree is dropped with a warning.
 
 ### Viewports
 
@@ -503,7 +577,8 @@ Values save with the scene in `contract_values`.
 From React, the build writes `godot/contracts.ts` (a `<Component>Props` type per contract),
 `godot/registry.ts` (registers each contract component with `withGodotContract`) and, once,
 `components/<Component>.tsx`. Props arrive in camelCase (`max_health_2` becomes
-`maxHealth_2`), and each event is an `on<Event>` prop. `build-godot` and `run-godot`
+`maxHealth_2`), and each event is an `on<Event>` prop. An event sends as many arguments as its
+contract declares and leaves out the rest, so one without any can be an `onPress`. `build-godot` and `run-godot`
 regenerate the files with `godot --headless --editor --react-native-generate-contracts`,
 writing only files that changed.
 
@@ -524,15 +599,19 @@ dotted included), outline and box shadows.
 - **`filter`, `mixBlendMode`, `isolation: 'isolate'` and `godotMaterial`** render the subtree
   through an internal `SubViewport`. Godot maps input through it, but screen readers announce
   focus inside it as the window.
+- **`opacity`** fades every view of the subtree by itself, so views that overlap show through each
+  other, as on Android. To fade a panel and its contents as one picture, add
+  `isolation: 'isolate'` to it; each such view draws into its own viewport.
 - Transforms pivot at the view's center; skew is ignored with a one-time warning. `cursor`
   sets the Godot cursor shape, inherited where descendants use `auto`.
 - Views that only lay out are flattened away, as upstream does.
 - Godot starts a new draw call when the texture, the material or the clip changes. Solid
-  backgrounds without rounded corners, text and images of up to 64 × 64 pixels that Godot
-  imported draw from textures React Native shares between them, so they draw together. Rounded
-  corners, borders, gradients, shadows, distance-field, bitmap, LCD-antialiased and mipmapped
-  fonts, text under `oversampling_with_scale`, color emoji and other images take draw calls of
-  their own. A shader that a game sets on the Godot control of a Text or an Image sees the
+  backgrounds, borders and outlines, text and images of up to 64 × 64 pixels that Godot
+  imported draw from textures React Native shares between them, so they draw together. Corners
+  may be rounded, by up to 96 pixels of the screen. Boxes that are rotated, borders whose edges
+  have several colors or that are dashed or dotted, gradients, shadows, distance-field, bitmap,
+  LCD-antialiased and mipmapped fonts, text under `oversampling_with_scale`, color emoji and
+  other images take draw calls of their own. A shader that a game sets on the Godot control of a Text or an Image sees the
   shared texture as `TEXTURE`.
   These textures hold up to 2048 × 1024 pixels in all. When they are full, new glyphs and images
   draw on their own until the textures are filled again with the images mounted under all roots
@@ -587,6 +666,14 @@ text, and is hidden when an ellipsis or `numberOfLines` removes it. Copied text 
   to the click.
 
 ### Godot components
+
+Each is the default export of its own path:
+
+```jsx
+import GodotScene from 'godot-react-native/GodotScene';
+
+<GodotScene source="res://ui/minimap.tscn" style={{width: 200, height: 200}} />;
+```
 
 | Import from `godot-react-native/` | Wraps |
 |---|---|

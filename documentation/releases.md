@@ -59,7 +59,7 @@ and GCC 8's `libstdc++`, which RHEL 8, Debian 10, Ubuntu 20.04 and newer have. L
 
 Package exports: `godot-react-native`, which only has types, and, under `godot-react-native/`,
 `metro`, `resolver`, `assets`, `app-registry`, `contracts`, `scene`, `messages`, `modules`, `input`,
-`audio`, `i18n`, `root`, `GodotWindow`, `GodotScene`, `GodotProgressBar`, `GodotTextureProgressBar`,
+`audio`, `i18n`, `root`, `touch`, `GodotWindow`, `GodotScene`, `GodotProgressBar`, `GodotTextureProgressBar`,
 `GodotRichText`, `GodotViewportView`, `GodotVideo`, `fonts`, `values`, `package.json`, `setup`,
 `specs/*`, `babel`, `tsconfig.json`.
 

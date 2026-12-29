@@ -36,6 +36,8 @@ func _attach(root: ReactNativeRootView, target: Object, binding: RNSceneBinding)
 func _add_root(application_key: String, rect: Rect2) -> ReactNativeRootView:
 	var root := ReactNativeRootView.new()
 	root.application_key = application_key
+	if Layout.rounded:
+		root.initial_properties = {"rounded": true}
 	root.theme = THEME
 	root.position = rect.position
 	root.size = rect.size

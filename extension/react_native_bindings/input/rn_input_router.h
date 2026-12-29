@@ -86,7 +86,7 @@ public:
 	// Returns the pressed view's focus control after a primary press.
 	Control *route_pointer(const Ref<InputEvent> &p_event, const Target &p_target, const Position &p_position);
 	void route_key(const Ref<InputEventKey> &p_key, const Target &p_target);
-	// Clicks the focused view, for Enter, Space and a gamepad's ui_accept. Focus
+	// Clicks the focused view for a press of ui_accept, on any device. Focus
 	// can move while the button is down, so both ends must reach the same view.
 	void route_accept(bool p_pressed, const Target &p_target);
 	void view_destroyed(facebook::react::Tag p_tag);

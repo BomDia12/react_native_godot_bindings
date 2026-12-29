@@ -26,6 +26,7 @@ struct RNCompiledContract {
 	RNValueSchema snapshot;
 
 	const RNContractProperty *find_property(const StringName &p_name) const;
+	const RNContractEvent *find_event(const StringName &p_name) const;
 };
 
 // What a React component receives from Godot and sends back, declared as a

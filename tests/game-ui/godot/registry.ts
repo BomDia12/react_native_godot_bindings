@@ -5,4 +5,4 @@ import EnemyHealthBar from '../components/EnemyHealthBar';
 import EnemyRoster from '../components/EnemyRoster';
 
 GodotAppRegistry.registerComponent('EnemyHealthBar', () => withGodotContract(EnemyHealthBar, {}));
-GodotAppRegistry.registerComponent('EnemyRoster', () => withGodotContract(EnemyRoster, {mark: 'onMark', heal: 'onHeal'}));
+GodotAppRegistry.registerComponent('EnemyRoster', () => withGodotContract(EnemyRoster, {mark: {prop: 'onMark', arguments: 1}, heal: {prop: 'onHeal', arguments: 2}, clear: {prop: 'onClear', arguments: 0}}));

@@ -42,8 +42,11 @@ func press(button: JoyButton) -> void:
 	push(button, false)
 
 func push_enter(pressed: bool) -> void:
+	push_key(KEY_ENTER, pressed)
+
+func push_key(keycode: Key, pressed: bool) -> void:
 	var event := InputEventKey.new()
-	event.keycode = KEY_ENTER
+	event.keycode = keycode
 	event.pressed = pressed
 	get_viewport().push_input(event)
 
@@ -178,6 +181,29 @@ func check_other_root() -> bool:
 	other.queue_free()
 	return true
 
+# The Input Map says which keys press a view, as it does for Godot's buttons.
+func check_remapped_accept() -> bool:
+	var presses: int = await js("__godotGamepad.presses.length")
+	var original := InputMap.action_get_events("ui_accept")
+	var interact := InputEventKey.new()
+	interact.keycode = KEY_E
+	InputMap.action_add_event("ui_accept", interact)
+	for event in original:
+		if event is InputEventKey:
+			InputMap.action_erase_event("ui_accept", event)
+	for keycode: Key in [KEY_SPACE, KEY_ENTER, KEY_E]:
+		push_key(keycode, true)
+		push_key(keycode, false)
+	await get_tree().create_timer(0.2).timeout
+	InputMap.action_erase_event("ui_accept", interact)
+	for event in original:
+		if event is InputEventKey:
+			InputMap.action_add_event("ui_accept", event)
+	presses = await js("__godotGamepad.presses.length") - presses
+	if presses != 1:
+		fail("Space, Enter and E pressed the button %d times with only E in ui_accept" % presses)
+	return not failed
+
 func _run() -> void:
 	if not await wait_until(func(): return focused("first"), "hasTVPreferredFocus to focus the first button"):
 		return
@@ -208,6 +234,8 @@ func _run() -> void:
 	var presses = await js("__godotGamepad.presses")
 	if presses != ["last", "last", "last"]:
 		fail("a view that saw only the release of A or Enter was pressed: %s" % [presses])
+		return
+	if not await check_remapped_accept():
 		return
 
 	await js("__godotListenForBack(true)")

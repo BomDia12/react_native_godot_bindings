@@ -126,7 +126,7 @@ bool rn_contract_sources(const Vector<Ref<RNComponentContract>> &p_contracts, RN
 				arguments.push_back(vformat("%s: %s", rn_contract_prop_name(argument_definition["name"]), writer.type_of(argument_definition["value"])));
 			}
 			props += vformat("  %s: (%s) => void;\n", rn_contract_event_prop(definition["name"]), String(", ").join(arguments));
-			events += vformat("%s%s: '%s'", events.is_empty() ? "" : ", ", definition["name"], rn_contract_event_prop(definition["name"]));
+			events += vformat("%s%s: {prop: '%s', arguments: %d}", events.is_empty() ? "" : ", ", definition["name"], rn_contract_event_prop(definition["name"]), arguments.size());
 		}
 		props += "};\n\n";
 		map += vformat("  %s: %sProps;\n", component, component);

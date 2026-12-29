@@ -20,7 +20,10 @@ function MessagesApp() {
     post('pong', payload);
   });
   useEffect(() => {
-    communication.messagesReady = true;
+    const subscription = onGodotMessage('early-broadcast', () => {
+      communication.earlyBroadcasts = (communication.earlyBroadcasts ?? 0) + 1;
+    });
+    return () => subscription.remove();
   }, []);
   return <View style={{flex: 1}} />;
 }

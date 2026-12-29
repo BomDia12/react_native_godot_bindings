@@ -10,24 +10,24 @@ const SLOT_STEP = 100;
 const SLOTS_TOP = 360;
 const OBJECTIVE = '[b]Defeat the three sentries[/b]';
 
-function Bar({fraction, style, testIDs}) {
+function Bar({fraction, rounded, style, testIDs}) {
   return (
-    <View testID={testIDs?.[0]} style={[styles.track, style]}>
-      <View testID={testIDs?.[1]} style={[styles.fill, {width: `${fraction * 100}%`}]} />
+    <View testID={testIDs?.[0]} style={[styles.track, rounded && styles.roundedBar, style]}>
+      <View testID={testIDs?.[1]} style={[styles.fill, rounded && styles.roundedBar, {width: `${fraction * 100}%`}]} />
     </View>
   );
 }
 
-function ComparisonEnemy({rootTag}) {
+function ComparisonEnemy({rootTag, rounded}) {
   const scene = useGodotScene(rootTag);
   if (scene == null) {
     return null;
   }
   const {name, health, maxHealth} = scene.value;
   return (
-    <View style={styles.enemy}>
+    <View style={[styles.enemy, rounded && styles.bordered, rounded && styles.borderedEnemy]}>
       <Text style={styles.text}>{name}</Text>
-      <Bar fraction={health / maxHealth} testIDs={['health-track', 'health-fill']} />
+      <Bar fraction={health / maxHealth} rounded={rounded} testIDs={['health-track', 'health-fill']} />
       <Text testID="enemy-label" style={styles.text}>{`${health}/${maxHealth}`}</Text>
     </View>
   );
@@ -60,7 +60,7 @@ function ComparisonInventory({rootTag}) {
   );
 }
 
-function ComparisonHud({rootTag}) {
+function ComparisonHud({rootTag, rounded}) {
   const scene = useGodotScene(rootTag);
   if (scene == null) {
     return null;
@@ -68,9 +68,9 @@ function ComparisonHud({rootTag}) {
   const {party, slots} = scene.value;
   const move = (from, to) => call(rootTag, scene.handle, 'move', [from, to]);
   return (
-    <View style={styles.hud}>
+    <View style={[styles.hud, rounded && styles.rounded]}>
       <Text testID="party-label" style={[styles.text, styles.party]}>{`${party.health}/${party.maximum}`}</Text>
-      <Bar fraction={party.health / party.maximum} style={styles.partyBar} />
+      <Bar fraction={party.health / party.maximum} rounded={rounded} style={styles.partyBar} />
       <GodotViewportView viewport="minimap" style={styles.minimap} />
       {slots.map((item, index) => (
         <View
@@ -78,7 +78,7 @@ function ComparisonHud({rootTag}) {
           godotDragData={item ? {type: 'item', from: index} : undefined}
           godotDropTypes={['item']}
           onGodotDrop={event => move(event.nativeEvent.data.from, index)}
-          style={[styles.slot, {left: 16 + SLOT_STEP * index}]}>
+          style={[styles.slot, rounded && styles.bordered, {left: 16 + SLOT_STEP * index}]}>
           <Text testID={`slot-${index}`} style={styles.text}>
             {item}
           </Text>
@@ -94,6 +94,10 @@ const styles = StyleSheet.create({
   enemy: {flex: 1, padding: 6, backgroundColor: '#2a2a2a', justifyContent: 'space-between'},
   track: {height: 8, backgroundColor: '#444444'},
   fill: {height: '100%', backgroundColor: '#5aa05a'},
+  rounded: {borderRadius: 8},
+  bordered: {borderRadius: 8, borderWidth: 2, borderColor: '#5a5a5a'},
+  borderedEnemy: {padding: 4},
+  roundedBar: {borderRadius: 4},
   row: {height: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4},
   icon: {width: 24, height: 24, marginRight: 8},
   title: {flex: 1},

@@ -306,6 +306,7 @@ RNHostInstance::RNHostInstance(const Setup &p_setup) :
 	theme = p_setup.theme;
 	shaper = std::make_shared<RNTextShaper>(theme);
 	shaper->set_telemetry(telemetry);
+	find_root = p_setup.find_root;
 	scenes = std::make_shared<RNSceneBindings>([queue = main_thread](std::function<void()> p_task) { queue->post(std::move(p_task)); }, p_setup.find_root, p_setup.find_module);
 	host_events = std::make_shared<RNGodotHostEvents>();
 	auto image_loader = std::make_shared<RNImageLoader>(images, main_thread);
@@ -514,6 +515,16 @@ void RNHostInstance::_bundle_loaded(const std::vector<Segment> &p_startup) {
 		_on_js_thread(std::move(work.task), work.priority);
 	}
 	waiting_surface_work.clear();
+	_after_effects([this] {
+		held_messages.release([this](const String &p_name, const Variant &p_payload) { host_events->send_message(std::nullopt, p_name, p_payload); });
+	});
+}
+
+// Runs p_task on the main thread when the components of the roots that started
+// before have run their first effects, where they start to listen. React renders
+// and runs effects at higher priorities.
+void RNHostInstance::_after_effects(std::function<void()> p_task) {
+	_on_js_thread_after_segments([this, task = std::move(p_task)] { main_thread->post(task); }, SchedulerPriority::LowPriority);
 }
 
 void RNHostInstance::load_segment(const String &p_path, std::function<void(bool)> p_done) {
@@ -590,6 +601,11 @@ void RNHostInstance::start_surface(ReactNativeRootView *p_root, SurfaceId p_surf
 	_on_js_thread_after_segments([host = runtime.react_host.get(), p_surface, key = std::string(p_root->get_application_key().utf8().get_data()), properties = rn_dynamic_from_variant(rn_initial_properties(p_root->get_surface_properties())), constraints, context] {
 		host->startSurface(p_surface, key, properties, constraints, context);
 	});
+	_after_effects([this, p_surface] {
+		if (ReactNativeRootView *root = find_root(p_surface)) {
+			root->release_messages();
+		}
+	});
 }
 
 void RNHostInstance::stop_surface(ReactNativeRootView *p_root, bool p_stop_react) {
@@ -652,6 +668,10 @@ void RNHostInstance::root_state_changed(SurfaceId p_surface, const RNRootState &
 }
 
 void RNHostInstance::send_message(std::optional<int> p_root_tag, const String &p_name, const Variant &p_payload) {
+	if (!p_root_tag && held_messages.is_holding()) {
+		held_messages.add(p_name, p_payload);
+		return;
+	}
 	host_events->send_message(p_root_tag, p_name, p_payload);
 }
 

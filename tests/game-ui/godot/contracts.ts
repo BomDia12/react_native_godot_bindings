@@ -16,6 +16,7 @@ export type EnemyRosterProps = {
   marked: string | null;
   onMark: (enemyId: string) => void;
   onHeal: (enemyId: string, amount: number) => void;
+  onClear: () => void;
 };
 
 export type GodotContracts = {

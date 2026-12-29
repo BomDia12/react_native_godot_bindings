@@ -63,7 +63,6 @@ public:
 
 private:
 	enum GlyphPass {
-		PASS_SHADOW_OUTLINE,
 		PASS_SHADOW,
 		PASS_TEXT,
 	};

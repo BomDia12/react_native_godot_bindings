@@ -22,4 +22,6 @@ struct RNRoundedRect {
 	Vector<Point2> contour() const;
 	// Negative inside, in pixels.
 	real_t signed_distance(const Point2 &p_point) const;
+	// The same for an ellipse, approximately, from p_offset from its center, which can't be zero.
+	static real_t ellipse_distance(const Vector2 &p_offset, const Vector2 &p_radius);
 };

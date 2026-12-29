@@ -44,7 +44,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	hud = Control.new()
-	hud.theme = THEME
+	hud.theme = _rounded_theme() if Layout.rounded else THEME
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hud)
@@ -56,6 +56,15 @@ func _ready() -> void:
 	world.slots_changed.connect(_update_slots)
 	_update_inventory()
 	_update_slots()
+
+func _rounded_theme() -> Theme:
+	var theme: Theme = THEME.duplicate(true)
+	for look in [["panel", "Panel", Layout.RADIUS, 0], ["panel", "PanelContainer", Layout.RADIUS, Layout.BORDER_WIDTH], ["panel", "SlotPanel", Layout.RADIUS, Layout.BORDER_WIDTH], ["background", "ProgressBar", Layout.BAR_RADIUS, 0], ["fill", "ProgressBar", Layout.BAR_RADIUS, 0]]:
+		var box: StyleBoxFlat = theme.get_stylebox(look[0], look[1])
+		box.set_corner_radius_all(look[2])
+		box.set_border_width_all(look[3])
+		box.border_color = Layout.BORDER_COLOR
+	return theme
 
 func _add_enemy_panel(index: int) -> void:
 	var enemy: Node2D = world.enemies[index]

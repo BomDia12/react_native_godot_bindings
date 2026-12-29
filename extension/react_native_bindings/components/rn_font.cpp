@@ -4,6 +4,7 @@
 
 #include <godot_cpp/classes/font_file.hpp>
 #include <godot_cpp/classes/font_variation.hpp>
+#include <godot_cpp/classes/glyph.hpp>
 #include <godot_cpp/classes/text_server.hpp>
 
 Ref<Font> rn_load_font_family(const String &p_family, Dictionary &r_variation) {
@@ -36,6 +37,26 @@ Ref<Font> rn_load_font_family(const String &p_family, Dictionary &r_variation) {
 
 namespace {
 
+// Follows a character that has a plain form too, to ask for its emoji.
+constexpr char32_t EMOJI_VARIATION = 0xfe0f;
+constexpr char32_t ZERO_WIDTH_JOINER = 0x200d;
+constexpr int PROBE_SIZE = 16;
+
+bool may_be_emoji(char32_t p_character) {
+	return p_character == EMOJI_VARIATION || p_character == ZERO_WIDTH_JOINER || (p_character >= 0x2190 && p_character < 0x2c00) || (p_character >= 0x1f000 && p_character < 0x20000);
+}
+
+// A font of bitmaps scales the nearest one to the size, so its scale isn't 1.
+bool draws_bitmaps(const Ref<Font> &p_font) {
+	const TypedArray<RID> rids = p_font->get_rids();
+	if (rids.is_empty()) {
+		return false;
+	}
+	const RID font = rids[0];
+	const Ref<TextServer> server = rn_text_server();
+	return server->font_get_fixed_size(font) == 0 && !server->font_is_multichannel_signed_distance_field(font) && server->font_get_scale(font, PROBE_SIZE) != 1;
+}
+
 Ref<Font> styled_font(const Ref<Font> &p_base, const RNFontStyle &p_style, bool p_top_level) {
 	if (p_base.is_null()) {
 		return p_base;
@@ -62,11 +83,16 @@ Ref<Font> styled_font(const Ref<Font> &p_base, const RNFontStyle &p_style, bool 
 		coordinates[weight_tag] = p_style.weight;
 	}
 	variation->set_variation_opentype(coordinates);
-	if (p_style.weight > 400 && !variable) {
-		variation->set_variation_embolden(variation->get_variation_embolden() + (p_style.weight - 400) / 250.0f);
-	}
-	if (p_style.italic) {
-		variation->set_variation_transform(variation->get_variation_transform() * Transform2D(1, 0.2, 0, 1, 0, 0));
+	if (draws_bitmaps(p_base)) {
+		variation->set_variation_embolden(0);
+		variation->set_variation_transform(Transform2D());
+	} else {
+		if (p_style.weight > 400 && !variable) {
+			variation->set_variation_embolden(variation->get_variation_embolden() + (p_style.weight - 400) / 250.0f);
+		}
+		if (p_style.italic) {
+			variation->set_variation_transform(variation->get_variation_transform() * Transform2D(1, 0.2, 0, 1, 0, 0));
+		}
 	}
 	variation->set_spacing(TextServer::SPACING_GLYPH, variation->get_spacing(TextServer::SPACING_GLYPH) + int(Math::round(p_style.letter_spacing)));
 	Dictionary features = Dictionary(p_base->get_opentype_features()).duplicate();
@@ -95,4 +121,52 @@ Ref<Font> styled_font(const Ref<Font> &p_base, const RNFontStyle &p_style, bool 
 
 Ref<Font> rn_font_variation(const Ref<Font> &p_base, const RNFontStyle &p_style) {
 	return styled_font(p_base, p_style, true);
+}
+
+bool rn_keep_color_glyphs(const Ref<Font> &p_font, const String &p_text) {
+	const Ref<FontVariation> styled = p_font;
+	if (styled.is_null() || (styled->get_variation_embolden() == 0 && styled->get_variation_transform() == Transform2D())) {
+		return false;
+	}
+	String emoji;
+	for (int64_t i = 0; i < p_text.length(); ++i) {
+		const char32_t character = p_text[i];
+		if (may_be_emoji(character) || (i + 1 < p_text.length() && p_text[i + 1] == EMOJI_VARIATION)) {
+			emoji += String::chr(character);
+		}
+	}
+	if (emoji.is_empty()) {
+		return false;
+	}
+	const Ref<TextServer> server = rn_text_server();
+	const auto draws = [&](const Glyph &p_glyph) {
+		return server->font_get_glyph_texture_idx(p_glyph.font_rid, Vector2i(PROBE_SIZE, 0), p_glyph.index) >= 0;
+	};
+	const RID shaped = server->create_shaped_text();
+	server->shaped_text_add_string(shaped, emoji, p_font->get_rids(), PROBE_SIZE);
+	LocalVector<Glyph> glyphs;
+	LocalVector<Glyph> ellipsis;
+	rn_copy_glyphs(shaped, glyphs, ellipsis);
+	server->free_rid(shaped);
+	bool changed = false;
+	for (const Glyph &glyph : glyphs) {
+		const RID font = glyph.font_rid;
+		if (!font.is_valid() || glyph.index == 0 || emoji[glyph.start] == EMOJI_VARIATION || emoji[glyph.start] == ZERO_WIDTH_JOINER) {
+			continue;
+		}
+		const double embolden = server->font_get_embolden(font);
+		const Transform2D transform = server->font_get_transform(font);
+		if ((embolden == 0 && transform == Transform2D()) || draws(glyph)) {
+			continue;
+		}
+		server->font_set_embolden(font, 0);
+		server->font_set_transform(font, Transform2D());
+		if (draws(glyph)) {
+			changed = true;
+		} else {
+			server->font_set_embolden(font, embolden);
+			server->font_set_transform(font, transform);
+		}
+	}
+	return changed;
 }

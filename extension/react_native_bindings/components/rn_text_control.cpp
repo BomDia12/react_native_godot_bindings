@@ -58,19 +58,15 @@ RNTextControl::RNTextControl() {
 
 void RNTextControl::_notification(int p_what) {
 	switch (p_what) {
-		case RN_NOTIFICATION_ROTATION_CHANGED: {
-			box->set_rotated(rn_is_rotated(this));
-			queue_redraw();
-		} break;
 		// Fabric sizes new views before inserting them, and Godot only reports resizes inside the tree.
 		case NOTIFICATION_ENTER_TREE:
 		case NOTIFICATION_RESIZED: {
 			if (p_what == NOTIFICATION_ENTER_TREE) {
 				culled = false;
-				box->set_rotated(rn_is_rotated(this));
 			}
 			_shape();
 		} break;
+		case RN_NOTIFICATION_ROTATION_CHANGED:
 		case RN_NOTIFICATION_ATLAS_RENEWED: {
 			queue_redraw();
 		} break;

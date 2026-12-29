@@ -38,6 +38,8 @@ run_display view-text res://smoke/tests/frame_wait/SmokeMain.tscn frame-wait
 run_display view-text res://smoke/tests/native_sizing/NativeSizing.tscn native-sizing
 # Text in several spans draws glyph by glyph, which only a display run draws.
 run_display view-text res://smoke/tests/glyph_offsets/GlyphOffsets.tscn glyph-offsets
+# Color glyphs keep their pictures in bold and italic text.
+run_display view-text res://smoke/tests/color_glyphs/ColorGlyphs.tscn color-glyphs
 # Copied text leaves out the views inside it, which needs a clipboard.
 run_display view-text res://smoke/tests/text_layout/TextLayout.tscn text-layout
 # Only a display has a safe area.
