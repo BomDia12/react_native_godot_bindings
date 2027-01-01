@@ -141,7 +141,13 @@ void ReactNativeRootView::_notification(int p_what) {
 			emit_signal(SNAME("godot_drag_ended"), is_drag_successful());
 			host->root_drag_changed(this, Variant());
 		} break;
-		case NOTIFICATION_VISIBILITY_CHANGED:
+		case NOTIFICATION_VISIBILITY_CHANGED: {
+			// Godot sends a hidden control no more input, so its releases never come.
+			if (!is_visible_in_tree()) {
+				input_router.cancel_all();
+			}
+			_state_changed();
+		} break;
 		case NOTIFICATION_PAUSED:
 		case NOTIFICATION_UNPAUSED:
 		case NOTIFICATION_DISABLED:

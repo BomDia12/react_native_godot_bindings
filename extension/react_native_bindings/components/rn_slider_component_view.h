@@ -19,12 +19,14 @@ class RNSliderHost : public Control {
 	std::function<void()> drag_started;
 	std::function<void()> drag_ended;
 	std::function<void(double)> value_changed;
+	std::function<void(bool)> focus_changed;
 	Slider *slider = nullptr;
 	Rect2 area;
 
 	void _drag_started();
 	void _drag_ended(bool p_changed);
 	void _value_changed(double p_value);
+	void _focus_changed(bool p_focused);
 
 protected:
 	static void _bind_methods() {}
@@ -35,7 +37,7 @@ public:
 	// Where the slider lies, inside the border and padding.
 	void set_area(const Rect2 &p_area);
 	Slider *get_slider() const { return slider; }
-	void set_callbacks(std::function<void()> p_started, std::function<void()> p_ended, std::function<void(double)> p_changed);
+	void set_callbacks(std::function<void()> p_started, std::function<void()> p_ended, std::function<void(double)> p_changed, std::function<void(bool)> p_focus_changed);
 };
 
 class RNSliderComponentView : public RNBoxedComponentView {

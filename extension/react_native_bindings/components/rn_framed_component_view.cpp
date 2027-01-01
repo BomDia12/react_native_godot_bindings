@@ -7,6 +7,9 @@ using namespace facebook::react;
 RNFramedComponentView::RNFramedComponentView(Tag p_tag, Control *p_content) :
 		RNViewComponentView(p_tag), content(p_content) {
 	get_styled_container()->add_child(content);
+	auto *view = Object::cast_to<RNViewControl>(get_control());
+	content->connect(SNAME("focus_entered"), callable_mp(view, &RNViewControl::report_focus).bind(true));
+	content->connect(SNAME("focus_exited"), callable_mp(view, &RNViewControl::report_focus).bind(false));
 	raise_draw_reach(INFINITY);
 }
 

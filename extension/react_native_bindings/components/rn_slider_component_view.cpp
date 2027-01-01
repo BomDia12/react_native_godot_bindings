@@ -60,10 +60,11 @@ void override_icon(Control *p_control, const StringName &p_name, const Ref<Textu
 
 } // namespace
 
-void RNSliderHost::set_callbacks(std::function<void()> p_started, std::function<void()> p_ended, std::function<void(double)> p_changed) {
+void RNSliderHost::set_callbacks(std::function<void()> p_started, std::function<void()> p_ended, std::function<void(double)> p_changed, std::function<void(bool)> p_focus_changed) {
 	drag_started = std::move(p_started);
 	drag_ended = std::move(p_ended);
 	value_changed = std::move(p_changed);
+	focus_changed = std::move(p_focus_changed);
 }
 
 void RNSliderHost::_drag_started() {
@@ -81,6 +82,12 @@ void RNSliderHost::_drag_ended(bool) {
 void RNSliderHost::_value_changed(double p_value) {
 	if (value_changed) {
 		value_changed(p_value);
+	}
+}
+
+void RNSliderHost::_focus_changed(bool p_focused) {
+	if (focus_changed) {
+		focus_changed(p_focused);
 	}
 }
 
@@ -111,6 +118,8 @@ void RNSliderHost::set_vertical(bool p_vertical) {
 	slider->connect("drag_started", callable_mp(this, &RNSliderHost::_drag_started));
 	slider->connect("drag_ended", callable_mp(this, &RNSliderHost::_drag_ended));
 	slider->connect(SNAME("value_changed"), callable_mp(this, &RNSliderHost::_value_changed));
+	slider->connect("focus_entered", callable_mp(this, &RNSliderHost::_focus_changed).bind(true));
+	slider->connect("focus_exited", callable_mp(this, &RNSliderHost::_focus_changed).bind(false));
 }
 
 RNSliderComponentView::RNSliderComponentView(Tag p_tag, std::shared_ptr<RNImageService> p_images) :
@@ -123,7 +132,7 @@ RNSliderComponentView::RNSliderComponentView(Tag p_tag, std::shared_ptr<RNImageS
 RNSliderComponentView::~RNSliderComponentView() {
 	sources.clear_callbacks();
 	if (has_control()) {
-		host->set_callbacks(nullptr, nullptr, nullptr);
+		host->set_callbacks(nullptr, nullptr, nullptr, nullptr);
 	}
 }
 
@@ -251,7 +260,7 @@ void RNSliderComponentView::update_event_emitter(const EventEmitter::Shared &p_e
 	RNBoxedComponentView::update_event_emitter(p_emitter);
 	auto emitter = std::static_pointer_cast<const RNCSliderEventEmitter>(p_emitter);
 	if (!emitter) {
-		host->set_callbacks(nullptr, nullptr, nullptr);
+		host->set_callbacks(nullptr, nullptr, nullptr, nullptr);
 		return;
 	}
 	host->set_callbacks(
@@ -265,5 +274,6 @@ void RNSliderComponentView::update_event_emitter(const EventEmitter::Shared &p_e
 				const Float value = Float(clamped);
 				// The package's JS sends onChange to the same handler, so one event is enough.
 				emitter->onRNCSliderValueChange({ .value = value, .fromUser = true });
-			});
+			},
+			[emitter](bool p_focused) { p_focused ? emitter->onFocus() : emitter->onBlur(); });
 }

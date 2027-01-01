@@ -7,12 +7,14 @@ import {AppRegistry, View} from 'react-native';
 global.__reference = {};
 
 const Colors = require('./colors').default;
+const Input = require('./input').default;
 const Motion = require('./motion').default;
 const Texts = require('./texts').default;
 
 AppRegistry.registerComponent('GodotReferenceApp', () => () => (
   <View style={{flex: 1}}>
     <Motion />
+    <Input />
     <Colors />
     <Texts />
   </View>

@@ -59,6 +59,8 @@ public:
 	bool _has_point(const Point2 &p_point) const override;
 	void set_hit_slop(const Vector4 &p_hit_slop) { hit_slop = p_hit_slop; }
 	void set_menu_entries(const Array &p_entries);
+	// Also for the focus of a Godot control that fills this view.
+	void report_focus(bool p_focused);
 	void set_focus_callback(std::function<void(bool)> p_callback) { focus_changed = std::move(p_callback); }
 	void set_menu_callbacks(std::function<void(const String &)> p_action, std::function<void()> p_opening);
 	// Paints the view box, or nothing when p_visible is false.

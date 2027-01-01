@@ -63,6 +63,8 @@ protected:
 public:
 	static constexpr const char *GROUP = "_rn_effect_hosts";
 	RNEffectHost();
+	// The focused control of a viewport, or of an effect host in it.
+	static Control *focus_owner(Viewport *p_viewport);
 	void _input(const Ref<InputEvent> &p_event) override;
 	void _unhandled_input(const Ref<InputEvent> &p_event) override;
 	bool _propagate_input_event(const Ref<InputEvent> &p_event) const override;
