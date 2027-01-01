@@ -157,8 +157,13 @@ def main() -> int:
     if "ERROR:" in output or "WARNING:" in output:
         sys.exit(f"The editor reported problems starting and quitting; see {LOGS}/editor-quit.log")
 
+    # The release build that the export runs removes the images of LogBox.
+    run("development-bundle", [shutil.which("node"), "node_modules/godot-react-native/scripts/build.cjs", "--project-root", ".", "--dev", "true"])
+    import_project(editor)
     pack = LOGS / "game.pck"
-    run("export", [editor, "--headless", "--path", ".", "--export-pack", "Linux", str(pack)])
+    output = run("export", [editor, "--headless", "--path", ".", "--export-pack", "Linux", str(pack)])
+    if "Can't open file" in output:
+        sys.exit(f"The export looked for files that its build removed; see {LOGS}/export.log")
     files = pack_files(pack)
     if not BUNDLE_FILES <= set(files):
         sys.exit(f"The export doesn't hold the bundle: {', '.join(sorted(BUNDLE_FILES))}")

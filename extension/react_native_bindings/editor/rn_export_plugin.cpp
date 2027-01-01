@@ -66,6 +66,8 @@ void RNExportPlugin::_export_begin(const PackedStringArray &p_features, bool p_d
 	if (!rn_has_react_project()) {
 		return;
 	}
+	PackedStringArray previous_files;
+	collect_files(output_directory, previous_files);
 	String output;
 	if (!_build(output)) {
 		_fail(vformat("The React Native release bundle could not be built:\n%s", output));
@@ -75,7 +77,15 @@ void RNExportPlugin::_export_begin(const PackedStringArray &p_features, bool p_d
 	// imported now to be included.
 	PackedStringArray files;
 	collect_files(output_directory, files);
-	rn_update_files(files);
+	// The editor also forgets the files that the build removed, such as the
+	// images that only a development bundle shows.
+	PackedStringArray changed_files = files;
+	for (const String &file : previous_files) {
+		if (!files.has(file)) {
+			changed_files.push_back(file);
+		}
+	}
+	rn_update_files(changed_files);
 	PackedStringArray assets;
 	for (const String &file : files) {
 		if (rn_is_importable(file) && file != bundle && !is_tooling_file(file, project_root, output_directory)) {
