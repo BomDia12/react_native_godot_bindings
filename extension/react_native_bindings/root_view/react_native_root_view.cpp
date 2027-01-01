@@ -831,8 +831,12 @@ void ReactNativeRootView::_route(const Ref<InputEvent> &p_event, RNComponentView
 	} else {
 		return;
 	}
+	// The root may have left the tree since the input came.
+	if (!views) {
+		return;
+	}
 	const Transform2D root_transform = get_screen_transform();
-	if (!views || Math::is_zero_approx(root_transform.determinant())) {
+	if (Math::is_zero_approx(root_transform.determinant())) {
 		return;
 	}
 	RNInputRouter::Position position;
