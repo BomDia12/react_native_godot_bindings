@@ -519,7 +519,14 @@ func _ready() -> void:
 A module uses the binding grammar, serves every root and survives hard reloads.
 `unregister_module(name)` removes it. `godot-react-native/modules` exports
 `getGodotModule(name)` (`{ready, read(), call(), callAsync(), onChanged()}`),
-`onModuleChanged(name, callback)` and `useGodotModule(name)`.
+`onModuleChanged(name, callback)` and `useGodotModule(name)`, which returns
+`{module, value, sequence}`: what `getGodotModule()` gives, and the latest snapshot with its
+number. It returns `null` while the module isn't registered.
+
+```jsx
+const scoreboard = useGodotModule('Scoreboard');
+return <Button title={`${scoreboard?.value.score ?? 0}`} onPress={() => scoreboard?.module.callAsync('add', 1)} />;
+```
 
 ### Messages
 
@@ -675,14 +682,20 @@ import GodotScene from 'godot-react-native/GodotScene';
 <GodotScene source="res://ui/minimap.tscn" style={{width: 200, height: 200}} />;
 ```
 
-| Import from `godot-react-native/` | Wraps |
-|---|---|
-| `GodotScene` | A `PackedScene` (`source`), loaded on a thread. Non-Control scenes render in a `SubViewport` |
-| `GodotProgressBar`, `GodotTextureProgressBar` | `ProgressBar`, `TextureProgressBar` |
-| `GodotRichText` | `RichTextLabel` with BBCode and `customEffects`; `GodotRichTextCommands.reveal()` types it out |
-| `GodotViewportView` | A [registered viewport](#viewports) (`matchSize`, `forwardInput`) |
-| `GodotVideo` | `VideoStreamPlayer` |
-| `GodotWindow` | `Window` |
+All take the props of `View` and the ones below. `?` marks an optional prop, and the value in
+parentheses is its default; after an event, the parentheses hold what its `nativeEvent` carries:
+
+| Import from `godot-react-native/` | Wraps | Props |
+|---|---|---|
+| `GodotScene` | A `PackedScene`, loaded on a thread. Non-Control scenes render in a `SubViewport` | `source` (a `res://` path), `onLoad?`, `onError?` (`message`) |
+| `GodotProgressBar` | `ProgressBar` | `value?` (0), `minimumValue?` (0), `maximumValue?` (100), `step?` (0, continuous), `fillMode?` (`'beginToEnd'`, `'endToBegin'`, `'topToBottom'`, `'bottomToTop'`), `showPercentage?` (false) |
+| `GodotTextureProgressBar` | `TextureProgressBar` | The range props of `GodotProgressBar`; `fillMode?` (`'leftToRight'`, `'rightToLeft'`, `'topToBottom'`, `'bottomToTop'`, `'clockwise'`, `'counterClockwise'`, `'bilinearLeftAndRight'`, `'bilinearTopAndBottom'`, `'clockwiseAndCounterClockwise'`); `underTexture?`, `progressTexture?` and `overTexture?` (image sources); `underTint?`, `progressTint?` and `overTint?`; `radialInitialAngle?` (0), `radialFillDegrees?` (360) and `radialCenterOffset?` (`{x, y}`); `nineSliceStretch?` (false) and `stretchMargins?` (`{left, top, right, bottom}`) |
+| `GodotRichText` | `RichTextLabel` | `bbcode?`, `customEffects?` (paths of `RichTextEffect` resources), `visibleRatio?` (1), `visibleCharactersBehavior?` (`'charsBeforeShaping'`, `'charsAfterShaping'`, `'glyphsLayoutDirection'`, `'glyphsLeftToRight'`, `'glyphsRightToLeft'`), `selectionEnabled?` (false), `scrollActive?` (false), `onMetaClick?`, `onMetaHoverStarted?` and `onMetaHoverEnded?` (`meta`), `onRevealFinished?`. `GodotRichTextCommands.reveal(ref, toRatio, seconds)` types the text out |
+| `GodotViewportView` | A [registered viewport](#viewports) | `viewport` (its name), `resizeMode?` (`'cover'`, `'contain'`, `'stretch'`, `'center'`, `'repeat'`), `matchSize?` (false), `forwardInput?` (false), `onLoad?`, `onError?` (`message`) |
+| `GodotVideo` | `VideoStreamPlayer` | `source` (a `res://` path or a required asset), `autoplay?` (false), `paused?` (false), `loop?` (false), `volume?` (1), `bus?` (`'Master'`), `expand?` (true), `onLoad?`, `onEnd?`, `onError?` (`message`). `GodotVideoCommands` has `play(ref)` and `seek(ref, seconds)` |
+| `GodotWindow` | `Window` | `title?` (`'React Native'`), `width?` (640), `height?` (480), `visible?` (true), `onShow?`, `onDismiss?`, `onRequestClose?`, `onResize?` (`width`, `height`) |
+
+The first value listed for a prop that takes one of several is its default.
 
 ### Drag and drop
 
