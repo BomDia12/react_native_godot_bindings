@@ -99,8 +99,20 @@ void capture_text_type(RNThemeMetrics &r_metrics, Control *p_owner) {
 	}
 }
 
-std::string color_key(const StringName &p_type, const StringName &p_name) {
+std::string item_key(const StringName &p_type, const StringName &p_name) {
 	return (String(p_type) + "/" + String(p_name)).utf8().get_data();
+}
+
+void capture_styleboxes(RNThemeMetrics &r_metrics, Control *p_owner) {
+	for (const Ref<Theme> &theme : themes_of(p_owner)) {
+		RNThemeStyleBoxes styleboxes;
+		for (const StringName &type : theme->get_stylebox_type_list()) {
+			for (const StringName &name : theme->get_stylebox_list(type)) {
+				styleboxes[item_key(type, name)] = theme->get_stylebox(name, type);
+			}
+		}
+		r_metrics.styleboxes.push_back(std::move(styleboxes));
+	}
 }
 
 void capture_colors(RNThemeMetrics &r_metrics, Control *p_owner) {
@@ -108,7 +120,7 @@ void capture_colors(RNThemeMetrics &r_metrics, Control *p_owner) {
 		RNThemeColors colors;
 		for (const StringName &type : theme->get_color_type_list()) {
 			for (const StringName &name : theme->get_color_list(type)) {
-				colors[color_key(type, name)] = theme->get_color(name, type);
+				colors[item_key(type, name)] = theme->get_color(name, type);
 			}
 		}
 		if (!colors.empty()) {
@@ -117,14 +129,14 @@ void capture_colors(RNThemeMetrics &r_metrics, Control *p_owner) {
 	}
 }
 
-// The keys a theme can have a color under: its type's, then those of the
+// The keys a theme can have an item under: its type's, then those of the
 // type's native ancestors, as Control::get_theme_color() looks.
-std::vector<std::string> color_keys(const std::string &p_name) {
+std::vector<std::string> item_keys(const std::string &p_name) {
 	const String full = rn_string(p_name);
 	const String name = full.get_slice("/", 1);
 	std::vector<std::string> keys;
 	for (StringName type = full.get_slice("/", 0); type != StringName(); type = ClassDB::class_exists(type) ? ClassDB::get_parent_class(type) : StringName()) {
-		keys.push_back(color_key(type, name));
+		keys.push_back(item_key(type, name));
 	}
 	return keys;
 }
@@ -150,7 +162,7 @@ uint32_t rn_theme_color_item(const std::vector<std::string> &p_names) {
 	ThemeColorItem item;
 	item.names = p_names;
 	for (const std::string &name : p_names) {
-		item.keys.push_back(color_keys(name));
+		item.keys.push_back(item_keys(name));
 	}
 	theme_color_items.push_back(std::move(item));
 	return theme_color_items.size();
@@ -202,6 +214,18 @@ std::optional<Color> RNThemeMetrics::find_color(uint32_t p_item) const {
 	return std::nullopt;
 }
 
+Ref<StyleBox> RNThemeMetrics::find_stylebox(const std::string &p_name) const {
+	const std::vector<std::string> keys = item_keys(p_name);
+	for (const RNThemeStyleBoxes &theme : styleboxes) {
+		for (const std::string &key : keys) {
+			if (const auto found = theme.find(key); found != theme.end()) {
+				return found->second;
+			}
+		}
+	}
+	return Ref<StyleBox>();
+}
+
 RNThemeMetrics RNThemeMetrics::capture(Control *p_theme_owner, uint64_t p_revision) {
 	RNThemeMetrics metrics;
 	metrics.revision = p_revision;
@@ -220,12 +244,13 @@ RNThemeMetrics RNThemeMetrics::capture(Control *p_theme_owner, uint64_t p_revisi
 	capture_sized_type<HSlider>(metrics, p_theme_owner, "HSlider");
 	capture_sized_type<VSlider>(metrics, p_theme_owner, "VSlider");
 	capture_colors(metrics, p_theme_owner);
+	capture_styleboxes(metrics, p_theme_owner);
 	return metrics;
 }
 
 bool RNThemeMetrics::same_theme_as(const RNThemeMetrics &p_other) const {
 	const auto same_colors = [](const std::shared_ptr<const RNThemeColors> &p_a, const std::shared_ptr<const RNThemeColors> &p_b) { return *p_a == *p_b; };
-	return text_font == p_other.text_font && text_font_size == p_other.text_font_size && text_color == p_other.text_color && editor_font == p_other.editor_font && editor_font_size == p_other.editor_font_size && line_edit_margins == p_other.line_edit_margins && text_edit_margins == p_other.text_edit_margins && text_edit_line_spacing == p_other.text_edit_line_spacing && switch_size == p_other.switch_size && progress_bar_size == p_other.progress_bar_size && types == p_other.types && std::equal(colors.begin(), colors.end(), p_other.colors.begin(), p_other.colors.end(), same_colors);
+	return text_font == p_other.text_font && text_font_size == p_other.text_font_size && text_color == p_other.text_color && editor_font == p_other.editor_font && editor_font_size == p_other.editor_font_size && line_edit_margins == p_other.line_edit_margins && text_edit_margins == p_other.text_edit_margins && text_edit_line_spacing == p_other.text_edit_line_spacing && switch_size == p_other.switch_size && progress_bar_size == p_other.progress_bar_size && types == p_other.types && styleboxes == p_other.styleboxes && std::equal(colors.begin(), colors.end(), p_other.colors.begin(), p_other.colors.end(), same_colors);
 }
 
 void RNThemeMetricsStore::publish(RNThemeMetrics p_metrics) {

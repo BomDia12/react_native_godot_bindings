@@ -80,7 +80,7 @@ type ModalBasePropsCore = {
   onShow?: ?DirectEventHandler<null>,
 
   /**
-   * The backdrop color of the modal's container. Defaults to `white` if
+   * The backdrop color of the modal's container. Defaults to the theme's dialog panel if
    * `transparent` is `false`. Ignored if `transparent` is `true`.
    */
   backdropColor?: ColorValue,
@@ -287,14 +287,18 @@ class Modal extends React.Component<ModalProps, ModalState> {
 
     // Only override backgroundColor when transparent or backdropColor are
     // explicitly set, so that these Modal-specific props take precedence
-    // over the generic style prop. The default backgroundColor ('white')
-    // is defined in styles.container below.
+    // over the generic style prop. Without any of them the modal looks like
+    // a dialog of the Godot theme, as its text takes the theme's color.
     const containerStyles: {backgroundColor?: ColorValue} = {};
     if (this.props.transparent === true) {
       containerStyles.backgroundColor = 'transparent';
     } else if (this.props.backdropColor != null) {
       containerStyles.backgroundColor = this.props.backdropColor;
     }
+
+    const hasColor =
+      (containerStyles.backgroundColor ??
+        StyleSheet.flatten(this.props.style)?.backgroundColor) != null;
 
     let animationType = this.props.animationType || 'none';
 
@@ -351,6 +355,7 @@ class Modal extends React.Component<ModalProps, ModalState> {
           <ScrollView.Context.Provider value={null}>
             <View
               // $FlowFixMe[incompatible-type]
+              godotStyleBox={hasColor ? undefined : 'AcceptDialog/panel'}
               style={[styles.container, this.props.style, containerStyles]}
               collapsable={false}>
               {innerChildren}
@@ -382,7 +387,6 @@ const styles = StyleSheet.create({
     [side]: 0,
     top: 0,
     flex: 1,
-    backgroundColor: 'white',
   },
 });
 

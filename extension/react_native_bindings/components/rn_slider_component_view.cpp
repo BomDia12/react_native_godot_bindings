@@ -167,8 +167,7 @@ void RNSliderComponentView::_apply_appearance() {
 // Resizing and tinting read the image back and upload a new texture, so a dragged
 // slider, which gets new props on every tick, only does it when an input changed.
 void RNSliderComponentView::_apply_thumb(Slider *p_slider, const RNCSliderProps &p_props) {
-	const ::Color no_tint(1, 1, 1);
-	const ::Color tint = rn_godot_color(p_props.thumbTintColor, theme.get(), no_tint);
+	const std::optional<::Color> tint = p_props.thumbTintColor ? std::optional(rn_godot_color(p_props.thumbTintColor, theme.get())) : std::nullopt;
 	if (ObjectID(p_slider->get_instance_id()) == thumb_slider && thumb_texture == thumb_source && p_props.thumbSize == thumb_built_size && tint == thumb_built_tint) {
 		return;
 	}
@@ -183,7 +182,7 @@ void RNSliderComponentView::_apply_thumb(Slider *p_slider, const RNCSliderProps 
 	const bool resizes = p_props.thumbSize > 0;
 	for (const StringName &icon : icons) {
 		Ref<Texture2D> base = thumb_texture.is_valid() ? thumb_texture : p_slider->get_theme_icon(icon);
-		Ref<Image> image = (resizes || tint != no_tint) && base.is_valid() ? base->get_image() : Ref<Image>();
+		Ref<Image> image = (resizes || tint) && base.is_valid() ? base->get_image() : Ref<Image>();
 		if (image.is_null()) {
 			override_icon(p_slider, icon, thumb_texture);
 			continue;
@@ -196,9 +195,9 @@ void RNSliderComponentView::_apply_thumb(Slider *p_slider, const RNCSliderProps 
 		if (resizes) {
 			image->resize(int(p_props.thumbSize), int(p_props.thumbSize));
 		}
-		for (int y = 0; y < image->get_height(); ++y) {
+		for (int y = 0; tint && y < image->get_height(); ++y) {
 			for (int x = 0; x < image->get_width(); ++x) {
-				image->set_pixel(x, y, image->get_pixel(x, y) * tint);
+				image->set_pixel(x, y, ::Color(*tint, image->get_pixel(x, y).a * tint->a));
 			}
 		}
 		override_icon(p_slider, icon, ImageTexture::create_from_image(image));

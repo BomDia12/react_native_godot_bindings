@@ -52,7 +52,7 @@ class RNSliderComponentView : public RNBoxedComponentView {
 	ObjectID thumb_slider;
 	Ref<Texture2D> thumb_source;
 	float thumb_built_size = 0;
-	Color thumb_built_tint;
+	std::optional<Color> thumb_built_tint;
 
 	void _apply_thumb(Slider *p_slider, const facebook::react::RNCSliderProps &p_props);
 	void _set_texture(int p_slot, const Ref<Texture2D> &p_texture);

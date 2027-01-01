@@ -32,10 +32,9 @@ float font_multiplier(const TextAttributes &p_attributes, float p_size) {
 	return std::isnan(p_attributes.fontSize) || p_attributes.fontSize == 0 ? 1 : p_size / p_attributes.fontSize;
 }
 
-// Every span has a color, at least React's default, so with a theme type that
-// default counts as unset.
-::Color themed_color(const SharedColor &p_color, const RNThemeMetrics &p_metrics, const RNThemeTypeMetrics &p_type) {
-	return p_color && p_color != TextAttributes::defaultTextAttributes().foregroundColor ? rn_godot_color(p_color, &p_metrics, p_type.color) : p_type.color;
+// Every span has a color, which is React's default when no prop gave one.
+::Color themed_color(const SharedColor &p_color, const RNThemeMetrics &p_metrics, const ::Color &p_default) {
+	return (*p_color).given ? rn_godot_color(p_color, &p_metrics, p_default) : p_default;
 }
 
 // Natural, start and end follow the layout direction, as I18nManager RTL
@@ -223,12 +222,11 @@ SurfaceId RNTextShaper::surface_of(const AttributedString &p_string) {
 	return fragments.empty() ? -1 : fragments.front().parentShadowView.surfaceId;
 }
 
-Ref<Font> RNTextShaper::resolve_font(const TextAttributes &p_attributes, SurfaceId p_surface, int &r_size, ::Color &r_color) const {
+Ref<Font> RNTextShaper::resolve_font(const TextAttributes &p_attributes, SurfaceId p_surface, int &r_size) const {
 	const std::shared_ptr<const RNThemeMetrics> metrics = theme->get(p_surface);
 	const std::string theme_type = RNThemedFontFamily::parse(p_attributes.fontFamily).theme_type;
 	const RNThemeTypeMetrics &type = metrics->get_type("RichTextLabel", theme_type);
 	r_size = MAX(1, int(Math::round(effective_font_size(p_attributes, theme_type.empty() ? metrics->text_font_size : type.font_size, theme_type))));
-	r_color = theme_type.empty() ? rn_godot_color(p_attributes.foregroundColor, metrics.get(), metrics->text_color) : themed_color(p_attributes.foregroundColor, *metrics, type);
 	return _font(p_attributes, *metrics);
 }
 
@@ -254,7 +252,7 @@ void RNTextShaper::_shape(const AttributedString &p_string, const ParagraphAttri
 		const RNThemeTypeMetrics &type = metrics->get_type("RichTextLabel", theme_type);
 		const float size = effective_font_size(attributes, theme_type.empty() ? metrics->text_font_size : type.font_size, theme_type);
 		output.font_size = MAX(1, int(Math::round(size * p_scale)));
-		output.color = theme_type.empty() ? rn_godot_color(attributes.foregroundColor, metrics.get(), metrics->text_color) : themed_color(attributes.foregroundColor, *metrics, type);
+		output.color = themed_color(attributes.foregroundColor, *metrics, theme_type.empty() ? metrics->text_color : type.color);
 		if (fragment.isAttachment()) {
 			const Size view = fragment.parentShadowView.layoutMetrics.frame.size;
 			output.object = attachments++;

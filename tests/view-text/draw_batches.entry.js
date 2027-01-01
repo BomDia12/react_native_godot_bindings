@@ -9,6 +9,7 @@ const GLYPH_SIZES = Array.from({length: 24}, (_, index) => 72 + index);
 const Panel = ({fontSize = 14, look}) => (
   <View style={[styles.panel, look]}>
     <Image source={ICON} style={styles.icon} />
+    <Image source={ICON} style={[styles.icon, styles.tinted]} />
     <Text style={[styles.label, {fontSize}]}>panel</Text>
     <View style={styles.track}>
       <View style={styles.filled} />
@@ -162,6 +163,7 @@ const styles = StyleSheet.create({
   half: {width: 20, height: 40, backgroundColor: '#0000ff'},
   leaf: {borderTopLeftRadius: 32, borderBottomRightRadius: 32},
   pill: {borderRadius: 20},
+  tinted: {position: 'absolute', right: 0, tintColor: '#ffcc00'},
   icon: {width: 16, height: 16},
   label: {color: '#ffffff', fontSize: 14},
   track: {height: 4, backgroundColor: '#444444'},

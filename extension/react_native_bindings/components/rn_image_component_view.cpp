@@ -87,7 +87,8 @@ void RNImageComponentView::apply_overflow(bool p_clips) {
 void RNImageComponentView::theme_changed() {
 	RNBoxedComponentView::theme_changed();
 	const auto &current = static_cast<const ImageProps &>(*props);
-	image->set_self_modulate(rn_godot_color(current.tintColor.value_or(SharedColor{}), theme.get(), ::Color(1, 1, 1)));
+	const SharedColor tint = current.tintColor.value_or(SharedColor{});
+	image->set_tint(tint ? std::optional(rn_godot_color(tint, theme.get())) : std::nullopt);
 	image->set_overlay_color(rn_godot_color(current.overlayColor, theme.get()));
 }
 

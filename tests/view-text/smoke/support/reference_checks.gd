@@ -13,8 +13,12 @@ func _init(p_root: SmokeCase) -> void:
 	root = p_root
 
 func run() -> String:
+	if draws():
+		root.get_window().size = Vector2i(1120, 640)
+		for i in 5:
+			await root.next_frame()
 	var failures := PackedStringArray()
-	for check in [check_texts, check_motion]:
+	for check in [check_texts, check_text_colors, check_images, check_modal, check_motion]:
 		var failure: String = await check.call()
 		if not failure.is_empty():
 			failures.append(failure)
@@ -113,6 +117,111 @@ func differing_drawings(layer: CanvasLayer, labels: Dictionary) -> PackedStringA
 		if region.has_area() and texts.get_region(region).compute_image_metrics(references.get_region(region), false).max > 1:
 			failures.append("the %s text draws differently from a Label" % name)
 	return failures
+
+func text_named(text: String) -> Control:
+	return root.find_children("*", "RNTextControl", true, false).filter(func(control): return control.get_text() == text)[0]
+
+func check_text_colors() -> String:
+	var failures := PackedStringArray()
+	var label := RichTextLabel.new()
+	var button := Button.new()
+	var line := LineEdit.new()
+	var editor := TextEdit.new()
+	for control: Control in [label, button, line, editor]:
+		root.add_child(control)
+	var tint := Color(await root.js("__reference.colors.tint"))
+	for case in [
+		["a Text without a color", root.get_native_node("color-default").get_text_color(), "a RichTextLabel", label.get_theme_color("default_color")],
+		["a Text with only a size", root.get_native_node("color-sized").get_text_color(), "a RichTextLabel", label.get_theme_color("default_color")],
+		["a black Text", root.get_native_node("color-black").get_text_color(), "black", Color.BLACK],
+		["a Button", text_named("Play").get_text_color(), "a Godot Button", button.get_theme_color("font_color")],
+		["a disabled Button", text_named("Locked").get_text_color(), "a disabled Godot Button", button.get_theme_color("font_disabled_color")],
+		["a Button with a color", text_named("Danger").get_text_color(), "Android's", Color.WHITE],
+		["a read-only TextInput", input_color("default-input-false", "font_uneditable_color"), "a LineEdit", line.get_theme_color("font_uneditable_color")],
+		["a read-only multiline TextInput", input_color("default-input-true", "font_readonly_color"), "a TextEdit", editor.get_theme_color("font_readonly_color")],
+		["a read-only TextInput with a color", input_color("color-input-false", "font_uneditable_color"), "its style", tint],
+		["a read-only multiline TextInput with a color", input_color("color-input-true", "font_readonly_color"), "its style", tint],
+	]:
+		if not case[1].is_equal_approx(case[3]):
+			failures.append("%s has the color %s, and %s %s" % case)
+	for look in [["Play", "normal"], ["Locked", "disabled"]]:
+		# The box behind the text is mounted as its sibling.
+		if (text_named(look[0]).get_parent().get_child(0) as Control).get_theme_stylebox("panel") != button.get_theme_stylebox(look[1]):
+			failures.append("the %s Button doesn't have the %s box of a Godot Button" % look)
+	for control: Control in [label, button, line, editor]:
+		control.free()
+	return "\n".join(failures)
+
+func input_color(name: String, item: String) -> Color:
+	return (root.get_native_node(name).get_child(0) as Control).get_theme_color(item)
+
+# What Android's SRC_IN draws: the tint, where the image covers it.
+func tinted(path: String, tint: Color) -> Image:
+	var image: Image = load(path).get_image()
+	image.convert(Image.FORMAT_RGBA8)
+	for y in image.get_height():
+		for x in image.get_width():
+			image.set_pixel(x, y, Color(tint, image.get_pixel(x, y).a * tint.a))
+	return image
+
+func check_images() -> String:
+	if not draws():
+		return ""
+	var failures := PackedStringArray()
+	var images: Dictionary = await root.js("__reference.colors.images")
+	var tint := Color(await root.js("__reference.colors.tint"))
+	var layer := CanvasLayer.new()
+	root.get_tree().root.add_child(layer)
+	layer.hide()
+	for name: String in images:
+		var path := "res://reference/picture.png" if images[name].large else "res://reference/icon.png"
+		var reference := TextureRect.new()
+		reference.texture = ImageTexture.create_from_image(tinted(path, Color(images[name].tintColor))) if images[name].has("tintColor") else load(path)
+		reference.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		reference.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		reference.position = (root.get_native_node("image-" + name) as Control).global_position
+		reference.size = (root.get_native_node("image-" + name) as Control).size
+		layer.add_child(reference)
+	await root.next_frame()
+	var ours := await frame()
+	root.hide()
+	layer.show()
+	await root.next_frame()
+	var references := await frame()
+	root.show()
+	layer.queue_free()
+	for name: String in images:
+		var region := Rect2i((root.get_native_node("image-" + name) as Control).get_global_rect())
+		if ours.get_region(region).compute_image_metrics(references.get_region(region), false).max > 1:
+			failures.append("the %s image draws differently from what Android draws" % name)
+	# Points where the picture itself is black.
+	var points := {"image-round": Vector2i(40, 48), "image-tiled": Vector2i(10, 16), "slider": Vector2i(13, 16)}
+	for name: String in points:
+		var color := ours.get_pixelv(Vector2i((root.get_native_node(name) as Control).global_position) + points[name])
+		if not color.is_equal_approx(tint):
+			failures.append("the %s is %s inside, not its tint" % [name, color])
+	return "\n".join(failures)
+
+func luminance(color: Color) -> float:
+	var linear := color.srgb_to_linear()
+	return 0.2126 * linear.r + 0.7152 * linear.g + 0.0722 * linear.b
+
+func contrast(a: Color, b: Color) -> float:
+	return (maxf(luminance(a), luminance(b)) + 0.05) / (minf(luminance(a), luminance(b)) + 0.05)
+
+# An unstyled dialog is readable, as on a phone, where its text is black on white.
+func check_modal() -> String:
+	await root.js("__reference.colors.ask(true)")
+	var failure: String = await root.wait_until(func(): return root.get_native_node("modal-text") != null, "the modal")
+	if not failure.is_empty():
+		return failure
+	var text := root.get_native_node("modal-text") as Control
+	var box := text.get_parent_control().get_theme_stylebox("panel") as StyleBoxFlat
+	var background := box.bg_color if box != null else Color.TRANSPARENT
+	if contrast(text.get_text_color(), background) < 4.5:
+		failure = "an unstyled Modal shows text in %s on %s" % [text.get_text_color(), background]
+	await root.js("__reference.colors.ask(false)")
+	return failure
 
 func check_motion() -> String:
 	var failures := PackedStringArray()

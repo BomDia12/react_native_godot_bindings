@@ -6,12 +6,14 @@ import {AppRegistry, View} from 'react-native';
 // from the release bundle and the reference-dev case from Metro.
 global.__reference = {};
 
+const Colors = require('./colors').default;
 const Motion = require('./motion').default;
 const Texts = require('./texts').default;
 
 AppRegistry.registerComponent('GodotReferenceApp', () => () => (
   <View style={{flex: 1}}>
     <Motion />
+    <Colors />
     <Texts />
   </View>
 ));

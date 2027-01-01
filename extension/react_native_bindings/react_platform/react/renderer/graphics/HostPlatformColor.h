@@ -15,6 +15,9 @@ struct Color {
 	uint32_t theme_item = 0;
 	// Zero is also transparent, a color of its own, so no color says so apart.
 	bool undefined = false;
+	// Whether a prop gave it. React Native gives text without a color an opaque
+	// black, which otherwise looks the same as a black that the app asked for.
+	bool given = false;
 
 	constexpr Color(int32_t p_argb = 0, uint32_t p_theme_item = 0) :
 			argb(p_argb), theme_item(p_theme_item) {}
@@ -76,6 +79,6 @@ inline ColorComponents colorComponentsFromHostPlatformColor(Color color) {
 template <>
 struct std::hash<facebook::react::Color> {
 	size_t operator()(const facebook::react::Color &p_color) const {
-		return facebook::react::hash_combine(p_color.argb, p_color.theme_item, p_color.undefined);
+		return facebook::react::hash_combine(p_color.argb, p_color.theme_item, p_color.undefined, p_color.given);
 	}
 };

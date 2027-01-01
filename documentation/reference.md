@@ -160,8 +160,9 @@ A surface starts when the root enters the tree and stops when it leaves. Root ta
 `text/font_scale` are the surface's layout constraints; DPI changes and resizes lay it out
 again. Text and images rasterize at the viewport's pixels per unit.
 
-Each root draws text, TextInput and Switch with the theme it inherits: the `RichTextLabel`
-font and color, and the `LineEdit`, `TextEdit`, `CheckButton` and `ProgressBar` metrics.
+Each root draws text, TextInput, Button and Switch with the theme it inherits: the
+`RichTextLabel` font and color, the `Button` boxes and colors, and the `LineEdit`, `TextEdit`,
+`CheckButton` and `ProgressBar` metrics.
 `PlatformColor('Button/font_color', 'Label/font_color')` is the first of these `Type/name`
 colors that the root's theme has, looked up through the type's Godot ancestors as
 `get_theme_color()` does. It works wherever a color does and follows theme changes without a
@@ -638,7 +639,8 @@ dotted included), outline and box shadows.
   Text). A View's `panel` StyleBox replaces its background and borders; a Text takes the
   font, size and color its style leaves unset.
 - `godotStyleBox` names a StyleBox (for example a 9-slice `StyleBoxTexture`) that replaces
-  background and borders. It paints only; padding stays in the style.
+  background and borders. It is a resource path or a `Type/name` of the root's theme, such as
+  `Button/normal`. It paints only; padding stays in the style.
 - `godotMaterial` names a ShaderMaterial that sees the view and its children as `TEXTURE`
   (premultiplied: use `render_mode blend_premul_alpha`); `godotShaderParameters` sets its
   uniforms per view.
@@ -649,11 +651,14 @@ Resources load on a loader thread and accept `res://` and `user://`. A failed lo
 
 ### Text
 
-Text inherits the root's `RichTextLabel` theme font, size and color, and draws the layout the
-JS thread measured, with per-span colors, decorations, shadows, line heights, ellipsis modes
-and `adjustsFontSizeToFit`. Selectable `Text` mounts as `SelectableParagraph`. Fonts come from
-`text/font_aliases` or `fontFamily(require('./font.woff2'))` from `godot-react-native/fonts`
-(TTF, OTF, WOFF, WOFF2). Font sizes and spacing round to integers.
+A Text without a `color` takes `default_color` of the theme's `RichTextLabel`, and one without
+a `fontFamily` its `normal_font`. An explicit `color: 'black'` stays black. Without a
+`fontSize`, text is 14 high as everywhere in React Native, unless `godotThemeType` picks a type
+with its own size. Text draws the layout the JS thread measured, with per-span colors,
+decorations, shadows, line heights, ellipsis modes and `adjustsFontSizeToFit`. Selectable
+`Text` mounts as `SelectableParagraph`. Fonts come from `text/font_aliases` or
+`fontFamily(require('./font.woff2'))` from `godot-react-native/fonts` (TTF, OTF, WOFF, WOFF2).
+Font sizes and spacing round to integers.
 
 A View inside `Text` sits on the baseline like a word: it wraps, aligns and orders with the
 text, and is hidden when an ellipsis or `numberOfLines` removes it. Copied text leaves it out.
@@ -663,7 +668,10 @@ text, and is hidden when an ellipsis or `numberOfLines` removes it. Copied text 
 - **TextInput** uses Godot's `LineEdit`/`TextEdit`, which own editing, IME, undo and the
   clipboard. Prefer uncontrolled `defaultValue`; controlled `value` with `onChangeText` works.
 - **ScrollView** is a `ScrollContainer`, with Tween-animated scrolling, snapping and paging.
-- **Modal** is an overlay in its window; `godot-react-native/GodotWindow` opens a real Godot
+- **Button** has the `normal` and `disabled` boxes and font colors of the theme's `Button`. A
+  `color` replaces the box, with white text on it as on Android.
+- **Modal** is an overlay in its window, over the panel of the theme's `AcceptDialog` unless it
+  is `transparent` or has a `backdropColor`; `godot-react-native/GodotWindow` opens a real Godot
   `Window`.
 - **ActivityIndicator** is an indeterminate `ProgressBar`; **Switch** is a `CheckButton`.
 - **Image** loads PNG, JPEG, static WebP, base64, `res://`, `user://` and HTTP sources,
@@ -905,6 +913,6 @@ It uses the newest iPhone simulator that runs x86_64 apps, or the one whose iden
 React Native for Godot is MIT licensed ([LICENSE](../LICENSE)).
 [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt) holds the licenses of everything it
 ships, and every archive, the npm package and the addon include both files. The package's
-Alert, ExceptionsManager, TextInput, TextInputState, Modal and TextNativeComponent are whole-file copies of
+Alert, Button, ExceptionsManager, TextInput, TextInputState, Modal and TextNativeComponent are whole-file copies of
 React Native 0.89.1's, under its MIT license, checked against their originals by `overrides.json`. The sample fonts carry
 their SIL Open Font Licenses beside them in `samples/game-ui/assets/`.

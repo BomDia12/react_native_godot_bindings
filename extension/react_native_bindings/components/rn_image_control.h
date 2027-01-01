@@ -14,11 +14,13 @@ class RNImageControl : public TextureRect {
 	RNRoundedRect border_box;
 	std::optional<RNRoundedRect> cut;
 	Color overlay_color = Color(0, 0, 0, 0);
+	std::optional<Color> tint;
 	void _show_texture();
+	void _draw_tinted();
 	void _draw_cut();
 
 protected:
-	static void _bind_methods() {}
+	static void _bind_methods();
 	void _notification(int p_what);
 
 public:
@@ -30,6 +32,9 @@ public:
 	void release_resource() { resource.reset(); }
 	// Cuts the picture to p_cut, in local coordinates, when given.
 	void set_cut(const RNRoundedRect &p_border_box, const std::optional<RNRoundedRect> &p_cut);
+	// Replaces the picture's colors and keeps its alpha.
+	void set_tint(const std::optional<Color> &p_tint);
+	Color get_tint() const { return tint.value_or(Color(1, 1, 1)); }
 	// Fills what the corners of the border box cut off.
 	void set_overlay_color(const Color &p_color);
 };

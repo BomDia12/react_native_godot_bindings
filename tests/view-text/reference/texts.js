@@ -58,7 +58,7 @@ export default function Texts() {
 }
 
 const styles = StyleSheet.create({
-  column: {width: 1100, height: 560, flexWrap: 'wrap', alignItems: 'flex-start', alignContent: 'flex-start', columnGap: 20, rowGap: 6},
+  column: {width: 1100, height: 430, flexWrap: 'wrap', alignItems: 'flex-start', alignContent: 'flex-start', columnGap: 20, rowGap: 6},
   input: {width: 200, fontSize: 16},
   text: {color: '#ffffff'},
 });

@@ -5,6 +5,11 @@
     "baseHash": "fba3a0e6c38e1e8098c3f58440085f38283ecf3a5cfeb1968b29dd591d066a4a"
   },
   {
+    "file": "Libraries/Components/Button.godot.js",
+    "baseFile": "Libraries/Components/Button.js",
+    "baseHash": "fa7633a81fdc7416d7a19b341ae9be2c2735a911c1598015e12cf0c767a0ecf7"
+  },
+  {
     "file": "Libraries/Components/TextInput/TextInput.godot.js",
     "baseFile": "Libraries/Components/TextInput/TextInput.js",
     "baseHash": "cfefbcdf85a37abc29ca51aa09b12f066078b1000307e25ca22a921a4cf3f833"
