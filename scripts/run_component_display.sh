@@ -46,3 +46,5 @@ run_display view-text res://smoke/tests/text_layout/TextLayout.tscn text-layout
 run_display view-text res://smoke/tests/safe_area/SafeArea.tscn safe-area
 # Draw calls, and rows that leave the renderer, need frames that draw.
 run_display view-text res://smoke/tests/draw_batches/DrawBatches.tscn draw-batches
+# Text looks like a Label's, which takes frames that draw.
+run_display view-text res://smoke/tests/reference/Reference.tscn reference

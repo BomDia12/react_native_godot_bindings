@@ -1,0 +1,9 @@
+{
+  "id": "reference-dev",
+  "scene": "res://smoke/tests/reference_dev/ReferenceDev.tscn",
+  "timeout_seconds": 240,
+  "fixture": {
+    "kind": "metro",
+    "config": "smoke/tests/reference_dev/metro.json"
+  }
+}

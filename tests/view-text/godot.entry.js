@@ -33,6 +33,7 @@ import './text_input.entry';
 import './uncaught_errors.entry';
 import './phone.entry';
 import './accessibility.entry';
+import './reference';
 
 const styles = StyleSheet.create({
   container: {
