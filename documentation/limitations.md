@@ -52,6 +52,12 @@ single line.
 A `Switch` and the other components that wrap a Godot control keep that control's own focus mode, so
 `focusable={false}` has no effect on them.
 
+## Drags that start on a TextInput
+
+A drag that starts on a `TextInput` selects text in Godot's `LineEdit` or `TextEdit`, as in any Godot
+game, and doesn't scroll the `ScrollView` around it. On a phone, it would. Leave some space beside the
+inputs of a long form, where a finger can scroll it.
+
 ## Text alignment of multiline inputs
 
 Godot's `TextEdit` always starts its lines at the edge where the layout direction does, so `textAlign`

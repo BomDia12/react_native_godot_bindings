@@ -1,5 +1,5 @@
 import React from 'react';
-import {AppRegistry, Pressable, ScrollView, Text, View} from 'react-native';
+import {AppRegistry, Pressable, ScrollView, Switch, Text, View} from 'react-native';
 
 const events = [];
 global.__touchLists = {events};
@@ -10,6 +10,10 @@ const log = name => event => {
 function TouchListsApp() {
   return (
     <View style={{flex: 1}}>
+      <ScrollView nativeID="settings" style={{height: 60, flexGrow: 0}}>
+        <Switch nativeID="setting" onValueChange={log('switch')} />
+        <View style={{height: 200}} />
+      </ScrollView>
       <ScrollView nativeID="list" style={{height: 200}}>
         {Array.from({length: 20}, (_, index) => (
           <View key={index} onClick={log('click')}>
