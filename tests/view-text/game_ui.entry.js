@@ -219,14 +219,13 @@ function GameSliderApp() {
 
 AppRegistry.registerComponent('GameSliderApp', () => GameSliderApp);
 
-global.__godotInput = {actions: [], devices: []};
+global.__godotInput = {GodotInput, actions: [], devices: []};
 
 function GameInputApp() {
   const state = global.__godotInput;
   useInputAction('smoke_jump', event => state.actions.push(event));
   const device = useLastInputDevice();
   state.device = device;
-  state.GodotInput = GodotInput;
   return <TextInput nativeID="field" style={styles.input} />;
 }
 

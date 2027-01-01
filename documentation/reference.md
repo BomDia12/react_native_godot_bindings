@@ -433,7 +433,7 @@ logs print as Godot errors, or with `--verbose` for info and warnings.
 | [Scene bindings](#scene-bindings) | A script's snapshot, commands and signals, for one root |
 | [Application modules](#application-modules) | The same, shared by every root, such as an autoload |
 | [Messages](#messages) | Untyped notifications in either direction |
-| `ReactNativeHost.evaluate(code)` | Evaluating JavaScript from GDScript: `await ReactNativeHost.evaluate("1 + 1")`. A script that throws logs the error and returns `null` |
+| `ReactNativeHost.evaluate(code)` | Evaluating JavaScript from GDScript: `await ReactNativeHost.evaluate("1 + 1")`. It returns `null` for a value that can't cross, and for a script that throws, whose error it logs |
 
 ### Values
 

@@ -35,7 +35,7 @@ func poll_state() -> void:
 	if polling:
 		return
 	polling = true
-	var value = await ReactNativeHost.evaluate("__godotInteractionState")
+	var value = await ReactNativeHost.evaluate("globalThis.__godotInteractionState")
 	cached_state = value if value is Dictionary else {}
 	polling = false
 

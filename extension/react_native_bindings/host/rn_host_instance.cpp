@@ -705,11 +705,7 @@ void RNHostInstance::evaluate(const String &p_code, std::function<void(const Var
 		try {
 			const jsi::Value value = p_runtime.evaluateJavaScript(std::make_shared<jsi::StringBuffer>(code), "godot://evaluate");
 			const RNDecodedValue decoded = RNValueCodec::from_js(p_runtime, value, "ReactNativeHost.evaluate");
-			if (decoded.ok()) {
-				result = decoded.value;
-			} else if (!value.isUndefined()) {
-				error = decoded.error.describe();
-			}
+			result = decoded.ok() ? decoded.value : Variant();
 		} catch (const jsi::JSError &p_error) {
 			error = js_error_text(p_error);
 		} catch (const std::exception &p_error) {
