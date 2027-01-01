@@ -40,7 +40,7 @@ Bundles run React Native's `setup-env` and then `godot-react-native/setup` befor
 entry, so entries need no setup import. `Platform.OS` is `godot`; `Platform.select()` checks
 `godot`, then `native`, then `default`, which the TypeScript base also types, and files resolve `.godot.*`, then `.native.*`, then
 the generic file. `Platform.constants` holds `reactNativeVersion`, `godotVersion`, `hostOS`,
-`isTesting` (debug builds) and `assetScale`, all read at startup.
+`isTesting` (always false) and `assetScale`, all read at startup.
 
 ### Commands
 
@@ -755,9 +755,9 @@ reaches it as [Android](#android) describes.
 - **Fast Refresh** applies saved edits unless `dev_server/fast_refresh` is off.
 - **Reload**: **r** in Metro, DevTools, `DevSettings.reload()` or `ReactNativeHost.reload()`.
 - **DevTools**: **j** in Metro or `ReactNativeHost.open_debugger()`.
-- **LogBox** opens in its own root above every layer. Debug builds report
-  `Platform.isTesting`, so only uncaught errors open it unless the app calls
-  `LogBox.ignoreAllLogs(false)`.
+- **LogBox** opens in its own root above every layer. Only uncaught errors open it
+  unless the app calls `LogBox.ignoreAllLogs(false)`, which also shows a notification for
+  each warning.
 
 Exports carry no source map; keep each release's build folder and run `symbolicate-godot`.
 

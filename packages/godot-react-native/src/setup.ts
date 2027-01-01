@@ -30,6 +30,12 @@ if (__DEV__ && global.__REACT_DEVTOOLS_GLOBAL_HOOK__) {
   };
 }
 
+// A notification over the game for every warning would be in the way of its
+// input, so only uncaught errors open LogBox unless the app asks for more.
+if (__DEV__) {
+  require('react-native/Libraries/LogBox/LogBox').default.ignoreAllLogs();
+}
+
 // Other platforms start Fast Refresh from native code once Metro's bundle has
 // loaded. Godot's host has no handle on React Native's callable modules.
 if (__DEV__) {

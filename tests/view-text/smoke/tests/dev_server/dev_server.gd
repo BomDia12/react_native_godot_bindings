@@ -73,8 +73,7 @@ func validate_idle_frames():
 func expired_frame_waits() -> int:
 	return ReactNativeHost.get_service_stats().telemetry.frame_waits_expired
 
-# Debug builds report Platform.isTesting, which turns LogBox notifications
-# off, so an uncaught error opens the inspector.
+# LogBox notifications start off, and an uncaught error still opens the inspector.
 func validate_log_box():
 	await js("setTimeout(() => { throw new Error('Godot LogBox smoke'); }, 0)")
 	if not await wait_for(func(): return log_box_root() != null and log_box_root().get_root_tag() != 0 and log_box_root().get_child(0, true).get_child_count() > 0):
