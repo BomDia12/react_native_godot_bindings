@@ -1,2 +1,4 @@
 # The smoke starts the runtime with settings outside their range.
 ^ERROR: E_VALIDATION \[settings\.\w+\] .*$
+# The smoke evaluates a script that throws.
+^ERROR: React Native JS error: Property 'unknownName' doesn't exist$
