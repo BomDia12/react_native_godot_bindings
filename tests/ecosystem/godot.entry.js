@@ -4,6 +4,7 @@ import {AppRegistry} from 'react-native';
 AppRegistry.registerComponent('Animatable', () => require('./screens/animatable').default);
 AppRegistry.registerComponent('Calendars', () => require('./screens/calendars').default);
 AppRegistry.registerComponent('FlashList', () => require('./screens/flash_list').default);
+AppRegistry.registerComponent('Formatting', () => require('./screens/formatting').default);
 AppRegistry.registerComponent('HookForm', () => require('./screens/hook_form').default);
 AppRegistry.registerComponent('I18next', () => require('./screens/i18next').default);
 AppRegistry.registerComponent('LegendList', () => require('./screens/legend_list').default);

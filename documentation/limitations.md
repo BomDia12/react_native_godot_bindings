@@ -117,7 +117,39 @@ listens only on IPv4. Use `127.0.0.1` for such a server.
 
 ## Intl
 
-Hermes is built without its internationalization APIs, so `Intl` is not defined.
+Hermes is built without its internationalization APIs, so `Intl` is not defined. `toLocaleString`
+ignores its locale and options: a number gets no thousands separators, and a `Date` doesn't follow
+the player's language. Hermes' own `Intl` wouldn't help, as its version for Linux, Windows and
+Godot's Android doesn't format numbers.
+
+JavaScript packages do both. [`@formatjs/intl-numberformat`](https://formatjs.github.io/docs/polyfills/intl-numberformat)
+defines `Intl.NumberFormat` and makes the `toLocaleString` of numbers work, and
+[`dayjs`](https://day.js.org) formats dates in the player's time zone. Install the versions of FormatJS
+that React Native's Babel preset compiles:
+
+```sh
+npm install @formatjs/intl-getcanonicallocales@2 @formatjs/intl-locale@4 @formatjs/intl-pluralrules@5 @formatjs/intl-numberformat@8 dayjs
+```
+
+Import them at the top of the entry file, with each language that the game has:
+
+```js
+import '@formatjs/intl-getcanonicallocales/polyfill.js';
+import '@formatjs/intl-locale/polyfill.js';
+import '@formatjs/intl-pluralrules/polyfill.js';
+import '@formatjs/intl-pluralrules/locale-data/pt.js';
+import '@formatjs/intl-numberformat/polyfill.js';
+import '@formatjs/intl-numberformat/locale-data/pt.js';
+import dayjs from 'dayjs';
+import 'dayjs/locale/pt-br';
+
+(1250000).toLocaleString('pt-BR'); // 1.250.000
+dayjs(savedAt).locale('pt-br').format('D [de] MMMM'); // 31 de dezembro
+```
+
+In a release bundle, FormatJS takes about 450 KB and 30 KB more for each language, and `dayjs` takes
+15 KB. A game that only needs separators in whole numbers can do without FormatJS:
+`String(gold).replace(/\B(?=(\d{3})+$)/g, '.')`.
 
 ## Mobile service checks
 
