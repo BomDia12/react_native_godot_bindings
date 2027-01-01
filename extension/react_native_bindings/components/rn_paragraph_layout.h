@@ -97,6 +97,7 @@ private:
 
 	void _clear();
 	void _shape(const Vector<Fragment> &p_fragments, const Attributes &p_attributes);
+	Vector<Vector2i> _break_lines(const String &p_text, float p_width) const;
 	void _add_line(const Vector2i &p_range, RID p_line, float p_line_height, float p_ascent, float p_descent, bool p_shadowed);
 	void _elide(const Vector<Fragment> &p_fragments, const Attributes &p_attributes);
 	int _to_layout(int p_index) const;
