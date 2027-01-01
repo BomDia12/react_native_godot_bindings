@@ -12,7 +12,7 @@ func _init(p_root: SmokeCase) -> void:
 
 func run() -> String:
 	var failures := PackedStringArray()
-	for check in [check_hiding, check_focus, check_dialogs]:
+	for check in [check_hiding, check_focus, check_right_to_left, check_dialogs]:
 		var failure: String = await check.call()
 		if not failure.is_empty():
 			failures.append(failure)
@@ -93,6 +93,19 @@ func check_focus() -> String:
 	await root.next_frame()
 	var reported: Array = await root.js("__reference.input.focus")
 	return "" if reported == expected else "React Native reported the focus %s, and Godot %s" % [reported, expected]
+
+# As on Android, a right-to-left row opens at its right end, and what it shows
+# stays in place while it grows at the other end.
+func check_right_to_left() -> String:
+	var offsets := func(): return ["ltr", "rtl", "ltrPlaced", "rtlPlaced"].map(func(row): return root.get_native_node(row).scroll_horizontal)
+	var opened: Array = offsets.call()
+	await root.js("__reference.input.setRowWidth(260)")
+	await root.next_frame()
+	await root.next_frame()
+	var grown: Array = offsets.call()
+	if [opened, grown] != [[0, 150, 140, 30], [0, 210, 140, 90]]:
+		return "horizontal ScrollViews opened at %s and grew to %s" % [opened, grown]
+	return ""
 
 func check_dialogs() -> String:
 	var failures := PackedStringArray()
