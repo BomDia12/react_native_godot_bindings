@@ -312,9 +312,11 @@ void RNViewComponentView::_apply_style() {
 }
 
 void RNViewComponentView::_check_theme_stylebox() {
-	if (theme && names_theme_item(props->godotStyleBox) && theme->find_stylebox(props->godotStyleBox).is_null()) {
+	const bool missing = theme && names_theme_item(props->godotStyleBox) && theme->find_stylebox(props->godotStyleBox).is_null();
+	if (missing && !reported_stylebox) {
 		ERR_PRINT(vformat("E_RESOURCE: godotStyleBox on React tag %d: the theme has no StyleBox '%s'.", get_tag(), rn_string(props->godotStyleBox)));
 	}
+	reported_stylebox = missing;
 }
 
 void RNViewComponentView::theme_changed() {
@@ -380,6 +382,7 @@ void RNViewComponentView::update_props(const facebook::react::Props::Shared &p_o
 				_apply_style();
 			}
 		});
+		reported_stylebox = false;
 		_check_theme_stylebox();
 	}
 	if (first || old->godotMaterial != props->godotMaterial) {

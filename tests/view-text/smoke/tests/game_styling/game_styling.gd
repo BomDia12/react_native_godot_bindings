@@ -198,6 +198,14 @@ func check_theme_styleboxes() -> bool:
 	root.theme = original
 	if not await nest(func(): return panel_of("outer") == paint and stylebox_reports.reported() == 2, "an unknown StyleBox to be reported", "{godotStyleBox: 'FramedPanel/missing'}"):
 		return false
+	# A Switch applies its theme with every new value.
+	var toggle := root.get_native_node("toggle") as BaseButton
+	for value: bool in [true, false]:
+		await js("__godotStyling.setToggle({godotStyleBox: 'FramedPanel/missing', value: %s})" % value)
+		if not await wait_until(func(): return toggle.button_pressed == value, "the Switch's value"):
+			return false
+	if stylebox_reports.reported() != 3:
+		return reject("a Switch reported its unknown StyleBox %d times" % (stylebox_reports.reported() - 2))
 	return await nest(func(): return true, "no skin", "{}")
 
 # A commit applies only the props it changed, so it leaves what a game set over the others.
