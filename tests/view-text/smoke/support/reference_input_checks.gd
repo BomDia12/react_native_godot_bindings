@@ -111,7 +111,9 @@ func check_dialogs() -> String:
 	var failures := PackedStringArray()
 	for effect: String in await root.js("__reference.input.effects"):
 		await root.js("__reference.input.setEffect('%s')" % effect)
-		var failure: String = await check_dialog()
+		var failure: String = await root.wait_until(func(): return await root.js("__reference.input.effect") == effect, "the effect")
+		if failure.is_empty():
+			failure = await check_dialog()
 		if not failure.is_empty():
 			failures.append("a Modal inside a view with the effect %s %s" % [effect, failure])
 			await root.js("__reference.input.setAsks(false)")

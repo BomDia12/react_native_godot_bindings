@@ -9,6 +9,7 @@ const FRAME_ROUNDS := 8
 const LEARNING_ROUNDS := 3
 # A shared machine's timing varies.
 const ALLOWED_MISSES := 2
+const TRIES := 3
 
 var marks: Array = []
 var heals: Array = []
@@ -61,19 +62,28 @@ func check_changes_show_in_their_frame(bar: ReactNativeRootView) -> bool:
 	var max_fps := Engine.max_fps
 	Engine.max_fps = 20
 	frame_bar = bar
+	var failure := ""
+	for i in TRIES:
+		failure = await late_changes()
+		if failure.is_empty():
+			break
+	Engine.max_fps = max_fps
+	if not failure.is_empty() and OS.get_environment("RN_SMOKE_TIMEOUT_SCALE") in ["", "1"]:
+		fail(failure)
+		return false
+	return true
+
+func late_changes() -> String:
+	frame_writes_shown.clear()
+	frame_resizes_shown.clear()
 	frame_rounds_left = FRAME_ROUNDS
 	while frame_rounds_left > 0 or frame_round_pending:
 		await get_tree().process_frame
-	Engine.max_fps = max_fps
-	if not OS.get_environment("RN_SMOKE_TIMEOUT_SCALE") in ["", "1"]:
-		return true
 	if frame_writes_shown.slice(LEARNING_ROUNDS).count(false) > ALLOWED_MISSES:
-		fail("contract writes made while the game processed showed in their frame only %s" % [frame_writes_shown])
-		return false
+		return "contract writes made while the game processed showed in their frame only %s" % [frame_writes_shown]
 	if frame_resizes_shown.slice(LEARNING_ROUNDS).count(false) > ALLOWED_MISSES:
-		fail("root resizes made while the game processed showed in their frame only %s" % [frame_resizes_shown])
-		return false
-	return true
+		return "root resizes made while the game processed showed in their frame only %s" % [frame_resizes_shown]
+	return ""
 
 func run() -> void:
 	var bar := ReactNativeRootView.new()

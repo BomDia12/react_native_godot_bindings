@@ -47,6 +47,9 @@ export default function Input() {
   const [effect, setEffect] = React.useState('none');
   const [asks, setAsks] = React.useState(false);
   input.setEffect = setEffect;
+  React.useLayoutEffect(() => {
+    input.effect = effect;
+  }, [effect]);
   input.setAsks = setAsks;
   return (
     <View style={styles.row}>
