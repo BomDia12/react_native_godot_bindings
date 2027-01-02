@@ -49,7 +49,7 @@ function RootStateApp({label, ...others}) {
 }
 
 let setSceneSource = null;
-global.__godotSetSceneSource = source => setSceneSource(source);
+global.__godotSetSceneSource = source => setSceneSource?.(source);
 
 function GodotSceneApp() {
   const [source, setSource] = useState('res://smoke/tests/godot_scene/Panel.tscn');

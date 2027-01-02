@@ -701,18 +701,18 @@ void RNHostInstance::back_pressed() {
 void RNHostInstance::evaluate(const String &p_code, std::function<void(const Variant &)> p_done) {
 	runtime.react_host->runOnRuntimeScheduler([this, code = std::string(p_code.utf8().get_data()), done = std::move(p_done)](jsi::Runtime &p_runtime) {
 		Variant result;
+		String error;
 		try {
 			const jsi::Value value = p_runtime.evaluateJavaScript(std::make_shared<jsi::StringBuffer>(code), "godot://evaluate");
 			const RNDecodedValue decoded = RNValueCodec::from_js(p_runtime, value, "ReactNativeHost.evaluate");
 			result = decoded.ok() ? decoded.value : Variant();
 		} catch (const jsi::JSError &p_error) {
-			if (!retired) {
-				on_error(js_error_text(p_error));
-			}
+			error = js_error_text(p_error);
 		} catch (const std::exception &p_error) {
-			if (!retired) {
-				on_error(String::utf8(p_error.what()));
-			}
+			error = String::utf8(p_error.what());
+		}
+		if (!error.is_empty()) {
+			_report_error(error);
 		}
 		main_thread->post([done, result] { done(result); });
 	});

@@ -3,15 +3,44 @@
 #include "../rn_godot.h"
 #include "rn_accessibility.h"
 #include "rn_paint_atlas.h"
+#include "rn_shader_cache.h"
 #include "rn_style_box.h"
 
 #include <godot_cpp/classes/atlas_texture.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
+
+// For the pictures that the shared textures have no silhouette of.
+static const char *SILHOUETTE_SHADER = R"(
+shader_type canvas_item;
+
+varying vec3 tint;
+
+void vertex() {
+	tint = COLOR.rgb;
+}
+
+void fragment() {
+	COLOR.rgb = tint;
+}
+)";
+
+void RNImageControl::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("get_tint"), &RNImageControl::get_tint);
+}
 
 void RNImageControl::set_cut(const RNRoundedRect &p_border_box, const std::optional<RNRoundedRect> &p_cut) {
 	border_box = p_border_box;
 	cut = p_cut;
 	queue_redraw();
+}
+
+void RNImageControl::set_tint(const std::optional<Color> &p_tint) {
+	if (tint != p_tint) {
+		tint = p_tint;
+		_show_texture();
+		queue_redraw();
+	}
 }
 
 void RNImageControl::set_overlay_color(const Color &p_color) {
@@ -40,6 +69,24 @@ static Rect2 stretched_rect(TextureRect::StretchMode p_mode, const Size2 &p_box,
 			break;
 	}
 	return Rect2((p_box - size) / 2, size);
+}
+
+// What TextureRect draws, in the tint. Modulating the control would end Godot's
+// draw batches.
+void RNImageControl::_draw_tinted() {
+	const Ref<Texture2D> texture = get_texture();
+	if (texture.is_null() || !texture->get_size().x || !texture->get_size().y) {
+		return;
+	}
+	const Rect2 box(Point2(), get_size());
+	if (get_stretch_mode() == STRETCH_TILE) {
+		texture->draw_rect(get_canvas_item(), box, true, *tint);
+		return;
+	}
+	const Rect2 area = stretched_rect(get_stretch_mode(), box.size, texture->get_size());
+	const Rect2 visible = get_stretch_mode() == STRETCH_KEEP_ASPECT_COVERED ? area.intersection(box) : area;
+	const Vector2 scale = texture->get_size() / area.size;
+	texture->draw_rect_region(get_canvas_item(), visible, Rect2((visible.position - area.position) * scale, visible.size * scale), *tint);
 }
 
 // A mesh instead of a shader, so that rounded images batch with what is drawn
@@ -74,10 +121,10 @@ void RNImageControl::_draw_cut() {
 	const Vector2 texel = Vector2(1, 1) / texture->get_size();
 	const bool tiles = get_stretch_mode() == STRETCH_TILE;
 	const ::Vector<Point2> inner = cut->grown(-0.5).contour();
-	const Color white(1, 1, 1);
+	const Color color = tint.value_or(Color(1, 1, 1));
 	RNStyleBox::Batch picture;
-	picture.convex(inner, white);
-	picture.ring(cut->grown(0.5).contour(), Color(1, 1, 1, 0), inner, white);
+	picture.convex(inner, color);
+	picture.ring(cut->grown(0.5).contour(), Color(color, 0), inner, color);
 	for (int i = 0; i < picture.points.size(); ++i) {
 		Point2 &point = picture.points[i];
 		point = tiles ? point : point.clamp(area.position, area.get_end());
@@ -95,10 +142,10 @@ void RNImageControl::_notification(int p_what) {
 			rn_hide_inside_grouped_view(this);
 		} break;
 		case NOTIFICATION_DRAW: {
-			if (cut) {
+			if (cut || tint) {
 				// In place of what TextureRect has drawn.
 				RenderingServer::get_singleton()->canvas_item_clear(get_canvas_item());
-				_draw_cut();
+				cut ? _draw_cut() : _draw_tinted();
 			}
 		} break;
 		case RN_NOTIFICATION_ATLAS_RENEWED: {
@@ -127,5 +174,15 @@ void RNImageControl::set_mode(StretchMode p_mode) {
 
 // Only a texture of its own repeats.
 void RNImageControl::_show_texture() {
-	set_texture(get_stretch_mode() == STRETCH_TILE ? shown : RNPaintAtlas::get_image(shown));
+	set_texture(get_stretch_mode() == STRETCH_TILE ? shown : RNPaintAtlas::get_image(shown, tint.has_value()));
+	if (tint && get_texture() == shown) {
+		if (get_material().is_null()) {
+			Ref<ShaderMaterial> material;
+			material.instantiate();
+			material->set_shader(rn_cached_shader(SILHOUETTE_SHADER));
+			set_material(material);
+		}
+	} else {
+		set_material(Ref<Material>());
+	}
 }

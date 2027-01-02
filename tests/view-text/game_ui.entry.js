@@ -1,7 +1,7 @@
 import AsyncStorage, {createAsyncStorage} from '@react-native-async-storage/async-storage';
 import Slider from '@react-native-community/slider';
 import React, {useRef, useState} from 'react';
-import {AppRegistry, PanResponder, Pressable, StyleSheet, Text, TextInput, TurboModuleRegistry, View} from 'react-native';
+import {AppRegistry, PanResponder, Pressable, StyleSheet, Switch, Text, TextInput, TurboModuleRegistry, View} from 'react-native';
 import GodotProgressBar from 'godot-react-native/GodotProgressBar';
 import GodotRichText, {GodotRichTextCommands} from 'godot-react-native/GodotRichText';
 import GodotTextureProgressBar from 'godot-react-native/GodotTextureProgressBar';
@@ -18,6 +18,8 @@ global.__godotStyling = {layouts: {}, presses: []};
 function GameStylingApp() {
   const [strength, setStrength] = useState(0.25);
   global.__godotStyling.setStrength = setStrength;
+  const [toggle, setToggle] = useState({});
+  global.__godotStyling.setToggle = setToggle;
   const [{outer, inner}, setNested] = useState({outer: {}, inner: {}});
   global.__godotStyling.setNested = (nextOuter = {}, nextInner = {}) => setNested({outer: nextOuter, inner: nextInner});
   const recordPress = name => () => global.__godotStyling.presses.push(name);
@@ -59,6 +61,7 @@ function GameStylingApp() {
         godotShaderParameters={{strength: 0.75}}
         style={styles.box}
       />
+      <Switch nativeID="toggle" {...toggle} />
       <Pressable nativeID="outer" onPress={recordPress('outer')} {...outer} style={[styles.outer, outer.style]}>
         <Pressable nativeID="inner" onPress={recordPress('inner')} {...inner} style={[styles.fill, inner.style]} />
       </Pressable>
@@ -219,14 +222,13 @@ function GameSliderApp() {
 
 AppRegistry.registerComponent('GameSliderApp', () => GameSliderApp);
 
-global.__godotInput = {actions: [], devices: []};
+global.__godotInput = {GodotInput, actions: [], devices: []};
 
 function GameInputApp() {
   const state = global.__godotInput;
   useInputAction('smoke_jump', event => state.actions.push(event));
   const device = useLastInputDevice();
   state.device = device;
-  state.GodotInput = GodotInput;
   return <TextInput nativeID="field" style={styles.input} />;
 }
 

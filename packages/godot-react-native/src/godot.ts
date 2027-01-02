@@ -35,7 +35,7 @@ declare module 'react-native' {
     godotContextMenu?: readonly GodotContextMenuEntry[];
     /** A Theme type variation of Panel, whose StyleBox replaces the background and borders. */
     godotThemeType?: string;
-    /** A StyleBox resource, which replaces the background and borders. */
+    /** A StyleBox resource, or one of the theme's as `Type/name`, which replaces the background and borders. */
     godotStyleBox?: string;
     /** A ShaderMaterial resource that shades this view and its children. */
     godotMaterial?: string;

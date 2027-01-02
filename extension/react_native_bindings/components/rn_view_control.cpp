@@ -262,8 +262,14 @@ void RNViewControl::_notification(int p_what) {
 			queue_redraw();
 		} break;
 	}
-	if ((p_what == NOTIFICATION_FOCUS_ENTER || p_what == NOTIFICATION_FOCUS_EXIT) && focus_changed) {
-		focus_changed(p_what == NOTIFICATION_FOCUS_ENTER);
+	if (p_what == NOTIFICATION_FOCUS_ENTER || p_what == NOTIFICATION_FOCUS_EXIT) {
+		report_focus(p_what == NOTIFICATION_FOCUS_ENTER);
+	}
+}
+
+void RNViewControl::report_focus(bool p_focused) {
+	if (focus_changed) {
+		focus_changed(p_focused);
 	}
 }
 

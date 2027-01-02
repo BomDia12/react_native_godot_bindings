@@ -220,8 +220,8 @@ void RNTextInputControl::_configure_editor(Control *p_editor) {
 		p_editor->remove_theme_font_override("font");
 	}
 	p_editor->add_theme_font_size_override("font_size", config.font_size);
-	p_editor->add_theme_color_override("font_color", config.font_color);
-	const std::pair<const char *, std::optional<Color>> colors[] = { { "selection_color", config.selection_color }, { "caret_color", config.cursor_color }, { "font_placeholder_color", config.placeholder_color } };
+	// LineEdit and TextEdit name the color of text that can't be edited apart.
+	const std::pair<const char *, std::optional<Color>> colors[] = { { "font_color", config.font_color }, { "font_uneditable_color", config.font_color }, { "font_readonly_color", config.font_color }, { "selection_color", config.selection_color }, { "caret_color", config.cursor_color }, { "font_placeholder_color", config.placeholder_color } };
 	for (const auto &[name, color] : colors) {
 		if (color) {
 			p_editor->add_theme_color_override(name, *color);

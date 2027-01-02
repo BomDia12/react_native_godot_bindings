@@ -46,8 +46,8 @@ public:
 	static bool find_corner(const Vector2 &p_radius, const Vector2 *p_border, Corner &r_corner);
 
 	// p_texture as a region of the atlas, or itself when it's too large or its
-	// pixels can change.
-	static Ref<Texture2D> get_image(const Ref<Texture2D> &p_texture);
+	// pixels can change. The region of a silhouette is white, with its alpha.
+	static Ref<Texture2D> get_image(const Ref<Texture2D> &p_texture, bool p_silhouette = false);
 
 	// Before the rendering server goes away.
 	static void clear();

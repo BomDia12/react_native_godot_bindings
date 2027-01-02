@@ -15,7 +15,7 @@ Every supported or adapted row links to the test or image that proves it, most o
 |---|---|---|---|---|
 | [apis](apis.md) | 44 | 17 | 6 | 6 |
 | [components](components.md) | 19 | 10 | 6 | 4 |
-| [ecosystem](ecosystem.md) | 12 | 0 | 0 | 0 |
+| [ecosystem](ecosystem.md) | 14 | 0 | 0 | 0 |
 | [fabric-methods](fabric-methods.md) | 26 | 0 | 2 | 0 |
 | [platforms](platforms.md) | 3 | 5 | 0 | 1 |
 | [styles](styles.md) | 56 | 2 | 3 | 3 |

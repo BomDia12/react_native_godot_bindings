@@ -40,7 +40,7 @@ Bundles run React Native's `setup-env` and then `godot-react-native/setup` befor
 entry, so entries need no setup import. `Platform.OS` is `godot`; `Platform.select()` checks
 `godot`, then `native`, then `default`, which the TypeScript base also types, and files resolve `.godot.*`, then `.native.*`, then
 the generic file. `Platform.constants` holds `reactNativeVersion`, `godotVersion`, `hostOS`,
-`isTesting` (debug builds) and `assetScale`, all read at startup.
+`isTesting` (always false) and `assetScale`, all read at startup.
 
 ### Commands
 
@@ -160,8 +160,9 @@ A surface starts when the root enters the tree and stops when it leaves. Root ta
 `text/font_scale` are the surface's layout constraints; DPI changes and resizes lay it out
 again. Text and images rasterize at the viewport's pixels per unit.
 
-Each root draws text, TextInput and Switch with the theme it inherits: the `RichTextLabel`
-font and color, and the `LineEdit`, `TextEdit`, `CheckButton` and `ProgressBar` metrics.
+Each root draws text, TextInput, Button and Switch with the theme it inherits: the
+`RichTextLabel` font and color, the `Button` boxes and colors, and the `LineEdit`, `TextEdit`,
+`CheckButton` and `ProgressBar` metrics.
 `PlatformColor('Button/font_color', 'Label/font_color')` is the first of these `Type/name`
 colors that the root's theme has, looked up through the type's Godot ancestors as
 `get_theme_color()` does. It works wherever a color does and follows theme changes without a
@@ -432,7 +433,7 @@ logs print as Godot errors, or with `--verbose` for info and warnings.
 | [Scene bindings](#scene-bindings) | A script's snapshot, commands and signals, for one root |
 | [Application modules](#application-modules) | The same, shared by every root, such as an autoload |
 | [Messages](#messages) | Untyped notifications in either direction |
-| `ReactNativeHost.evaluate(code)` | Evaluating JavaScript from GDScript: `await ReactNativeHost.evaluate("1 + 1")` |
+| `ReactNativeHost.evaluate(code)` | Evaluating JavaScript from GDScript: `await ReactNativeHost.evaluate("1 + 1")`. It returns `null` for a value that can't cross, and for a script that throws, whose error it logs |
 
 ### Values
 
@@ -519,7 +520,14 @@ func _ready() -> void:
 A module uses the binding grammar, serves every root and survives hard reloads.
 `unregister_module(name)` removes it. `godot-react-native/modules` exports
 `getGodotModule(name)` (`{ready, read(), call(), callAsync(), onChanged()}`),
-`onModuleChanged(name, callback)` and `useGodotModule(name)`.
+`onModuleChanged(name, callback)` and `useGodotModule(name)`, which returns
+`{module, value, sequence}`: what `getGodotModule()` gives, and the latest snapshot with its
+number. It returns `null` while the module isn't registered.
+
+```jsx
+const scoreboard = useGodotModule('Scoreboard');
+return <Button title={`${scoreboard?.value.score ?? 0}`} onPress={() => scoreboard?.module.callAsync('add', 1)} />;
+```
 
 ### Messages
 
@@ -631,7 +639,8 @@ dotted included), outline and box shadows.
   Text). A View's `panel` StyleBox replaces its background and borders; a Text takes the
   font, size and color its style leaves unset.
 - `godotStyleBox` names a StyleBox (for example a 9-slice `StyleBoxTexture`) that replaces
-  background and borders. It paints only; padding stays in the style.
+  background and borders. It is a resource path or a `Type/name` of the root's theme, such as
+  `Button/normal`. It paints only; padding stays in the style.
 - `godotMaterial` names a ShaderMaterial that sees the view and its children as `TEXTURE`
   (premultiplied: use `render_mode blend_premul_alpha`); `godotShaderParameters` sets its
   uniforms per view.
@@ -642,11 +651,14 @@ Resources load on a loader thread and accept `res://` and `user://`. A failed lo
 
 ### Text
 
-Text inherits the root's `RichTextLabel` theme font, size and color, and draws the layout the
-JS thread measured, with per-span colors, decorations, shadows, line heights, ellipsis modes
-and `adjustsFontSizeToFit`. Selectable `Text` mounts as `SelectableParagraph`. Fonts come from
-`text/font_aliases` or `fontFamily(require('./font.woff2'))` from `godot-react-native/fonts`
-(TTF, OTF, WOFF, WOFF2). Font sizes and spacing round to integers.
+A Text without a `color` takes `default_color` of the theme's `RichTextLabel`, and one without
+a `fontFamily` its `normal_font`. An explicit `color: 'black'` stays black. Without a
+`fontSize`, text is 14 high as everywhere in React Native, unless `godotThemeType` picks a type
+with its own size. Text draws the layout the JS thread measured, with per-span colors,
+decorations, shadows, line heights, ellipsis modes and `adjustsFontSizeToFit`. Selectable
+`Text` mounts as `SelectableParagraph`. Fonts come from `text/font_aliases` or
+`fontFamily(require('./font.woff2'))` from `godot-react-native/fonts` (TTF, OTF, WOFF, WOFF2).
+Font sizes and spacing round to integers.
 
 A View inside `Text` sits on the baseline like a word: it wraps, aligns and orders with the
 text, and is hidden when an ellipsis or `numberOfLines` removes it. Copied text leaves it out.
@@ -656,7 +668,10 @@ text, and is hidden when an ellipsis or `numberOfLines` removes it. Copied text 
 - **TextInput** uses Godot's `LineEdit`/`TextEdit`, which own editing, IME, undo and the
   clipboard. Prefer uncontrolled `defaultValue`; controlled `value` with `onChangeText` works.
 - **ScrollView** is a `ScrollContainer`, with Tween-animated scrolling, snapping and paging.
-- **Modal** is an overlay in its window; `godot-react-native/GodotWindow` opens a real Godot
+- **Button** has the `normal` and `disabled` boxes and font colors of the theme's `Button`. A
+  `color` replaces the box, with white text on it as on Android.
+- **Modal** is an overlay in its window, over the panel of the theme's `AcceptDialog` unless it
+  is `transparent` or has a `backdropColor`; `godot-react-native/GodotWindow` opens a real Godot
   `Window`.
 - **ActivityIndicator** is an indeterminate `ProgressBar`; **Switch** is a `CheckButton`.
 - **Image** loads PNG, JPEG, static WebP, base64, `res://`, `user://` and HTTP sources,
@@ -675,14 +690,20 @@ import GodotScene from 'godot-react-native/GodotScene';
 <GodotScene source="res://ui/minimap.tscn" style={{width: 200, height: 200}} />;
 ```
 
-| Import from `godot-react-native/` | Wraps |
-|---|---|
-| `GodotScene` | A `PackedScene` (`source`), loaded on a thread. Non-Control scenes render in a `SubViewport` |
-| `GodotProgressBar`, `GodotTextureProgressBar` | `ProgressBar`, `TextureProgressBar` |
-| `GodotRichText` | `RichTextLabel` with BBCode and `customEffects`; `GodotRichTextCommands.reveal()` types it out |
-| `GodotViewportView` | A [registered viewport](#viewports) (`matchSize`, `forwardInput`) |
-| `GodotVideo` | `VideoStreamPlayer` |
-| `GodotWindow` | `Window` |
+All take the props of `View` and the ones below. `?` marks an optional prop, and the value in
+parentheses is its default; after an event, the parentheses hold what its `nativeEvent` carries:
+
+| Import from `godot-react-native/` | Wraps | Props |
+|---|---|---|
+| `GodotScene` | A `PackedScene`, loaded on a thread. Non-Control scenes render in a `SubViewport` | `source` (a `res://` path), `onLoad?`, `onError?` (`message`) |
+| `GodotProgressBar` | `ProgressBar` | `value?` (0), `minimumValue?` (0), `maximumValue?` (100), `step?` (0, continuous), `fillMode?` (`'beginToEnd'`, `'endToBegin'`, `'topToBottom'`, `'bottomToTop'`), `showPercentage?` (false) |
+| `GodotTextureProgressBar` | `TextureProgressBar` | The range props of `GodotProgressBar`; `fillMode?` (`'leftToRight'`, `'rightToLeft'`, `'topToBottom'`, `'bottomToTop'`, `'clockwise'`, `'counterClockwise'`, `'bilinearLeftAndRight'`, `'bilinearTopAndBottom'`, `'clockwiseAndCounterClockwise'`); `underTexture?`, `progressTexture?` and `overTexture?` (image sources); `underTint?`, `progressTint?` and `overTint?`; `radialInitialAngle?` (0), `radialFillDegrees?` (360) and `radialCenterOffset?` (`{x, y}`); `nineSliceStretch?` (false) and `stretchMargins?` (`{left, top, right, bottom}`) |
+| `GodotRichText` | `RichTextLabel` | `bbcode?`, `customEffects?` (paths of `RichTextEffect` resources), `visibleRatio?` (1), `visibleCharactersBehavior?` (`'charsBeforeShaping'`, `'charsAfterShaping'`, `'glyphsLayoutDirection'`, `'glyphsLeftToRight'`, `'glyphsRightToLeft'`), `selectionEnabled?` (false), `scrollActive?` (false), `onMetaClick?`, `onMetaHoverStarted?` and `onMetaHoverEnded?` (`meta`), `onRevealFinished?`. `GodotRichTextCommands.reveal(ref, toRatio, seconds)` types the text out |
+| `GodotViewportView` | A [registered viewport](#viewports) | `viewport` (its name), `resizeMode?` (`'cover'`, `'contain'`, `'stretch'`, `'center'`, `'repeat'`), `matchSize?` (false), `forwardInput?` (false), `onLoad?`, `onError?` (`message`) |
+| `GodotVideo` | `VideoStreamPlayer` | `source` (a `res://` path or a required asset), `autoplay?` (false), `paused?` (false), `loop?` (false), `volume?` (1), `bus?` (`'Master'`), `expand?` (true), `onLoad?`, `onEnd?`, `onError?` (`message`). `GodotVideoCommands` has `play(ref)` and `seek(ref, seconds)` |
+| `GodotWindow` | `Window` | `title?` (`'React Native'`), `width?` (640), `height?` (480), `visible?` (true), `onShow?`, `onDismiss?`, `onRequestClose?`, `onResize?` (`width`, `height`) |
+
+The first value listed for a prop that takes one of several is its default.
 
 ### Drag and drop
 
@@ -755,9 +776,9 @@ reaches it as [Android](#android) describes.
 - **Fast Refresh** applies saved edits unless `dev_server/fast_refresh` is off.
 - **Reload**: **r** in Metro, DevTools, `DevSettings.reload()` or `ReactNativeHost.reload()`.
 - **DevTools**: **j** in Metro or `ReactNativeHost.open_debugger()`.
-- **LogBox** opens in its own root above every layer. Debug builds report
-  `Platform.isTesting`, so only uncaught errors open it unless the app calls
-  `LogBox.ignoreAllLogs(false)`.
+- **LogBox** opens in its own root above every layer. Only uncaught errors open it
+  unless the app calls `LogBox.ignoreAllLogs(false)`, which also shows a notification for
+  each warning.
 
 Exports carry no source map; keep each release's build folder and run `symbolicate-godot`.
 
@@ -892,6 +913,6 @@ It uses the newest iPhone simulator that runs x86_64 apps, or the one whose iden
 React Native for Godot is MIT licensed ([LICENSE](../LICENSE)).
 [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt) holds the licenses of everything it
 ships, and every archive, the npm package and the addon include both files. The package's
-Alert, ExceptionsManager, TextInput, TextInputState, Modal and TextNativeComponent are whole-file copies of
+Alert, Button, ExceptionsManager, TextInput, TextInputState, Modal and TextNativeComponent are whole-file copies of
 React Native 0.89.1's, under its MIT license, checked against their originals by `overrides.json`. The sample fonts carry
 their SIL Open Font Licenses beside them in `samples/game-ui/assets/`.

@@ -12,6 +12,9 @@ SharedColor parsePlatformColor(const ContextContainer &contextContainer, int32_t
 
 inline void fromRawValue(const ContextContainer &contextContainer, int32_t surfaceId, const RawValue &value, SharedColor &result) {
 	fromRawValueShared(contextContainer, surfaceId, value, result, parsePlatformColor);
+	if (result) {
+		(*result).given = true;
+	}
 }
 
 } // namespace facebook::react

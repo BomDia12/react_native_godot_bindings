@@ -9,6 +9,7 @@ const GLYPH_SIZES = Array.from({length: 24}, (_, index) => 72 + index);
 const Panel = ({fontSize = 14, look}) => (
   <View style={[styles.panel, look]}>
     <Image source={ICON} style={styles.icon} />
+    <Image source={ICON} style={[styles.icon, styles.tinted]} />
     <Text style={[styles.label, {fontSize}]}>panel</Text>
     <View style={styles.track}>
       <View style={styles.filled} />
@@ -93,6 +94,7 @@ function DrawBatchesApp() {
           <View style={styles.row}>
             <View style={[styles.reaching, {backgroundColor: '#00ff00'}]} />
             <View style={styles.movedChild} />
+            <View godotStyleBox="res://smoke/tests/draw_batches/skewed.tres" style={styles.skewedChild} />
           </View>
           <View style={[styles.row, styles.moved, {backgroundColor: '#0000ff'}]} />
           <View style={[styles.row, styles.shadow]} />
@@ -162,6 +164,7 @@ const styles = StyleSheet.create({
   half: {width: 20, height: 40, backgroundColor: '#0000ff'},
   leaf: {borderTopLeftRadius: 32, borderBottomRightRadius: 32},
   pill: {borderRadius: 20},
+  tinted: {position: 'absolute', right: 0, tintColor: '#ffcc00'},
   icon: {width: 16, height: 16},
   label: {color: '#ffffff', fontSize: 14},
   track: {height: 4, backgroundColor: '#444444'},
@@ -177,6 +180,7 @@ const styles = StyleSheet.create({
   reaching: {position: 'absolute', left: 0, top: -20, width: 40, height: 10},
   inModal: {position: 'absolute', left: 0, top: 200, width: 40, height: 40, backgroundColor: '#00ffff'},
   movedChild: {position: 'absolute', left: 170, top: 0, width: 20, height: 32, backgroundColor: '#ff00ff', transform: [{translateY: -20}]},
+  skewedChild: {position: 'absolute', left: 80, top: 0, width: 40, height: 32},
   moved: {width: 40, left: 60, transform: [{translateY: -52}]},
   shadow: {width: 40, left: 120, boxShadow: '0px -100px 0px 0px #ffff00'},
   text: {position: 'absolute', left: 10, color: '#ffffff', fontSize: 20},

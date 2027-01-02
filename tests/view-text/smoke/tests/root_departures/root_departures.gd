@@ -55,7 +55,7 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	for check: Callable in [check_nested_reload, check_evicting_reload, check_departure_while_reloading, check_return_while_restarting, check_reload_while_reloading, check_departure_while_mounting]:
+	for check: Callable in [check_nested_reload, check_evicting_reload, check_departure_while_reloading, check_return_while_restarting, check_reload_while_reloading, check_departure_while_pointing, check_departure_while_mounting]:
 		if not failed:
 			await check.call()
 	if not failed:
@@ -145,6 +145,18 @@ func check_reload_while_reloading() -> void:
 	if ReactNativeHost.get_generation() != generation + 1:
 		fail("one reload started %d runtimes" % (ReactNativeHost.get_generation() - generation))
 		return
+	root.free()
+
+# Godot delivers the motion that nobody handles after the root has left.
+func check_departure_while_pointing() -> void:
+	var root := add_root("GodotEmbeddingApp")
+	if not await wait_until(func(): return mounted(root), "the root under the pointer to mount"):
+		return
+	var motion := InputEventMouseMotion.new()
+	motion.position = root.get_global_rect().end - Vector2.ONE
+	get_viewport().push_input(motion)
+	remove_child(root)
+	await get_tree().process_frame
 	root.free()
 
 func check_departure_while_mounting() -> void:

@@ -52,7 +52,7 @@ void RNScrollComponentView::update_props(const Props::Shared &p_old, const Props
 	}
 	scroll->set_follow_focus(true);
 	const auto previous = std::static_pointer_cast<const ScrollViewProps>(p_old);
-	if (!previous || previous->contentOffset != next.contentOffset) {
+	if (previous && previous->contentOffset != next.contentOffset) {
 		scroll->scroll_to(Point2(next.contentOffset.x, next.contentOffset.y), false);
 	}
 }
@@ -81,7 +81,26 @@ void RNScrollComponentView::_update_extent() {
 	}
 }
 
+// A right-to-left row starts at its right end, so what it shows keeps its
+// distance from there when the content's width changes, as on Android.
+void RNScrollComponentView::_follow_content() {
+	const auto &scroll_props = static_cast<const ScrollViewProps &>(*props);
+	const bool from_right = scroll_props.horizontal && layout_metrics.layoutDirection == LayoutDirection::RightToLeft;
+	const real_t previous_width = content_width;
+	content_width = scroll->get_content()->get_size().x;
+	if (!opened) {
+		opened = true;
+		// Godot knows how far the content scrolls only once it is in the tree.
+		_update_extent();
+		const Point &offset = scroll_props.contentOffset;
+		scroll->scroll_to(Point2(from_right && offset.x == 0 ? content_width : offset.x, offset.y), false);
+	} else if (from_right && content_width != previous_width) {
+		scroll->set_h_scroll(scroll->get_h_scroll() + int(content_width - previous_width));
+	}
+}
+
 void RNScrollComponentView::mounting_did_finish() {
+	_follow_content();
 	scroll->restore_visible_anchor();
 	if (_outermost_list() == this) {
 		cull_children(EVERYWHERE);

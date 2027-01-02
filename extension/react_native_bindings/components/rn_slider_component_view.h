@@ -19,12 +19,14 @@ class RNSliderHost : public Control {
 	std::function<void()> drag_started;
 	std::function<void()> drag_ended;
 	std::function<void(double)> value_changed;
+	std::function<void(bool)> focus_changed;
 	Slider *slider = nullptr;
 	Rect2 area;
 
 	void _drag_started();
 	void _drag_ended(bool p_changed);
 	void _value_changed(double p_value);
+	void _focus_changed(bool p_focused);
 
 protected:
 	static void _bind_methods() {}
@@ -35,7 +37,7 @@ public:
 	// Where the slider lies, inside the border and padding.
 	void set_area(const Rect2 &p_area);
 	Slider *get_slider() const { return slider; }
-	void set_callbacks(std::function<void()> p_started, std::function<void()> p_ended, std::function<void(double)> p_changed);
+	void set_callbacks(std::function<void()> p_started, std::function<void()> p_ended, std::function<void(double)> p_changed, std::function<void(bool)> p_focus_changed);
 };
 
 class RNSliderComponentView : public RNBoxedComponentView {
@@ -52,7 +54,7 @@ class RNSliderComponentView : public RNBoxedComponentView {
 	ObjectID thumb_slider;
 	Ref<Texture2D> thumb_source;
 	float thumb_built_size = 0;
-	Color thumb_built_tint;
+	std::optional<Color> thumb_built_tint;
 
 	void _apply_thumb(Slider *p_slider, const facebook::react::RNCSliderProps &p_props);
 	void _set_texture(int p_slot, const Ref<Texture2D> &p_texture);

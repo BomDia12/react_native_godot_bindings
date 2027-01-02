@@ -84,7 +84,10 @@ void RNTextInputComponentView::theme_changed() {
 void RNTextInputComponentView::_configure() {
 	const auto &next = static_cast<const GodotTextInputProps &>(*props);
 	RNTextInputConfig config;
-	config.font = shaper->resolve_font(next.textAttributes, surface, config.font_size, config.font_color);
+	config.font = shaper->resolve_font(next.textAttributes, surface, config.font_size);
+	if (const SharedColor &color = next.textAttributes.foregroundColor; (*color).given) {
+		config.font_color = rn_godot_color(color, theme.get());
+	}
 	config.selection_color = optional_color(next.selectionColor, theme.get());
 	config.cursor_color = next.caretHidden ? ::Color(0, 0, 0, 0) : optional_color(next.cursorColor, theme.get());
 	config.placeholder_color = optional_color(next.placeholderTextColor, theme.get());

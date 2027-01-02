@@ -63,6 +63,7 @@ void rn_report_missing_theme_color(uint32_t p_item);
 
 // A Theme's colors by "Type/name".
 using RNThemeColors = std::unordered_map<std::string, Color>;
+using RNThemeStyleBoxes = std::unordered_map<std::string, Ref<StyleBox>>;
 
 struct RNThemeMetrics {
 	Ref<Font> text_font;
@@ -80,12 +81,15 @@ struct RNThemeMetrics {
 	std::map<std::pair<std::string, std::string>, RNThemeTypeMetrics> types;
 	// One table per theme that has colors, in the order Godot looks in them.
 	std::vector<std::shared_ptr<const RNThemeColors>> colors;
+	std::vector<RNThemeStyleBoxes> styleboxes;
 
 	// A variation the theme doesn't declare falls back to the class, as in Godot.
 	const RNThemeTypeMetrics &get_type(const char *p_class, const std::string &p_variation = "") const;
 
 	// The first of an item's names that the theme has.
 	std::optional<Color> find_color(uint32_t p_item) const;
+	// The StyleBox that "Type/name" names, or null when the theme has none.
+	Ref<StyleBox> find_stylebox(const std::string &p_name) const;
 
 	static RNThemeMetrics capture(Control *p_theme_owner, uint64_t p_revision);
 	bool same_theme_as(const RNThemeMetrics &p_other) const;

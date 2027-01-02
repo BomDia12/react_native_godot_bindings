@@ -245,38 +245,88 @@ void RNParagraphLayout::_add_line(const Vector2i &p_range, RID p_line, float p_l
 	size = Size2(MAX(size.x, record.bounds.size.x), size.y + height);
 }
 
+// The characters that TextServer ends a line at.
+static bool breaks_line(char32_t p_character) {
+	return (p_character >= 0x0a && p_character <= 0x0d) || p_character == 0x85 || p_character == 0x2028 || p_character == 0x2029;
+}
+
+// Where the text of a paragraph ends, before its line break.
+static int trim_line_break(const String &p_text, int p_start, int p_end) {
+	if (p_end - p_start >= 2 && p_text[p_end - 2] == '\r' && p_text[p_end - 1] == '\n') {
+		return p_end - 2;
+	}
+	return breaks_line(p_text[p_end - 1]) ? p_end - 1 : p_end;
+}
+
+// Wraps each paragraph by itself, as Label does. TextServer trims the spaces
+// around every break it finds, which would drop a paragraph's own leading
+// spaces and empty paragraphs.
+Vector<Vector2i> RNParagraphLayout::_break_lines(const String &p_text, float p_width) const {
+	Vector<Vector2i> result;
+	// This also finds the word breaks, which TextServer can't do for a part alone.
+	const PackedInt32Array paragraphs = rn_text_server()->shaped_text_get_line_breaks(paragraph, UNBOUNDED_WIDTH, 0, TextServer::BREAK_MANDATORY);
+	for (int i = 0; i < paragraphs.size(); i += 2) {
+		const int start = paragraphs[i];
+		const int end = trim_line_break(p_text, start, paragraphs[i + 1]);
+		if (start == end) {
+			result.push_back(Vector2i(start, end));
+			continue;
+		}
+		const bool whole = end - start == p_text.length();
+		const RID part = whole ? paragraph : rn_text_server()->shaped_text_substr(paragraph, start, end - start);
+		const PackedInt32Array breaks = rn_text_server()->shaped_text_get_line_breaks(part, p_width, 0, TextServer::BREAK_MANDATORY | TextServer::BREAK_WORD_BOUND | TextServer::BREAK_ADAPTIVE | TextServer::BREAK_TRIM_START_EDGE_SPACES | TextServer::BREAK_TRIM_END_EDGE_SPACES);
+		for (int j = 0; j < breaks.size(); j += 2) {
+			result.push_back(Vector2i(breaks[j], breaks[j + 1]));
+		}
+		if (!whole) {
+			rn_text_server()->free_rid(part);
+		}
+	}
+	if (breaks_line(p_text[p_text.length() - 1])) {
+		result.push_back(Vector2i(p_text.length(), p_text.length()));
+	}
+	return result;
+}
+
 void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attributes &p_attributes) {
 	_clear();
 	fragments = p_fragments;
 	paragraph = rn_text_server()->create_shaped_text(p_attributes.direction);
-	int offset = 0;
+	String text;
 	for (const Fragment &fragment : fragments) {
 		rn_keep_color_glyphs(fragment.font, fragment.text);
 		const bool shaped = fragment.object >= 0
 				? rn_text_server()->shaped_text_add_object(paragraph, fragment.object, fragment.object_size, InlineAlignment(INLINE_ALIGNMENT_BOTTOM_TO | INLINE_ALIGNMENT_TO_BASELINE))
 				: fragment.font.is_valid() && !fragment.text.is_empty() && rn_text_server()->shaped_text_add_string(paragraph, fragment.text, fragment.font->get_rids(), fragment.font_size, fragment.font->get_opentype_features());
-		const int length = shaped ? fragment.text.length() : 0;
-		fragment_ranges.push_back(Vector2i(offset, offset + length));
-		offset += length;
+		const int start = text.length();
+		if (shaped) {
+			text += fragment.text;
+		}
+		fragment_ranges.push_back(Vector2i(start, text.length()));
 	}
-	if (offset == 0) {
+	if (text.is_empty()) {
 		return;
 	}
 
 	const bool wraps = p_attributes.width > 0;
-	const BitField<TextServer::LineBreakFlag> break_flags = wraps ? (TextServer::BREAK_MANDATORY | TextServer::BREAK_WORD_BOUND | TextServer::BREAK_ADAPTIVE | TextServer::BREAK_TRIM_START_EDGE_SPACES | TextServer::BREAK_TRIM_END_EDGE_SPACES) : (TextServer::BREAK_MANDATORY | TextServer::BREAK_TRIM_END_EDGE_SPACES);
-	const PackedInt32Array breaks = rn_text_server()->shaped_text_get_line_breaks(paragraph, wraps ? p_attributes.width : UNBOUNDED_WIDTH, 0, break_flags);
-	int line_count = breaks.size() / 2;
-	const bool limited = p_attributes.max_lines > 0 && line_count > p_attributes.max_lines;
+	const Vector<Vector2i> ranges = _break_lines(text, wraps ? p_attributes.width : UNBOUNDED_WIDTH);
+	// The empty line that a newline at the end starts isn't worth an ellipsis.
+	const bool limited = p_attributes.max_lines > 0 && ranges.size() > p_attributes.max_lines && ranges[p_attributes.max_lines].x < text.length();
+	const int line_count = p_attributes.max_lines > 0 ? MIN(ranges.size(), p_attributes.max_lines) : ranges.size();
 	truncated = limited;
-	if (limited) {
-		line_count = p_attributes.max_lines;
-	}
 	for (int i = 0; i < line_count; ++i) {
-		const Vector2i range(breaks[i * 2], breaks[i * 2 + 1]);
+		const Vector2i range = ranges[i];
+		if (range.x == range.y) {
+			// An empty line is as tall as the newline that ends it or, at the
+			// end of the text, the one before it.
+			const Fragment &fragment = fragments[fragment_at(MIN(range.x, text.length() - 1))];
+			_add_line(range, rn_text_server()->create_shaped_text(), fragment.line_height, fragment.font->get_ascent(fragment.font_size), fragment.font->get_descent(fragment.font_size), false);
+			continue;
+		}
 		const RID line = rn_text_server()->shaped_text_substr(paragraph, range.x, range.y - range.x);
 		const bool last = i == line_count - 1;
-		if (wraps && p_attributes.alignment == HORIZONTAL_ALIGNMENT_FILL && !last) {
+		const bool ends_paragraph = range.y == text.length() || breaks_line(text[range.y]);
+		if (wraps && p_attributes.alignment == HORIZONTAL_ALIGNMENT_FILL && !last && !ends_paragraph) {
 			rn_text_server()->shaped_text_fit_to_width(line, p_attributes.width, TextServer::JUSTIFICATION_WORD_BOUND | TextServer::JUSTIFICATION_KASHIDA);
 		}
 		const bool overflows = wraps && rn_text_server()->shaped_text_get_width(line) > p_attributes.width;
@@ -293,13 +343,6 @@ void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attrib
 			}
 		}
 		_add_line(range, line, line_height, rn_text_server()->shaped_text_get_ascent(line), rn_text_server()->shaped_text_get_descent(line), shadowed);
-	}
-
-	// A trailing newline starts an empty last line, as in an editor.
-	const Fragment &last_fragment = fragments[fragments.size() - 1];
-	const bool room = p_attributes.max_lines <= 0 || lines.size() < p_attributes.max_lines;
-	if (!limited && room && !lines.is_empty() && lines[lines.size() - 1].range.x < offset && last_fragment.text.ends_with("\n") && last_fragment.font.is_valid()) {
-		_add_line(Vector2i(offset, offset), rn_text_server()->create_shaped_text(), last_fragment.line_height, last_fragment.font->get_ascent(last_fragment.font_size), last_fragment.font->get_descent(last_fragment.font_size), false);
 	}
 
 	alignment = p_attributes.alignment;

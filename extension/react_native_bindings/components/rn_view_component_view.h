@@ -12,6 +12,7 @@ class RNViewComponentView : public RNComponentView {
 	RNEffectHost *effect = nullptr;
 	// Clips the children when the painter can't clip them itself.
 	RNClipControl *clip = nullptr;
+	bool reported_stylebox = false;
 	bool reported_drop_shadows = false;
 	// The layout the style was last painted for, without the view's position,
 	// which painting doesn't read.
@@ -35,6 +36,7 @@ class RNViewComponentView : public RNComponentView {
 	void _apply_material();
 	void _apply_shader_parameters();
 	void _apply_style();
+	void _check_theme_stylebox();
 	void _restructure(bool p_effect, bool p_clip);
 	RNViewControl *_painter() const;
 

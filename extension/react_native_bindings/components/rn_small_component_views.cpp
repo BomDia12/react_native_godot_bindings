@@ -14,8 +14,6 @@ void RNSwitchComponentView::update_props(const Props::Shared &p_old, const Props
 	const auto &next = static_cast<const SwitchProps &>(*p_new);
 	toggle->set_pressed_no_signal(next.value);
 	toggle->set_disabled(next.disabled);
-	const bool targetable = next.pointerEvents != PointerEventsMode::None && next.pointerEvents != PointerEventsMode::BoxNone;
-	toggle->set_mouse_filter(targetable ? Control::MOUSE_FILTER_STOP : Control::MOUSE_FILTER_IGNORE);
 	theme_changed();
 }
 

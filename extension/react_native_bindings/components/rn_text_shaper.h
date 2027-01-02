@@ -65,5 +65,5 @@ public:
 	size_t font_count() const;
 	// Drops the cached fonts, for memory pressure. Text keeps the fonts it uses.
 	void trim() const;
-	Ref<Font> resolve_font(const facebook::react::TextAttributes &p_attributes, facebook::react::SurfaceId p_surface, int &r_size, Color &r_color) const;
+	Ref<Font> resolve_font(const facebook::react::TextAttributes &p_attributes, facebook::react::SurfaceId p_surface, int &r_size) const;
 };

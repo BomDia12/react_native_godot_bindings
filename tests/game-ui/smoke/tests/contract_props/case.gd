@@ -23,7 +23,7 @@ func smoke_id() -> String:
 	return "game-contract-props"
 
 func props(component: String) -> Dictionary:
-	var contracts = await js("__godotContracts")
+	var contracts = await js("globalThis.__godotContracts")
 	return contracts.get(component, {}) if contracts is Dictionary else {}
 
 func find_text(node: Node, value: String) -> bool:

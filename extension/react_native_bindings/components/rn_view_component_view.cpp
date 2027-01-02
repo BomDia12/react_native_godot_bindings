@@ -3,7 +3,9 @@
 #include "../godot_compat.h"
 #include "../interop/rn_dynamic.h"
 #include "rn_resource_requests.h"
+#include "rn_theme_metrics.h"
 
+#include <godot_cpp/classes/style_box_flat.hpp>
 #include <react/renderer/components/view/ViewEventEmitter.h>
 #include <react/renderer/components/view/accessibilityPropsConversions.h>
 
@@ -42,6 +44,11 @@ void RNViewComponentView::_load(PropResource<T> &r_resource, const String &p_pat
 		}
 		p_changed();
 	});
+}
+
+// Whether godotStyleBox is a "Type/name" of the theme and not a path.
+static bool names_theme_item(const std::string &p_stylebox) {
+	return std::count(p_stylebox.begin(), p_stylebox.end(), '/') == 1;
 }
 
 // Only a schema can turn an Object handle back into an Object, and drag data has none.
@@ -252,6 +259,22 @@ static facebook::react::LayoutMetrics unplaced(facebook::react::LayoutMetrics p_
 	return p_layout;
 }
 
+// How far past a view a StyleBox may draw.
+static real_t stylebox_reach(const Ref<StyleBox> &p_box) {
+	if (p_box.is_null()) {
+		return 0;
+	}
+	const StyleBoxFlat *flat = Object::cast_to<StyleBoxFlat>(*p_box);
+	if (!flat || !flat->get_skew().is_zero_approx()) {
+		return INFINITY;
+	}
+	real_t expand = 0;
+	for (int side = 0; side < 4; ++side) {
+		expand = MAX(expand, flat->get_expand_margin(Side(side)));
+	}
+	return expand + flat->get_shadow_size() + flat->get_shadow_offset().length() + 1;
+}
+
 void RNViewComponentView::_apply_style() {
 	using namespace facebook::react;
 	painted_layout = unplaced(layout_metrics);
@@ -259,24 +282,26 @@ void RNViewComponentView::_apply_style() {
 	const ::Vector<RNFilterStage> stages = rn_filter_stages(props->filter, theme.get());
 	const bool needs_effect = !stages.is_empty() || props->mixBlendMode != BlendMode::Normal || props->isolation == Isolation::Isolate || material.is_valid();
 	const StringName theme_type = rn_string(props->godotThemeType);
-	const bool skinned = skin.resource.is_valid() || theme_type != StringName();
+	const Ref<StyleBox> box = theme && names_theme_item(props->godotStyleBox) ? theme->find_stylebox(props->godotStyleBox) : skin.resource;
+	const bool skinned = box.is_valid() || theme_type != StringName();
 	// The painter clips its children itself unless that would cut its own
 	// paint or let them take input inside its hit slop.
 	const bool clips_children = props->getClipsContentToBounds();
 	const bool painter_clips = clips_children && !skinned && !paint.reaches_outside_padding_box() && props->hitSlop == EdgeInsets();
-	// Only Godot knows how far a StyleBox or a shader draws.
-	raise_draw_reach(skinned || material.is_valid() ? INFINITY : paint.extent() + rn_filter_extent(stages));
+	// Only Godot knows how far a theme's box or a shader draws.
+	const real_t box_reach = theme_type != StringName() ? INFINITY : stylebox_reach(box);
+	raise_draw_reach(material.is_valid() ? INFINITY : paint.extent() + box_reach + rn_filter_extent(stages));
 	_restructure(needs_effect, clips_children && !painter_clips);
 	if (effect) {
 		view->set_child_clip(std::nullopt);
 	}
-	view->set_skin(effect ? Ref<StyleBox>() : skin.resource, effect ? StringName() : theme_type);
+	view->set_skin(effect ? Ref<StyleBox>() : box, effect ? StringName() : theme_type);
 	view->set_paint(paint, !effect);
 	const Size2 size = paint.border_box.rect.size;
 	if (effect) {
 		// Filters spread the painted box, shadows and outline included, so their reaches add up.
 		effect->configure(size, paint.extent() + rn_filter_extent(stages), stages, props->mixBlendMode, material);
-		effect->get_painter()->set_skin(skin.resource, theme_type);
+		effect->get_painter()->set_skin(box, theme_type);
 		effect->get_painter()->set_paint(paint);
 	}
 	_painter()->set_child_clip(painter_clips ? std::optional(paint.padding_box()) : std::nullopt);
@@ -286,7 +311,16 @@ void RNViewComponentView::_apply_style() {
 	}
 }
 
+void RNViewComponentView::_check_theme_stylebox() {
+	const bool missing = theme && names_theme_item(props->godotStyleBox) && theme->find_stylebox(props->godotStyleBox).is_null();
+	if (missing && !reported_stylebox) {
+		ERR_PRINT(vformat("E_RESOURCE: godotStyleBox on React tag %d: the theme has no StyleBox '%s'.", get_tag(), rn_string(props->godotStyleBox)));
+	}
+	reported_stylebox = missing;
+}
+
 void RNViewComponentView::theme_changed() {
+	_check_theme_stylebox();
 	if (painted_layout) {
 		_apply_style();
 	}
@@ -302,7 +336,7 @@ bool rn_view_paint_changed(const facebook::react::ViewProps &p_old, const facebo
 			p_old.backgroundSize != p_new.backgroundSize || p_old.backgroundPosition != p_new.backgroundPosition || p_old.backgroundRepeat != p_new.backgroundRepeat ||
 			p_old.boxShadow != p_new.boxShadow || p_old.outlineColor != p_new.outlineColor || p_old.outlineWidth != p_new.outlineWidth || p_old.outlineOffset != p_new.outlineOffset ||
 			p_old.outlineStyle != p_new.outlineStyle || p_old.filter != p_new.filter || p_old.mixBlendMode != p_new.mixBlendMode || p_old.isolation != p_new.isolation ||
-			p_old.getClipsContentToBounds() != p_new.getClipsContentToBounds() || p_old.hitSlop != p_new.hitSlop || p_old.godotThemeType != p_new.godotThemeType;
+			p_old.getClipsContentToBounds() != p_new.getClipsContentToBounds() || p_old.hitSlop != p_new.hitSlop || p_old.godotThemeType != p_new.godotThemeType || p_old.godotStyleBox != p_new.godotStyleBox;
 }
 
 static bool accessibility_changed(const facebook::react::ViewProps &p_old, const facebook::react::ViewProps &p_new) {
@@ -342,11 +376,14 @@ void RNViewComponentView::update_props(const facebook::react::Props::Shared &p_o
 		view->set_hit_slop(Vector4(props->hitSlop.left, props->hitSlop.top, props->hitSlop.right, props->hitSlop.bottom));
 	}
 	if (first || old->godotStyleBox != props->godotStyleBox) {
-		_load(skin, rn_string(props->godotStyleBox), "godotStyleBox", "StyleBox", [this]() {
+		const String name = rn_string(props->godotStyleBox);
+		_load(skin, names_theme_item(props->godotStyleBox) ? String() : name, "godotStyleBox", "StyleBox", [this]() {
 			if (painted_layout) {
 				_apply_style();
 			}
 		});
+		reported_stylebox = false;
+		_check_theme_stylebox();
 	}
 	if (first || old->godotMaterial != props->godotMaterial) {
 		_load(shared_material, rn_string(props->godotMaterial), "godotMaterial", "ShaderMaterial", [this]() { _apply_material(); });

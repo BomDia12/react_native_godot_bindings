@@ -104,7 +104,8 @@ struct Atlas {
 	::Vector<Page> pages;
 	Slot white;
 	HashMap<StrikeKey, RNPaintAtlas::Strike, StrikeKey> strikes;
-	HashMap<ObjectID, ImageRegion> images;
+	// The images as they are, and their silhouettes.
+	HashMap<ObjectID, ImageRegion> images[2];
 	HashMap<CornerKey, Slot, CornerKey> corners;
 	bool upload_queued = false;
 	// What isn't in the pages yet draws from its own texture until they are renewed.
@@ -208,16 +209,18 @@ void renew() {
 	if (old.renewed_msec > 0 && old.filled_msec - old.renewed_msec < RENEWAL_INTERVAL_MSEC) {
 		atlas().renewal_interval_msec = MIN(old.renewal_interval_msec * 2, MAX_RENEWAL_INTERVAL_MSEC);
 	}
-	for (const KeyValue<ObjectID, ImageRegion> &entry : old.images) {
-		AtlasTexture *shown = Object::cast_to<AtlasTexture>(ObjectDB::get_instance(entry.value.texture));
-		const Slot slot = shown ? reserve(entry.value.slot.rect.size) : Slot();
-		if (slot.page < 0) {
-			continue;
+	for (int kind = 0; kind < 2; ++kind) {
+		for (const KeyValue<ObjectID, ImageRegion> &entry : old.images[kind]) {
+			AtlasTexture *shown = Object::cast_to<AtlasTexture>(ObjectDB::get_instance(entry.value.texture));
+			const Slot slot = shown ? reserve(entry.value.slot.rect.size) : Slot();
+			if (slot.page < 0) {
+				continue;
+			}
+			copy_to(slot, old.pages[entry.value.slot.page].image->get_region(entry.value.slot.rect));
+			shown->set_atlas(atlas().pages[slot.page].texture);
+			shown->set_region(Rect2(slot.rect.grow(-1)));
+			atlas().images[kind][entry.key] = { entry.value.texture, slot };
 		}
-		copy_to(slot, old.pages[entry.value.slot.page].image->get_region(entry.value.slot.rect));
-		shown->set_atlas(atlas().pages[slot.page].texture);
-		shown->set_region(Rect2(slot.rect.grow(-1)));
-		atlas().images[entry.key] = { entry.value.texture, slot };
 	}
 	if (ReactNativeHost *host = ReactNativeHost::get_singleton()) {
 		host->notify_roots(RN_NOTIFICATION_ATLAS_RENEWED);
@@ -461,11 +464,11 @@ bool RNPaintAtlas::find_corner(const Vector2 &p_radius, const Vector2 *p_border,
 	return true;
 }
 
-Ref<Texture2D> RNPaintAtlas::get_image(const Ref<Texture2D> &p_texture) {
+Ref<Texture2D> RNPaintAtlas::get_image(const Ref<Texture2D> &p_texture, bool p_silhouette) {
 	if (p_texture.is_null() || MAX(p_texture->get_width(), p_texture->get_height()) > MAX_IMAGE_SIZE || !p_texture->is_class("CompressedTexture2D")) {
 		return p_texture;
 	}
-	HashMap<ObjectID, ImageRegion> &images = atlas().images;
+	HashMap<ObjectID, ImageRegion> &images = atlas().images[p_silhouette];
 	const ObjectID id(p_texture->get_instance_id());
 	if (const ImageRegion *known = images.getptr(id)) {
 		if (AtlasTexture *shown = Object::cast_to<AtlasTexture>(ObjectDB::get_instance(known->texture))) {
@@ -484,6 +487,11 @@ Ref<Texture2D> RNPaintAtlas::get_image(const Ref<Texture2D> &p_texture) {
 		return p_texture;
 	}
 	const Ref<Image> pixels = with_repeated_edges(image);
+	for (int y = 0; p_silhouette && y < pixels->get_height(); ++y) {
+		for (int x = 0; x < pixels->get_width(); ++x) {
+			pixels->set_pixel(x, y, Color(1, 1, 1, pixels->get_pixel(x, y).a));
+		}
+	}
 	Slot slot;
 	for (const KeyValue<ObjectID, ImageRegion> &entry : images) {
 		if (!entry.value.rejected && entry.value.slot.rect.size == pixels->get_size() && !ObjectDB::get_instance(entry.value.texture)) {

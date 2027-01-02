@@ -1,5 +1,11 @@
 extends "res://smoke/support/smoke_case.gd"
 
+class EvaluationErrors extends Logger:
+	var messages: Array[String] = []
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		messages.append(rationale if not rationale.is_empty() else code)
+
 const INTERVAL_MSEC := 20
 const BUSY_MSEC := 500
 
@@ -12,6 +18,12 @@ func state(key: String) -> Variant:
 func validate_smoke():
 	if await js("6 * 7") != 42:
 		return "evaluate did not return the script's value"
+	var errors := EvaluationErrors.new()
+	OS.add_logger(errors)
+	var result: Variant = await js("unknownName()")
+	OS.remove_logger(errors)
+	if result != null or errors.messages.size() != 1 or not errors.messages[0].contains("unknownName"):
+		return "a script that throws returned %s and logged %s" % [result, errors.messages]
 	var failure := await check_modules()
 	if failure.is_empty():
 		failure = await check_timers()

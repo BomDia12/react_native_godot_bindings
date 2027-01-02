@@ -141,7 +141,13 @@ void ReactNativeRootView::_notification(int p_what) {
 			emit_signal(SNAME("godot_drag_ended"), is_drag_successful());
 			host->root_drag_changed(this, Variant());
 		} break;
-		case NOTIFICATION_VISIBILITY_CHANGED:
+		case NOTIFICATION_VISIBILITY_CHANGED: {
+			// Godot sends a hidden control no more input, so its releases never come.
+			if (!is_visible_in_tree()) {
+				input_router.cancel_all();
+			}
+			_state_changed();
+		} break;
 		case NOTIFICATION_PAUSED:
 		case NOTIFICATION_UNPAUSED:
 		case NOTIFICATION_DISABLED:
@@ -825,8 +831,12 @@ void ReactNativeRootView::_route(const Ref<InputEvent> &p_event, RNComponentView
 	} else {
 		return;
 	}
+	// The root may have left the tree since the input came.
+	if (!views) {
+		return;
+	}
 	const Transform2D root_transform = get_screen_transform();
-	if (!views || Math::is_zero_approx(root_transform.determinant())) {
+	if (Math::is_zero_approx(root_transform.determinant())) {
 		return;
 	}
 	RNInputRouter::Position position;

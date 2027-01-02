@@ -10,12 +10,19 @@
 #include <functional>
 #include <memory>
 
+class RNModalControl;
+// What a modal shows, over everything else in its window. It can lie in another
+// viewport than the modal, so it also reads the window's input for it.
 class RNModalOverlay : public Panel {
 	GDCLASS(RNModalOverlay, Panel);
 
 protected:
 	static void _bind_methods() {}
 	void _notification(int p_what);
+
+public:
+	RNModalControl *modal = nullptr;
+	void _input(const Ref<InputEvent> &p_event) override;
 };
 struct RNModalDomain {
 	Vector<ObjectID> stack;
@@ -26,7 +33,6 @@ struct RNPresentationCallbacks {
 	std::function<void()> show;
 	std::function<void()> dismiss;
 	std::function<void()> request_close;
-	std::function<void()> presented;
 	std::function<void()> geometry_changed;
 	std::function<void(const Size2 &)> resized;
 };
@@ -37,6 +43,8 @@ class RNModalControl : public Control {
 	RNPresentationCallbacks callbacks;
 	std::shared_ptr<RNModalDomain> domain;
 	ObjectID last_focus;
+	// The viewport that shows the overlay.
+	ObjectID viewport_id;
 	bool presented = false;
 	bool requested_visible = false;
 	Color requested_backdrop;
@@ -45,23 +53,25 @@ class RNModalControl : public Control {
 	static bool in_open_modal(Control *p_control);
 	void _apply_request();
 	void _remove_presentation();
+	void _overlay_resized();
 
 protected:
 	static void _bind_methods() {}
 	void _notification(int p_what);
 
 public:
-	void _input(const Ref<InputEvent> &p_event) override;
 	RNModalControl();
 	~RNModalControl();
 	RNModalOverlay *get_overlay() const { return overlay; }
 	bool is_top() const;
 	void set_callbacks(RNPresentationCallbacks p_callbacks) { callbacks = std::move(p_callbacks); }
-	void present(bool p_visible, const Color &p_backdrop, const Size2 &p_viewport);
-	// Presents over the current viewport once the modal is in the tree.
+	void present(bool p_visible, const Color &p_backdrop);
+	// Presents over the root's or window's viewport once the modal is in the tree.
 	void request_presentation(bool p_visible, const Color &p_backdrop);
 	Size2 get_presentation_size() const;
 	void request_close();
+	// Closes the modal if the event is a back press for it.
+	void take_back_press(const Ref<InputEvent> &p_event);
 	// The one that a back press closes when focus names none, of every root or of
 	// those in one viewport. A modal in a hidden root doesn't count.
 	static RNModalControl *last_shown(const Viewport *p_viewport = nullptr);

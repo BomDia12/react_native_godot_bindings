@@ -507,5 +507,6 @@ void RNInputRouter::cancel_mouse() {
 void RNInputRouter::cancel_all() {
 	_hover(Target(), mouse_position, nullptr);
 	cancel_mouse();
+	accept_pressed = 0;
 	_cancel_touches([](const Target &) { return true; });
 }

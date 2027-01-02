@@ -13,7 +13,7 @@
 struct RNTextInputConfig {
 	Ref<Font> font;
 	int font_size = 16;
-	Color font_color = Color(1, 1, 1);
+	std::optional<Color> font_color;
 	std::optional<Color> selection_color;
 	std::optional<Color> cursor_color;
 	std::optional<Color> placeholder_color;

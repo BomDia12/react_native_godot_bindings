@@ -317,7 +317,7 @@ func check_text_input() -> bool:
 	if not await wait_until(func(): return editor_selection() == [1, 2], "JavaScript's selection to reach the editor"):
 		return false
 	line.select(2, 3)
-	if not await wait_until(func(): return await js("__godotUpstream.selection.start === 3 && __godotUpstream.selection.end === 4"), "the editor's selection to reach JavaScript"):
+	if not await wait_until(func(): return await js("__godotUpstream.selection?.start === 3 && __godotUpstream.selection?.end === 4"), "the editor's selection to reach JavaScript"):
 		return false
 	line.grab_focus()
 	line.edit()

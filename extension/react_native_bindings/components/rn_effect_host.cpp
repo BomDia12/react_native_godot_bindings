@@ -12,6 +12,7 @@
 #include <godot_cpp/classes/input_event_screen_drag.hpp>
 #include <godot_cpp/classes/input_event_screen_touch.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/theme.hpp>
 #include <godot_cpp/classes/window.hpp>
 
@@ -350,6 +351,20 @@ void RNEffectHost::_inner_focus_changed(Control *p_control) {
 			host->set_process_unhandled_input(false);
 		}
 	}
+}
+
+Control *RNEffectHost::focus_owner(Viewport *p_viewport) {
+	if (Control *owner = p_viewport->gui_get_focus_owner()) {
+		return owner;
+	}
+	for (const Variant &node : p_viewport->get_tree()->get_nodes_in_group(GROUP)) {
+		RNEffectHost *host = Object::cast_to<RNEffectHost>(node);
+		Control *focused = Object::cast_to<Control>(ObjectDB::get_instance(host->inner_focus));
+		if (focused && focused->has_focus() && host->get_window() == p_viewport->get_window() && p_viewport->is_ancestor_of(host)) {
+			return focused;
+		}
+	}
+	return nullptr;
 }
 
 void RNEffectHost::_input(const Ref<InputEvent> &p_event) {

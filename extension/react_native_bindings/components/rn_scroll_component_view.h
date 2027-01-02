@@ -10,7 +10,10 @@
 // scrolls the children.
 class RNScrollComponentView : public RNViewComponentView {
 	RNScrollControl *scroll;
+	bool opened = false;
+	real_t content_width = 0;
 	void _update_extent();
+	void _follow_content();
 	void _emit(const StringName &p_event);
 	RNScrollComponentView *_outermost_list();
 

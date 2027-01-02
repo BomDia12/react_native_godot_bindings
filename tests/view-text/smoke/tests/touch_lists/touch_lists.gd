@@ -108,6 +108,27 @@ func check_nested() -> bool:
 		return false
 	return true
 
+# A tap toggles a Switch, and a drag that starts on it scrolls its list instead.
+func check_switch() -> bool:
+	var settings: ScrollContainer = root.get_native_node("settings")
+	var at := (root.get_native_node("setting") as Control).get_global_rect().get_center()
+	await js("__touchLists.events.length = 0")
+	touch(at, true)
+	await get_tree().process_frame
+	touch(at, false)
+	if not await wait_until(func(): return await events() == ["switch"] and settings.scroll_vertical == 0, "a tap to toggle the Switch"):
+		return false
+	touch(at, true)
+	for step in range(1, 6):
+		await get_tree().process_frame
+		drag(at - Vector2(0, step * 8), Vector2(0, -8))
+	touch(at - Vector2(0, 40), false)
+	await get_tree().create_timer(0.2).timeout
+	if settings.scroll_vertical == 0 or await events() != ["switch"]:
+		fail("a drag on a Switch scrolled its list to %d: %s" % [settings.scroll_vertical, await events()])
+		return false
+	return true
+
 # A filter renders the card through a viewport of its own.
 func check_filtered() -> bool:
 	var cards: ScrollContainer = root.get_native_node("cards")
@@ -154,7 +175,7 @@ func _run() -> void:
 	if pages.scroll_horizontal != PAGE:
 		fail("a wheel step back on the way to a page rested at %d" % pages.scroll_horizontal)
 		return
-	if not await check_filtered():
+	if not await check_filtered() or not await check_switch():
 		return
 	if not await check_nested():
 		return

@@ -108,8 +108,9 @@ npx react-native install-godot-templates
 ```
 
 An exported game is an executable, its `.pck` and React Native's library, which carries
-about 11 MB of Unicode data on Linux for comparing and normalizing strings and formatting
-dates in every language. The
+about 11 MB of Unicode data on Linux for comparing strings and changing their case in every
+language. Numbers and dates in the player's language
+[need a package](limitations.md#intl). The
 [editor](reference.md#editor) section describes the inspector, the **React Native** panel,
 debugging and exports.
 
