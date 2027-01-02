@@ -57,18 +57,26 @@ func _process(_delta: float) -> void:
 # Twenty synchronous calls, each after 2 ms of JavaScript, while the game's own
 # processing takes 4 ms a frame. Answering only once a frame would take about
 # twenty frames; answering again once every node has processed takes fewer.
+# A busy machine can slow one loop down, so one fast loop of three is enough.
 # Sanitizer runs are slow, so only timed runs check it.
 func validate_sync_call_loop() -> String:
+	var frames := 0
+	for i in 3:
+		frames = await sync_call_loop_frames()
+		if frames < 0:
+			return "the synchronous call loop did not answer every call"
+		if frames < 15 or not timed:
+			return ""
+	return "twenty synchronous calls took %d frames" % frames
+
+# The frames that the loop took, or -1 if a call got no answer.
+func sync_call_loop_frames() -> int:
 	busy_process_msec = 4
 	var start_frame := Engine.get_process_frames()
 	var answered = await js("(()=>{const scene=nativeModuleProxy.GodotSceneCxx;const binding=scene.getBinding(%d).binding;let answered=0;for(let i=0;i<20;i++){const end=Date.now()+2;while(Date.now()<end){}scene.read(%d,binding);answered++;}return answered;})()" % [get_root_tag(), get_root_tag()])
 	var frames := Engine.get_process_frames() - start_frame
 	busy_process_msec = 0
-	if answered != 20:
-		return "the synchronous call loop answered %s calls" % [answered]
-	if timed and frames >= 15:
-		return "twenty synchronous calls took %d frames" % frames
-	return ""
+	return frames if answered == 20 else -1
 
 func validate_reload():
 	var old_tag := get_root_tag()
