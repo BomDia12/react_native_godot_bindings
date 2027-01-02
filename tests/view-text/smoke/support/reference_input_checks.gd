@@ -126,10 +126,11 @@ func check_dialog() -> String:
 	var failure: String = await root.wait_until(func(): return root.get_native_node("answer") != null, "the dialog")
 	if not failure.is_empty():
 		return failure
-	await root.next_frame()
 	var dialog: Control = root.get_native_node("dialog")
 	var window := root.get_viewport_rect().size
-	if dialog.size != window or center(dialog) != window / 2:
+	# React lays the dialog out once it knows the window's size.
+	failure = await root.wait_until(func(): return dialog.size == window and center(dialog) == window / 2, "the dialog to fill its window")
+	if not failure.is_empty():
 		return "is %s high and wide around %s, and the window %s" % [dialog.size, center(dialog), window]
 	var original := root.get_window().size
 	root.get_window().size += Vector2i(40, 30)
