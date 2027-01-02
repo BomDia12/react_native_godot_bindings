@@ -141,7 +141,11 @@ func check_dialog_in_window() -> bool:
 
 func open_other_dialog(other: ReactNativeRootView) -> bool:
 	await js("__godotGamepadOpenOtherDialog()")
-	return await wait_until(func(): return other.get_native_node("otherDialog") != null, "the other root's dialog to open")
+	if not await wait_until(func(): return other.get_native_node("otherDialog") != null, "the other root's dialog to open"):
+		return false
+	# The dialog shows at the end of the frame that mounts its content.
+	await get_tree().process_frame
+	return true
 
 func closes_dialog(case: String, expected: Array, dialog_root: ReactNativeRootView, content: String) -> bool:
 	press(JOY_BUTTON_B)
