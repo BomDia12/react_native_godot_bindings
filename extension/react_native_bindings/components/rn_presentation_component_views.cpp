@@ -52,7 +52,7 @@ void RNModalComponentView::update_event_emitter(const EventEmitter::Shared &p_em
 	RNComponentView::update_event_emitter(p_emitter);
 	auto emitter = std::static_pointer_cast<const ModalHostViewEventEmitter>(p_emitter);
 	RNPresentationCallbacks callbacks;
-	callbacks.presented = [this]() { _report_screen_size(); };
+	callbacks.geometry_changed = [this]() { _report_screen_size(); };
 	if (emitter) {
 		callbacks.show = [emitter]() { emitter->onShow({}); };
 		callbacks.dismiss = [emitter]() { emitter->onDismiss({}); };

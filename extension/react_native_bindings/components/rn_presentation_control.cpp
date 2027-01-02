@@ -71,6 +71,9 @@ RNModalControl::RNModalControl() {
 	overlay->modal = this;
 	overlay_id = overlay->get_instance_id();
 	overlay->set_as_top_level(true);
+	// A top-level control's parent rectangle is its viewport's, so the overlay follows the window.
+	overlay->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
+	overlay->connect("resized", callable_mp(this, &RNModalControl::_overlay_resized));
 	overlay->set_mouse_filter(MOUSE_FILTER_STOP);
 	overlay->set_clip_contents(true);
 	// Holds focus until something inside does, but Tab and the D-pad never move back to it.
@@ -94,7 +97,13 @@ void RNModalControl::_remove_presentation() {
 	}
 	const bool overlay_alive = ObjectDB::get_instance(overlay_id) != nullptr;
 	const bool top = is_top();
-	Control *focus_owner = overlay_alive && overlay->is_inside_tree() ? RNEffectHost::focus_owner(overlay->get_viewport()) : nullptr;
+	// The overlay has left the tree already when its root did, but the focus
+	// still goes back to another root's modal.
+	Viewport *viewport = Object::cast_to<Viewport>(ObjectDB::get_instance(viewport_id));
+	if (viewport && !viewport->is_inside_tree()) {
+		viewport = nullptr;
+	}
+	Control *focus_owner = viewport ? RNEffectHost::focus_owner(viewport) : nullptr;
 	const bool owns_focus = overlay_alive && (!focus_owner || focus_owner == overlay || overlay->is_ancestor_of(focus_owner));
 	domain->stack.erase(ObjectID(get_instance_id()));
 	open_modals.erase(ObjectID(get_instance_id()));
@@ -120,7 +129,7 @@ void RNModalControl::_remove_presentation() {
 				target = nullptr;
 			}
 		}
-		if (target && target->is_inside_tree() && target->is_visible_in_tree() && target->get_focus_mode() != FOCUS_NONE && !RNEffectHost::focus_owner(overlay->get_viewport())) {
+		if (target && target->is_inside_tree() && target->is_visible_in_tree() && target->get_focus_mode() != FOCUS_NONE && viewport && !RNEffectHost::focus_owner(viewport)) {
 			target->grab_focus();
 		}
 	}
@@ -130,6 +139,11 @@ void RNModalControl::request_presentation(bool p_visible, const Color &p_backdro
 	requested_backdrop = p_backdrop;
 	if (is_inside_tree()) {
 		_apply_request();
+	}
+}
+void RNModalControl::_overlay_resized() {
+	if (presented && callbacks.geometry_changed) {
+		callbacks.geometry_changed();
 	}
 }
 // A native sub-window reports an empty visible rect until it is shown, so its
@@ -144,7 +158,7 @@ Size2 RNModalControl::get_presentation_size() const {
 }
 void RNModalControl::_apply_request() {
 	if (is_inside_tree()) {
-		present(requested_visible, requested_backdrop, get_presentation_size());
+		present(requested_visible, requested_backdrop);
 	}
 }
 void RNModalOverlay::_notification(int p_what) {
@@ -166,7 +180,7 @@ void RNModalControl::_notification(int p_what) {
 		callable_mp(this, &RNModalControl::_apply_request).call_deferred();
 	}
 }
-void RNModalControl::present(bool p_visible, const Color &p_backdrop, const Size2 &p_viewport) {
+void RNModalControl::present(bool p_visible, const Color &p_backdrop) {
 	const bool showing = p_visible && !presented;
 	if (!p_visible) {
 		const bool dismissing = presented;
@@ -180,8 +194,7 @@ void RNModalControl::present(bool p_visible, const Color &p_backdrop, const Size
 	if (overlay->get_parent() != container) {
 		overlay->reparent(container, false);
 	}
-	overlay->set_position(Point2());
-	overlay->set_size(p_viewport);
+	viewport_id = container->get_viewport()->get_instance_id();
 	Ref<StyleBoxFlat> backdrop;
 	backdrop.instantiate();
 	backdrop->set_bg_color(p_backdrop);
@@ -206,9 +219,6 @@ void RNModalControl::present(bool p_visible, const Color &p_backdrop, const Size
 		contain_focus(*domain);
 		if (owns_focus && overlay->is_visible_in_tree()) {
 			overlay->grab_focus();
-		}
-		if (callbacks.presented) {
-			callbacks.presented();
 		}
 		if (callbacks.show) {
 			callbacks.show();

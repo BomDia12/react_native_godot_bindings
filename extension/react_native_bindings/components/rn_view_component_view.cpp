@@ -265,7 +265,7 @@ static real_t stylebox_reach(const Ref<StyleBox> &p_box) {
 		return 0;
 	}
 	const StyleBoxFlat *flat = Object::cast_to<StyleBoxFlat>(*p_box);
-	if (!flat) {
+	if (!flat || !flat->get_skew().is_zero_approx()) {
 		return INFINITY;
 	}
 	real_t expand = 0;
@@ -311,7 +311,14 @@ void RNViewComponentView::_apply_style() {
 	}
 }
 
+void RNViewComponentView::_check_theme_stylebox() {
+	if (theme && names_theme_item(props->godotStyleBox) && theme->find_stylebox(props->godotStyleBox).is_null()) {
+		ERR_PRINT(vformat("E_RESOURCE: godotStyleBox on React tag %d: the theme has no StyleBox '%s'.", get_tag(), rn_string(props->godotStyleBox)));
+	}
+}
+
 void RNViewComponentView::theme_changed() {
+	_check_theme_stylebox();
 	if (painted_layout) {
 		_apply_style();
 	}
@@ -373,9 +380,7 @@ void RNViewComponentView::update_props(const facebook::react::Props::Shared &p_o
 				_apply_style();
 			}
 		});
-		if (theme && names_theme_item(props->godotStyleBox) && theme->find_stylebox(props->godotStyleBox).is_null()) {
-			ERR_PRINT(vformat("E_RESOURCE: godotStyleBox on React tag %d: the theme has no StyleBox '%s'.", get_tag(), name));
-		}
+		_check_theme_stylebox();
 	}
 	if (first || old->godotMaterial != props->godotMaterial) {
 		_load(shared_material, rn_string(props->godotMaterial), "godotMaterial", "ShaderMaterial", [this]() { _apply_material(); });

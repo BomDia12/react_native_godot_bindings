@@ -153,17 +153,20 @@ func closes_dialog(case: String, expected: Array, dialog_root: ReactNativeRootVi
 		return await js("[__godotGamepad.closeRequests, __godotGamepad.otherCloseRequests]") == expected and dialog_root.get_native_node(content) == null,
 		"B with %s to bring the close requests to %s and close the dialog" % [case, expected])
 
-# The other root comes later in the tree, so it sees a press first.
-func check_other_root() -> bool:
+func add_other_root() -> ReactNativeRootView:
 	var other := ReactNativeRootView.new()
 	other.application_key = "GodotOtherRootApp"
 	other.position = Vector2(200, 0)
 	other.size = Vector2(200, 200)
 	add_child(other)
-	if not await wait_until(func():
+	await wait_until(func():
 		var toggle: Control = other.get_native_node("switch")
-		return toggle != null and toggle.has_focus() and toggle.get_node_or_null(toggle.focus_neighbor_top) == other.get_native_node("above"), "a Switch to take its preferred focus and its nextFocusUp"):
-		return false
+		return toggle != null and toggle.has_focus() and toggle.get_node_or_null(toggle.focus_neighbor_top) == other.get_native_node("above"), "a Switch to take its preferred focus and its nextFocusUp")
+	return other
+
+# The other root comes later in the tree, so it sees a press first.
+func check_other_root() -> bool:
+	var other := await add_other_root()
 	# The other root's dialog has no view with preferred focus, so it takes the
 	# focus itself.
 	if not await open_dialog() or not await open_other_dialog(other):
@@ -183,7 +186,11 @@ func check_other_root() -> bool:
 	if not await closes_dialog("a newer dialog in a hidden root", [8, 2], root, "confirm"):
 		return false
 	other.queue_free()
-	return true
+	other = await add_other_root()
+	if not await open_dialog() or not await open_other_dialog(other):
+		return false
+	other.queue_free()
+	return await wait_until(func(): return focused("confirm"), "the focus to return from a dialog whose root went") and await closes_dialog("the other root gone", [9, 2], root, "confirm")
 
 # The Input Map says which keys press a view, as it does for Godot's buttons.
 func check_remapped_accept() -> bool:

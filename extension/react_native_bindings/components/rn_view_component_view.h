@@ -35,6 +35,7 @@ class RNViewComponentView : public RNComponentView {
 	void _apply_material();
 	void _apply_shader_parameters();
 	void _apply_style();
+	void _check_theme_stylebox();
 	void _restructure(bool p_effect, bool p_clip);
 	RNViewControl *_painter() const;
 

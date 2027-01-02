@@ -94,6 +94,7 @@ function DrawBatchesApp() {
           <View style={styles.row}>
             <View style={[styles.reaching, {backgroundColor: '#00ff00'}]} />
             <View style={styles.movedChild} />
+            <View godotStyleBox="res://smoke/tests/draw_batches/skewed.tres" style={styles.skewedChild} />
           </View>
           <View style={[styles.row, styles.moved, {backgroundColor: '#0000ff'}]} />
           <View style={[styles.row, styles.shadow]} />
@@ -179,6 +180,7 @@ const styles = StyleSheet.create({
   reaching: {position: 'absolute', left: 0, top: -20, width: 40, height: 10},
   inModal: {position: 'absolute', left: 0, top: 200, width: 40, height: 40, backgroundColor: '#00ffff'},
   movedChild: {position: 'absolute', left: 170, top: 0, width: 20, height: 32, backgroundColor: '#ff00ff', transform: [{translateY: -20}]},
+  skewedChild: {position: 'absolute', left: 80, top: 0, width: 40, height: 32},
   moved: {width: 40, left: 60, transform: [{translateY: -52}]},
   shadow: {width: 40, left: 120, boxShadow: '0px -100px 0px 0px #ffff00'},
   text: {position: 'absolute', left: 10, color: '#ffffff', fontSize: 20},

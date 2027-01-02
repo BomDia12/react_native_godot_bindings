@@ -5,12 +5,16 @@ const TEST_ID := "game-styling"
 const FRAME := "res://smoke/tests/game_styling/frame.tres"
 const ROUNDED := "{overflow: 'hidden', borderRadius: 20}"
 
-class SkewReports extends Logger:
+class Reports extends Logger:
 	var mutex := Mutex.new()
+	var message: String
 	var count := 0
 
+	func _init(p_message: String) -> void:
+		message = p_message
+
 	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		if (code + rationale).contains("E_UNSUPPORTED_TRANSFORM"):
+		if (code + rationale).contains(message):
 			mutex.lock()
 			count += 1
 			mutex.unlock()
@@ -43,13 +47,16 @@ func wait_until(condition: Callable, label: String) -> bool:
 	fail("timed out waiting for %s" % label)
 	return false
 
-var skew_reports := SkewReports.new()
+var skew_reports := Reports.new("E_UNSUPPORTED_TRANSFORM")
+var stylebox_reports := Reports.new("the theme has no StyleBox")
 
 func _init() -> void:
 	OS.add_logger(skew_reports)
+	OS.add_logger(stylebox_reports)
 
 func _exit_tree() -> void:
 	OS.remove_logger(skew_reports)
+	OS.remove_logger(stylebox_reports)
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -122,7 +129,7 @@ func _run() -> void:
 	if child == null or not stage.is_ancestor_of(child):
 		fail("the shaded view's child is not inside the shader stage")
 		return
-	for check in [check_removed_styles, check_kept_props, check_transforms, check_input_styles, check_clips, check_rounded_press]:
+	for check in [check_removed_styles, check_theme_styleboxes, check_kept_props, check_transforms, check_input_styles, check_clips, check_rounded_press]:
 		if not await check.call():
 			return
 
@@ -172,6 +179,26 @@ func check_removed_styles() -> bool:
 	if not await nest(func(): return shaded_stage("outer") == null, "the stage to go with its material", "{}"):
 		return false
 	return true
+
+func check_theme_styleboxes() -> bool:
+	var paint := panel_of("outer")
+	var original := root.theme
+	var changed: Theme = original.duplicate()
+	changed.set_stylebox("panel", "FramedPanel", StyleBoxFlat.new())
+	if not await nest(func(): return panel_of("outer") == original.get_stylebox("panel", "FramedPanel"), "a StyleBox of the theme", "{godotStyleBox: 'FramedPanel/panel'}"):
+		return false
+	root.theme = changed
+	if not await wait_until(func(): return panel_of("outer") == changed.get_stylebox("panel", "FramedPanel"), "the StyleBox of the new theme"):
+		return false
+	if stylebox_reports.reported() != 0:
+		return reject("a StyleBox of the theme was reported missing")
+	root.theme = null
+	if not await wait_until(func(): return panel_of("outer") == paint and stylebox_reports.reported() == 1, "a theme without the StyleBox to be reported"):
+		return false
+	root.theme = original
+	if not await nest(func(): return panel_of("outer") == paint and stylebox_reports.reported() == 2, "an unknown StyleBox to be reported", "{godotStyleBox: 'FramedPanel/missing'}"):
+		return false
+	return await nest(func(): return true, "no skin", "{}")
 
 # A commit applies only the props it changed, so it leaves what a game set over the others.
 func check_kept_props() -> bool:

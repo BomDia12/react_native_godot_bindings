@@ -33,7 +33,6 @@ struct RNPresentationCallbacks {
 	std::function<void()> show;
 	std::function<void()> dismiss;
 	std::function<void()> request_close;
-	std::function<void()> presented;
 	std::function<void()> geometry_changed;
 	std::function<void(const Size2 &)> resized;
 };
@@ -44,6 +43,8 @@ class RNModalControl : public Control {
 	RNPresentationCallbacks callbacks;
 	std::shared_ptr<RNModalDomain> domain;
 	ObjectID last_focus;
+	// The viewport that shows the overlay.
+	ObjectID viewport_id;
 	bool presented = false;
 	bool requested_visible = false;
 	Color requested_backdrop;
@@ -52,6 +53,7 @@ class RNModalControl : public Control {
 	static bool in_open_modal(Control *p_control);
 	void _apply_request();
 	void _remove_presentation();
+	void _overlay_resized();
 
 protected:
 	static void _bind_methods() {}
@@ -63,7 +65,7 @@ public:
 	RNModalOverlay *get_overlay() const { return overlay; }
 	bool is_top() const;
 	void set_callbacks(RNPresentationCallbacks p_callbacks) { callbacks = std::move(p_callbacks); }
-	void present(bool p_visible, const Color &p_backdrop, const Size2 &p_viewport);
+	void present(bool p_visible, const Color &p_backdrop);
 	// Presents over the root's or window's viewport once the modal is in the tree.
 	void request_presentation(bool p_visible, const Color &p_backdrop);
 	Size2 get_presentation_size() const;

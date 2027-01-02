@@ -131,6 +131,14 @@ func check_dialog() -> String:
 	var window := root.get_viewport_rect().size
 	if dialog.size != window or center(dialog) != window / 2:
 		return "is %s high and wide around %s, and the window %s" % [dialog.size, center(dialog), window]
+	var original := root.get_window().size
+	root.get_window().size += Vector2i(40, 30)
+	failure = await root.wait_until(func(): return dialog.size == root.get_viewport_rect().size, "the dialog to follow its window")
+	root.get_window().size = original
+	if failure.is_empty():
+		failure = await root.wait_until(func(): return dialog.size == window, "the dialog to follow its window back")
+	if not failure.is_empty():
+		return "is %s high and wide: %s" % [dialog.size, failure]
 	var place := center(root.get_native_node("answer"))
 	mouse(place, true)
 	await root.next_frame()

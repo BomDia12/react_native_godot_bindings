@@ -245,6 +245,19 @@ void RNParagraphLayout::_add_line(const Vector2i &p_range, RID p_line, float p_l
 	size = Size2(MAX(size.x, record.bounds.size.x), size.y + height);
 }
 
+// The characters that TextServer ends a line at.
+static bool breaks_line(char32_t p_character) {
+	return (p_character >= 0x0a && p_character <= 0x0d) || p_character == 0x85 || p_character == 0x2028 || p_character == 0x2029;
+}
+
+// Where the text of a paragraph ends, before its line break.
+static int trim_line_break(const String &p_text, int p_start, int p_end) {
+	if (p_end - p_start >= 2 && p_text[p_end - 2] == '\r' && p_text[p_end - 1] == '\n') {
+		return p_end - 2;
+	}
+	return breaks_line(p_text[p_end - 1]) ? p_end - 1 : p_end;
+}
+
 // Wraps each paragraph by itself, as Label does. TextServer trims the spaces
 // around every break it finds, which would drop a paragraph's own leading
 // spaces and empty paragraphs.
@@ -254,7 +267,7 @@ Vector<Vector2i> RNParagraphLayout::_break_lines(const String &p_text, float p_w
 	const PackedInt32Array paragraphs = rn_text_server()->shaped_text_get_line_breaks(paragraph, UNBOUNDED_WIDTH, 0, TextServer::BREAK_MANDATORY);
 	for (int i = 0; i < paragraphs.size(); i += 2) {
 		const int start = paragraphs[i];
-		const int end = p_text[paragraphs[i + 1] - 1] == '\n' ? paragraphs[i + 1] - 1 : paragraphs[i + 1];
+		const int end = trim_line_break(p_text, start, paragraphs[i + 1]);
 		if (start == end) {
 			result.push_back(Vector2i(start, end));
 			continue;
@@ -269,7 +282,7 @@ Vector<Vector2i> RNParagraphLayout::_break_lines(const String &p_text, float p_w
 			rn_text_server()->free_rid(part);
 		}
 	}
-	if (p_text.ends_with("\n")) {
+	if (breaks_line(p_text[p_text.length() - 1])) {
 		result.push_back(Vector2i(p_text.length(), p_text.length()));
 	}
 	return result;
@@ -312,7 +325,7 @@ void RNParagraphLayout::_shape(const Vector<Fragment> &p_fragments, const Attrib
 		}
 		const RID line = rn_text_server()->shaped_text_substr(paragraph, range.x, range.y - range.x);
 		const bool last = i == line_count - 1;
-		const bool ends_paragraph = range.y == text.length() || text[range.y] == '\n';
+		const bool ends_paragraph = range.y == text.length() || breaks_line(text[range.y]);
 		if (wraps && p_attributes.alignment == HORIZONTAL_ALIGNMENT_FILL && !last && !ends_paragraph) {
 			rn_text_server()->shaped_text_fit_to_width(line, p_attributes.width, TextServer::JUSTIFICATION_WORD_BOUND | TextServer::JUSTIFICATION_KASHIDA);
 		}

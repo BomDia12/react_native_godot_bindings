@@ -26,6 +26,8 @@ const CASES = {
   centered: {text: MENU + '\n' + DOG, width: 130, align: 'center'},
   right: {text: MENU + '\n' + DOG, width: 130, align: 'right'},
   justified: {text: DOG + '\n\n' + DOG, width: 130, align: 'justify'},
+  windows: {text: (MENU + '\n\n' + DOG).replaceAll('\n', '\r\n'), width: 130, align: 'right'},
+  separated: {text: 'First\u2028Second', align: 'right'},
   limited: {text: 'First\n\nThird\nFourth', width: 120, lines: 3},
   limitedWords: {text: '  ' + DOG, width: 120, lines: 2},
   large: {text: MENU, size: 24},

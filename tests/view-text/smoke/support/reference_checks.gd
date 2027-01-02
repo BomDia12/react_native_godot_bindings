@@ -33,7 +33,8 @@ func frame() -> Image:
 
 func label_for(settings: Dictionary) -> Label:
 	var label := Label.new()
-	label.text = settings.text
+	# A Label gives the "\r" of a Windows line ending the width of a space.
+	label.text = settings.text.replace("\r\n", "\n")
 	label.add_theme_font_size_override("font_size", int(settings.get("size", 16)))
 	label.add_theme_color_override("font_color", Color.WHITE)
 	# React Native leaves no space between lines.
